@@ -99,5 +99,9 @@
       "google-oauth2"
     ],
     "session_verification": true
+  },
+  "distribution": {
+    "tier": "official",
+    "license": "open"
   }
 }
