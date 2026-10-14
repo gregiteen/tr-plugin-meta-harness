@@ -73,3 +73,7 @@ test('dispatch checks installed account metadata and applies scoped write boolea
   const result = await dispatchAgent({ agent: 'codex', cwd: root, prompt: 'inspect', permissions: { write: false } }, { probe, env: { PATH: root } });
   assert.equal(result.ok, true); assert.ok(calls.at(-1).includes('read-only'));
 });
+test('credential-issuing commands cannot disclose raw tokens to an agent transcript', async () => {
+  const plugin = { valid: true, manifest: { cli: { command: 'auth', subcommands: [{ name: 'key', effect: 'write', sensitive_output: true }] } } };
+  await assert.rejects(() => executeCommand({ plugin, subcommand: 'key', args: ['issue', 'example'], execution: { agent: 'claude', node: 'local', permissions: { write: true } }, projectRoot: '/workspace' }), /direct execution/);
+});

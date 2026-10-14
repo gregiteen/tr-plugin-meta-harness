@@ -4,17 +4,100 @@
   "version": "0.1.0",
   "description": "Discover installed CLI agents and execute selected plugin commands on explicit mesh nodes.",
   "cli": {
-    "command": "cli-agents", "handler": "cli.mjs",
+    "command": "cli-agents",
+    "handler": "cli.mjs",
     "subcommands": [
-      { "name": "status", "description": "Inspect local agent binaries and authentication metadata", "effect": "read", "output": "json", "args": [] },
-      { "name": "catalog", "description": "List documented adapter contracts and source references", "effect": "read", "output": "json", "args": [] },
-      { "name": "nodes", "description": "List recorded mesh targets without probing or changing them", "effect": "read", "output": "json", "args": [] },
-      { "name": "inspect", "description": "Inspect installed harnesses on a selected node", "effect": "read", "output": "json", "args": [{ "name": "node", "flag": "--node", "type": "string", "label": "Mesh node" }], "timeout_ms": 120000 },
-      { "name": "run-command", "description": "Run an explicit plugin command through the selected agent and node using a JSON request on stdin", "effect": "write", "output": "json", "args": [], "timeout_ms": 600000 }
+      {
+        "name": "status",
+        "description": "Inspect local agent binaries and authentication metadata",
+        "effect": "read",
+        "output": "json",
+        "args": []
+      },
+      {
+        "name": "catalog",
+        "description": "List documented adapter contracts and source references",
+        "effect": "read",
+        "output": "json",
+        "args": []
+      },
+      {
+        "name": "nodes",
+        "description": "List recorded mesh targets without probing or changing them",
+        "effect": "read",
+        "output": "json",
+        "args": []
+      },
+      {
+        "name": "inspect",
+        "description": "Inspect installed harnesses on a selected node",
+        "effect": "read",
+        "output": "json",
+        "args": [
+          {
+            "name": "node",
+            "flag": "--node",
+            "type": "string",
+            "label": "Mesh node"
+          }
+        ],
+        "timeout_ms": 120000
+      },
+      {
+        "name": "run-command",
+        "description": "Run an explicit plugin command through the selected agent and node using a JSON request on stdin",
+        "effect": "write",
+        "output": "json",
+        "args": [],
+        "timeout_ms": 600000
+      }
     ]
   },
-  "runtime": { "modules": { "command-executor": "src/executor.mjs" } },
-  "branding": { "name": "Command Fleet", "color": "#184e47", "accent": "#dbb76a", "background": "#f3eee3", "font": "system" },
-  "ui": { "elements": [{ "id": "fleet-card", "kind": "card", "tag": "command-fleet-card", "module": "ui/card.js", "description": "Installed agent fleet" }] },
-  "card_face": { "quick_actions": [{ "subcommand": "status", "label": "Local agents" }, { "subcommand": "nodes", "label": "Mesh nodes" }, { "subcommand": "catalog", "label": "Adapters" }] }
+  "runtime": {
+    "modules": {
+      "command-executor": "src/executor.mjs"
+    }
+  },
+  "branding": {
+    "name": "Command Fleet",
+    "color": "#184e47",
+    "accent": "#dbb76a",
+    "background": "#f3eee3",
+    "font": "system"
+  },
+  "ui": {
+    "elements": [
+      {
+        "id": "fleet-card",
+        "kind": "card",
+        "tag": "command-fleet-card",
+        "module": "ui/card.js",
+        "description": "Installed agent fleet"
+      }
+    ]
+  },
+  "card_face": {
+    "quick_actions": [
+      {
+        "subcommand": "status",
+        "label": "Local agents"
+      },
+      {
+        "subcommand": "nodes",
+        "label": "Mesh nodes"
+      },
+      {
+        "subcommand": "catalog",
+        "label": "Adapters"
+      }
+    ]
+  },
+  "auth": {
+    "plugin": "auth",
+    "methods": [
+      "passkey",
+      "google-oauth2"
+    ],
+    "session_verification": true
+  }
 }

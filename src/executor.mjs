@@ -54,6 +54,7 @@ export async function executeCommand({ plugin, subcommand, args = [], execution,
   if (!Array.isArray(args) || args.length > 64 || args.some(arg => typeof arg !== 'string' || arg.length > 8192)) throw new Error('Invalid command arguments');
   const command = ['on', 'off'].includes(subcommand) ? { effect: 'write', args: [] } : plugin.manifest.cli?.subcommands?.find(item => item.name === subcommand);
   if (!command) throw new Error('Selected command is not declared by its owner');
+  if (command.sensitive_output === true && execution.agent !== 'direct') throw new Error('Commands that issue credentials require direct execution; tokens cannot enter agent prompts or transcripts');
   if (command.args?.some(arg => arg.secret)) throw new Error('Credential operations use direct execution, never an agent prompt');
   const permissions = commandPermissions(execution.permissions);
   const effect = ['read', 'write', 'send', 'destructive'].includes(command.effect) ? command.effect : 'write';
