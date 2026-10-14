@@ -1,0 +1,13 @@
+node_modules/
+.agent/
+.agents/
+.env*
+*.log
+coverage/
+dist/
+reports/
+.DS_Store
+INSTRUCTIONS.md
+AGENTS.md
+CLAUDE.md
+GEMINI.md
