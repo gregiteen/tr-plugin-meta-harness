@@ -1,7 +1,7 @@
 {
   "id": "cli-agents",
   "name": "Command Fleet",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Discover installed CLI agents and execute selected plugin commands on explicit mesh nodes.",
   "cli": {
     "command": "cli-agents",
