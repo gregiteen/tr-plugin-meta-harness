@@ -70,7 +70,7 @@ test('dispatch checks installed account metadata and applies scoped write boolea
   fs.writeFileSync(path.join(root, 'codex'), '#!/bin/sh\nexit 0\n', { mode: 0o700 });
   const calls = [];
   const probe = async (binary, args) => { calls.push(args); if (args[0] === '--version') return { exitCode: 0, stdout: 'codex 1.0.0', stderr: '' }; if (args[0] === 'login') return { exitCode: 0, stdout: 'Logged in using ChatGPT', stderr: '' }; return { exitCode: 0, stdout: '{"type":"item.completed","item":{"type":"agent_message","text":"done"}}\n{"type":"turn.completed"}' }; };
-  const result = await dispatchAgent({ agent: 'codex', cwd: root, prompt: 'inspect', permissions: { write: false } }, { probe, env: { PATH: root } });
+  const result = await dispatchAgent({ agent: 'codex', cwd: root, prompt: 'inspect', permissions: { write: false } }, { probe, env: { PATH: root }, bootstrap:async request=>request.prompt });
   assert.equal(result.ok, true); assert.ok(calls.at(-1).includes('read-only'));
 });
 test('credential-issuing commands cannot disclose raw tokens to an agent transcript', async () => {

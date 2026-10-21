@@ -1,5 +1,23 @@
 # Command Fleet
 
+All nine adapters share one plugin: Claude Code, Codex, Antigravity, Cursor,
+DSH, Grok, Muse, Pi and Hermes. `runtime <agent> ...` exposes their native runtime
+commands; DSH observations and Hermes gateway management live here as well.
+
+`total-recall cli-agents setup` connects all nine native instruction surfaces.
+The declared setup operation also runs during daemon-owned plugin refresh.
+Every dispatched agent receives a freshly checked Total Recall context, complete
+core help, installed plugin operations and composed commands. Setup failure or
+an unready context stops dispatch.
+
+`docs-refresh`, `docs-ensure`, `docs-status`, `docs-read` and `docs-search` manage
+downloaded official documentation rather than a list of links. Content is hashed,
+bounded and refreshed after 24 hours. Maintenance uses the existing Total Recall
+daemon's plugin task, refreshing one stale adapter per run. Failed pages remain
+visible as failures and cannot certify complete coverage; successful cached
+content remains readable. `setup --node <recorded-node>` selects maintenance
+placement without creating a second scheduler.
+
 Standalone Total Recall owner for CLI-agent discovery and explicit mesh command execution. Install with `total-recall plugin install <path-or-private-git-url>`. Installation rebuilds the plugin inventory, CLI library and connected instruction surfaces. No model account is created or selected automatically.
 
 ```sh

@@ -88,6 +88,27 @@ export function parseAgentResult(id, result) {
   return typeof text === 'string' && text.trim() ? { ok: true, response: text, commandExecutionVerified: false } : { ok: false, error: 'Agent did not produce a recognized completed result' };
 }
 
+/** Rebuild the instruction payload from the selected node/workspace, never a cached prompt. */
+export async function totalRecallBootstrap(request, { probe = runProcess, env = process.env } = {}) {
+  const binary = findBinary('total-recall', env);
+  if (!binary) throw new Error('Total Recall is not installed on the selected node');
+  const invoke = async args => {
+    const result = await probe(binary, args, { cwd: request.cwd, timeoutMs: 120000, maxBytes: 4 * 1024 * 1024, env: agentEnvironment(env) });
+    if (result.reason || result.exitCode !== 0) throw new Error(`Total Recall ${args[0]} failed; dispatch refused`);
+    return result.stdout;
+  };
+  const actions = request.permissions?.write ? 'read,edit,test' : 'read';
+  await invoke(['cli-agents','setup','--json']);
+  const capsule = JSON.parse(await invoke(['context', request.prompt.slice(0,2000), '--action', actions, '--budget', '24000', '--format', 'json']));
+  if (capsule.ready !== true || typeof capsule.context !== 'string') throw new Error('Required Total Recall context is not ready');
+  const help = await invoke(['--help']);
+  const plugins = JSON.parse(await invoke(['plugin', 'library', '--json']));
+  const commands = JSON.parse(await invoke(['composable-cli', 'library', '--json']));
+  const docs = JSON.parse(await invoke(['cli-agents', 'docs-ensure', '--agent', request.agent, '--json']));
+  if (docs.ok !== true) throw new Error('Official agent documentation is unavailable or stale');
+  return `Requester: the operator of this Total Recall workspace.\nUse Total Recall and its owning plugin CLI for this task. The following context and command inventories were obtained automatically on this node before dispatch. Official documentation is cached at ${docs.directory}. Read the applicable cached references before changing an integration.\n\nTask context:\n${capsule.context}\n\nComplete CLI help:\n${help}\n\nInstalled plugin command library:\n${JSON.stringify(plugins)}\n\nComposed command library:\n${JSON.stringify(commands)}\n\nRequested task:\n${request.prompt}`;
+}
+
 export async function inspectAgents({ probe = runProcess, env = process.env, ids } = {}) {
   const agents = [];
   for (const adapter of ADAPTERS) {
@@ -112,7 +133,7 @@ export async function inspectAgents({ probe = runProcess, env = process.env, ids
   return { agents, evidence: 'Installed version/auth metadata; actual command execution requires a separate completed run' };
 }
 
-export async function dispatchAgent(request, { probe = runProcess, env = process.env } = {}) {
+export async function dispatchAgent(request, { probe = runProcess, env = process.env, bootstrap = totalRecallBootstrap } = {}) {
   const adapter = ADAPTERS.find(item => item.id === request.agent);
   if (!adapter || !path.isAbsolute(request.cwd || '') || typeof request.prompt !== 'string' || !request.prompt.trim() || Buffer.byteLength(request.prompt) > 65536) throw new Error('Explicit supported agent, absolute workspace and bounded prompt required');
   if (!fs.statSync(request.cwd).isDirectory()) throw new Error('Selected workspace is not a directory');
@@ -122,17 +143,19 @@ export async function dispatchAgent(request, { probe = runProcess, env = process
   const state = inspected.agents.find(item => item.id === adapter.id);
   if (!state.versionVerified || state.authenticated === false) throw new Error('Selected agent version or account is not ready');
   if (state.authenticated === 'unknown' && request.allowUnknownAuth !== true) throw new Error('Selected account authentication is unknown; explicitly select this agent to verify it through execution');
+  const prompt = await bootstrap(request, { probe, env });
   const args = [...adapter.args];
   const allowWrites = request.permissions?.write === true;
   if (adapter.id === 'codex') args[args.indexOf('--sandbox') + 1] = allowWrites ? 'workspace-write' : 'read-only';
   if (adapter.id === 'claude') args[args.indexOf('--permission-mode') + 1] = allowWrites ? 'acceptEdits' : 'plan';
   if (adapter.id === 'agy') args[args.indexOf('--mode') + 1] = allowWrites ? 'accept-edits' : 'plan';
   if (adapter.id === 'muse' && !allowWrites) args.push('--disable-write');
-  let input = adapter.input === 'stdin' ? request.prompt : '', temporary;
-  if (adapter.input === 'argument') args.push(request.prompt);
-  if (adapter.input === 'file') {
+  let input = adapter.input === 'stdin' ? prompt : '', temporary;
+  if (adapter.input === 'argument' || adapter.input === 'file') {
     temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'cli-agent-prompt-'));
-    const file = path.join(temporary, 'prompt.txt'); fs.writeFileSync(file, request.prompt, { mode: 0o600 }); args.push('--prompt-file', file);
+    const file = path.join(temporary, 'prompt.txt'); fs.writeFileSync(file, prompt, { mode: 0o600 });
+    if (adapter.input === 'file') args.push('--prompt-file', file);
+    else args.push(`Read ${file} completely before taking action. It contains the required Total Recall task context, full CLI/plugin/composed-command inventories, official documentation location and the requested task. Carry out that task using the supplied context.`);
   }
   try { return { agent: adapter.id, ...parseAgentResult(adapter.id, await probe(binary, args, { cwd: request.cwd, input, timeoutMs: 300000 })) }; }
   finally { if (temporary) fs.rmSync(temporary, { recursive: true, force: true }); }
