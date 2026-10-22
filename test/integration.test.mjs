@@ -64,9 +64,13 @@ test('unified runtime management passes literal args and refuses secret-bearing 
  assert.equal(result.ok,true);assert.deepEqual(call.args,['gateway','status']);
  await assert.rejects(manageRuntime('hermes',['--api-key','private']),/Credential/);
 });
-test('setup configures agent instruction surfaces through Total Recall connect',async t=>{
+test('setup configures agent instruction surfaces through Total Recall connect and tolerates unsupported clients',async t=>{
  const root=fixture(t);fs.writeFileSync(path.join(root,'total-recall'),'#!/bin/sh\nexit 0\n',{mode:0o700});fs.writeFileSync(path.join(root,'package.json'),'{"name":"total-recall-brain"}');const calls=[];
- const result=await setupIntegrations({cwd:root,env:{PATH:root,HOME:root,TR_PACKAGE_ROOT:root},probe:async(_binary,args)=>{calls.push(args);return {exitCode:0};}});
+ const result=await setupIntegrations({cwd:root,env:{PATH:root,HOME:root,TR_PACKAGE_ROOT:root},probe:async(_binary,args)=>{
+   calls.push(args);
+   if(args[1]==='muse') return {exitCode:1,stdout:'Unknown client: muse\n'};
+   return {exitCode:0};
+ }});
  assert.equal(result.ok,true);
- assert.deepEqual(calls.map(args=>args[1]),['claude-code','codex','antigravity','cursor','dsh','grok','muse','pi','hermes']);
+ assert.deepEqual(result.connected,['claude-code','codex','antigravity','cursor','dsh','grok','pi','hermes']);
 });
