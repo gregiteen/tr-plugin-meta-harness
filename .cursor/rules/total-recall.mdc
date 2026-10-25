@@ -21,7 +21,7 @@ Namespaces below run as `total-recall <namespace> [command]`; declarations do no
 
 Composed commands: `total-recall composable-cli library --json`.
 
-- **auth** v1.2.1 · active · `total-recall auth` [status | audit | rotate | passkey | google | probe | session | agent | secret | password | key]: Hardware WebAuthn biometric FI
+- **auth** v1.2.4 · active · `total-recall auth` [status | audit | rotate | passkey | google | probe | session | agent | secret | password | key]: Hardware WebAuthn biometric FI
 - **cli-agents** v0.2.0 · active · `total-recall cli-agents` [status | catalog | nodes | inspect | run-command | runtime | dispatch | docs-status | docs-refresh | docs-ensure | maintenance | setup | docs-sources | docs-read | docs-search]: Discover, configure, document
 - **code-quality** v0.2.2 · active · `total-recall code-quality` [report | snapshot | gate | config | detect | init]: Fail-closed deterministic code
 - **composable-cli** v0.2.2 · active · `total-recall composable-cli` [status | create | read | update | remove | list | show | history | rollback | test | promote | library]: Dynamic agent command composit
@@ -36,7 +36,7 @@ Composed commands: `total-recall composable-cli library --json`.
 - **design** v0.2.1 · active · `total-recall design` [status | tokens | css | tailwind]: Design system synthesis, token
 - **domains** v0.3.1 · active · `total-recall domains` [status | check | token | settings | view | set | list | info | add | update | remove | config | verification | claim | apex-projects | records | record | record-add | record-update | record-rm | search | availability | availability-bulk | price | price-bulk | buy | buy-many | renew | transfer-in | transfer-status | auth-code | auto-renew | nameservers | contact-schema | contact-status | order | tlds | tld | tld-price | project-list | project-get | project-add | project-update | project-remove | project-verify | project-move | certs | cert | cert-issue | cert-upload | cert-rm]: Unified Vercel DNS management,
 - **dsh** v1.1.2 · active · `total-recall dsh` [status | sessions | tools | models | model | plugins]: DeepSeek Harness (DSH) integra
-- **hermes** v0.1.0 · active · `total-recall hermes` [status | dispatch | gateway | skills | plugins | auth]: Hermes Agent runtime: monitor
+- **hermes** v0.2.0 · active · `total-recall hermes` [status | dispatch | gateway | skills | plugins | tools | model | config | auth]: Hermes Agent runtime: monitor
 - **image-generator** v0.1.2 · active · `total-recall image-generator` [generate | models]: Visual asset studio for brandi
 - **maps** v0.1.2 · active · `total-recall maps` [status | geocode | reverse | places | route | probe | token]: Location and mapping tools for
 - **marketing** v0.1.0 · active · `total-recall marketing` [status | brand | lint | seo-audit | links | campaigns]: Brand vision, copy compliance
