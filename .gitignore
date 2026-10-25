@@ -16,3 +16,17 @@ GEMINI.md
 .env
 .env.local
 .env.*.local
+
+# Total Recall brain state (machine-local: holds a live PAT)
+.agent/skills/total-recall/config/brain.json
+.agent/skills/total-recall/config/brain.json.bak-*
+.agent/skills/total-recall/config/keys.jsonl
+.agent/skills/total-recall/config/secrets.enc
+.agent/skills/total-recall/config/secrets.enc.bak-*
+.agent/skills/total-recall/config/leader.json
+.agent/skills/total-recall/*.pid
+
+# Total Recall generated skill projections (symlinks into this repo brain)
+.agents/skills/
+.claude/skills/
+.hermes/skills/
