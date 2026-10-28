@@ -9,7 +9,8 @@ import { setupIntegrations } from './src/setup.mjs';
 
 export async function run(argv = []) {
   const args = argv.slice(3); const operation = args[0] || 'status';
-  if (['--help', '-h', 'help'].includes(operation)) {
+  // Help anywhere in the arguments prints usage; it must never run an operation.
+  if (operation === 'help' || args.some(arg => arg === '--help' || arg === '-h')) {
     const manifest=JSON.parse(fs.readFileSync(new URL('./plugin.json',import.meta.url),'utf8'));
     console.log('Usage: total-recall cli-agents <operation> [options]\nEvery agent receives Total Recall bootstrap before dispatch. Runtime syntax: runtime <agent> <native-command...> [--node ID].\n');
     for(const command of manifest.cli.subcommands)console.log(`  ${command.name} ${(command.args || []).map(arg=>arg.flag?`${arg.flag} <${arg.name}>`:`<${arg.name}>`).join(' ')} — ${command.description}`);
