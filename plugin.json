@@ -1,10 +1,11 @@
 {
-  "id": "cli-agents",
-  "name": "Command Fleet",
-  "version": "0.2.0",
-  "description": "Discover, configure, document and run CLI agents through Total Recall on selected mesh nodes.",
+  "id": "meta-harness",
+  "name": "Meta Harness",
+  "version": "0.3.0",
+  "description": "Discover, configure, document, track, and run coding agent harnesses through Total Recall across mesh nodes.",
   "cli": {
-    "command": "cli-agents",
+    "command": "meta-harness",
+    "alias": "cli-agents",
     "handler": "cli.mjs",
     "subcommands": [
       {
@@ -197,6 +198,114 @@
             "label": "Query"
           }
         ]
+      },
+      {
+        "name": "upstream",
+        "description": "Probe latest upstream harness versions and update availability",
+        "effect": "read",
+        "output": "json",
+        "args": []
+      },
+      {
+        "name": "changelog",
+        "description": "Inspect recent official changelog highlights for a selected agent",
+        "effect": "read",
+        "output": "json",
+        "args": [
+          {
+            "name": "agent",
+            "type": "string",
+            "label": "Agent identifier",
+            "required": false,
+            "positional": true
+          }
+        ]
+      },
+      {
+        "name": "adapter",
+        "description": "Manage extensible harness adapter definitions (list, add, remove)",
+        "effect": "write",
+        "output": "json",
+        "args": [
+          {
+            "name": "operation",
+            "type": "string",
+            "label": "list | add | remove",
+            "required": true,
+            "positional": true
+          },
+          {
+            "name": "target",
+            "type": "string",
+            "label": "File path, spec JSON, or adapter ID",
+            "required": false,
+            "positional": true
+          }
+        ]
+      },
+      {
+        "name": "quota",
+        "description": "Inspect 5-hour rolling/weekly quotas, credit balances, and host RAM",
+        "effect": "read",
+        "output": "json",
+        "args": [
+          {
+            "name": "node",
+            "flag": "--node",
+            "type": "string",
+            "label": "Mesh node"
+          }
+        ]
+      },
+      {
+        "name": "benchmarks",
+        "description": "Inspect SWE-bench Pro, Terminal-Bench 2.0, and local empirical pass rates",
+        "effect": "read",
+        "output": "json",
+        "args": []
+      },
+      {
+        "name": "route",
+        "description": "Evaluate task complexity and select optimal harness via two-stage RouteLLM classifier",
+        "effect": "read",
+        "output": "json",
+        "args": [
+          {
+            "name": "task",
+            "type": "string",
+            "label": "Task description",
+            "required": true,
+            "positional": true
+          }
+        ]
+      },
+      {
+        "name": "coordinate",
+        "description": "Coordinate multi-agent specialized execution pipelines (pipeline, council, race)",
+        "effect": "write",
+        "output": "json",
+        "args": [
+          {
+            "name": "task",
+            "type": "string",
+            "label": "Task description",
+            "required": true,
+            "positional": true
+          },
+          {
+            "name": "mode",
+            "flag": "--mode",
+            "type": "string",
+            "label": "pipeline | council | race"
+          }
+        ]
+      },
+      {
+        "name": "learn",
+        "description": "Summarize empirical run scorecards and generate memory friction proposals",
+        "effect": "read",
+        "output": "json",
+        "args": []
       }
     ]
   },
@@ -204,25 +313,26 @@
     "modules": {
       "command-executor": "src/executor.mjs",
       "documentation": "src/documentation.mjs",
-      "agent-runtime": "src/runtime.mjs"
+      "agent-runtime": "src/runtime.mjs",
+      "tracker": "src/tracker.mjs"
     },
     "setup_command": "setup"
   },
   "branding": {
-    "name": "Command Fleet",
-    "color": "#184e47",
-    "accent": "#dbb76a",
-    "background": "#f3eee3",
+    "name": "Meta Harness",
+    "color": "#3b82f6",
+    "accent": "#38bdf8",
+    "background": "#0c1427",
     "font": "system"
   },
   "ui": {
     "elements": [
       {
-        "id": "fleet-card",
+        "id": "meta-harness-card",
         "kind": "card",
-        "tag": "command-fleet-card",
+        "tag": "meta-harness-card",
         "module": "ui/card.js",
-        "description": "Installed agent fleet"
+        "description": "Meta Harness multi-agent coordination matrix"
       }
     ]
   },

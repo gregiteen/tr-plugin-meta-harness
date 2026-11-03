@@ -1,11 +1,15 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { ADAPTERS, inspectAgents } from './src/worker.mjs';
+import { ADAPTERS, inspectAgents, getActiveAdapters, getCustomAdaptersDirs, loadCustomAdapters } from './src/worker.mjs';
 import { inspectNode, listTargets, executeCommand, executeOnNode } from './src/executor.mjs';
 import { DOC_SOURCES, documentationStatus, refreshDocumentation, ensureDocumentation, maintainDocumentation, readDocumentation, searchDocumentation } from './src/documentation.mjs';
 import { manageRuntime } from './src/runtime.mjs';
 import { setupIntegrations } from './src/setup.mjs';
+import { inspectUpstreamFleet, getAgentChangelog } from './src/tracker.mjs';
+import { inspectQuotas, getBenchmarks, routeTask } from './src/router.mjs';
+import { coordinateTask } from './src/coordinator.mjs';
+import { recordRunReceipt, learnFromHistory } from './src/learner.mjs';
 
 export async function run(argv = []) {
   const args = argv.slice(3); const operation = args[0] || 'status';
@@ -18,8 +22,66 @@ export async function run(argv = []) {
   }
   let result;
   if (operation === 'status') result = {...await inspectAgents(),documentation:documentationStatus()};
-  else if (operation === 'catalog') result = { adapters: ADAPTERS, permissions: ['read', 'write', 'send', 'destructive'] };
+  else if (operation === 'catalog') result = { adapters: getActiveAdapters(), permissions: ['read', 'write', 'send', 'destructive'] };
   else if (operation === 'nodes') result = await listTargets();
+  else if (operation === 'quota') {
+    const index = args.indexOf('--node');
+    result = await inspectQuotas({ node: index >= 0 ? args[index + 1] : 'local' });
+  }
+  else if (operation === 'benchmarks') result = getBenchmarks();
+  else if (operation === 'route') {
+    const includeUninstalled = args.includes('--include-uninstalled');
+    const preferLocal = args.includes('--prefer-local');
+    const preferFrontier = args.includes('--prefer-frontier');
+    const task = args.slice(1).filter(a => !a.startsWith('--')).join(' ');
+    if (!task) throw new Error('route requires a task description');
+    result = await routeTask(task, { includeUninstalled, preferLocal, preferFrontier });
+  }
+  else if (operation === 'coordinate') {
+    const modeIdx = args.indexOf('--mode');
+    const mode = modeIdx >= 0 ? args[modeIdx + 1] : 'pipeline';
+    const execute = args.includes('--execute');
+    const task = args.slice(1).filter(a => !a.startsWith('--') && a !== mode).join(' ');
+    if (!task) throw new Error('coordinate requires a task description');
+    result = await coordinateTask(task, { mode, execute });
+  }
+  else if (operation === 'learn') result = learnFromHistory();
+  else if (operation === 'upstream') result = await inspectUpstreamFleet(getActiveAdapters());
+  else if (operation === 'changelog') result = getAgentChangelog(args[1] || 'agy');
+  else if (operation === 'adapter') {
+    const sub = args[1] || 'list';
+    if (sub === 'list') {
+      result = { active: getActiveAdapters(), custom: loadCustomAdapters() };
+    } else if (sub === 'add') {
+      const target = args[2];
+      if (!target) throw new Error('adapter add requires a JSON spec or file path');
+      let spec;
+      try {
+        spec = fs.existsSync(target) ? JSON.parse(fs.readFileSync(target, 'utf8')) : JSON.parse(target);
+      } catch {
+        throw new Error('Invalid adapter JSON specification');
+      }
+      if (!spec.id || !spec.binary) throw new Error('Adapter specification must define id and binary');
+      const dirs = getCustomAdaptersDirs();
+      fs.mkdirSync(dirs[0], { recursive: true });
+      const dest = path.join(dirs[0], `${spec.id}.json`);
+      fs.writeFileSync(dest, JSON.stringify(spec, null, 2), 'utf8');
+      result = { ok: true, added: spec.id, path: dest };
+    } else if (sub === 'remove') {
+      const id = args[2];
+      if (!id) throw new Error('adapter remove requires an adapter identifier');
+      const dirs = getCustomAdaptersDirs();
+      let removed = false;
+      for (const d of dirs) {
+        const dest = path.join(d, `${id}.json`);
+        if (fs.existsSync(dest)) {
+          fs.unlinkSync(dest);
+          removed = true;
+        }
+      }
+      result = { ok: removed, removed: id };
+    }
+  }
   else if(operation==='docs-sources')result={sources:DOC_SOURCES};
   else if(operation==='docs-read' || operation==='docs-search') {
     const option=name=>{const i=args.indexOf(name);if(i<0)return undefined;if(!args[i+1] || args[i+1].startsWith('--'))throw new Error(`${name} requires a value`);return args[i+1];};

@@ -2,10 +2,10 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { ADAPTERS, findBinary, runProcess, agentEnvironment } from './worker.mjs';
+import { getActiveAdapters, findBinary, runProcess, agentEnvironment } from './worker.mjs';
 
 export async function manageRuntime(agent, args = [], { env = process.env, probe = runProcess, cwd = process.cwd() } = {}) {
-  const adapter = ADAPTERS.find(item => item.id === agent);
+  const adapter = getActiveAdapters().find(item => item.id === agent);
   if (!adapter) throw new Error('Unknown agent adapter');
   if (!Array.isArray(args) || args.length > 64 || args.some(arg => typeof arg !== 'string' || arg.length > 8192)) throw new Error('Invalid native runtime arguments');
   if (args.some(arg => /(?:api[-_]?key|password|secret|access[-_]?token|refresh[-_]?token)/i.test(arg))) throw new Error('Credential values and mutations belong to the auth owner, never runtime argv');

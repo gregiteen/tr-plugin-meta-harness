@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { runWorker, runProcess, ADAPTERS } from './worker.mjs';
+import { runWorker, runProcess, getActiveAdapters } from './worker.mjs';
 
 async function hostModule(name) {
   const selected = process.env.TR_PACKAGE_ROOT;
@@ -19,8 +19,19 @@ export function commandPermissions(value = DEFAULT_PERMISSIONS) {
 }
 
 export async function listTargets() {
-  const mesh = await hostModule('mesh');
-  return { nodes: mesh.listEnrichedMeshNodes().map(node => ({ id: node.hostname, name: node.title || node.hostname, online: node.online, self: node.self, accessConfigured: Boolean(node.access?.ssh_user) })), adapters: ADAPTERS.map(({ id, name, docs }) => ({ id, name, docs })) };
+  try {
+    const mesh = await hostModule('mesh');
+    const nodes = mesh.listEnrichedMeshNodes().map(node => ({ id: node.hostname, name: node.title || node.hostname, online: node.online, self: node.self, accessConfigured: Boolean(node.access?.ssh_user) }));
+    return {
+      nodes: nodes.length > 0 ? nodes : [{ id: 'local', name: 'Local Host', online: true, self: true, accessConfigured: true }],
+      adapters: getActiveAdapters().map(({ id, name, docs, custom }) => ({ id, name, docs, custom: Boolean(custom) }))
+    };
+  } catch {
+    return {
+      nodes: [{ id: 'local', name: 'Local Host', online: true, self: true, accessConfigured: true }],
+      adapters: getActiveAdapters().map(({ id, name, docs, custom }) => ({ id, name, docs, custom: Boolean(custom) }))
+    };
+  }
 }
 
 export function workerProgram(request) {

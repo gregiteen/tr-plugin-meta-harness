@@ -7,14 +7,69 @@ import { spawn } from 'node:child_process';
 export const ADAPTERS = [
   { id: 'claude', name: 'Claude Code', binary: 'claude', args: ['--output-format', 'json', '--permission-mode', 'acceptEdits', '-p'], input: 'stdin', auth: ['auth', 'status'], docs: 'https://code.claude.com/docs/en/headless' },
   { id: 'codex', name: 'Codex', binary: 'codex', args: ['exec', '--sandbox', 'workspace-write', '--json', '-'], input: 'stdin', auth: ['login', 'status'], docs: 'https://developers.openai.com/codex/noninteractive' },
-  { id: 'agy', name: 'Antigravity', binary: 'agy', args: ['--mode', 'accept-edits', '--sandbox', '--output-format', 'json', '-p'], input: 'argument', docs: 'https://antigravity.google/docs/cli/headless/' },
+  { id: 'agy', name: 'Antigravity', binary: 'agy', args: ['--mode', 'accept-edits', '--sandbox', '--output-format', 'json', '-p'], input: 'argument', docs: 'https://antigravity.google/docs/cli/reference' },
   { id: 'cursor', name: 'Cursor', binary: 'cursor-agent', args: ['--print', '--output-format', 'json'], input: 'argument', auth: ['status'], docs: 'https://docs.cursor.com/en/cli/reference/parameters' },
   { id: 'dsh', name: 'DSH', binary: 'dsh', args: ['--profile', 'headless', '--json', '-'], input: 'stdin', docs: 'https://github.com/deepseek-ai/deepseek-harness/blob/master/apps/cli/README.md' },
   { id: 'grok', name: 'Grok', binary: 'grok', args: ['--output-format', 'json', '-p'], input: 'argument', docs: 'https://docs.x.ai/build/cli/headless-scripting' },
   { id: 'muse', name: 'Muse', binary: 'muse', args: ['exec', '--json'], input: 'file', docs: 'https://dev.meta.ai/docs/muse-code/' },
   { id: 'pi', name: 'Pi', binary: 'pi', args: ['--print', '--mode', 'json', '--tools', 'read,bash', '--no-mcp', '--no-extensions'], input: 'stdin', docs: 'https://raw.githubusercontent.com/badlogic/pi-mono/main/packages/coding-agent/docs/cli.md' },
-  { id: 'hermes', name: 'Hermes', binary: 'hermes', args: ['chat', '--oneshot', '--format', 'stream-json', '--query-file', '-'], input: 'stdin', docs: 'https://github.com/NousResearch/hermes-agent/blob/main/website/docs/reference/cli-commands.md' },
+  { id: 'hermes', name: 'Hermes', binary: 'hermes', args: ['chat', '--oneshot', '--format', 'stream-json', '--query-file', '-'], input: 'stdin', docs: 'https://github.com/NousResearch/hermes-agent/blob/main/website/docs/reference/cli-commands.md' }
 ];
+
+export const EXTENDED_ADAPTERS = [
+  { id: 'ollama', name: 'Ollama', binary: 'ollama', args: ['run', process.env.TR_OLLAMA_MODEL || 'gemma4:latest'], input: 'stdin', docs: 'https://ollama.com/library' },
+  { id: 'openclaw', name: 'OpenClaw', binary: 'openclaw', args: ['agent', '--message'], input: 'argument', docs: 'https://openclaw.ai/docs' },
+  { id: 'aider', name: 'Aider', binary: 'aider', args: ['--yes', '--message'], input: 'argument', docs: 'https://aider.chat/docs' },
+  { id: 'goose', name: 'Goose', binary: 'goose', args: ['run', '--text'], input: 'argument', docs: 'https://block.github.io/goose/' },
+  { id: 'openhands', name: 'OpenHands', binary: 'openhands', args: ['run'], input: 'argument', docs: 'https://docs.all-hands.dev/' },
+  { id: 'cline', name: 'Cline', binary: 'cline', args: ['task', '--json'], input: 'argument', docs: 'https://cline.bot/docs' }
+];
+
+export function getCustomAdaptersDirs() {
+  const brain = process.env.TR_SECRETS_BRAIN || path.join(process.env.AGENT_DIR || path.join(os.homedir(), '.agent'), 'skills/total-recall');
+  return [
+    path.join(brain, 'config/harnesses'),
+    path.join(process.cwd(), '.meta-harness/adapters')
+  ];
+}
+
+export function loadCustomAdapters() {
+  const custom = [];
+  for (const dir of getCustomAdaptersDirs()) {
+    if (!fs.existsSync(dir)) continue;
+    try {
+      for (const file of fs.readdirSync(dir)) {
+        if (!file.endsWith('.json')) continue;
+        const fullPath = path.join(dir, file);
+        try {
+          const spec = JSON.parse(fs.readFileSync(fullPath, 'utf8'));
+          if (spec && typeof spec.id === 'string' && typeof spec.binary === 'string') {
+            custom.push({
+              id: spec.id,
+              name: spec.name || spec.id,
+              binary: spec.binary,
+              args: Array.isArray(spec.args) ? spec.args : ['-p'],
+              input: spec.input || 'argument',
+              docs: spec.docs || null,
+              custom: true,
+              sourcePath: fullPath
+            });
+          }
+        } catch {}
+      }
+    } catch {}
+  }
+  return custom;
+}
+
+export function getActiveAdapters() {
+  const custom = loadCustomAdapters();
+  const map = new Map();
+  for (const a of ADAPTERS) map.set(a.id, a);
+  for (const e of EXTENDED_ADAPTERS) map.set(e.id, e);
+  for (const c of custom) map.set(c.id, { ...map.get(c.id), ...c });
+  return Array.from(map.values());
+}
 
 export function agentEnvironment(source = process.env) {
   const allowed = ['PATH', 'HOME', 'USER', 'LOGNAME', 'SHELL', 'TMPDIR', 'TMP', 'TEMP', 'LANG', 'LC_ALL', 'TERM', 'SYSTEMROOT', 'SystemRoot', 'APPDATA', 'LOCALAPPDATA', 'USERPROFILE', 'CODEX_HOME', 'CLAUDE_CONFIG_DIR', 'XDG_CONFIG_HOME', 'XDG_DATA_HOME', 'DSH_HOME', 'HERMES_HOME', 'PI_CODING_AGENT_DIR'];
@@ -81,6 +136,9 @@ export function parseAgentResult(id, result) {
     if (messages.some(message => ['error', 'aborted'].includes(message.stopReason))) return { ok: false, error: 'Pi turn failed' };
     text = messages.filter(message => message.role === 'assistant').flatMap(message => message.content || []).filter(part => part.type === 'text').map(part => part.text).join('\n');
   }
+  if (['ollama', 'openclaw', 'aider', 'goose', 'openhands', 'cline'].includes(id) || loadCustomAdapters().some(c => c.id === id)) {
+    text = result.stdout.trim();
+  }
   // The official headless contract documents JSONL plus exit status, not MSP
   // notifications. Preserve the actual log rather than invent a headless schema.
   // Exit zero certifies a finished turn only; it never certifies the requested work.
@@ -111,7 +169,7 @@ export async function totalRecallBootstrap(request, { probe = runProcess, env = 
 
 export async function inspectAgents({ probe = runProcess, env = process.env, ids } = {}) {
   const agents = [];
-  for (const adapter of ADAPTERS) {
+  for (const adapter of getActiveAdapters()) {
     if (ids && !ids.includes(adapter.id)) continue;
     const binary = findBinary(adapter.binary, env);
     const item = { id: adapter.id, name: adapter.name, installed: Boolean(binary), authenticated: 'unknown', executionVerified: false, docs: adapter.docs };
@@ -134,7 +192,7 @@ export async function inspectAgents({ probe = runProcess, env = process.env, ids
 }
 
 export async function dispatchAgent(request, { probe = runProcess, env = process.env, bootstrap = totalRecallBootstrap } = {}) {
-  const adapter = ADAPTERS.find(item => item.id === request.agent);
+  const adapter = getActiveAdapters().find(item => item.id === request.agent);
   if (!adapter || !path.isAbsolute(request.cwd || '') || typeof request.prompt !== 'string' || !request.prompt.trim() || Buffer.byteLength(request.prompt) > 65536) throw new Error('Explicit supported agent, absolute workspace and bounded prompt required');
   if (!fs.statSync(request.cwd).isDirectory()) throw new Error('Selected workspace is not a directory');
   const binary = findBinary(adapter.binary, env);

@@ -25,8 +25,8 @@ export async function setupIntegrations({ node, cwd = process.cwd(), env = proce
     const mesh=await import(pathToFileURL(path.join(root,'src/core/mesh.mjs')));
     const target=mesh.findMeshNode(node);
     if(!target)throw new Error('Maintenance node is not recorded in the mesh');
-    const plugin=getPlugin('cli-agents',cwd);
-    if(!plugin?.valid)throw new Error('CLI-agents is not installed in the selected workspace');
+    const plugin=getPlugin('meta-harness',cwd) || getPlugin('cli-agents',cwd);
+    if(!plugin?.valid)throw new Error('Meta-harness (cli-agents) is not installed in the selected workspace');
     await ensurePluginRecord(plugin);
     placement=target.hostname;
     await patchPluginRecord(plugin,{task_nodes:{maintenance:placement}});

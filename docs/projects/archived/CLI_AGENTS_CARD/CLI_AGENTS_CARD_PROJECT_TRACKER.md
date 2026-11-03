@@ -1,9 +1,13 @@
 # CLI_AGENTS_CARD — Project Tracker
 
 > **Project Prefix**: `CLI_AGENTS_CARD`
-> **Kanban State**: 🏗️ In Progress
+> **Kanban State**: 📦 Archived (Superseded)
 > **Author**: Antigravity
 > **Date**: 2026-10-25
+> **Archived Date**: 2026-11-02
+> **Successor Project**: `META_HARNESS_UNIFICATION` (`docs/projects/in-progress/META_HARNESS_UNIFICATION/`)
+> **Note**: All unfinished tasks (Phase 5 live visual inspection across 360px, 768px, 1280px and publication gate) and verification logs have been transferred to the successor project tracker per `[invariants-02dd9223]`.
+
 > **Based on audit**: `CLI_AGENTS_CARD_AUDIT.md` (Complete, `3047ee7caea8546a1becf1e57e1cfe259d1ed302`)
 
 ---
