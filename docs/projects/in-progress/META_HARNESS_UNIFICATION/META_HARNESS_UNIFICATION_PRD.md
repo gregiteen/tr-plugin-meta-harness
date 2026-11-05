@@ -1,0 +1,111 @@
+# META_HARNESS_UNIFICATION — Product Requirements
+
+> **Project Prefix**: `META_HARNESS_UNIFICATION`
+> **Kanban State**: 🏗️ In Progress
+> **Author**: Antigravity
+> **Date**: 2026-11-02
+> **Based on audit**: META_HARNESS_UNIFICATION_AUDIT.md (Complete, 14064603b9d0c871adbe3043726ff955d15d45f0)
+
+---
+
+## Problem and outcome
+Total Recall previously suffered from split-brain architecture across coding agent harnesses: a legacy core implementation (`src/core/meta-harness.mjs` and `src/cli/harness.mjs`) duplicated and conflicted with the standalone plugin (`tr-plugin-cli-agents`). The core implementation contained deprecated Google `gemini` CLI invocations, used hardcoded fallback version strings that generated misleading downgrade notifications in `total-recall brief`, and bypassed required Total Recall memory context capsules during task dispatch. Simultaneously, the non-essential `sticker-generator` plugin occupied maintenance surface without engineering utility.
+
+Beyond resolving split-brain architecture, standalone CLI harnesses in 2026 operate as isolated silos: they cannot inspect cross-vendor rate limits, combine live coding benchmarks with cost-vs-frontier task routing, isolate multi-agent pipelines inside git worktrees, offload background maintenance to zero-cost local inference across the mesh, or continuously self-optimize from execution feedback.
+
+The outcome of this project is a single, authoritative `meta-harness` plugin that unifies all multi-agent orchestration, enforces universal Total Recall + SSSS bootstrap context and preflight receipts across every harness, permanently retires `sticker-generator`, replaces legacy Gemini CLI invocations with Google's official Antigravity CLI (`agy`), tracks upstream harness versions and changelogs automatically, and delivers five next-generation meta-harness capabilities:
+1. **Unified Usage, Quota & Benchmark Intelligence (`quota`, `benchmarks`)**
+2. **Cost-vs-Frontier Smart Router with Deterministic Gate Cascading (`route`)**
+3. **Role-Specialized Multi-Agent Coordination & Local Agent Mesh Offloading (`coordinate`)**
+4. **Self-Learning Trajectory Outer Loop & Proactive Operator Notifications (`learn`, `alerts`)**
+5. **Vendorable Host-Free Capability Brick (`capability/index.mjs` + `BRICK.md`) & Bundled Skill (`skills/meta-harness/SKILL.md`)**
+
+## Requirements and acceptance
+| Requirement | Audit basis | Acceptance |
+|---|---|---|
+| R1 Authoritative meta-harness architecture | A-001 | Unify coding agent harness dispatch, quotas, and status reporting into the `meta-harness` plugin. Thin Total Recall core commands (`total-recall harness`) to delegate to the unified plugin implementation without split-brain logic. |
+| R2 Google agent modernization | A-002 | Eradicate deprecated `gemini` CLI definitions and adapters across all repositories. Standardize Google agent execution on the native Antigravity CLI binary (`agy`) with modern non-interactive invocation (`agy -p "<prompt>" --mode accept-edits`). |
+| R3 Dynamic version and runtime resolution | A-003 | Replace hardcoded version strings and fragile path assumptions with dynamic binary execution and changelog parsing. `total-recall brief` and `meta-harness status` report actual installed and latest upstream versions without false downgrade notices. |
+| R4 Universal Total Recall + SSSS bootstrap & preflight enforcement | A-004 | Every dispatched or coordinated agent run—across all built-in and custom harnesses—must inject a verified Total Recall context capsule (`ready:true`), issue a `tr-preflight --ack` receipt, include plugin and composable-cli catalogs, hydrate secrets exclusively via `total-recall auth secret`, and emit a validated SSSS event receipt after execution. |
+| R5 Automated upstream harness tracking | A-005 | Implement automated tracking for upstream harness versions, official documentation updates, and CLI contract flags via periodic daemon checks. Track changelogs (such as `agy changelog`) and official documentation origins. |
+| R6 Clean card interface and data binding | A-006 | Author a compliant bespoke card face under the descriptive brand name "Meta Harness". Fix the data binding defect in card initialization so `this.agents` populates from `status` instead of empty `catalog` data, and expose Fleet/Quotas, Smart Router/Benchmarks, Coordination, and Docs/Changelogs screens. |
+| R7 Archive superseded tracker and preserve work | A-007 | Transfer all unfinished Phase 5 inspection tasks and baseline verification records from `CLI_AGENTS_CARD_PROJECT_TRACKER.md` into this project tracker before archiving the legacy project folder with an explicit successor pointer. |
+| R8 Clean retirement of sticker-generator | A-008 | Remove `sticker-generator` from Total Recall project and global plugin directories, clean scaffold and surface references, and ensure all surface rebuilds verify cleanly without orphan entries. |
+| R9 All-inclusive harnesses & easy user extensibility | A-001, A-005 | Provide built-in adapters for all 15 major coding agent harnesses (`agy`, `claude`, `codex`, `grok`, `ollama`, `hermes`, `dsh`, `openclaw`, `muse`, `pi`, `aider`, `goose`, `openhands`, `cline`, plus IDE CLI runners). Provide declarative custom adapter loading via `config/harnesses/*.json` and `total-recall meta-harness adapter list\|add\|remove`. |
+| R10 Unified Usage, Quota & Benchmark Intelligence | A-009 | Provide `total-recall meta-harness quota` (5-hour rolling windows, 7-day weekly ceilings, OpenRouter/DSH metered credit balances, and mesh node free RAM via `system-monitor`) and `total-recall meta-harness benchmarks` (combining SWE-bench Pro, Terminal-Bench 2.0, Artificial Analysis API metrics, and local empirical pass rates). |
+| R11 Cost-vs-Frontier Smart Router & Gate Cascade | A-009 | Provide `total-recall meta-harness route "<task>"` combining up-front complexity classification (`total-recall decision`) with a verification-gated escalation cascade (`total-recall code-quality`). Route low-complexity sweeps to local/economy tiers, standard implementation to workhorse tiers, and high-complexity architecture or gate-failed runs to frontier tiers. |
+| R12 Role-Specialized Multi-Agent Coordination & Local Offloading | A-010 | Provide `total-recall meta-harness coordinate "<task>"` supporting `pipeline` (`Architect -> Implementer -> Verifier` across distinct model families so no model grades its own work), `council` (parallel read-only consensus), and `race` (parallel isolated git worktrees), plus automatic local agent placement on mesh nodes with available RAM. |
+| R13 Self-Learning Outer Loop & Operator Notifications | A-010 | Provide `total-recall meta-harness learn` to analyze post-run execution receipts, `finished_reason` codes, and gate outcomes, updating empirical harness scorecards and emitting SSSS memory/friction proposals. Wire `total-recall alerts` (`meta-harness alerts`) to notify the operator on quota walls (>85%), cascade escalations, or pipeline completion. |
+| R14 Vendorable Capability Brick & Bundled Skill | A-011 | Ship a zero-dependency, host-free `capability/index.mjs` and `capability/BRICK.md` so `total-recall plugin vendor meta-harness` scaffolds the routing, benchmark, and coordination engine into any project (`record.mjs --scaffold` passes with 0 warnings). Ship `skills/meta-harness/SKILL.md` synced to `.agent/skills/meta-harness/SKILL.md`. |
+
+## User journeys
+1. **Fleet, Quotas & Upstream Tracking**: An engineer runs `total-recall meta-harness status` or `quota`, or opens the Meta Harness card face on the dashboard. The system displays all 15+ supported harnesses across local and remote mesh nodes, exact installed versus upstream versions, changelog highlights (such as `agy` v1.4.12), 5-hour/7-day subscription windows, metered OpenRouter credits, and free unified memory across the mesh.
+2. **Smart Cost-vs-Frontier Routing with Gate Cascade**: Before starting a task, the engineer or parent agent runs `total-recall meta-harness route "<task>" --execute --gate`. The router classifies complexity via Jev (`decision`), checks live quotas and empirical SWE-bench/Terminal-Bench scores, and selects the most cost-effective capable `(harness, model, node)` tuple. If the post-run `code-quality` gate fails, the router automatically escalates to a frontier harness with the structured failure diagnostic.
+3. **Heterogeneous Multi-Agent Coordination**: For a critical feature, the engineer runs `total-recall meta-harness coordinate "<task>" --pattern pipeline`. A frontier Architect synthesizes the plan in read-only mode, a fast Implementer writes the code inside an isolated git worktree, and an independent Verifier from a different model family audits the diff alongside `code-quality` before merge.
+4. **Self-Learning & Scaffolding**: After execution, `meta-harness learn` records the SSSS execution receipt, updates empirical pass rates, and proposes new SSSS rules when recurring friction is detected. When starting a new application, `total-recall plugin vendor meta-harness` copies the self-contained `capability/` brick directly into the target project.
+
+## Scope and boundaries
+- **In scope**:
+  - Full retirement and unlinking of `sticker-generator`.
+  - Renaming and package update of `tr-plugin-cli-agents` to `meta-harness` (with backwards-compatible `cli-agents` CLI alias).
+  - Modernizing Google adapter to `agy` v1.4.x contract and purging `gemini` CLI definitions.
+  - All-inclusive 15-harness built-in registry plus declarative/CLI custom adapter management (`adapter list|add|remove`).
+  - Automated upstream version, changelog, and documentation tracking (`upstream`, `changelog`, `docs-status`, `docs-refresh`).
+  - Usage/quota telemetry (`quota`), benchmark matrix (`benchmarks`), Cost-vs-Frontier Smart Router (`route`), role-specialized coordination (`coordinate`), self-learning loop (`learn`), and operator alerts (`alerts`).
+  - Automated Subagent Multi-Step Orchestration (`decompose`, `orchestrate`, `coordinate --subagents` with Explorer subagent, one-way valve context synthesis, and worktree-isolated verification).
+  - Host-free `capability/index.mjs` + `capability/BRICK.md` and `skills/meta-harness/SKILL.md`.
+- **Out of scope**:
+  - Authoring new satellite runtimes for specialized models (delegated to existing plugins such as `tr-plugin-dsh` and `tr-plugin-hermes`).
+  - Cloud server deployments or Git pushes (gated on explicit operator instruction).
+
+## Requirements
+
+### R15: Automated Subagent Multi-Step Orchestration & One-Way Valve Pipeline
+- The system must provide deterministic task decomposition (`decomposeTask`) that breaks complex prompts into 4 discrete roles: `Explorer` (read-only codebase sweep), `Architect` (modular design), `Implementer` (scoped code authoring), and `Verifier` (adversarial audit).
+- The `Explorer` role must prefer local/zero-cost runtimes (`ollama`, `hermes`) or fast budget models to sweep files without burning frontier subscription quotas.
+- The pipeline must implement a `synthesizeOneWayValve` compressor that distills raw file listings, greps, and AST findings into a structured context digest (<500 tokens) before passing to subsequent tiers, preventing context rot and capsule budget exhaustion.
+- The orchestrator must support live execution (`--execute`) and worktree-isolated verification across heterogeneous model families.
+- The capability must be exported in `capability/index.mjs` and exposed in `cli.mjs` (`decompose`, `orchestrate`).
+
+### R16: Cross-Platform Thread Lifecycle Management (`threads`)
+- The system must provide unified thread persistence and lifecycle management across all integrated agent platforms (`claude`, `codex`, `agy`, `dsh`, `hermes`, `openclaw`, etc.).
+- Store threads in canonical configuration (`~/.agent/skills/total-recall/config/meta-harness-threads.json`) with metadata: `id`, `title`, `platform`, `model`, `branch`, `worktreePath`, `status` (`active`, `review_pending`, `approved`, `completed`, `failed`), `turns`, and `summary`.
+- CLI operations must support `threads list`, `threads show <id>`, `threads create`, `threads update`, and `threads close`.
+
+### R17: Cross-Model Automated Code Review & PR Workflow Engine (`review`)
+- The system must provide an automated adversarial code review engine that inspects Git diffs (staged, branch vs main, or PR commits).
+- Automatically selects an independent reviewer harness from a different model family than the author (e.g. Anthropic Claude reviews Google Antigravity or OpenAI Codex code).
+- Evaluates diffs for security vulnerabilities, architectural regressions, anti-patterns, and test coverage gaps.
+- Returns structured verdicts: `verdict` (`APPROVE`, `REQUEST_CHANGES`, `NEEDS_DISCUSSION`), `riskScore` (1–10), and structured `findings` (file, severity, comment, suggestedFix).
+- Review results attach directly to the associated thread and are displayed in both the CLI and bespoke card UI.
+
+## Completion and dependencies
+All seventeen requirements (R1–R17) must be implemented and verified against automated unit test suites, `record.mjs --scaffold` checks (zero errors and zero warnings), and visual layout inspections across 360px, 768px, and 1280px viewports before project completion.
+
+## Requirements from the 2026-11-05 re-audit
+| Requirement | Audit basis | Acceptance |
+|---|---|---|
+| R18 Sourced data only | A-014, A-015 | No benchmark, price or run count exists in source. Every figure carries its source and fetch time; an unavailable source yields null and an explicit error. Tests cannot reach live stores, and fixture rows are purged. |
+| R19 Measured readiness and quota walls | A-017–A-021, A-030 | Auth is `true`, `false` or `unknown`, from real probes. API keys reach only the adapter that declares them. Quota failures are recorded with reset times, and routing and pools exclude walled or signed-out harnesses. Ollama counts only with a chat model. `quota --node` reports that node or fails. |
+| R20 Trustworthy pipeline | A-022–A-025, A-034 | The Implementer works on its own branch in a worktree; the Verifier inspects that commit and passes only on an explicit PASS; any failure stops the run and closes the thread; single-family pools refuse execution unless explicitly allowed; `race` and `council` execute for real and count votes. |
+| R21 Trustworthy review | A-026 | Empty diffs return `NO_DIFF`, never approval. Target selection is exact, truncation is reported, and unparseable output is `NEEDS_DISCUSSION` with `parsed: false`. |
+| R22 Gate cascade and learning loop | A-027–A-029, A-031 | `route --execute --gate` runs isolated work, runs `code-quality`, and escalates with the diagnostic. `--jev` uses the decision plugin. Every dispatch writes an SSSS receipt. `learn --emit` and `alerts check` reach their owners and report failure honestly. |
+| R23 One plugin identity | A-032, A-033 | One `meta-harness` entry with a `cli-agents` alias, no stale copy, `harness` delegating to the plugin, server routes on the new id, and `maintenance` and `maintenance --models` doing separate work. |
+
+## Completion acceptance (A-039–A-047)
+
+- **R24 Complete ownership and receipts:** Core reasoning/process/harness APIs delegate through this plugin, with no duplicate adapter/credential/spawn engine. Every agent-mediated command records actual model, exit and finish metadata; unknown authentication needs explicit opt-in. Preserve generic core memory, JSON and binary utilities.
+- **R25 Concurrency and failure integrity:** Thread mutations use validated SSSS operations and safe ownership locks. Failed verification stops review; all early failures close threads and remove failed branches. Selected mesh nodes reach execution or fail explicitly. A race cannot claim verified success without a passing gate.
+- **R26 Extensible and safe CLI:** Reject traversal/invalid adapter declarations; preserve credential/auth/documentation contracts. Implement typed thread updates and exact option parsing.
+- **R27 Task context economy:** Verify the actual per-task assembly pipeline: semantic retrieval, relevant vicinity expansion and compaction, preserving required instructions and useful provenance within a measured budget. Distinguish availability from being enabled and exercised. Agent bootstrap uses that pipeline without overriding it with a 24,000-token request; full command references remain discoverable.
+- **R28 Complete acceptance surfaces:** Real selected-node fleet, thread-bound review, Coordination and Docs/Changelogs controls; browser checks at three required widths; actual owner test/gate configuration; truthful remaining limitations. Cloudroom remains the next implementation after this foundation, with a source-based plan first.
+
+Repair work uses direct tooling and authorized native parallel agents. Meta Harness is not used to perform tasks until completion verification; no push, publication, deployment or provider spending is authorized by this project.
+
+### R29 Whole-job remote execution (A-048)
+
+An explicit remote node plus absolute `--cwd` runs the complete route, coordination or review job on that node through the existing mesh executor. Worktree creation, credentials, context, receipts and branch commits belong to the selected node. The returned result identifies its node/workspace and remote branch/commit. Missing/relative workspace, unavailable transport, malformed output, and a failed remote job fail clearly without local agent dispatch. Nested CLI invocation uses `--node local` to prevent forwarding loops. Automatic placement without a configured workspace mapping remains a nonexecuted recommendation and must never infer the caller's local path.
+
+### R30 Release hardening (A-056–A-066)
+
+Every operation works against the real owner it calls. A stopped run leaves no agent, worktree, branch or open thread behind. A gate never blocks a concurrent agent. Whole-job budgets cover the whole job. A finished result survives a failed receipt, and a bookkeeping failure is reported instead of being charged to the harness.

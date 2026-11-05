@@ -1,0 +1,108 @@
+# META_HARNESS_UNIFICATION — Development Plan
+
+> **Project Prefix**: `META_HARNESS_UNIFICATION`
+> **Kanban State**: 🏗️ In Progress
+> **Author**: Antigravity
+> **Date**: 2026-11-02
+> **Based on audit**: META_HARNESS_UNIFICATION_AUDIT.md (Complete, 14064603b9d0c871adbe3043726ff955d15d45f0)
+
+---
+
+## Execution contract
+Derived from architecture and PRD requirements R1 through R14 and `META_HARNESS_RESEARCH_REPORT.md`. The project tracker must be updated before executing source modifications. Preserve all existing uncommitted work across Total Recall and respect repository boundaries. Follow established testing standards on the Mac mini, capturing actual command outputs and exit codes. Never perform a git push or package publication without explicit authorization from the operator.
+
+## Phase 0 — Audit, research, baseline, and tracker migration
+1. Audit the repository surface, run baseline unit test suites, and record verification outputs in durable evidence logs.
+2. Conduct industry and academic research on 2026 meta-harness systems, benchmarks, cost-vs-frontier routing, multi-agent coordination, and self-learning loops (`META_HARNESS_RESEARCH_REPORT.md`).
+3. Transfer all unfinished tasks and visual verification obligations from `CLI_AGENTS_CARD_PROJECT_TRACKER.md` into this project tracker.
+4. Archive the superseded `CLI_AGENTS_CARD` folder with an explicit successor pointer.
+Exit: Audit status complete, research report published, baseline evidence logged, and tracker active.
+
+## Phase 1 — Immediate retirement and legacy cleansing (R2, R3, R8)
+1. Execute `total-recall plugin remove sticker-generator` across project and global plugin registrations.
+2. Remove sticker-generator references from default plugin lists and scaffold definitions.
+3. Eradicate deprecated Google `gemini` CLI adapters and commands from Total Recall core and plugin registries.
+4. Eliminate hardcoded fallback version maps and stale Node v24 directory assumptions in core harness logic.
+Exit: `sticker-generator` unlinked cleanly; zero remaining `gemini` CLI definitions; `meta-harness.spec.mjs` passes 15/15.
+
+## Phase 2 — Plugin engine unification, extensible adapters, and upstream tracking (R1, R5, R9)
+1. Rebrand and unify plugin package metadata to `meta-harness` while preserving a backwards-compatible `cli-agents` CLI alias.
+2. Modernize the Google agent adapter to invoke the native Antigravity CLI binary (`agy`) with modern non-interactive flags (`-p`, `--mode accept-edits`, `--output-format json`).
+3. Expand built-in harness coverage to 15 harnesses and implement declarative/CLI custom adapter loading (`adapter list|add|remove`).
+4. Author the upstream tracking module (`src/tracker.mjs`) to dynamically resolve installed binary versions, query registry latest tags, and parse `agy changelog`.
+5. Update official documentation origins to point to authoritative references (`https://antigravity.google/docs/cli/reference` and `https://antigravity.google/changelog`).
+Exit: Dynamic version detection and custom adapter registry operational; `agy` execution verified with real changelog parsing.
+
+## Phase 3 — Vendorable Capability Brick and Universal Total Recall + SSSS Bootstrap (R4, R14)
+1. Author the zero-dependency, host-free `capability/index.mjs` and `capability/BRICK.md` exporting pure adapter catalogs, task complexity classification, cost-vs-frontier utility scoring, bootstrap envelope construction, gate cascade evaluation, and empirical scorecard aggregation.
+2. Refactor Total Recall core `src/cli/harness.mjs` and plugin `src/worker.mjs` to consume the unified engine and enforce fail-closed Total Recall bootstrap (`context "<task>" --action <effect>`, `tr-preflight --ack`, plugin/command catalogs, and secret-free credential hydration).
+3. Author and synchronize the bundled operational skill (`skills/meta-harness/SKILL.md` and `.agent/skills/meta-harness/SKILL.md`).
+Exit: `record.mjs --scaffold` passes with zero errors and zero warnings; every harness dispatch enforces Total Recall + SSSS bootstrap and preflight receipts.
+
+## Phase 4 — Smart Router, Benchmarks, Quotas, Coordination, Self-Learning & Alerts (R10, R11, R12, R13)
+1. Implement `src/router.mjs` exposing `quota` (5-hour/7-day subscription windows, OpenRouter metered credits, mesh free RAM) and `benchmarks` (SWE-bench Pro, Terminal-Bench 2.0, Artificial Analysis API sync, and local empirical pass rates).
+2. Implement `total-recall meta-harness route "<task>"` combining up-front Jev complexity classification (`decision`) with verification-gated escalation (`code-quality`).
+3. Implement `src/coordinator.mjs` exposing `coordinate "<task>"` across `pipeline` (`Architect -> Implementer -> Verifier` with cross-family verification and git worktree isolation), `council`, and `race` modes, plus local agent mesh placement.
+4. Implement `src/learner.mjs` exposing `learn` (post-run SSSS execution receipts, empirical scorecard updates, and friction proposals) and `alerts` (quota threshold, cascade escalation, and completion notifications via `total-recall alerts`).
+Exit: Unit tests for `capability`, `router`, `coordinator`, and `learner` pass 100%; CLI subcommands verified end-to-end.
+
+## Phase 5 — Bespoke card interface and branding (R6)
+1. Author card presentation under the clean descriptive name "Meta Harness" (eradicating legacy `[FLEET//COMMAND]` styling).
+2. Fix card lifecycle data binding in `ui/card.js` by calling `status` instead of empty `catalog` data so `this.agents` populates immediately.
+3. Add interactive views for Fleet/Quotas, Smart Router/Benchmarks, and Changelogs/Docs, plus the dynamic mesh node switcher.
+Exit: Card renders real agent, quota, benchmark, and node data without placeholders.
+
+## Phase 6 — Full verification and readiness (R7)
+1. Execute the complete unit test suite in the unified `meta-harness` repository and Total Recall core.
+2. Run `record.mjs --scaffold` to verify 18/18 passed, 0 failed, 0 warnings.
+3. Inspect card layout rendering across 360px, 768px, and 1280px viewports.
+4. Rebuild instruction surfaces via `total-recall compile` and verify clean status.
+Exit: All unit and validator tests pass; visual inspections verified; ready for operator review.
+
+## Phase 7 — Subagent Multi-Step Orchestration, Cross-Platform Threads & Cross-Model Review Engine (R15–R17)
+1. Implement `decomposeTask` and `synthesizeOneWayValve` in `capability/index.mjs` with task decomposition into Explorer, Architect, Implementer, and Verifier.
+2. Implement cross-platform thread store and management in `src/threads.mjs` supporting multi-platform sessions (`agy`, `claude`, `codex`, `dsh`, `hermes`, `openclaw`), branches, and statuses.
+3. Implement automated cross-model adversarial code review in `src/review.mjs` with Git diff extraction, non-author model family assignment, and structured review verdicts (`APPROVE`, `REQUEST_CHANGES`, `NEEDS_DISCUSSION`).
+4. Update `src/coordinator.mjs` to integrate Explorer subagent sweeps and thread tracking.
+5. Expose `decompose`, `orchestrate`, `threads`, and `review` in `cli.mjs` and `plugin.json`.
+6. Add the Threads & Code Review interactive view in `ui/card.js`.
+7. Author comprehensive unit test suites in `test/threads.test.mjs`, `test/review.test.mjs`, and update `test/coordinator.test.mjs`.
+8. Synchronize to scaffold, compile instruction surfaces, and verify all quality gates.
+
+## Phase 8 — Re-audit remediation (R18–R23)
+1. Isolate tests from live state, purge fixture rows, and restore a truthful green suite.
+2. Replace fabricated benchmark and catalog data with sourced projections.
+3. Restore measured auth, the credential boundary, quota-wall detection, and fleet-accurate `quota`.
+4. Rebuild pipeline, race and council on worktree isolation and explicit verdicts.
+5. Fix review target selection and verdict semantics.
+6. Implement `route --execute --gate`, `--jev`, SSSS receipts, `learn --emit` and `alerts`.
+7. Finish plugin identity: alias, stale copy, `harness` delegation, server routes, maintenance split.
+8. Update the card to the new contracts and inspect it in a real browser at 360, 768 and 1280px.
+9. Run every operation live, then run plugin tests, `record.mjs --scaffold`, core specs and compile.
+Exit: no fabricated data; every operation verified live or explicitly reported as blocked and why.
+
+## Phase 9 — Complete the foundation before use (R24–R28)
+
+1. Preserve and move this entire suite/evidence into the plugin owner; archive the core location with a successor pointer and keep only a launch dependency in core.
+2. Move remaining harness/runtime/process implementations from core into the plugin and migrate all callers, tests and generated references. No duplicated implementation survives.
+3. Repair explicit auth opt-in, node execution, thread SSSS/locking, pipeline early exits, failed branch cleanup and verified race semantics.
+4. Validate custom adapter paths/contracts and documentation; complete typed thread CLI.
+5. Audit actual per-task semantic/vicinity/compaction assembly and enabled configuration. Repair evidenced gaps, bound worker bootstrap and measure useful context retained versus tokens delivered.
+6. Unify executor receipts and metadata, finish real card controls/targeting, and configure actual owner quality gates.
+7. Run focused regressions then the full owner/core suites and required quality gates in background on the Mini; validate scaffold/contracts and inspect the real UI. Do not use Meta Harness for task work until acceptance passes. Cloudroom follows with its own audit/plan.
+
+Parallel ownership: execution agent owns coordinator/cascade/pool/review/threads and tests; core ownership agent owns core harness/runtime/process migration plus new plugin compatibility modules and tests; root owns this plan, CLI/worker/executor/receipt/card integration and verification. Context assembly audit is independent read-only until its findings enter the owning core launch plan.
+
+## Whole-job remote completion (R29)
+
+1. Record A-048 and the explicit workspace/transport contract before implementation.
+2. Add the shared remote-operation helper and call it before any local repository/pool inspection in route, coordination and review. Root forwards CLI cwd and supplies the direct worker's bounded timeout.
+3. Preserve node, workspace, remote branch/commit and failure identity; reject missing/relative cwd and unmapped automatic remote execution without local fallback.
+4. Add injected transport regressions for all three operation families, option/JSON integrity, nested local selection, timeouts, failed/malformed responses and absence of local dispatch. Run focused tests in background on the Mini and report exact limits; no live Meta Harness job is authorized during repair.
+
+## Release hardening (R30)
+
+1. Fix `learn --emit` and `--jev` against their real owners and verify both live.
+2. Add termination cleanup, the asynchronous gate, whole-job budgets, bounded prompts and receipt safety, each with a regression test.
+3. Read plan-only routes from the selected node.
+4. Verify gate-failure escalation live, then re-run the owner suite, quality gate, scaffold record, scaffold sync and the full core suite.

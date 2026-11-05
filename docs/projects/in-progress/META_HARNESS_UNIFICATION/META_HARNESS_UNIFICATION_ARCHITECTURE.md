@@ -1,0 +1,210 @@
+# META_HARNESS_UNIFICATION — Architecture
+
+> **Project Prefix**: `META_HARNESS_UNIFICATION`
+> **Kanban State**: 🏗️ In Progress
+> **Author**: Antigravity
+> **Date**: 2026-11-02
+> **Based on audit**: META_HARNESS_UNIFICATION_AUDIT.md (Complete, 14064603b9d0c871adbe3043726ff955d15d45f0)
+
+---
+
+## Derivation and ownership
+This architecture derives directly from findings A-001 through A-011 in the completed audit, requirements R1 through R14 in the PRD, and the empirical findings in `META_HARNESS_RESEARCH_REPORT.md`. The implementation unifies all coding agent harness logic into the plugin repository (`tr-plugin-cli-agents` unified as `tr-plugin-meta-harness`), registered in Total Recall as the authoritative `meta-harness` plugin with a backwards-compatible `cli-agents` alias.
+
+Total Recall core retains thin command delegation for `total-recall harness ...`, routing requests to the unified engine. Memory retrieval, SSSS vault persistence, mesh transport, typed decisions, code-quality gates, operator alerts, and secrets resolution remain owned by Total Recall core and their respective plugins (`auth`, `decision`, `code-quality`, `alerts`, `system-monitor`, `mesh`).
+
+## First-principles retain, replace, and remove decisions
+- **Retain**:
+  - The process worker and execution isolation in `src/worker.mjs` and `src/executor.mjs`.
+  - The mandatory Total Recall context bootstrap (`context "<task>" --action exec`, `--help`, `plugin library --json`, `composable-cli library --json`).
+  - Stdin streaming and bounded timeout handling that prevents argv secret leakage.
+  - Multi-node mesh dispatch through authenticated `total-recall mesh exec`.
+- **Replace**:
+  - Replace the split-brain duplicate logic between Total Recall core and the plugin by extracting pure routing, scoring, adapter validation, and bootstrap construction into the vendorable `capability/index.mjs` brick consumed by the plugin CLI and worker.
+  - Replace hardcoded fallback version maps with dynamic execution (`<binary> --version`, `npm view <pkg> version`, and native changelog inspection).
+  - Replace manual harness selection with a two-stage Cost-vs-Frontier Smart Router (`src/router.mjs`) combining up-front Jev complexity classification (`decision`) with verification-gated escalation (`code-quality`).
+  - Replace single-agent unverified execution on complex tasks with role-specialized, worktree-isolated coordination (`src/coordinator.mjs`) and post-run SSSS trajectory learning (`src/learner.mjs`).
+  - Replace the broken `ui/card.js` initialization that reads empty `catalog` data with direct `status`, `quota`, `benchmarks`, and `route` consumption under the descriptive brand "Meta Harness".
+- **Remove**:
+  - Remove all deprecated Google `gemini` CLI adapters, commands, and options across core and plugin sources.
+  - Remove `tr-plugin-sticker-generator` across all project and global plugin links, registrations, and surfaces.
+  - Remove hardcoded Node version paths (`.nvm/versions/node/v24.12.0/`) that fail on modern Node runtimes.
+
+## Component architecture
+
+```
++-------------------------------------------------------------------------+
+|                            Total Recall Core                            |
+|     bin/total-recall.mjs [meta-harness | cli-agents | harness]          |
++------------------------------------+------------------------------------+
+                                     |
+                                     v
++-------------------------------------------------------------------------+
+|                    Meta-Harness Plugin (cli.mjs)                        |
+|                                                                         |
+|  +-------------------------------------------------------------------+  |
+|  | Vendorable Capability Brick (capability/index.mjs + BRICK.md)     |  |
+|  |  - Zero host imports (pure ES module, vendorable via tr vendor)   |  |
+|  |  - 15 Built-in Adapters + Custom Adapter Schema Validator         |  |
+|  |  - Task Complexity Classifier & Cost-vs-Frontier Utility Engine   |  |
+|  |  - Benchmark Matrix (SWE-bench Pro, Terminal-Bench 2.0, AA Index) |  |
+|  |  - Universal Bootstrap Envelope & Gate Cascade Evaluator          |  |
+|  |  - Empirical Scorecard Aggregator                                 |  |
+|  +-------------------------------------------------------------------+  |
+|            |                        |                        |          |
+|            v                        v                        v          |
+|  +-------------------+   +--------------------+   +------------------+  |
+|  | Smart Router &    |   | Multi-Agent        |   | Self-Learning &  |  |
+|  | Telemetry         |   | Coordinator        |   | Alerts Engine    |  |
+|  | (src/router.mjs)  |   | (src/coordinator)  |   | (src/learner.mjs)|  |
+|  | - quota / usage   |   | - Architect (plan) |   | - SSSS receipts  |  |
+|  | - benchmarks sync |   | - Implementer (wt) |   | - Empirical score|  |
+|  | - Jev decision    |   | - Verifier (cross) |   | - Friction rules |  |
+|  | - Gate cascade    |   | - Council & Race   |   | - alerts triggers|  |
+|  +-------------------+   +--------------------+   +------------------+  |
+|            |                        |                        |          |
+|            +------------------------+------------------------+          |
+|                                     |                                   |
+|                                     v                                   |
+|  +-------------------------------------------------------------------+  |
+|  | Execution, Upstream Tracker & Universal Bootstrap (worker/tracker)|  |
+|  |  - Pre-spawn `total-recall context` + `tr-preflight --ack`        |  |
+|  |  - Dynamic `--version` & `agy changelog` upstream tracker         |  |
+|  |  - Local stdin execution & mesh node placement (`system-monitor`) |  |
+|  +-------------------------------------------------------------------+  |
++-------------------------------------------------------------------------+
+```
+
+## 1. Universal Total Recall + SSSS Contract (`src/worker.mjs` & `src/setup.mjs`)
+Every harness execution—whether invoked via `dispatch`, `route --execute`, or `coordinate`—enforces a four-step fail-closed protocol:
+1. **Context Capsule & Preflight Receipt**:
+   - Executes `total-recall context "<task>" --action <effect>` (automatically retrying with the required token budget if `reason:budget-overflow` occurs, halting if unavailable).
+   - Executes `total-recall tr-preflight --ack --task "<task>" --action <effect>` so any harness hook gate recognizes the authorized run.
+2. **Bootstrap Prompt Envelope (`buildBootstrapEnvelope`)**:
+   - Prepends active SSSS rules, the installed plugin CLI matrix (`plugin library --json`), the composable command catalog (`composable-cli library --json`), and role-specific constraints (`architect`, `implementer`, or `verifier`) ahead of the task prompt.
+3. **Secret-Free Credential Hydration**:
+   - Resolves any required provider token (`OPENROUTER_API_KEY`, `OPENAI_API_KEY`, `XAI_API_KEY`, `ANTHROPIC_OAUTH_TOKEN`) exclusively via `total-recall auth secret get` into the child process environment, never via command-line arguments.
+4. **Post-Run SSSS Receipt**:
+   - Records a secret-free execution receipt (`harness`, `model`, `node`, `role`, `durationMs`, `exitCode`, `finishedReason`, `gatePassed`) for empirical scoring and self-learning.
+
+## 2. Google Antigravity (`agy`) Modernization & Extensible Adapter Registry
+1. **Google Antigravity (`agy` v1.4.x)**:
+   - Binary: `/Users/gregoryiteen/.local/bin/agy` (or system `PATH`).
+   - Non-interactive execution: `agy -p "<prompt>" --mode accept-edits --output-format json` (or `--mode plan` when acting as an Architect/Verifier).
+   - Inspects structured `finished_reason` (`stop`, `print_timeout`, `interrupted`, `error`) and parses `agy changelog` to detect upstream releases (such as v1.4.12 over installed v1.4.10).
+2. **15 Built-In Harnesses + Custom JSON Adapters**:
+   - Primary & extended adapters: `agy`, `claude`, `codex`, `grok`, `ollama`, `hermes`, `dsh`, `openclaw`, `muse`, `pi`, `aider`, `goose`, `openhands`, `cline`, and IDE CLI runners.
+   - Custom adapters: Loaded dynamically from `~/.agent/skills/total-recall/config/harnesses/*.json` and `<repo>/.meta-harness/adapters/*.json`, managed via `total-recall meta-harness adapter list|add|remove`.
+
+## 3. Usage, Quota & Benchmark Intelligence (`src/router.mjs`)
+1. **Unified Quota Telemetry (`meta-harness quota`)**:
+   - **Subscription Windows (`claude`, `codex`, `agy`, `grok`)**: Reads local statusline/session state and recent `finished_reason` outcomes to report `fiveHourPct`, `weeklyPct`, and `resetsAt`.
+   - **Metered Credits (`dsh` / OpenRouter)**: Queries OpenRouter `/api/v1/auth/key` using `OPENROUTER_API_KEY` from the Total Recall auth store to report remaining USD credits and daily/weekly burn.
+   - **Local Hardware Headroom (`ollama`, `hermes`)**: Queries `total-recall system-monitor` across local and mesh nodes to report `freeMemoryGb` and `loadAvg`.
+2. **Benchmark Matrix (`meta-harness benchmarks`)**:
+   - Combines curated 2026 coding agent baselines (*SWE-bench Verified*, *SWE-bench Pro*, *Terminal-Bench 2.0*, *LiveCodeBench*), optional live sync from the Artificial Analysis API (`ARTIFICIAL_ANALYSIS_API_KEY`), and the local empirical pass-rate ledger stored in `~/.agent/skills/total-recall/config/meta-harness-telemetry.json`.
+
+## 4. Cost-vs-Frontier Smart Router & Gate Cascade (`src/router.mjs`)
+`total-recall meta-harness route "<task>" [--tier auto|local|economy|standard|frontier] [--execute] [--gate]`:
+1. **Stage 1: Complexity & Quota Classification**:
+   - Classifies task intent into four tiers:
+     - `local` (cost $0): Documentation checks, log/diff summaries, commit messages, formatting sweeps -> routed to `ollama` or local `hermes` on the mesh node with the highest free memory.
+     - `economy` (low cost): Single-file edits, boilerplate generation, simple unit tests -> routed to `dsh` (DeepSeek V4.1 Flash) or `agy` Flash.
+     - `standard` (workhorse): Multi-file feature work, test suite repairs, CLI subcommands -> routed to `codex`, `claude` (Sonnet), or `agy`.
+     - `frontier` (maximum intelligence): Cross-cutting architecture, security audits, concurrency/race debugging, or tasks touching >5 modules -> routed directly to `claude` (Opus), `agy` (Pro/Ultra), or `codex` high-reasoning.
+   - Automatically skips any harness that is uninstalled, offline, or above 90% of its 5-hour/weekly quota ceiling.
+2. **Stage 2: Deterministic Verification Gate Cascade**:
+   - When `--execute --gate` is supplied, the router executes the selected tier first, then runs `total-recall code-quality gate --tier fast` (or a specified test command).
+   - If the gate fails on a `local`, `economy`, or `standard` tier, `evaluateGateCascade` automatically escalates the task—attaching the structured gate failure output—to the `frontier` tier.
+
+## 5. Role-Specialized Multi-Agent Coordination (`src/coordinator.mjs`)
+`total-recall meta-harness coordinate "<task>" [--pattern pipeline|council|race]`:
+1. **Pipeline Mode (`Architect -> Implementer -> Verifier`)**:
+   - **Step 1 (Architect)**: Runs in read-only mode on a high-reasoning harness to produce a concise file-level execution contract.
+   - **Step 2 (Implementer)**: Runs in an isolated git worktree (when `--worktree` is active) using the smart-routed implementation harness.
+   - **Step 3 (Verifier)**: Selects a harness from a **different model family** than the Implementer (cross-family verification) to audit the diff alongside deterministic `code-quality` checks.
+2. **Council Mode (`council`)**:
+   - Dispatches parallel read-only prompts to up to 3 distinct harnesses and synthesizes consensus and disagreements.
+3. **Worktree Race Mode (`race`)**:
+   - Spawns 2 candidate harnesses in isolated temporary git worktrees (`git worktree add --detach`) and selects the first candidate whose patch passes verification, cleaning up temporary worktrees afterward.
+
+## 6. Self-Learning Outer Loop & Operator Notifications (`src/learner.mjs`)
+1. **Self-Learning Loop (`meta-harness learn`)**:
+   - Reads execution receipts from `~/.agent/skills/total-recall/config/meta-harness-telemetry.json`.
+   - Computes updated empirical pass rates, latency percentiles, and cost-efficiency scores per `(harness, taskCategory)`.
+   - Identifies recurring failure patterns (such as timeouts, invalid CLI flags, or gate failures) and generates actionable friction recommendations (`--propose` writes to Total Recall friction/memory).
+2. **Proactive Operator Notifications (`meta-harness alerts`)**:
+   - Integrates with `total-recall alerts send` to emit operator notifications when:
+     - Any primary harness crosses 85% of its 5-hour or weekly quota window.
+     - A verification gate fails after frontier escalation.
+     - A coordinated multi-agent pipeline completes.
+
+## 7. Vendorable Capability Brick (`capability/`) & Bundled Skill (`skills/`)
+1. **`capability/index.mjs` & `capability/BRICK.md`**:
+   - Self-contained ES module with zero imports from Total Recall internals or parent directories.
+   - Exports `createMetaHarness`, `ADAPTER_CATALOG`, `EXTENDED_ADAPTER_CATALOG`, `validateAdapterManifest`, `classifyTaskComplexity`, `selectOptimalHarness`, `buildBootstrapEnvelope`, `evaluateGateCascade`, and `computeEmpiricalScorecard`.
+   - Satisfies `node .agent/skills/plugin/scripts/record.mjs /Users/gregoryiteen/github/tr-plugin-cli-agents --scaffold` with zero warnings.
+2. **`skills/meta-harness/SKILL.md`**:
+   - Bundled inside the plugin and synchronized to `.agent/skills/meta-harness/SKILL.md`, providing agents with clear instructions for `route`, `quota`, `benchmarks`, `coordinate`, `learn`, `adapter`, and `dispatch`.
+
+## 8. Interface design and card specification (`ui/card.js`)
+- **Brand name**: Meta Harness (registering `<meta-harness-card>` and backwards-compatible `<command-fleet-card>`).
+- **Operational views**:
+  1. **Fleet & Quotas**: Mesh node switcher (`local`, `cloud`, `macbook`), live installed vs. upstream version badges, and quota/RAM health indicators.
+  2. **Smart Router & Benchmarks**: Displays top-ranked harnesses across SWE-bench Pro, Terminal-Bench 2.0, and local empirical pass rates, plus interactive route inspection.
+  3. **Docs & Changelogs**: Displays official documentation verification status and upstream changelog highlights.
+
+## 9. Automated Subagent Multi-Step Orchestrator & One-Way Valve Pipeline
+1. **Four-Stage Decomposed Pipeline**:
+   - `Explorer` (Read-only, Local / Zero-Cost runner: Ollama/Hermes): Scans workspace, lists matching file patterns, identifies symbols, and reads relevant documentation in a disposable scratchpad.
+   - `One-Way Valve Compression`: Extracts only critical filenames, symbol signatures, and relevant lines (<500 tokens), preventing raw search output from bloating orchestrator memory.
+   - `Architect` (Read-only, Frontier model: Claude/Codex/Agy): Synthesizes the architecture blueprint and file modification list based on the compressed digest.
+   - `Implementer` (Read/Write, Target model): Executes file modifications strictly against the blueprint.
+   - `Verifier` (Read-only, Heterogeneous model family): Audits diffs and runs test gates in an isolated Git worktree (`git worktree add --detach`).
+2. **Context Isolation**:
+   - Subagents run in isolated scratchpads; only structured digests cross the parent boundary, protecting the 7,000 token context capsule from context rot.
+
+## 10. Multi-Platform Thread Management, PR Workflows & Cross-Model Review Engine
+1. **Thread Lifecycle Store (`src/threads.mjs`)**:
+   - Manages asynchronous threads across agent platforms (`agy`, `claude`, `codex`, `dsh`, `hermes`, `openclaw`, etc.).
+   - Schema:
+     `{ id, title, platform, model, branch, worktreePath, status, createdAt, updatedAt, turns: [{ role, agent, content, timestamp }], review: null }`.
+   - Persists state in `~/.agent/skills/total-recall/config/meta-harness-threads.json`.
+   - Thread status lifecycle: `active` -> `review_pending` -> `approved` -> `completed` (or `failed`).
+2. **Automated Cross-Model Adversarial Code Review Engine (`src/review.mjs`)**:
+   - Retrieves Git diff using `git diff <base>..<head>`, `git diff --staged`, or PR commits.
+   - Assigns an adversarial reviewer from an alternative model family (`anthropic` for `google`/`openai`, `google` for `anthropic`, etc.).
+   - Dispatches structured code review prompt evaluating:
+     1. Vulnerabilities / Security blast radius.
+     2. Invariant adherence & breaking changes.
+     3. Code quality, test coverage, and documentation freshness.
+   - Parses verdict: `APPROVE`, `REQUEST_CHANGES`, `NEEDS_DISCUSSION`.
+   - Directly attaches review receipt to the active thread and emits desktop notification if review requests changes.
+
+## Re-audit decisions (R18–R23)
+- **Catalog**: `src/model-catalog.mjs` becomes a projection of `agy models`, `ollama list`, OpenRouter, Artificial Analysis and the SWE-bench Pro leaderboard. Reads never write or fabricate; an unsynced catalog is empty. Leaderboard rows stay separate from harness models unless their normalized names match. Adapter `qualityScore` and `costScore` remain routing priors and are labelled as priors.
+- **State location**: `src/paths.mjs` resolves the brain lazily (`TR_SECRETS_BRAIN`, then `AGENT_DIR`). The test runner imports `test/isolate.mjs`, which points these at a temporary directory.
+- **Receipts**: an append-only SSSS ledger through the native `PluginStateStore`, the pattern already used by the decision and image-generator plugins. Quota walls are folded from receipts, so there is no second store. `worker.mjs` stays self-contained because it is streamed to remote nodes.
+- **Isolation**: writing stages run in `git worktree` checkouts on `meta-harness/<id>` branches. The plugin commits there and never merges; the branch is the deliverable the operator reviews. Writing stages refuse to run outside a git repository.
+- **Credentials**: an adapter may declare `credentials: { ENV_NAME: [secret names] }`, hydrated through `auth secret get` for that adapter's dispatch only. The ambient allowlist carries no provider keys.
+- **Identity**: the repository directory stays `tr-plugin-cli-agents` until the operator authorizes renaming the GitHub repository, because that is an outward-facing change.
+
+## Completion architecture (R24–R28)
+
+The plugin owns process lifecycle and local reasoning as well as coordinated work. Core entrypoints retain stable thin delegation contracts for existing consumers; provider arguments, credentials, subprocesses and harness registry belong to the plugin. The shared dispatch boundary records execution metadata and contains unsupported read-only runners.
+
+Thread lifecycle uses the existing native SSSS plugin state mechanism, keeping canonical validated state with atomic ownership and fail-closed corruption handling. All pipeline state creation is inside cleanup protection. Candidate success requires a deterministic gate or is explicitly reported as unverified; failed work is never retained as a successful deliverable.
+
+Per-task context economy remains generic core memory infrastructure. Audit semantic retrieval, vicinity expansion and compaction separately, then verify their composed path on real tasks and fixtures. Mandatory rules cannot be dropped by retrieval ranking. The worker consumes the configured bounded context; CLI/plugin references are discoverable and task-relevant command context is bounded. Measurements describe delivered context, not only an isolated helper.
+
+CLI validation rejects unsafe IDs and preserves adapter-declared auth/credentials/docs. Card controls call real declared operations and carry the selected node/thread. Owner quality state must point to this repository's commands, never an inherited unrelated product configuration.
+
+## Whole-job mesh execution (R29)
+
+`src/remote-operation.mjs` serializes the supported route/coordinate/review options into argv data and uses `executeOnNode` with a `direct` request. It requires an explicit absolute remote cwd before transport, forwards a bounded job timeout, and invokes the installed owning CLI with `--cwd <remote path> --node local --json`. The destination CLI owns all isolated checkouts, auth, receipts and cleanup; no local checkout is created for a forwarded job. Responses retain the destination's payload and add node/workspace/deliverable identity. Transport failure and job failure remain distinct; neither can return success or fall back locally.
+
+The helper returns no forwarded result for local/self targets, preserving existing local paths. Execution without an explicit node does not turn an advisory automatic remote placement into a remote job without a workspace mapping. Tests inject the executor boundary and verify argv, failures, identity and absence of local dispatch; these tests do not certify remote agent readiness or live work.
+
+## Release hardening (R30)
+
+`runProcess` and `createWorktree` track what they own in-process. The CLI handles SIGTERM, SIGINT and SIGHUP by stopping tracked process groups, removing tracked worktrees and their unfinished branches, and failing open pipeline threads. The gate runs through `runProcess`, so it is asynchronous and stoppable. A forwarded job defaults to the one-hour maximum, `--timeout-ms` overrides it, and direct transport carries up to 16 MiB. Plan-only routing reads harness state from the selected node.

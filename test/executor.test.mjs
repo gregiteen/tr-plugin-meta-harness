@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { ADAPTERS, agentEnvironment, parseAgentResult, dispatchAgent, runProcess } from '../src/worker.mjs';
+import { ADAPTERS, agentEnvironment, parseAgentResult, parseResetTime, inspectAgents, dispatchAgent, runProcess } from '../src/worker.mjs';
 import { commandPermissions, executeCommand, executeOnNode, workerProgram } from '../src/executor.mjs';
 
 test('all nine requested adapters expose primary documentation and avoid permission bypass', () => {
@@ -29,6 +29,71 @@ test('native completed result contracts reject failed, empty and partial envelop
     if (id !== 'muse') assert.equal(parseAgentResult(id, { exitCode: 0, stdout: '{"type":"system"}' }).ok, false);
   }
   assert.equal(parseAgentResult('agy', { exitCode: 0, stdout: '{"status":"WAITING","response":"done"}' }).ok, false);
+});
+
+test('failures keep the agent message, and quota walls carry their reset', () => {
+  const now = new Date('2026-11-05T01:00:00.000Z');
+  const agy = parseAgentResult('agy', { exitCode: 1, stdout: '{"status":"ERROR","response":"","error":"Individual quota reached. Resets in 119h40m44s.","finished_reason":"error"}', stderr: 'RESOURCE_EXHAUSTED (code 429)' });
+  assert.equal(agy.ok, false); assert.equal(agy.failureKind, 'quota'); assert.match(agy.error, /Individual quota/); assert.ok(agy.resetsAt);
+  assert.equal(parseResetTime('Resets in 2h0m0s', now), '2026-11-05T03:00:00.000Z');
+  assert.ok(parseResetTime('try again at 6:24 PM', now));
+  assert.equal(parseResetTime('no time here', now), null);
+  assert.equal(parseResetTime('try again at Nov 5th, 2026 1:44 AM.', now), new Date('Nov 5, 2026 1:44 AM').toISOString());
+  const limit = parseAgentResult('claude', { exitCode: 1, stdout: JSON.stringify({ type: 'result', is_error: true, result: "You've hit your session limit · resets 10:30pm (America/Denver)" }) });
+  assert.equal(limit.failureKind, 'quota'); assert.ok(limit.resetsAt);
+  assert.equal(parseAgentResult('dsh', { exitCode: 1, stdout: '', stderr: 'code 402: This request requires more credits, or fewer max_tokens.' }).failureKind, 'quota');
+  const codex = parseAgentResult('codex', { exitCode: 1, stdout: '{"type":"turn.started"}\n{"type":"error","message":"You hit your usage limit. try again at 6:24 PM."}\n{"type":"turn.failed","error":{"message":"You hit your usage limit."}}' });
+  assert.equal(codex.failureKind, 'quota');
+  assert.equal(parseAgentResult('agy', { exitCode: 0, stdout: '{"status":"SUCCESS","response":"part","finished_reason":"print_timeout"}' }).ok, false);
+  assert.equal(parseAgentResult('codex', { exitCode: 1, stdout: '', stderr: 'please log in first' }).failureKind, 'auth');
+  assert.equal(parseAgentResult('dsh', { exitCode: 1, stdout: '', stderr: 'dsh: MISSING_CREDENTIAL: no API key for provider route' }).failureKind, 'auth');
+  assert.equal(parseAgentResult('ollama', { exitCode: 0, stdout: 'plain answer' }).response, 'plain answer');
+});
+
+test('auth is unknown without a real probe, and unknown needs an explicit opt-in', async t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-auth-')); t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  for (const name of ['agy', 'ollama', 'pi', 'total-recall']) fs.writeFileSync(path.join(root, name), '#!/bin/sh\nexit 0\n', { mode: 0o700 });
+  const probe = async (binary, args) => {
+    if (args[0] === '--version') return { exitCode: 0, stdout: '1.0.0', stderr: '' };
+    if (binary.endsWith('ollama')) return { exitCode: 0, stdout: 'NAME ID\nnomic-embed-text:latest abc\n' };
+    if (args[0] === 'auth') return { exitCode: 1, stdout: '' };
+    return { exitCode: 0, stdout: '{"status":"SUCCESS","response":"done"}' };
+  };
+  const { agents } = await inspectAgents({ probe, env: { PATH: root }, ids: ['agy', 'ollama'] });
+  assert.equal(agents.find(a => a.id === 'agy').authenticated, 'unknown');
+  assert.equal(agents.find(a => a.id === 'ollama').blockedBy, 'no-chat-model');
+  const bootstrap = async request => request.prompt;
+  await assert.rejects(dispatchAgent({ agent: 'agy', cwd: root, prompt: 'x' }, { probe, env: { PATH: root }, bootstrap }), /no login probe/);
+  assert.equal((await dispatchAgent({ agent: 'agy', cwd: root, prompt: 'x', allowUnknownAuth: true }, { probe, env: { PATH: root }, bootstrap })).ok, true);
+  await assert.rejects(dispatchAgent({ agent: 'ollama', cwd: root, prompt: 'x', allowUnknownAuth: true }, { probe, env: { PATH: root }, bootstrap }), /no chat model/);
+  await assert.rejects(dispatchAgent({ agent: 'pi', cwd: root, prompt: 'x', allowUnknownAuth: true }, { probe, env: { PATH: root }, bootstrap }), /needs OPENROUTER_API_KEY/);
+});
+
+test('a read-only run needs a harness with a read-only mode or a disposable checkout', async t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-ro-')); t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  fs.writeFileSync(path.join(root, 'hermes'), '#!/bin/sh\nexit 0\n', { mode: 0o700 });
+  const probe = async (binary, args) => (args[0] === '--version' ? { exitCode: 0, stdout: '1.0.0', stderr: '' } : { exitCode: 0, stdout: '{"type":"result","exit_code":0,"text":"done"}' });
+  const options = { probe, env: { PATH: root }, bootstrap: async r => r.prompt };
+  const refused = await dispatchAgent({ agent: 'hermes', cwd: root, prompt: 'x', allowUnknownAuth: true, permissions: { write: false } }, options).catch(error => error);
+  assert.equal(refused.code, 'NOT_READY'); assert.match(refused.message, /no read-only mode/);
+  assert.equal((await dispatchAgent({ agent: 'hermes', cwd: root, prompt: 'x', allowUnknownAuth: true, isolated: true, permissions: { write: false } }, options)).ok, true);
+  assert.equal((await dispatchAgent({ agent: 'hermes', cwd: root, prompt: 'x', allowUnknownAuth: true, permissions: { write: true } }, options)).ok, true);
+});
+
+test('a declared credential reaches only its own adapter', async t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-cred-')); t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  for (const name of ['pi', 'total-recall']) fs.writeFileSync(path.join(root, name), '#!/bin/sh\nexit 0\n', { mode: 0o700 });
+  let agentEnv;
+  const probe = async (binary, args, options = {}) => {
+    if (args[0] === '--version') return { exitCode: 0, stdout: '1.0.0', stderr: '' };
+    if (args[0] === 'auth') return { exitCode: 0, stdout: 'fixture-value\n' };
+    agentEnv = options.env;
+    return { exitCode: 0, stdout: JSON.stringify({ type: 'agent_end', messages: [{ role: 'assistant', content: [{ type: 'text', text: 'done' }], stopReason: 'stop' }] }) };
+  };
+  const result = await dispatchAgent({ agent: 'pi', cwd: root, prompt: 'x', allowUnknownAuth: true }, { probe, env: { PATH: root, ANTHROPIC_API_KEY: 'other' }, bootstrap: async r => r.prompt });
+  assert.equal(result.ok, true);
+  assert.equal(agentEnv.OPENROUTER_API_KEY, 'fixture-value');
+  assert.equal(agentEnv.ANTHROPIC_API_KEY, undefined);
 });
 
 test('boolean effect permissions gate the selected command before any agent process', async () => {
@@ -76,4 +141,13 @@ test('dispatch checks installed account metadata and applies scoped write boolea
 test('credential-issuing commands cannot disclose raw tokens to an agent transcript', async () => {
   const plugin = { valid: true, manifest: { cli: { command: 'auth', subcommands: [{ name: 'key', effect: 'write', sensitive_output: true }] } } };
   await assert.rejects(() => executeCommand({ plugin, subcommand: 'key', args: ['issue', 'example'], execution: { agent: 'claude', node: 'local', permissions: { write: true } }, projectRoot: '/workspace' }), /direct execution/);
+});
+
+test('a parsed agent result carries the real process exit code and finish reason', () => {
+  const frames = [{ type: 'result', subtype: 'success', result: 'done', model: 'm-1' }];
+  const result = parseAgentResult('claude', { exitCode: 0, stdout: JSON.stringify(frames) });
+  assert.equal(result.ok, true);
+  assert.equal(result.exitCode, 0);
+  assert.equal(result.model, 'm-1');
+  assert.equal(result.finishedReason, 'result');
 });

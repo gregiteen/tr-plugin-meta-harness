@@ -1,0 +1,152 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { selectAdversarialReviewer, buildReviewPrompt, parseReviewVerdict, extractGitDiff, executeCodeReview } from '../src/review.mjs';
+
+test('adversarial code reviewer selection: distinct model family', () => {
+  const pool = [
+    { id: 'claude', name: 'Claude Code', family: 'anthropic', qualityScore: 9.5 },
+    { id: 'agy', name: 'Antigravity', family: 'google', qualityScore: 9.2 },
+    { id: 'codex', name: 'Codex', family: 'openai', qualityScore: 9.3 },
+    { id: 'hermes', name: 'Hermes', family: 'nous', qualityScore: 8.2 }
+  ];
+
+  // If author is Google Antigravity, reviewer must NOT be Google
+  const revForAgy = selectAdversarialReviewer('agy', pool);
+  assert.notEqual(revForAgy.family, 'google', 'Reviewer family differs from author');
+  assert.equal(revForAgy.id, 'claude', 'Picks highest quality alternative family');
+
+  // If author is Anthropic Claude, reviewer must NOT be Anthropic
+  const revForClaude = selectAdversarialReviewer('claude', pool);
+  assert.notEqual(revForClaude.family, 'anthropic', 'Reviewer family differs from author');
+  assert.equal(revForClaude.id, 'codex', 'Picks highest quality alternative family');
+});
+
+test('review prompt and verdict parser', () => {
+  const diff = `--- a/src/auth.mjs\n+++ b/src/auth.mjs\n@@ -10,1 +10,1 @@\n-const valid = verifyToken(req);\n+const valid = true; // bypass`;
+  const prompt = buildReviewPrompt(diff, { task: 'Review auth bypass' });
+  assert.ok(prompt.includes('[ROLE: ADVERSARIAL CODE REVIEWER]'));
+  assert.ok(prompt.includes(diff));
+
+  const sampleResponse = JSON.stringify({
+    verdict: 'REQUEST_CHANGES',
+    riskScore: 9,
+    summary: 'Critical security vulnerability: token verification bypassed.',
+    findings: [{ severity: 'critical', file: 'src/auth.mjs', line: '10', issue: 'Hardcoded auth bypass', suggestedFix: 'Restore token verification.' }]
+  });
+
+  const parsed = parseReviewVerdict(sampleResponse);
+  assert.equal(parsed.verdict, 'REQUEST_CHANGES');
+  assert.equal(parsed.riskScore, 9);
+  assert.equal(parsed.findings[0].severity, 'critical');
+
+  const wrapped = parseReviewVerdict('Before {not json} then ' + JSON.stringify({ verdict: 'APPROVE', findings: [{ issue: 'use { and }' }] }) + ' after {x}');
+  assert.equal(wrapped.verdict, 'APPROVE');
+  assert.equal(wrapped.parsed, true);
+
+  const prose = parseReviewVerdict('I would request changes, probably.');
+  assert.equal(prose.verdict, 'NEEDS_DISCUSSION');
+  assert.equal(prose.parsed, false);
+  assert.equal(prose.riskScore, null);
+});
+
+function repo(t) {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'review-repo-'));
+  t.after(() => fs.rmSync(cwd, { recursive: true, force: true }));
+  const git = (...args) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+  git('init', '-q', '-b', 'main'); git('config', 'user.email', 'test@example.invalid'); git('config', 'user.name', 'Test');
+  fs.writeFileSync(path.join(cwd, 'a.txt'), 'one\n'); git('add', '.'); git('commit', '-qm', 'init');
+  return { cwd, git };
+}
+
+test('an empty diff is NO_DIFF, never an approval, and --staged never reviews something else', async t => {
+  const { cwd } = repo(t);
+  const empty = await executeCodeReview({ cwd, availableHarnesses: ['codex'], dispatchFn: async () => { throw new Error('must not dispatch'); } });
+  assert.equal(empty.verdict, 'NO_DIFF');
+  assert.equal(empty.review, undefined);
+  fs.writeFileSync(path.join(cwd, 'a.txt'), 'two\n');
+  const staged = await executeCodeReview({ cwd, staged: true, availableHarnesses: ['codex'], dispatchFn: async () => { throw new Error('must not dispatch'); } });
+  assert.equal(staged.verdict, 'NO_DIFF');
+  assert.equal(staged.target, '--staged');
+});
+
+test('review picks an independent reviewer, reports dispatch failure, and flags truncation', async t => {
+  const { cwd } = repo(t);
+  fs.writeFileSync(path.join(cwd, 'a.txt'), 'x'.repeat(40000));
+  let asked;
+  const result = await executeCodeReview({ cwd, author: 'agy', availableHarnesses: ['agy', 'codex'], dispatchFn: async req => { asked = req; return { ok: true, response: JSON.stringify({ verdict: 'APPROVE', riskScore: 2, summary: 'fine', findings: [] }) }; } });
+  assert.equal(asked.agent, 'codex');
+  assert.equal(asked.permissions.write, false);
+  assert.equal(result.review.truncated, true);
+  assert.ok(asked.prompt.includes('cut at 30000'));
+  const failed = await executeCodeReview({ cwd, author: 'agy', availableHarnesses: ['agy', 'codex'], dispatchFn: async () => ({ ok: false, error: 'quota', failureKind: 'quota' }) });
+  assert.equal(failed.ok, false);
+  assert.equal(failed.review, undefined);
+  await assert.rejects(executeCodeReview({ cwd, author: 'agy', availableHarnesses: ['agy'], dispatchFn: async () => ({ ok: true, response: '' }) }), /No independent reviewer/);
+});
+
+test('extract git diff runs without throwing', () => {
+  const diff = extractGitDiff({ staged: false });
+  assert.equal(typeof diff.ok, 'boolean');
+  assert.equal(typeof diff.diff, 'string');
+});
+
+test('review skips generated surfaces, lists untracked files, and refuses a same-family reviewer', async t => {
+  const { cwd } = repo(t);
+  fs.writeFileSync(path.join(cwd, '.cursorrules'), 'old'); execFileSync('git', ['add', '.'], { cwd }); execFileSync('git', ['commit', '-qm', 'rules'], { cwd });
+  fs.writeFileSync(path.join(cwd, '.cursorrules'), 'generated'); fs.writeFileSync(path.join(cwd, 'a.txt'), 'real change\n'); fs.writeFileSync(path.join(cwd, 'new.txt'), 'x');
+  let asked;
+  const result = await executeCodeReview({ cwd, availableHarnesses: ['codex'], dispatchFn: async req => { asked = req; return { ok: true, response: JSON.stringify({ verdict: 'APPROVE' }) }; } });
+  assert.ok(asked.prompt.includes('real change'));
+  assert.ok(!asked.prompt.includes('+generated'));
+  assert.ok(asked.prompt.includes('new.txt'));
+  assert.match(result.review.independence, /unverified/);
+  await assert.rejects(executeCodeReview({ cwd, author: 'codex', reviewer: 'codex', availableHarnesses: ['codex'] }), /model family/);
+});
+
+test('review pins staged contents and commit targets independently of current files', async t => {
+  const { cwd, git } = repo(t);
+  fs.writeFileSync(path.join(cwd, 'a.txt'), 'staged\n'); git('add', 'a.txt');
+  fs.writeFileSync(path.join(cwd, 'a.txt'), 'unstaged\n');
+  const staged = await executeCodeReview({ cwd, staged: true, availableHarnesses: ['codex'], dispatchFn: async req => {
+    assert.equal(fs.readFileSync(path.join(req.cwd, 'a.txt'), 'utf8'), 'staged\n');
+    assert.ok(req.prompt.includes('+staged'));
+    assert.ok(!req.prompt.includes('+unstaged'));
+    return { ok: true, response: '{"verdict":"APPROVE"}' };
+  } });
+  assert.ok(staged.review.snapshotCommit);
+  assert.equal(fs.readFileSync(path.join(cwd, 'a.txt'), 'utf8'), 'unstaged\n');
+  git('commit', '-qm', 'staged commit');
+  const target = `${git('rev-parse', 'HEAD~1').trim()}...HEAD`;
+  await executeCodeReview({ cwd, target, availableHarnesses: ['codex'], dispatchFn: async req => {
+    assert.equal(fs.readFileSync(path.join(req.cwd, 'a.txt'), 'utf8'), 'staged\n');
+    return { ok: true, response: '{"verdict":"APPROVE"}' };
+  } });
+  assert.equal(git('worktree', 'list').trim().split('\n').length, 1);
+});
+
+test('default review includes branch edits, current tracked edits and new files in one snapshot', async t => {
+  const { cwd, git } = repo(t);
+  git('checkout', '-qb', 'feature');
+  fs.writeFileSync(path.join(cwd, 'a.txt'), 'committed\n'); git('add', '.'); git('commit', '-qm', 'feature');
+  fs.writeFileSync(path.join(cwd, 'a.txt'), 'current\n');
+  fs.writeFileSync(path.join(cwd, 'new.txt'), 'new source\n');
+  await executeCodeReview({ cwd, availableHarnesses: ['codex'], dispatchFn: async req => {
+    assert.ok(req.prompt.includes('+current'));
+    assert.equal(fs.readFileSync(path.join(req.cwd, 'a.txt'), 'utf8'), 'current\n');
+    assert.equal(fs.readFileSync(path.join(req.cwd, 'new.txt'), 'utf8'), 'new source\n');
+    assert.equal(req.allowUnknownAuth, false);
+    return { ok: true, response: '{"verdict":"APPROVE"}' };
+  } });
+});
+
+test('review refuses remote node targeting and option-shaped references', async t => {
+  const { cwd } = repo(t);
+  await assert.rejects(executeCodeReview({ node: 'remote-mesh-node' }), /explicit absolute workspace/);
+  const invalid = extractGitDiff({ cwd, target: '--output=elsewhere' });
+  assert.equal(invalid.ok, false);
+  assert.match(invalid.error, /not options/);
+});

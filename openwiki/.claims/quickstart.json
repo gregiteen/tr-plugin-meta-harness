@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:0d3a40d9a56e550b98ea07d245a52bf6e2f0f3cc19d7e704a7ba427f75ea2110",
+  "claims": [
+    {
+      "id": "claim_dbc7f0f332ea4414b75e41cd1bf68490",
+      "statement": "OpenWiki manages nine adapters through a unified Command Fleet interface, including Claude Code, Codex, Antigravity, Cursor, DSH, Grok, Muse, Pi, and Hermes.",
+      "evidence": [
+        {
+          "resource": "repo://README.md#L1-L3",
+          "version": "repo-lines-v1:sha256:7c0ebcf834a9ce2932a97ca546ea8fa22138831b356153e9b51ff37c9bb56f52:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYmQwZjc3Y2NmOGQ1YzFmMzg2YTRlMmZlMmJhODljOGViNjgyZDExYmI0OWU4ZDIyYTVjY2I3YmJhZDczMjA1OSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNjdiODM2YWRjYjQ1ZGQ3ZDI2ZDFkMDlhYTUxNTZkYzZiNjczNGQyOWQ3MTczMWQ2M2NhNDNkMDM0Y2Q4YmFjNiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiODk1ZjJjMWYzYjY0YTQ3ZGU4ZmMyNjcyOWRiYmM1Y2JjYTNmOTFjOTdkNjg2OThlMjc1OGExNTA0Njk0YTdjMyJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_6b11279eb3b84453b5b6761a21c332d2",
+      "statement": "The Total Recall CLI provides a unified interface for agent discovery and execution, with commands for cataloging agents, inspecting nodes, and running operations.",
+      "evidence": [
+        {
+          "resource": "repo://README.md#L23-L29",
+          "version": "repo-lines-v1:sha256:95e2a2d532e9f8cf5d06d085ef522780b3121fd58195e2d57dec3c56610ca0ea:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZGM0M2ZiODlkZDcxMzkxNzA2YmI2NTUzMzcxMzlhZTY2YWMxMGZhY2M0MjYyYmNkMjQ4YzIyOWNmMGUyNWQwNSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDFiYTQ3MTljODBiNmZlOTExYjA5MWE3YzA1MTI0YjY0ZWVlY2U5NjRlMDljMDU4ZWY4Zjk4MDVkYWNhNTQ2YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTZlZjk1ZGQ1NjdjNTczODBlZGNhZTgxNjVjYzkwMDBkN2Q0OWIyYmRiOTcxMDIyMTU3OWI0MmMxMTVmYmFiMiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZWQxMzY3MjE0YTE5N2QyMGEyMWI2ZTdiZmUyNThjOWEzZmQ5ZDI4MThmNTY3MGYzZDE1NTU1ZGVjMTlhNjM2OCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_611ecd77b3544ff7b046e4a4192782c1",
+      "statement": "OpenWiki's documentation system automatically refreshes content every 24 hours, hashes content for verification, and maintains failed pages for debugging.",
+      "evidence": [
+        {
+          "resource": "repo://README.md#L15-L19",
+          "version": "repo-lines-v1:sha256:a1ba9128140d45133d9e2dee42bc70502f8688e3264cc20616b2a4543ab5f028:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYzQyN2MwODE2MTc5OTZkNjBmN2Q1ZTRiMDc0YjlhYjY3ZGJmZmE2OTJhMjdiZWY5OTJkYzExMDQxYjRjODEyMiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYzkxYmRiNDlhNjg2NWE0MzRkZTUyZWUyYmYwOGY4NWY4N2ZlMjk3ZmEwZmU0NTM0MWQ2YzJiNDYyZGNkMzhhOSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMzkwYmZjOWMyYzZlOTk0NzNlYjU1ZDY5ODA4N2MxZDQ1NGU1MmYxZTE4MjRjOWM3MWM3YWVlN2NmNzVlZjRjMiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTZlZjk1ZGQ1NjdjNTczODBlZGNhZTgxNjVjYzkwMDBkN2Q0OWIyYmRiOTcxMDIyMTU3OWI0MmMxMTVmYmFiMiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_a1cbc1f6bbfd44008005825bee549214",
+      "statement": "Command execution is controlled by four strict permissions (read, write, send, destructive) that act as command-effect admission controls before dispatch.",
+      "evidence": [
+        {
+          "resource": "repo://README.md#L53-L59",
+          "version": "repo-lines-v1:sha256:ad02413644d0acbc38a4ff9341c479a78142826c7ae064d820193b141cd31e5a:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOTIzZmFkYWI4N2MyYWY4ZmE2ZGRmMGM1NjdkYjkwNTgxMDBjN2QxYzNjZGU4ZGNlNTBlN2RhOWViMDA0ZDI4NyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMTI5NGIwMmMwODVjNDk4MzliODk2MjI2MWQxMmM5YTI5NDNkOWIyYmQxZWVmMTljNDZjODIzNzJiMjYyZTczYiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiODRiMjFkZWEwODM1NDA5ZjA4NmNkNDU2N2VkM2NkOWNlZWI4NWU2NTJlM2Q3NDdkNDBjN2FmZDE3MDJhYmIyYyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMTg0MGEzZmUwNjI3NmFkYzlmNjUxYzI5YzgxNDIzYjcyMzBjOGEzNjliNjU5NTRmYTc3NzVjNDJhN2UwNmQ1OSJ9"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.7.3",
+    "at": "2026-11-04T21:31:25.685Z"
+  }
+}

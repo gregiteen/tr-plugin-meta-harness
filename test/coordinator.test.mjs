@@ -1,11 +1,16 @@
 import test from 'node:test';
+import { readReceipts } from '../src/learner.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { coordinateTask } from '../src/coordinator.mjs';
+import { getThread, listThreads } from '../src/threads.mjs';
+import { notReady } from '../src/worker.mjs';
+import { resolvePool } from '../src/pool.mjs';
 
-test('coordinateTask pipeline plans and executes Architect -> Implementer -> Verifier across distinct families', async (t) => {
+test('coordinateTask pipeline plans and executes Explorer -> Architect -> Implementer -> Verifier across distinct families', async (t) => {
   const planned = await coordinateTask('Build distributed rate limiter', {
     mode: 'pipeline',
     availableHarnesses: ['claude', 'agy', 'codex']
@@ -13,33 +18,157 @@ test('coordinateTask pipeline plans and executes Architect -> Implementer -> Ver
   assert.equal(planned.ok, true);
   assert.equal(planned.mode, 'pipeline');
   assert.equal(planned.executedLive, false);
-  assert.equal(planned.stages.length, 3);
-  assert.equal(planned.stages[0].role, 'Architect');
-  assert.equal(planned.stages[1].role, 'Implementer');
-  assert.equal(planned.stages[2].role, 'Verifier');
-  assert.notEqual(planned.stages[1].modelFamily, planned.stages[2].modelFamily);
+  assert.equal(planned.stages.length, 4);
+  assert.equal(planned.stages[0].role, 'Explorer');
+  assert.equal(planned.stages[1].role, 'Architect');
+  assert.equal(planned.stages[2].role, 'Implementer');
+  assert.equal(planned.stages[3].role, 'Verifier');
+  assert.notEqual(planned.stages[2].modelFamily, planned.stages[3].modelFamily);
   assert.equal(planned.heterogeneousFamiliesVerified, true);
 
-  // Also test live execution with a mock dispatch function and temporary workspace
-  const tmpHome = fs.mkdtempSync(path.join(os.tmpdir(), 'coord-home-'));
-  t.after(() => fs.rmSync(tmpHome, { recursive: true, force: true }));
+});
+
+function gitFixture(t) {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'coord-repo-'));
+  t.after(() => fs.rmSync(cwd, { recursive: true, force: true }));
+  const git = (...args) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+  git('init', '-q', '-b', 'main'); git('config', 'user.email', 'test@example.invalid'); git('config', 'user.name', 'Test');
+  fs.writeFileSync(path.join(cwd, 'a.txt'), 'one\n'); git('add', '.'); git('commit', '-qm', 'init');
+  return { cwd, git };
+}
+const pool = ['claude', 'agy', 'codex'];
+const scripted = (verdict, calls = []) => async req => {
+  calls.push(req);
+  if (req.prompt.startsWith('[ROLE: IMPLEMENTER]')) fs.writeFileSync(path.join(req.cwd, 'b.txt'), 'made\n');
+  if (req.prompt.startsWith('[ROLE: INDEPENDENT VERIFIER]')) return { ok: true, response: `Checked.\n${JSON.stringify({ verdict, findings: [] })}` };
+  return { ok: true, response: `Completed stage for ${req.agent}` };
+};
+
+test('pipeline writes on its own branch, and the Verifier sees that commit from another family', async t => {
+  const { cwd, git } = gitFixture(t);
   const calls = [];
-  const executed = await coordinateTask('Implement token bucket', {
-    mode: 'pipeline',
-    execute: true,
-    cwd: tmpHome,
-    availableHarnesses: ['claude', 'agy', 'codex'],
-    dispatchFn: async (req) => {
-      calls.push(req);
-      return { ok: true, response: `Completed stage for ${req.agent}` };
-    }
-  });
-  assert.equal(executed.ok, true);
-  assert.equal(executed.executedLive, true);
-  assert.equal(calls.length, 3);
-  assert.equal(calls[0].permissions.write, false); // Architect is read-only
-  assert.equal(calls[1].permissions.write, true);  // Implementer has write enabled
-  assert.equal(calls[2].permissions.write, false); // Verifier is read-only
+  const result = await coordinateTask('Implement token bucket', { execute: true, cwd, availableHarnesses: pool, dispatchFn: scripted('PASS', calls) });
+  assert.equal(result.ok, true);
+  assert.deepEqual(calls.map(call => call.permissions.write), [false, false, true, false]);
+  const implementerDir = calls[2].cwd, verifierDir = calls[3].cwd;
+  assert.notEqual(implementerDir, cwd);
+  assert.notEqual(verifierDir, cwd);
+  assert.equal(calls[2].contextCwd, cwd);
+  assert.ok(calls[3].prompt.includes('b.txt'), 'the Verifier receives the implementation diff');
+  assert.ok(!fs.existsSync(path.join(cwd, 'b.txt')), 'the operator checkout is untouched');
+  assert.equal(git('show', `${result.branch}:b.txt`), 'made\n');
+  assert.equal(git('worktree', 'list').trim().split('\n').length, 1, 'worktrees are cleaned up');
+  assert.notEqual(result.stages[2].modelFamily, result.stages[3].modelFamily);
+  assert.equal(getThread(result.threadId).status, 'completed');
+  assert.ok(calls.every(call => call.allowUnknownAuth === false));
+});
+
+test('a FAIL or unreadable verdict is not a pass', async t => {
+  const { cwd } = gitFixture(t);
+  const failed = await coordinateTask('task one', { execute: true, cwd, availableHarnesses: pool, dispatchFn: scripted('FAIL') });
+  assert.equal(failed.ok, false);
+  assert.equal(failed.stages[3].passed, false);
+  assert.equal(getThread(failed.threadId).status, 'failed');
+  const prose = await coordinateTask('task two', { execute: true, cwd, availableHarnesses: pool, dispatchFn: async req => {
+    if (req.prompt.startsWith('[ROLE: IMPLEMENTER]')) fs.writeFileSync(path.join(req.cwd, 'c.txt'), 'x');
+    return { ok: true, response: 'Looks fine to me.' };
+  } });
+  assert.equal(prose.ok, false);
+  assert.equal(prose.stages[3].verdict, 'UNREADABLE');
+});
+
+test('a failed stage stops the run and closes its thread, including when dispatch throws', async t => {
+  const { cwd } = gitFixture(t);
+  const calls = [];
+  const result = await coordinateTask('task three', { execute: true, cwd, availableHarnesses: pool, dispatchFn: async req => { calls.push(req); throw notReady('Codex is not signed in on this node'); } });
+  assert.equal(result.ok, false);
+  assert.equal(calls.length, 1);
+  assert.equal(result.stages[0].status, 'failed');
+  assert.equal(result.stages[0].failureKind, 'not-ready');
+  assert.equal(getThread(result.threadId).status, 'failed');
+});
+
+test('an Implementer that changes nothing fails, and a single family refuses to run', async t => {
+  const { cwd } = gitFixture(t);
+  const idle = await coordinateTask('task four', { execute: true, cwd, availableHarnesses: pool, dispatchFn: async () => ({ ok: true, response: 'done' }) });
+  assert.equal(idle.ok, false);
+  assert.match(idle.stages[2].output, /changed no files/);
+  assert.ok((await readReceipts()).some(run => run.failureKind === 'no-change' && run.task === 'task four'));
+  await assert.rejects(coordinateTask('task five', { execute: true, cwd, availableHarnesses: ['codex'], dispatchFn: async () => ({ ok: true, response: 'x' }) }), /only one model family/);
+  const plan = await coordinateTask('task six', { availableHarnesses: ['codex'] });
+  assert.equal(plan.ok, false);
+  assert.equal(plan.heterogeneousFamiliesVerified, false);
+});
+
+test('pipeline refuses to execute outside a git repository', async t => {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'coord-plain-'));
+  t.after(() => fs.rmSync(cwd, { recursive: true, force: true }));
+  await assert.rejects(coordinateTask('task', { execute: true, cwd, availableHarnesses: pool, dispatchFn: async () => ({ ok: true, response: 'x' }) }), /git repository/);
+});
+
+test('council counts stated votes, not responses', async t => {
+  const reply = vote => async () => ({ ok: true, response: JSON.stringify({ vote, reason: 'because' }) });
+  const rejected = await coordinateTask('plan', { mode: 'council', execute: true, cwd: process.cwd(), availableHarnesses: pool, dispatchFn: reply('REJECT') });
+  assert.equal(rejected.consensus, 'rejected');
+  const prose = await coordinateTask('plan', { mode: 'council', execute: true, cwd: process.cwd(), availableHarnesses: pool, dispatchFn: async () => ({ ok: true, response: 'Sounds good' }) });
+  assert.equal(prose.consensus, 'no-consensus');
+});
+
+test('race runs candidates on separate branches and names a real winner', async t => {
+  const { cwd, git } = gitFixture(t);
+  const result = await coordinateTask('race task', { mode: 'race', execute: true, gate: true, gateFn: () => ({ passed: true, status: 'passed' }), cwd, availableHarnesses: ['claude', 'codex'], dispatchFn: async req => {
+    if (req.agent === 'codex') return { ok: false, error: 'boom' };
+    fs.writeFileSync(path.join(req.cwd, 'r.txt'), req.agent);
+    return { ok: true, response: 'done' };
+  } });
+  assert.equal(result.ok, true);
+  assert.equal(result.winner, 'claude');
+  const won = result.candidates.find(entry => entry.harness === 'claude');
+  assert.equal(git('show', `${won.branch}:r.txt`), 'claude');
+  assert.equal(result.candidates.find(entry => entry.harness === 'codex').ok, false);
+  assert.equal(result.verification, 'passed');
+});
+
+test('failed verification stops auto-review and removes the failed branch', async t => {
+  const { cwd, git } = gitFixture(t);
+  const calls = [];
+  const result = await coordinateTask('failed verification', { execute: true, autoReview: true, cwd, availableHarnesses: pool, dispatchFn: scripted('FAIL', calls) });
+  assert.equal(calls.length, 4);
+  assert.equal(result.ok, false);
+  assert.equal(result.branch, null);
+  assert.equal(git('branch', '--list', 'meta-harness/*').trim(), '');
+  assert.equal(getThread(result.threadId).status, 'failed');
+});
+
+test('an unborn repository creates no active thread', async t => {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'coord-unborn-'));
+  t.after(() => fs.rmSync(cwd, { recursive: true, force: true }));
+  execFileSync('git', ['init', '-q'], { cwd });
+  const before = listThreads().length;
+  await assert.rejects(coordinateTask('unborn', { execute: true, cwd, availableHarnesses: pool }), /Reading HEAD/);
+  assert.equal(listThreads().length, before);
+});
+
+test('unknown auth requires opt-in and selected remote nodes never run locally', async () => {
+  const inspect = async () => ({ agents: [
+    { id: 'agy', installed: true, versionVerified: true, authenticated: 'unknown' },
+    { id: 'codex', installed: true, versionVerified: true, authenticated: true },
+  ] });
+  const receipts = async () => [];
+  const closed = await resolvePool({ inspect, receipts });
+  assert.deepEqual(closed.ready.map(agent => agent.id), ['codex']);
+  assert.match(closed.excluded[0].reason, /allow-unknown-auth/);
+  const optedIn = await resolvePool({ inspect, receipts, allowUnknownAuth: true });
+  assert.deepEqual(optedIn.ready.map(agent => agent.id), ['agy', 'codex']);
+  await assert.rejects(coordinateTask('remote', { node: 'another-mesh-node', availableHarnesses: pool }), /explicit absolute workspace/);
+});
+
+test('a race never dispatches or claims verified success without a gate', async t => {
+  const { cwd } = gitFixture(t);
+  const result = await coordinateTask('ungated race', { mode: 'race', execute: true, cwd, availableHarnesses: pool, dispatchFn: async () => { throw new Error('must not dispatch'); } });
+  assert.equal(result.ok, false);
+  assert.equal(result.executedLive, false);
+  assert.equal(result.verification, 'unverified');
 });
 
 test('coordinateTask council plans and executes consensus across models', async () => {

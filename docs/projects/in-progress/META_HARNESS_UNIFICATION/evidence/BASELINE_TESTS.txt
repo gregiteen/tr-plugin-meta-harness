@@ -1,0 +1,28 @@
+
+> tr-plugin-cli-agents@0.2.0 test
+> node --test test/*.test.mjs
+
+✔ cli-agents card face defines element and contains zero template artifacts (1.091167ms)
+✔ all nine requested adapters expose primary documentation and avoid permission bypass (1.372708ms)
+✔ native completed result contracts reject failed, empty and partial envelopes (0.328625ms)
+✔ boolean effect permissions gate the selected command before any agent process (0.675792ms)
+✔ mesh uses recorded access, fixed remote entrypoint and stdin payload; missing access fails (0.33725ms)
+✔ process worker passes literal stdin and reports real timeout and spawn errors (593.009583ms)
+✔ dispatch checks installed account metadata and applies scoped write boolean (2.470375ms)
+✔ credential-issuing commands cannot disclose raw tokens to an agent transcript (0.18ms)
+✔ every supported adapter owns an official documentation source (1.249541ms)
+✔ downloads actual documents, validates hashes, retains last good content and reports refresh failure (24.874625ms)
+✔ documentation refuses redirects away from official origins (1.633292ms)
+✔ partial catalog downloads retain successful pages and report every failed source (1.792834ms)
+✔ Grok indexes the full official Build catalog without unrelated API pages (1.805875ms)
+✔ dispatch bootstrap executes Total Recall context and complete inventories before returning task text (1.100125ms)
+✔ unified runtime management passes literal args and refuses secret-bearing argv (0.75075ms)
+✔ setup configures agent instruction surfaces through Total Recall connect and tolerates unsupported clients (0.654542ms)
+ℹ tests 16
+ℹ suites 0
+ℹ pass 16
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 671.276333

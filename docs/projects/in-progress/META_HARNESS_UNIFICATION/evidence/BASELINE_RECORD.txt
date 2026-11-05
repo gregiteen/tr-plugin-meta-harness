@@ -1,0 +1,30 @@
+
+MANIFEST
+[  ok  ] plugin.json parses — cli-agents v0.2.0
+[  ok  ] contract — no errors, no warnings
+[  ok  ] no template — no card_layout
+[  ok  ] card declared — <command-fleet-card> → ui/card.js
+[  ok  ] card module resolves — ui/card.js
+
+CARD
+[  ok  ] never collects a credential — no password input
+[  ok  ] never transmits a credential — no credential event
+[  ok  ] no seeded values — no literal reading found
+[  ok  ] no reassuring default — none found
+[  ok  ] no invented identifiers — no Math.random
+[  ok  ] reads through the host — host.run is used
+[  ok  ] failures are states — a catch exists
+[  ok  ] timers cleared — no leaked interval
+[  ok  ] tokens only — colour is declared as tokens
+[  ok  ] touch targets — controls reach 44px
+[  ok  ] reduced motion — respected
+
+SECRETS
+[  ok  ] card never receives a credential — no stdin channel from the face
+
+SCAFFOLD
+[ warn ] scaffold present — no capability/ — fine if another app would not want this capability
+
+17 passed, 0 failed, 1 warnings
+
+A warning is a judgement call to resolve, not a pass.

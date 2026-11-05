@@ -130,10 +130,17 @@
       },
       {
         "name": "maintenance",
-        "description": "Total Recall daemon maintenance: current official documentation and integration surfaces",
+        "description": "Daemon maintenance: official documentation and integration surfaces, or the model catalog with --models",
         "effect": "write",
         "output": "json",
-        "args": [],
+        "args": [
+          {
+            "name": "models",
+            "flag": "--models",
+            "type": "boolean",
+            "label": "Refresh the model and benchmark catalog"
+          }
+        ],
         "timeout_ms": 600000
       },
       {
@@ -259,16 +266,17 @@
       },
       {
         "name": "benchmarks",
-        "description": "Inspect SWE-bench Pro, Terminal-Bench 2.0, and local empirical pass rates",
+        "description": "Sourced model pricing, coding index and leaderboard results, with pass rates measured on this machine",
         "effect": "read",
         "output": "json",
         "args": []
       },
       {
         "name": "route",
-        "description": "Evaluate task complexity and select optimal harness via two-stage RouteLLM classifier",
-        "effect": "read",
+        "description": "Choose the harness for a task; with --execute, run it on its own branch and escalate on failure",
+        "effect": "write",
         "output": "json",
+        "timeout_ms": 600000,
         "args": [
           {
             "name": "task",
@@ -276,7 +284,36 @@
             "label": "Task description",
             "required": true,
             "positional": true
-          }
+          },
+          {
+            "name": "execute",
+            "flag": "--execute",
+            "type": "boolean",
+            "label": "Run the task on its own branch"
+          },
+          {
+            "name": "gate",
+            "flag": "--gate",
+            "type": "boolean",
+            "label": "Require the code-quality gate, escalating when it fails"
+          },
+          {
+            "name": "jev",
+            "flag": "--jev",
+            "type": "boolean",
+            "label": "Classify through the decision plugin"
+          },
+          {
+            "name": "tier",
+            "flag": "--tier",
+            "type": "string",
+            "label": "Gate tier: fast | full | remote"
+          },
+          { "name": "cwd", "flag": "--cwd", "type": "string", "label": "Explicit workspace on the selected node" },
+          { "name": "node", "flag": "--node", "type": "string", "label": "Selected mesh node" },
+          { "name": "allowUnknownAuth", "flag": "--allow-unknown-auth", "type": "boolean", "label": "Explicitly allow a runner without a login probe" },
+          { "name": "background", "flag": "--background", "type": "boolean", "label": "Return the owned job and log for a long run" },
+          { "name": "timeoutMs", "flag": "--timeout-ms", "type": "number", "label": "Remote wall-clock limit in milliseconds" }
         ]
       },
       {
@@ -297,15 +334,232 @@
             "flag": "--mode",
             "type": "string",
             "label": "pipeline | council | race"
+          },
+          {
+            "name": "execute",
+            "flag": "--execute",
+            "type": "boolean",
+            "label": "Run the agents; without this the plan is only reported"
+          },
+          {
+            "name": "gate",
+            "flag": "--gate",
+            "type": "boolean",
+            "label": "Require the code-quality gate"
+          },
+          {
+            "name": "autoReview",
+            "flag": "--auto-review",
+            "type": "boolean",
+            "label": "Add a cross-model code review"
+          },
+          {
+            "name": "allowSameFamily",
+            "flag": "--allow-same-family",
+            "type": "boolean",
+            "label": "Accept a Verifier from the Implementer's model family"
+          },
+          { "name": "cwd", "flag": "--cwd", "type": "string", "label": "Explicit workspace on the selected node" },
+          { "name": "node", "flag": "--node", "type": "string", "label": "Selected mesh node" },
+          { "name": "allowUnknownAuth", "flag": "--allow-unknown-auth", "type": "boolean", "label": "Explicitly allow a runner without a login probe" },
+          { "name": "background", "flag": "--background", "type": "boolean", "label": "Return the owned job and log for a long run" },
+          { "name": "timeoutMs", "flag": "--timeout-ms", "type": "number", "label": "Remote wall-clock limit in milliseconds" }
+        ],
+        "timeout_ms": 600000
+      },
+      {
+        "name": "learn",
+        "description": "Summarize run receipts into scorecards and quota walls; --emit writes proposals to memory",
+        "effect": "write",
+        "output": "json",
+        "args": [
+          {
+            "name": "emit",
+            "flag": "--emit",
+            "type": "boolean",
+            "label": "Write proposals through the memory owner"
+          },
+          { "name": "void", "flag": "--void", "type": "string", "label": "Comma-separated receipt ids to void" },
+          { "name": "reason", "flag": "--reason", "type": "string", "label": "Why the receipts are void" }
+        ]
+      },
+      {
+        "name": "alerts",
+        "description": "Send operator alerts for quota walls and usage over the threshold",
+        "effect": "send",
+        "output": "json",
+        "args": [
+          {
+            "name": "action",
+            "type": "string",
+            "label": "check | test",
+            "positional": true
+          },
+          {
+            "name": "threshold",
+            "flag": "--threshold",
+            "type": "number",
+            "label": "Usage percent that triggers an alert"
+          },
+          {
+            "name": "dryRun",
+            "flag": "--dry-run",
+            "type": "boolean",
+            "label": "Report without sending"
           }
         ]
       },
       {
-        "name": "learn",
-        "description": "Summarize empirical run scorecards and generate memory friction proposals",
+        "name": "decompose",
+        "description": "Decompose complex multi-step tasks into specialized Explorer, Architect, Implementer, and Verifier subagent stages",
         "effect": "read",
         "output": "json",
-        "args": []
+        "args": [
+          {
+            "name": "task",
+            "type": "string",
+            "label": "Task description",
+            "required": true,
+            "positional": true
+          }
+        ]
+      },
+      {
+        "name": "orchestrate",
+        "description": "Orchestrate multi-step tasks using subagent fan-out, one-way valve context compression, and cross-model verification",
+        "effect": "write",
+        "output": "json",
+        "args": [
+          {
+            "name": "task",
+            "type": "string",
+            "label": "Task description",
+            "required": true,
+            "positional": true
+          },
+          {
+            "name": "orchestrator",
+            "flag": "--orchestrator",
+            "type": "string",
+            "label": "Active orchestrator harness (claude, codex, agy, hermes, cursor)"
+          },
+          {
+            "name": "execute",
+            "flag": "--execute",
+            "type": "boolean",
+            "label": "Execute live stages"
+          },
+          {
+            "name": "autoReview",
+            "flag": "--auto-review",
+            "type": "boolean",
+            "label": "Trigger adversarial code review upon completion"
+          },
+          {
+            "name": "gate",
+            "flag": "--gate",
+            "type": "boolean",
+            "label": "Require the code-quality gate"
+          },
+          {
+            "name": "allowSameFamily",
+            "flag": "--allow-same-family",
+            "type": "boolean",
+            "label": "Accept a Verifier from the Implementer's model family"
+          }
+        ],
+        "timeout_ms": 600000
+      },
+      {
+        "name": "threads",
+        "description": "Manage multi-platform agent threads, PR branch tracking, and turn history across all connected platforms",
+        "effect": "write",
+        "output": "json",
+        "args": [
+          {
+            "name": "action",
+            "type": "string",
+            "label": "list | show | create | update | close | delete",
+            "required": true,
+            "positional": true
+          },
+          {
+            "name": "target",
+            "type": "string",
+            "label": "Thread ID or title",
+            "positional": true
+          },
+          { "name": "title", "flag": "--title", "type": "string", "label": "Thread title" },
+          { "name": "summary", "flag": "--summary", "type": "string", "label": "Thread summary" },
+          { "name": "status", "flag": "--status", "type": "string", "label": "Lifecycle status or list filter" },
+          { "name": "platform", "flag": "--platform", "type": "string", "label": "Harness platform or list filter" },
+          { "name": "branch", "flag": "--branch", "type": "string", "label": "Deliverable branch" }
+        ]
+      },
+      {
+        "name": "process",
+        "description": "Manage owned agent processes through isolated dispatch and SSSS lifecycle records",
+        "effect": "write",
+        "output": "json",
+        "timeout_ms": 600000,
+        "args": [
+          { "name": "action", "type": "string", "positional": true, "label": "list | status | spawn | kill | logs" },
+          { "name": "target", "type": "string", "positional": true, "label": "Harness to spawn or managed process ID" },
+          { "name": "task", "type": "string", "positional": true, "label": "Task for a spawned agent" },
+          { "name": "node", "type": "string", "flag": "--node", "label": "Recorded mesh node" },
+          { "name": "cwd", "type": "string", "flag": "--cwd", "label": "Explicit workspace on the selected node" },
+          { "name": "name", "type": "string", "flag": "--name", "label": "Managed process label" },
+          { "name": "tools", "type": "string", "flag": "--tools", "label": "Supported tool restriction" },
+          { "name": "settingSources", "type": "string", "flag": "--setting-sources", "label": "Supported instruction setting sources" },
+          { "name": "model", "type": "string", "flag": "--model", "label": "Explicit configured model selection" },
+          { "name": "tail", "type": "number", "flag": "--tail", "label": "Log tail line count" },
+          { "name": "readOnly", "type": "boolean", "flag": "--read-only", "label": "Disable code writes" },
+          { "name": "noDetach", "type": "boolean", "flag": "--no-detach", "label": "Await the managed process result" },
+          { "name": "allowUnknownAuth", "type": "boolean", "flag": "--allow-unknown-auth", "label": "Explicitly allow an unknown login state" }
+        ]
+      },
+      {
+        "name": "review",
+        "description": "Execute automated adversarial cross-model code review on Git diffs, PR branches, or staged changes",
+        "effect": "write",
+        "output": "json",
+        "args": [
+          {
+            "name": "target",
+            "type": "string",
+            "label": "Target branch, PR commit, or empty for working-tree",
+            "positional": true
+          },
+          {
+            "name": "reviewer",
+            "flag": "--reviewer",
+            "type": "string",
+            "label": "Adversarial reviewer harness"
+          },
+          {
+            "name": "staged",
+            "flag": "--staged",
+            "type": "boolean",
+            "label": "Review staged diffs"
+          },
+          {
+            "name": "author",
+            "flag": "--author",
+            "type": "string",
+            "label": "Harness that wrote the code, excluded with its model family"
+          },
+          {
+            "name": "thread",
+            "flag": "--thread",
+            "type": "string",
+            "label": "Thread to attach the review to"
+          },
+          { "name": "cwd", "flag": "--cwd", "type": "string", "label": "Explicit workspace on the selected node" },
+          { "name": "node", "flag": "--node", "type": "string", "label": "Selected mesh node" },
+          { "name": "allowUnknownAuth", "flag": "--allow-unknown-auth", "type": "boolean", "label": "Explicitly allow a runner without a login probe" },
+          { "name": "timeoutMs", "flag": "--timeout-ms", "type": "number", "label": "Remote wall-clock limit in milliseconds" }
+        ],
+        "timeout_ms": 600000
       }
     ]
   },
@@ -314,7 +568,11 @@
       "command-executor": "src/executor.mjs",
       "documentation": "src/documentation.mjs",
       "agent-runtime": "src/runtime.mjs",
-      "tracker": "src/tracker.mjs"
+      "tracker": "src/tracker.mjs",
+      "harness-compat": "src/compat-harness.mjs",
+      "reasoning-runtime": "src/reasoning.mjs",
+      "process-manager": "src/process-manager.mjs",
+      "gate-adapters": "src/gate-adapters/index.mjs"
     },
     "setup_command": "setup"
   },
@@ -371,6 +629,13 @@
       "command": "maintenance",
       "placement": "selected-node",
       "timeout_ms": 600000
+    },
+    {
+      "intent": "Automated daily model and benchmark catalog refresh into offline living documents",
+      "schedule": "0 3 * * *",
+      "command": "maintenance --models",
+      "placement": "selected-node",
+      "timeout_ms": 300000
     }
   ]
 }

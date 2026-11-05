@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
-test('cli-agents card face defines element and contains zero template artifacts', () => {
+test('meta-harness card face defines element and contains zero template artifacts', () => {
   const cardPath = path.resolve(__dirname, '..', 'ui', 'card.js');
   const source = fs.readFileSync(cardPath, 'utf8');
 

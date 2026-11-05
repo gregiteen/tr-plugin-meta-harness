@@ -1,0 +1,112 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { executeRoutedTask } from '../src/cascade.mjs';
+import { readReceipts } from '../src/learner.mjs';
+
+function repo(t) {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'cascade-repo-'));
+  t.after(() => fs.rmSync(cwd, { recursive: true, force: true }));
+  const git = (...args) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+  git('init', '-q', '-b', 'main'); git('config', 'user.email', 'test@example.invalid'); git('config', 'user.name', 'Test');
+  fs.writeFileSync(path.join(cwd, 'a.txt'), 'one\n'); git('add', '.'); git('commit', '-qm', 'init');
+  return { cwd, git };
+}
+const route = { selected: 'dsh', complexity: { score: 40 } };
+const write = async req => { fs.writeFileSync(path.join(req.cwd, `${req.agent}.txt`), 'x'); return { ok: true, response: 'done' }; };
+
+test('a gate failure escalates with the diagnostic, and the passing branch is returned', async t => {
+  const { cwd, git } = repo(t);
+  const seen = [];
+  const gates = [{ status: 'failed', passed: false, summary: 'lint: 3 errors' }, { status: 'passed', passed: true, summary: 'ok' }];
+  const result = await executeRoutedTask('task', { cwd, route, pool: ['dsh', 'codex', 'agy'], gate: true, gateFn: () => gates.shift(), dispatchFn: async req => { seen.push(req); return write(req); } });
+  assert.equal(result.ok, true);
+  assert.equal(seen.length, 2);
+  assert.ok(seen[1].prompt.includes('lint: 3 errors'));
+  assert.notEqual(seen[1].agent, 'dsh');
+  assert.equal(result.attempts[1].escalatedFrom, 'dsh');
+  assert.equal(git('show', `${result.branch}:${result.harness}.txt`), 'x');
+  assert.ok(!fs.existsSync(path.join(cwd, 'dsh.txt')));
+  assert.ok((await readReceipts()).some(run => run.failureKind === 'gate' && run.harness === 'dsh'));
+  assert.equal(git('branch', '--list', 'meta-harness/*').trim().split('\n').length, 1, 'only the returned branch survives');
+});
+
+test('an agent that claims success but changes nothing leaves a failed receipt and escalates', async t => {
+  const { cwd } = repo(t);
+  const result = await executeRoutedTask('idle task', { cwd, route, pool: ['dsh', 'codex'], dispatchFn: async req => (req.agent === 'dsh' ? { ok: true, response: 'done' } : write(req)) });
+  assert.equal(result.ok, true);
+  assert.match(result.attempts[0].error, /changed no files/);
+  assert.ok((await readReceipts()).some(run => run.failureKind === 'no-change' && run.harness === 'dsh' && run.task === 'idle task' && run.success === false));
+});
+
+test('a gate that cannot run stops the cascade instead of blaming the agent', async t => {
+  const { cwd, git } = repo(t);
+  let dispatches = 0;
+  const result = await executeRoutedTask('task', { cwd, route, pool: ['dsh', 'codex'], gate: true, gateFn: () => ({ status: 'unconfigured', passed: false, summary: 'no config' }), dispatchFn: async req => { dispatches += 1; return write(req); } });
+  assert.equal(result.ok, false);
+  assert.equal(dispatches, 1);
+  assert.match(result.error, /unconfigured/);
+  assert.equal(result.attempts[0].ok, false);
+  assert.equal(result.attempts[0].branch, null);
+  assert.equal(git('branch', '--list', 'meta-harness/*').trim(), '');
+  assert.equal(git('worktree', 'list').trim().split('\n').length, 1);
+});
+
+test('routed remote placement fails explicitly before a local candidate runs', async t => {
+  const { cwd, git } = repo(t);
+  await assert.rejects(executeRoutedTask('remote task', { cwd, route: { ...route, placement: { node: 'remote-mesh-node' } }, pool: ['dsh'], dispatchFn: async () => { throw new Error('must not dispatch'); } }), /no explicit remote workspace/);
+  assert.equal(git('branch', '--list', 'meta-harness/*').trim(), '');
+});
+
+test('every attempt failing reports failure; no harness reports failure without running', async t => {
+  const { cwd } = repo(t);
+  const failed = await executeRoutedTask('task', { cwd, route, pool: ['dsh', 'codex'], dispatchFn: async () => ({ ok: false, error: 'boom' }) });
+  assert.equal(failed.ok, false);
+  assert.equal(failed.attempts.length, 2);
+  const none = await executeRoutedTask('task', { cwd, route: { selected: null }, pool: [], dispatchFn: write });
+  assert.equal(none.ok, false);
+  assert.equal(none.attempts.length, 0);
+});
+
+test('a credential file is never committed, and the failure is reported', async t => {
+  const { cwd, git } = repo(t);
+  const result = await executeRoutedTask('task', { cwd, route, pool: ['dsh'], dispatchFn: async req => { fs.writeFileSync(path.join(req.cwd, '.env'), 'K=V'); return { ok: true, response: 'done' }; } });
+  assert.equal(result.ok, false);
+  assert.match(result.attempts[0].error, /credentials/);
+  assert.equal(git('branch', '--list', 'meta-harness/*').trim(), '');
+});
+
+test('the gate reads an unconfigured repository as unconfigured, and text like "initial" as a real failure', async () => {
+  const { runQualityGate } = await import('../src/gate.mjs');
+  assert.equal((await runQualityGate('/tmp', { runner: () => ({ status: 2, stdout: '{"ok":false,"error":"No code-quality state in this repository"}', stderr: '' }) })).status, 'unconfigured');
+  assert.equal((await runQualityGate('/tmp', { runner: () => ({ status: 1, stdout: 'initial test failed', stderr: '' }) })).status, 'failed');
+  assert.equal((await runQualityGate('/tmp', { runner: () => ({ status: 1, stdout: '{"ok":false}', stderr: '[code-quality] No checks at tier "fast" or below.' }) })).status, 'unconfigured');
+});
+
+test('a checkout carries the mandatory skills for the agent preflight, and they stay out of the commit', async t => {
+  const { cwd, git } = repo(t);
+  for (const name of ['total-recall', 'ssss']) { fs.mkdirSync(path.join(cwd, `.agent/skills/${name}`), { recursive: true }); fs.writeFileSync(path.join(cwd, `.agent/skills/${name}/SKILL.md`), name); }
+  fs.writeFileSync(path.join(cwd, '.gitignore'), ''); git('add', '.gitignore'); git('commit', '-qm', 'g');
+  let seen = false;
+  const result = await executeRoutedTask('task', { cwd, route, pool: ['dsh'], dispatchFn: async req => { seen = fs.existsSync(path.join(req.cwd, '.agent/skills/ssss/SKILL.md')); return write(req); } });
+  assert.equal(seen, true);
+  assert.equal(result.ok, true);
+  assert.ok(!git('show', '--name-only', '--format=', result.branch).includes('SKILL.md'));
+});
+
+test('the gate configuration reaches the checkout only for the gate, not the agent', async t => {
+  const { cwd } = repo(t);
+  fs.mkdirSync(path.join(cwd, '.agent/skills/code-quality'), { recursive: true });
+  fs.writeFileSync(path.join(cwd, '.agent/skills/code-quality/config.json'), '{}');
+  fs.writeFileSync(path.join(cwd, '.gitignore'), '.agent/\n');
+  let duringAgent, duringGate;
+  const result = await executeRoutedTask('task', { cwd, route, pool: ['dsh'], gate: true,
+    dispatchFn: async req => { duringAgent = fs.existsSync(path.join(req.cwd, '.agent/skills/code-quality/config.json')); return write(req); },
+    gateFn: directory => { duringGate = fs.existsSync(path.join(directory, '.agent/skills/code-quality/config.json')); return { status: 'passed', passed: true, summary: 'ok' }; } });
+  assert.equal(result.ok, true);
+  assert.equal(duringAgent, false);
+  assert.equal(duringGate, true);
+});

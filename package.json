@@ -4,7 +4,8 @@
   "description": "Total Recall Meta Harness plugin",
   "type": "module",
   "scripts": {
-    "test": "node --test test/*.test.mjs"
+    "test": "node --import ./test/isolate.mjs --test test/*.test.mjs",
+    "ssss": "ssss"
   },
   "files": [
     "cli.mjs",
@@ -18,5 +19,14 @@
   ],
   "publishConfig": {
     "access": "public"
+  },
+  "dependencies": {
+    "@gregiteen/ssss-cli": "0.14.4"
+  },
+  "devDependencies": {
+    "total-recall-brain": "3.41.6"
+  },
+  "overrides": {
+    "@ssss/cli": "npm:@gregiteen/ssss-cli@0.14.4"
   }
 }
