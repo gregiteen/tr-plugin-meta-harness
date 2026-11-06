@@ -1,0 +1,90 @@
+{
+  "schemaVersion": 1,
+  "runId": "0cd02afb-2463-4df0-817d-2c271f16da1f",
+  "mode": "update",
+  "phase": "generating",
+  "startedAt": "2026-11-05T08:30:17.822Z",
+  "language": "en",
+  "languageChanged": false,
+  "requiredRewritePages": [],
+  "initialPages": [
+    "/openwiki/quickstart.md"
+  ],
+  "sourceFingerprint": "sha256:dbcc93bd4a45c1b8c2d04d0c5811384f9e9ec66018ad973bb1b996b133dfc970",
+  "targetGitHead": "dceb93a9128bd4a93df95579fddf605c334693ed",
+  "actor": {
+    "producerActor": "openwiki/0.7.3",
+    "metadataModel": "deepseek/deepseek-chat"
+  },
+  "previousLastUpdate": {
+    "updatedAt": "2026-11-04T21:33:22.280Z",
+    "command": "init",
+    "model": "deepseek/deepseek-chat",
+    "status": "interrupted",
+    "language": "en"
+  },
+  "beforeContentSnapshot": "6fda64822bbafe78cbbd2a68b3ac4e184181a824c24fb2487fd11e7d7b6eda21",
+  "preparedWiki": {
+    "generatedProvenance": [
+      {
+        "page": "/openwiki/quickstart.md",
+        "bodyHash": "f4f65e1860596ce4fc50df9689fa2661d80a0299a446eba97f265f3f49bb2e2d",
+        "generated": {
+          "by": "openwiki/0.7.3",
+          "at": "2026-11-04T21:31:25.685Z"
+        }
+      }
+    ]
+  },
+  "plan": {
+    "pages": [
+      {
+        "id": "452920f8-aeff-478a-820e-7a3dae23765b",
+        "path": "/openwiki/architecture/gate-adapters.md",
+        "title": "Gate Adapters",
+        "purpose": "Describe the role and implementation of gate adapters in mediating interactions between the system and external services.",
+        "seedPaths": [
+          "src/gate-adapters/agy.mjs",
+          "src/gate-adapters/claude.mjs"
+        ],
+        "relatedPages": [
+          "/openwiki/quickstart.md"
+        ],
+        "instructions": [],
+        "status": "complete",
+        "completedBy": "openwiki/0.7.3"
+      },
+      {
+        "id": "b079793c-269b-4981-9bda-512d2d25c780",
+        "path": "/openwiki/workflows/process-manager.md",
+        "title": "Process Manager",
+        "purpose": "Outline the workflows managed by the process manager, including process lifecycle and error handling.",
+        "seedPaths": [
+          "src/process-manager.mjs"
+        ],
+        "relatedPages": [
+          "/openwiki/quickstart.md"
+        ],
+        "instructions": [],
+        "status": "pending"
+      },
+      {
+        "id": "0fecf273-c231-4461-b9d9-4623aef45eb5",
+        "path": "/openwiki/quickstart.md",
+        "title": "Quickstart Guide",
+        "purpose": "Provide an entry point for new contributors and coding agents to understand the system architecture and navigate the wiki.",
+        "seedPaths": [
+          "INSTRUCTIONS.md",
+          "README.md"
+        ],
+        "relatedPages": [
+          "/openwiki/architecture/gate-adapters.md",
+          "/openwiki/workflows/process-manager.md"
+        ],
+        "instructions": [],
+        "status": "pending"
+      }
+    ],
+    "deletePages": []
+  }
+}

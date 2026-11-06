@@ -1,12 +1,19 @@
 {
   "schemaVersion": 1,
   "pages": {
+    "/openwiki/architecture/gate-adapters.md": {
+      "pageVersion": "sha256:31e916a2313c270a9bf2bb597b8a07dd5dfc0c7f29b6672e5921fd99d3616919",
+      "completedBy": "openwiki/0.7.3",
+      "completedRunId": "0cd02afb-2463-4df0-817d-2c271f16da1f",
+      "gitHead": "dceb93a9128bd4a93df95579fddf605c334693ed",
+      "sourceFingerprint": "sha256:dbcc93bd4a45c1b8c2d04d0c5811384f9e9ec66018ad973bb1b996b133dfc970"
+    },
     "/openwiki/quickstart.md": {
+      "gitHead": "3ac70b041882cedc37faaca4cb1590e308de24dd",
+      "sourceFingerprint": "sha256:cbcea82b0d85e024e6051cf26bf6d33aaa1fcaa58d28db3f52e34407c467b78e",
       "pageVersion": "sha256:0d3a40d9a56e550b98ea07d245a52bf6e2f0f3cc19d7e704a7ba427f75ea2110",
       "completedBy": "openwiki/0.7.3",
-      "completedRunId": "24fbb636-fc56-40db-86ad-25902d8c7d08",
-      "gitHead": "3ac70b041882cedc37faaca4cb1590e308de24dd",
-      "sourceFingerprint": "sha256:cbcea82b0d85e024e6051cf26bf6d33aaa1fcaa58d28db3f52e34407c467b78e"
+      "completedRunId": "24fbb636-fc56-40db-86ad-25902d8c7d08"
     }
   }
 }

@@ -43,9 +43,9 @@ Use Total Recall for everything, always: recall before every decision, and use i
 
 ---
 
-### Finish Meta Harness before routing all tasks through it [all-tasks-through-meta-harness]
+### Prefer Total Recall Meta Harness for agent dispatch [all-tasks-through-meta-harness]
 
-Finish and verify Meta Harness using direct tooling and parallel agents before using it. Once accepted, route every task through it and dispatch independent work concurrently.
+Route every task through Total Recall and prefer Meta Harness for delegation. Direct GPT subagents are allowed with fresh Total Recall context, instructions, preflight and CLI inventory. Repair failed dispatch at its owner.
 
 ---
 
@@ -121,6 +121,12 @@ Always search the web for current official documentation before beginning any pl
 
 ---
 
+### Zero downtime is mandatory for every production change [invariants-333397fd]
+
+Every production change must have zero downtime, including all deployments, credential rotations, host environment updates, and container replacements on the droplet. Deploy through the mesh. Stage replacements independently and verify health before switching traffic. Switch nginx gracefully for web services and drain active sessions before retiring their old backend. Never stop, restart, or overwrite a serving instance before a verified replacement can take traffic. Verify the live result and retire superseded processes and files. Cleanup failure leaves the change incomplete.
+
+---
+
 ### ALWAYS WEB SEARCH THE DOCS FIRST FOR ANY APIS. [invariants-530a41b1]
 
 ALWAYS WEB SEARCH THE DOCS FIRST FOR ANY APIS. NEVER RELY ON PRETRAINING FOR ANY APIS ESPECIALLY MODELS. NEVER HARDCODE MODEL STRINGS.
@@ -133,9 +139,9 @@ Plugin Extraction Mandate: Every Total Recall plugin is based strictly on Greg's
 
 ---
 
-### All test suites and quality gates run on the Mac mini (mesh node macmini) — never on the... [invariants-5ada9dd4]
+### All development and gates run ON the Mac mini (it is the dev machine) [invariants-5ada9dd4]
 
-All test suites and quality gates run on the Mac mini (mesh node macmini) — never on the MacBook/laptop, Chromebook, or the cloud droplet. Ship the tree to the mini (repo wrapper such as scripts/remote-gates.sh, or rsync + total-recall mesh exec macmini) and run there. Greg, 2026-09-28.
+Development and every gate run ON the Mac mini itself — it IS the dev machine. Run test suites and quality gates directly in its isolated checkout; never ship the tree to it, and never run them on the MacBook, Chromebook or cloud droplet. Greg, 2026-11-05.
 
 ---
 
@@ -205,6 +211,12 @@ Never perform code modifications or updates outside of documented project plans;
 
 ---
 
+### Agents are never bound to one repo. [invariants-da28d07e]
+
+Agents are never bound to one repo. Greg's apps are related and compatible, and every repo has its own brain and skills, so an agent moves between repos freely and gets each repo's context on arrival. The gate must never lock an agent out for changing repo.
+
+---
+
 ### When user gives a prompt, requirement, or feature idea, ALWAYS save it to Total Recall rules... [invariants-e6211b2d]
 
 When user gives a prompt, requirement, or feature idea, ALWAYS save it to Total Recall rules first and add it to the project management plan in the appropriate place instead of immediately trying to implement it.
@@ -214,6 +226,12 @@ When user gives a prompt, requirement, or feature idea, ALWAYS save it to Total 
 ### Save all operator directives, rules, and architectural decisions directly into Total Recall... [invariants-fae0ada5]
 
 Save all operator directives, rules, and architectural decisions directly into Total Recall canonical memory; use Total Recall for everything without exception.
+
+---
+
+### Verify every mesh update and use blue/green swaps in production [mesh-verified-updates-blue-green]
+
+Propagate every update to every enrolled mesh node and verify each node. Retry failed or offline nodes until current. For live production, use a zero-downtime blue/green swap: verify green before switching traffic, then drain blue and keep rollback available through live verification.
 
 ---
 
@@ -323,39 +341,40 @@ Namespaces below run as `total-recall <namespace> [command]`; declarations do no
 
 Composed commands: run `total-recall composable-cli library --json` or `total-recall <command> --help`.
 
-- **auth** v1.2.5 · active · `total-recall auth`: Hardware WebAuthn biometric FIDO2 passkeys, OAuth session security, and access control.
-- **code-quality** v0.2.2 · active · `total-recall code-quality`: Fail-closed deterministic code-quality gates, lint rules, and test compliance reporting.
-- **composable-cli** v0.2.2 · active · `total-recall composable-cli`: Dynamic agent command composition engine with pipeline registration, versioning, and execution.
-- **creative-search** v2.1.1 · active · `total-recall csearch`: SearXNG-powered creative metasearch with categories, deep research, and memory integration.
-- **decision** v0.1.2 · active · `total-recall decision`: Typed decisions (choice, binary, rank) with confidence gates, fallbacks and SSSS decision records.
-- **deploy** v0.2.0 · active · `total-recall deploy`: Zero-downtime multi-provider deployment engine with blue/green staging, proxy switching, and rollbacks.
-- **design** v0.2.1 · active · `total-recall design`: Design system synthesis, token inspection, on-brand sites, and UI components using canonical DESIGN.md tokens.
-- **domains** v0.3.1 · active · `total-recall domains`: Unified DNS management, domain portfolio, mailboxes, and email routing alignment.
-- **dsh** v1.1.2 · active · `total-recall dsh`: DeepSeek Harness (DSH) integration: query runtime state, monitor health, bridge tools.
-- **embeddings** v0.1.0 · active · `total-recall embeddings`: Local embedding model management: provider/model status, benchmark, index build and coverage
-- **git-sentinel** v1.1.2 · active · `total-recall git-sentinel`: Worktree hygiene, branch inspection, unpushed commits, and stash tracker.
-- **hermes** v0.2.0 · active · `total-recall hermes`: Hermes Agent runtime: monitor status, supervise messaging gateway, tools, model, and bridge skills.
-- **image-generator** v0.1.2 · active · `total-recall image-generator`: Generate images through any configured provider or local engine: one job model, discovered models, and a studio card.
-- **maps** v0.1.2 · active · `total-recall maps`: Location and mapping tools for geocoding, reverse geocoding, places search, and routing.
-- **marketing** v0.1.0 · active · `total-recall marketing`: Brand vision, copy compliance linter, SEO/OG auditor, and UTM campaign analytics.
-- **mesh** v0.2.6 · active · `total-recall mesh`: Control-server mesh administration, Tailscale SSH, and peer node discovery.
-- **meta-harness** v0.3.0 · active · `total-recall meta-harness`: Discover, configure, document, track, and run coding agent harnesses through Total Recall across mesh nodes.
-- **okf** v0.1.1 · active · `total-recall okf`: Open Knowledge Framework schema validation, portable memory exchange, and compatibility contracts.
-- **openclaw** v0.1.0 · active · `total-recall openclaw`: OpenClaw agent runtime: gateway status, multi-channel messaging bridge, and memory synchronization.
-- **openwiki** v0.1.7 · active · `total-recall openwiki`: Multi-repo knowledge graph and documentation wiki engine for Total Recall.
-- **operator-alerts** v1.0.2 · active · `total-recall alerts`: Operator alert dispatcher across desktop notifications, SMS, and webhook endpoints with quiet hours.
-- **phone** v0.1.1 · active · `total-recall phone`: Telephony, direct line inventory, dialer session management, and voice routing.
-- **phone-companion** v0.3.1 · active · `total-recall phone-companion`: Gro CRM mobile companion (https://grocrm.xyz): device push pairing, notification broadcast, and receiver scaffold.
-- **security** v0.3.3 · active · `total-recall security`: Machine and device security assessments for macOS, Linux, Windows, Android, Chromebook, iPhone and iPad, with explicit measured and manual coverage.
-- **signing** v0.2.2 · active · `total-recall signing`: Digital agreement signing engine with automated workflows and audit lifecycle events.
-- **skill-manager** v1.1.3 · active · `total-recall skill-manager`: Conservative skill optimization on an explicitly selected daemon node and authorized roots.
-- **stripe** v0.1.3 · active · `total-recall stripe`: Payment processing, checkout sessions, payment intents, refunds, and webhook event verification.
-- **system-monitor** v1.1.3 · active · `total-recall system-monitor`: Host load and memory telemetry with real-time resource sampling.
-- **text** v0.1.1 · active · `total-recall text`: Direct SMS/MMS messaging, number pooling, message threads, 10DLC compliance, and delivery verification.
-- **tickets** v0.1.1 · active · `total-recall tickets`: Tiered ticket types, holds, reservations, double-entry QR passes, and check-in scanner.
-- **tr-transcribe** v0.1.2 · active · `total-recall tr-transcribe`: Speech-to-text audio file transcription with word-level timestamps and multi-language support.
-- **translator** v0.1.2 · active · `total-recall translator`: Automated multilingual translation pipeline with Festech multi-locale support and mutation frontmatter.
-- **user-automations** v1.0.3 · active · `total-recall user-automations`: Inspect automation sources, triggers, observed outcomes and coverage across the mesh.
+- **auth** v1.2.8 · active · `total-recall auth`: Read, store or rotate a credential; Issue or revoke API keys; Passkeys, passwords and sign-in sessions; Audit where secrets are used.
+- **code-quality** v0.2.4 · active · `total-recall code-quality`: Run this repository's quality gates; Read the latest gate report; Set up or change a repository's gates.
+- **composable-cli** v0.2.4 · active · `total-recall composable-cli`: Turn a repeated sequence into a reusable command; List, test or roll back a composed command.
+- **creative-search** v2.1.1 · active · `total-recall csearch`: Search the web through your own metasearch instance; Run deep research across search engines; Save search findings to memory.
+- **decision** v0.1.2 · active · `total-recall decision`: Choose, classify or rank with a typed decision; Read the decision log.
+- **deploy** v0.2.1 · active · `total-recall deploy`: Stage, switch or release a deployment with zero downtime; Roll back a release; Check deploy hosts and providers; Run doctl with a token from the auth store.
+- **design** v0.2.1 · active · `total-recall design`: Read a project's design tokens; Export design tokens as CSS or Tailwind.
+- **domains** v0.3.1 · active · `total-recall domains`: Change DNS records or domain settings; Search, buy, renew or transfer a domain; Set up mailboxes and mail routing; Issue or check certificates.
+- **dsh** v1.1.2 · active · `total-recall dsh`: Check the DSH runtime, sessions, tools and models; Record DSH model configuration in memory.
+- **embeddings** v0.1.2 · active · `total-recall embeddings`: Check embedding models and index coverage; Pull or benchmark a local embedding model.
+- **git-sentinel** v1.1.4 · active · `total-recall git-sentinel`: Check a repository's state before committing or pushing; Review what changed in a working tree; Read the commit identity.
+- **hermes** v0.3.0 · active · `total-recall hermes`: Check whether the Hermes gateway is up on any machine; Start, stop or restart the Hermes gateway; Refresh Hermes's keys from the auth store; Wire Hermes to Total Recall on a machine; Rebuild a broken Hermes install.
+- **image-generator** v0.1.2 · active · `total-recall image-generator`: Generate an image; List image models and providers; Track or cancel an image job.
+- **maps** v0.1.2 · active · `total-recall maps`: Turn an address into coordinates, or coordinates into an address; Search for places; Get a route between locations.
+- **marketing** v0.1.0 · active · `total-recall marketing`: Check copy against brand rules; Audit a page's SEO and social tags; Check UTM links and campaigns.
+- **mesh** v0.2.8 · active · `total-recall mesh`: Run a command on another machine; Copy a file to another machine; Check or enroll machines on the mesh; Mesh access, policy and the control server.
+- **meta-harness** v0.3.4 · active · `total-recall meta-harness`: Run work in another agent harness; Choose which harness takes a task; Check harness versions, sign-in and quota; Read a harness's official documentation.
+- **okf** v0.1.1 · active · `total-recall okf`: Validate Open Knowledge Framework documents; Export or import a portable memory bundle.
+- **openclaw** v0.2.1 · active · `total-recall openclaw`: Start, stop or restart the OpenClaw gateway; Check OpenClaw's version, model, workspace and channels; Refresh OpenClaw's keys from the auth store; Check which Telegram bot OpenClaw uses; Copy project instructions into the OpenClaw workspace.
+- **openwiki** v0.1.9 · active · `total-recall openwiki`: Search or read a repository's wiki; Generate or refresh wiki pages; Ingest documentation into memory.
+- **operator-alerts** v1.0.2 · active · `total-recall alerts`: Send the operator an alert; Test alert channels; Read the alert log.
+- **phone** v0.1.1 · active · `total-recall phone`: Manage phone numbers and lines; Place calls and read voicemail; Check carrier compliance and phone settings.
+- **phone-companion** v0.3.1 · active · `total-recall phone-companion`: Run or pair the mobile companion app; Send a device notification.
+- **security** v0.3.5 · active · `total-recall security`: Audit a machine, network or the fleet; Scan installed plugins or a source folder; Harden SSH permissions; Audit or protect a website you are authorized to test.
+- **signing** v0.2.2 · active · `total-recall signing`: Check the signing service and its account; Manage the signing admin API.
+- **skill-manager** v1.1.3 · active · `total-recall skill-manager`: Audit or optimize skills; Find which skill fits a task; Configure scheduled skill optimization.
+- **ssss** v0.1.1 · active · `total-recall ssss`: Validate SSSS documents and registries; Scaffold a standalone SSSS project; Run the SSSS conformance suites; Restore a missing SSSS skill or scaffold.
+- **stripe** v0.1.3 · active · `total-recall stripe`: Create a checkout session or payment intent; Issue a refund; Verify a webhook event.
+- **system-monitor** v1.1.3 · active · `total-recall system-monitor`: Check a machine's load and memory; Compare resources across the mesh.
+- **text** v0.1.1 · active · `total-recall text`: Send or read SMS and MMS; Manage numbers and message threads; Check message delivery.
+- **tickets** v0.1.1 · active · `total-recall tickets`: Manage ticket tiers and inventory; Hold, issue or scan tickets; Create a QR or wallet pass.
+- **tr-transcribe** v0.1.2 · active · `total-recall tr-transcribe`: Transcribe an audio file.
+- **translator** v0.1.2 · active · `total-recall translator`: Find untranslated strings; Translate content into a project's locales.
+- **user-automations** v1.0.3 · active · `total-recall user-automations`: List scheduled tasks and automations across the mesh; Check an automation's real outcome; Cancel a pending local task.
 
 
 
@@ -411,6 +430,12 @@ Plugins may have multiple screens the operator flips through, and the plugin its
 
 ---
 
+### Plugin and routing gates warn by default [invariants-4485a577]
+
+Gate rules that steer work toward a plugin warn by default. 'total-recall preflight mode off|warn|enforce [--plugin id|--router] [--repo]' changes them. Enforce blocks only while the owner passes a health check, so a broken plugin never traps an agent. The preflight receipt has no off switch.
+
+---
+
 ### No shared fixtures for plugins: each plugin repository owns its own manifest, tests and card. [invariants-4de4aab1]
 
 No shared fixtures for plugins: each plugin repository owns its own manifest, tests and card. Never keep a second copy of a plugin definition in fixtures, and never share a fixture set between plugins.
@@ -435,15 +460,33 @@ Never use an automated script or generator to build, scaffold or bulk-edit plugi
 
 ---
 
+### The installer preserves vaults [invariants-de40723e]
+
+The installer must preserve memory vaults: init, update and hook installs never change, overwrite or delete an existing vault file, on any machine or brain. The release check verify-harness-install proves it byte for byte.
+
+---
+
 ### Plugins whose function is host or machine state must work across every machine on the mesh, not... [invariants-f1e68fca]
 
 Plugins whose function is host or machine state must work across every machine on the mesh, not just the local host. Fleet-wide scope is the point; a single-machine view is incomplete.
 
 ---
 
+### Launch is gated by the bundled plugins only, the set in scripts/scaffold-plugins.json. [invariants-f52ae8a2]
+
+Launch is gated by the bundled plugins only, the set in scripts/scaffold-plugins.json. Read that list instead of asking Greg; other plugins continue in their own repositories.
+
+---
+
 ### Mailcow (mail.ultrachat.app) API auth comes ONLY from its own DB api table. [mailcow-api-key-lives-in-its-own-db-table]
 
 Mailcow (mail.ultrachat.app) API auth comes ONLY from its own DB api table. If that table is empty, EVERY MAILCOW_API_KEY/DEVELOPER_MAILCOW_API_KEY in Total Recall is rejected with 'authentication failed'. Mint a key by inserting into the mailcow api table (api_key, allow_from='', skip_ip_check=1, access='rw', active=1) on the droplet, then store it in Total Recall. Manage domains/mailboxes with POST /api/v1/add/domain and /api/v1/add/mailbox using the X-API-Key header.
+
+---
+
+### Keep the shared brain in local github and launch Meta Harness from home [global-brain-local-github]
+
+Keep this Mac mini's global Total Recall brain and shared skills under the local ~/github folder. Keep each repository's project brain separate. Start Meta Harness from home and resolve repository work against the selected repo.
 
 ---
 
@@ -531,9 +574,21 @@ Hermes must only be used through Total Recall: invoke and orchestrate Hermes thr
 
 ---
 
+### Public repositories hold only what a professional open-source project publishes. [invariants-410d2c79]
+
+Public repositories hold only what a professional open-source project publishes. Internal plans, audits, trackers, action logs and agent working notes live in private storage, never in a public repo.
+
+---
+
 ### Never shell out to the total-recall CLI from an HTTP request path: resolve credentials once at... [invariants-5ee1424d]
 
 Never shell out to the total-recall CLI from an HTTP request path: resolve credentials once at startup and read them from an in-process cache, because a subprocess from the PM2 environment cannot satisfy the auth plugin's native-host contract and its failure is silent.
+
+---
+
+### OpenClaw holds no cloud credentials and no skills that call a vendor API directly. [invariants-61c22650]
+
+OpenClaw holds no cloud credentials and no skills that call a vendor API directly. Its gateway gets only the model and Telegram keys from the auth plugin; DigitalOcean and other cloud work goes through total-recall deploy and auth. Greg, 2026-11-05.
 
 ---
 
@@ -567,6 +622,18 @@ Latency claims for authenticated endpoints must be measured through the authenti
 
 ---
 
+### Agents may always use native subagents in every harness: delegation is allowed because the work... [invariants-8a6d6077]
+
+Agents may always use native subagents in every harness: delegation is allowed because the work reports back to the agent that started it. Gates must never block subagents, and the Meta Harness orchestrator does not replace them.
+
+---
+
+### Every harness is told to route tasks through Meta Harness [invariants-94f2703c]
+
+Every harness is told to route tasks through Meta Harness: run 'total-recall meta-harness route' after tr-preflight --ack. The shared gate warns by default, can be set to off or enforce with 'preflight mode', and never gates native subagents.
+
+---
+
 ### Never prune or delete ~/.hermes/installs on any host: each directory holds a live Hermes... [invariants-a8c9028a]
 
 Never prune or delete ~/.hermes/installs on any host: each directory holds a live Hermes install's committed dependency environment, not a finished workspace. A running gateway hides the loss until its next restart, then crash-loops. host-prune.sh did this on 2026-11-01 and hermes-gateway looped 5,000 times after the 2026-11-04 reboot. Repair with total-recall hermes repair.
@@ -588,6 +655,12 @@ Design from first principles for the requested outcome. Treat existing code as e
 ### Production keys per app, developer keys for private and open-source work, tagged for monitoring [invariants-d6d813b2]
 
 Each production service owns distinct, app-named credentials bound to its repo; DEVELOPER_ and unbound keys serve private, testing and open-source work only. Tag every key's repos and usage for monitoring.
+
+---
+
+### doctl lives in the deploy plugin: total-recall deploy doctl installs it and runs it with a token... [invariants-def9d5a5]
+
+doctl lives in the deploy plugin: total-recall deploy doctl installs it and runs it with a token from the auth store, so no doctl login file holds a key. Greg, 2026-11-05.
 
 ---
 

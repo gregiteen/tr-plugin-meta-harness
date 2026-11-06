@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:31e916a2313c270a9bf2bb597b8a07dd5dfc0c7f29b6672e5921fd99d3616919",
+  "claims": [
+    {
+      "id": "claim_3369c0afb9684f1aa9157c56fe8555c2",
+      "statement": "Gate adapters mediate interactions between OpenWiki and external services through standardized hooks and gates",
+      "evidence": [
+        {
+          "resource": "repo://src/gate-adapters/agy.mjs",
+          "version": "repo-file-v1:sha256:49dd193cf877220123dd842a6c585530615ea85d8344b9df062756a44e4f50f9"
+        },
+        {
+          "resource": "repo://src/gate-adapters/claude.mjs",
+          "version": "repo-file-v1:sha256:618b17f6482147c3637033f820f84e122890963f8041335129477124b549ee5a"
+        }
+      ]
+    },
+    {
+      "id": "claim_b8e3bdf7c29746f9a907ebf167d134bd",
+      "statement": "All gate adapters implement core methods: parse, emit, and run",
+      "evidence": [
+        {
+          "resource": "repo://src/gate-adapters/agy.mjs#L54-L73",
+          "version": "repo-lines-v1:sha256:71263aadc1d5e1f9153ee5e4ae19202ff299499efc45328c3f81f776597af548:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhmNTMxNjY5ZDFlNTE2ZGQxZDUyMzNkYWIyZWFiZmUwOGE5NjI2ZmViNGEwZmU2MGRhYjc0MmU1NWQwZWMyNTEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRlNWU5OTMzY2Q5OGUyZjA5YjdkMWY4OWNiMDA4YWI2NmQzMzZhNzA2Njg0OThmYTk4NjJkOWU3MjZhOTVhNjMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjJjNDdkYWQ2YzUzYTg4ODA3YWEzOGYwMGM5Zjc1NTMzNjJiZTI0MmJiMGVkMjlhNjZmZDQ1ZmE3ODk3MjgxMGYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBmZTczODBjN2Y3YjBhOWM0YjY5NDA3YmFmZTU2ZWM4MTIyMWZmMTJjMTc0NmViZjBhMWI4ODI1YzJlZjMyNmUifQ"
+        },
+        {
+          "resource": "repo://src/gate-adapters/claude.mjs#L59-L81",
+          "version": "repo-lines-v1:sha256:fbb12d831c87717d925d1859e9527a5b4628a44383225981e1811dc8e00c52c5:eyJzZWxlY3RlZExpbmVDb3VudCI6MjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJjN2UzYjk4YzQzZTQzYzJhMWVmZTNhODBlNDc0MjU4ZTllN2QzNWQwNGExZDNkODAyNWNiNGI0Y2QwMmU2ZGYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU1YTJlOWU3NjE0ZjVlOTQ0MWRjYzQ4OTRjNjk3Njc3NWE0Yzg1N2VjMDEwMzNhYjMzOWE1NzZjMTg0OWY4ODYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjVhZDEzMmU1YTBlYzc4N2ZmOWY4ZmRkZmNlZmExYmFjN2E1Zjc1NWUwODRkZGZlZjYxMzVjOGFmM2E4ZWMwYmQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImRhYzQzNTFjMjQ4NTBkMzU2NWIxY2U5OWY5ODMxODc3Zjg1OWNhZDRmNjBiMDY2YjRlM2I2YTUwNGZmYjRjNzEifQ"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.7.3",
+    "at": "2026-11-05T08:30:17.822Z"
+  }
+}
