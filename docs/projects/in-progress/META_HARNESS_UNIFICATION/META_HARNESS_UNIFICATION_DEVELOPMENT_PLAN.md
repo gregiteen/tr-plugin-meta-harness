@@ -106,3 +106,52 @@ Parallel ownership: execution agent owns coordinator/cascade/pool/review/threads
 2. Add termination cleanup, the asynchronous gate, whole-job budgets, bounded prompts and receipt safety, each with a regression test.
 3. Read plan-only routes from the selected node.
 4. Verify gate-failure escalation live, then re-run the owner suite, quality gate, scaffold record, scaffold sync and the full core suite.
+
+## R31 execution
+
+1. Review and test `installAll`, the manifest block and the run marker already written, then commit.
+2. Resolve authentication state for `agy`, `dsh`, `pi` and `hermes`, and the `openclaw` version report.
+3. Document routing and enforcement in the README and skill.
+
+## R32 verification gate
+
+1. Use the current baseline and existing live evidence to separate source failures from obsolete fixtures.
+2. Add the target-aware runtime SSSS verifier and named npm gate. Exercise real thread/receipt storage and validate canonical mutation evidence with negative cases.
+3. Correct the live-owner guard fixture alongside the core ownership repair. Verify the gate directly and through the owning Code Quality configuration, then repeat the owner suite and scaffold record on the Mini.
+
+## R32 execution
+
+1. Implement the shared inspection, concurrent probes and on-demand fleet and balance reads, with regression tests.
+2. Measure `route` through the real CLI before and after.
+3. Remove the subagent gate declaration.
+
+## R33 execution
+
+Add `warnings` and warned `emit` to all eleven adapters with tests, then correct the six install targets, one harness at a time from its documentation. Accept only a hook seen firing, or report it as not proved.
+
+## Meta Harness CLI and runtime acceptance — 2026-11-05
+
+1. Reconcile the capability declaration with the importable surface, then pack and verify exactly what the host will install.
+2. Run direct, coordinator and remote failure cases in disposable checkouts. Collect final thread/exit/gate receipts with target and source identity. Recheck installed adapter warnings and upkeep receipts independently.
+3. Verify command discovery, permission metadata and card wiring only after the owner operations pass.
+
+For MH-B03, align the manifest and worker deadlines, discard unneeded command transcript events within a bounded stream, and parse native permission denials. Verify the worker using a real child process emitting large JSONL command output, test denied permission frames and ensure the installed CLI still dispatches through the native agent.
+
+## R34 live thread view
+
+1. Reuse Meta Harness thread identity at the execution entry points. Link agent attempts at start and record outcomes and finish times for success, failure, cancellation and interruption. Carry the owner identity through background and remote execution. Check compatibility with older records.
+2. Expose bounded read-only thread status through the existing authenticated plugin command path. Verify the read operation with read access and verify that mutation commands still require write access.
+3. Connect **Open plugin** to a full page inside Total Recall using existing plugin detail and workspace rendering. Add the owner-defined Meta Harness view with an expandable thread list and live agent status.
+4. Run a real managed thread in an isolated project. Observe the parent and child as active, then confirm that the same child row reports the outcome and finish time after completion and reopening. Exercise a failed or cancelled child, a remote node with unavailable status, and the card link for a second plugin. Record the CLI and browser evidence separately.
+
+## R35 OpenClaw gate
+
+Adapter code loads on every gate call for every harness, so it changes on a staged copy (`anti-patterns-4a2dc209`).
+
+1. In a staged copy of this repository, write the plugin (`openclaw-plugin/`), rewrite the adapter, add `removeAll`, and write the tests: real child processes for the plugin, and a real `openclaw plugins install` in a throwaway state folder, skipped only where no OpenClaw app is present.
+2. Run the plugin's whole suite on the staged copy.
+3. Swap into the live checkout with a health check through the real gate for two harnesses, and restore on failure.
+4. Core: `removeHarnessHooks` called from `uninstall`, with a spec, staged the same way. Update `docs/guides/preflight-gate.md`.
+5. `tr-plugin-openclaw`: `status` reports the gate and exits 1 when it is missing.
+6. Raise the version, sync the scaffold, and run `check:plugin-versions`, the install check, both suites and the gates.
+7. Install through `total-recall preflight install --harness openclaw`, apply to the gateway, and run a real agent turn. Read the outcome from the gate log, confirm the gateway and Telegram bot are healthy, and only then mark the adapter `enforced`.

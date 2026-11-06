@@ -109,3 +109,49 @@ An explicit remote node plus absolute `--cwd` runs the complete route, coordinat
 ### R30 Release hardening (A-056–A-066)
 
 Every operation works against the real owner it calls. A stopped run leaves no agent, worktree, branch or open thread behind. A gate never blocks a concurrent agent. Whole-job budgets cover the whole job. A finished result survives a failed receipt, and a bookkeeping failure is reported instead of being charged to the harness.
+
+### R31 Every task in every harness (A-067–A-069)
+
+The gate and adapters ship with this plugin. Every harness routes every task through it. Direct harness runs and native subagents go through it. Routing has real candidates: an excluded harness is authenticated or reported with the reason.
+
+### R32 Native state gate (A-070, A-071)
+
+The named SSSS validation gate receives the actual Meta Harness checkout and exercises its native thread and run receipt operations in disposable state. It verifies persisted record types and canonical mutation event evidence. A malformed document, invalid operation and incorrect target must fail explicitly. An aged guard with a live owner must remain untouched. Production data and provider execution are outside this gate.
+
+### R32 Routing is fast (A-070)
+
+Planning a route on the local machine takes under 1s when no metered harness is selectable. It reads only what the decision uses. Executing a route still checks the selected harness fresh. Native subagents are always allowed in every harness.
+
+### R33 Warnings and real installs (A-072–A-074)
+
+Each adapter delivers a warned allow through its documented field and declares whether it can. `install` writes what the harness loads, and `verify` does not count a written file as proof. Routing is a warning by default (core ENFORCE-G8) and native subagents are never gated.
+
+## Meta Harness CLI and runtime acceptance — 2026-11-05
+
+**MH-R1 (MH-B01/MH-B02).** Prove the selected installed package handles planning, actual dispatch and an isolated multi-step run with a real final gate receipt. Show distinct failure for unavailable auth, unsupported placement, timeout and failed gates. A successful planning response or launch receipt leaves execution status pending.
+
+**MH-R2.** Verify hosted and host-free distribution separately. Require the declared capability payload and independent import for a brick claim. Prove a scheduled maintenance run and a real hook callback for each supported path before advancing fleet routing or card readiness.
+
+**MH-R3 (MH-B03).** Native permission denials fail dispatch and surface as a distinct receipt. Keep an explicit, bounded foreground timeout. Native command output must not consume the final result budget. Preserve terminal errors and distinguish completed agent responses from verified task effects.
+
+### R34 Live thread status in Total Recall (A-075, A-076)
+
+- Meta Harness owns orchestration and reports the state of its main threads and agents. Total Recall displays that state in the Meta Harness plugin page.
+- Show the main thread and its live status. Expand it to see each agent, its current task and active status. Keep finished agents beneath the same thread with their outcome and finish time. The main thread has its own status through final verification.
+- Each plugin card offers an **Open plugin** action that opens a full page in Total Recall. The page displays that plugin's details and its own workspace when supplied.
+- Show a verified status across supported nodes. If the current status cannot be checked, show the last verified update and the reason it could not be refreshed.
+
+### R35 OpenClaw gate (A-077–A-084)
+
+OpenClaw is gated by the same decision as every other harness, and nobody edits it by hand.
+
+- `init`, `update` and `preflight install` install the gate, as they do for every harness. A machine with no real OpenClaw app reports that and changes nothing.
+- A real OpenClaw agent is denied until it acknowledges, can acknowledge from its own tools, and then works. Its session, its workspace and its subagents are read correctly, and `ctx.agentId` never exempts a call.
+- Subagents are never gated by the session rule, as in every harness.
+- A warned allow reaches the model in that tool's result.
+- When the gate cannot run, work stays denied and repair stays open: reading, plain Total Recall commands and changes inside Total Recall's package. The denial says what failed and how an operator recovers.
+- The gateway's keys never reach the gate's process.
+- `total-recall uninstall` removes the gate from every harness, so no fail-closed hook outlives Total Recall.
+- No vault file changes. OpenClaw's config changes only through OpenClaw's own CLI.
+
+Acceptance is a real agent turn through the running gateway, with the decisions read from the gate log.

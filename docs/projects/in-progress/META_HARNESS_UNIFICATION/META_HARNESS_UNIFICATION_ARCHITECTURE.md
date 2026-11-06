@@ -208,3 +208,49 @@ The helper returns no forwarded result for local/self targets, preserving existi
 ## Release hardening (R30)
 
 `runProcess` and `createWorktree` track what they own in-process. The CLI handles SIGTERM, SIGINT and SIGHUP by stopping tracked process groups, removing tracked worktrees and their unfinished branches, and failing open pipeline threads. The gate runs through `runProcess`, so it is asynchronous and stoppable. A forwarded job defaults to the one-hour maximum, `--timeout-ms` overrides it, and direct transport carries up to 16 MiB. Plan-only routing reads harness state from the selected node.
+
+## Routing enforcement (R31)
+
+The manifest declares `gate.router` and direct-harness `gate.owned_commands`, which core's gate reads. `installAll` installs the adapter for each binary present, and maintenance repeats it. Runs started here set `TR_META_HARNESS_RUN`.
+
+## Native state verification (R32)
+
+The owner script `npm run ssss:validate` selects its checkout through `--target .`. The verifier imports the selected checkout's state entry points and exercises the existing native store against a temporary brain. Canonical VFS reads and event replay verify the document/event chain. Rejected domain mutations, malformed canonical documents and invalid operation envelopes are checked in the same disposable scope. Code Quality invokes this named script using its normal repository configuration.
+
+## Route latency (R32)
+
+`routeTask` inspects once and shares the result. `inspectAgents` probes concurrently. Fleet telemetry is read only for local-tier placement or a remote node. The metered balance is read only when a metered harness is in the ready pool, and a balance read is cached for 5 minutes. `quota` keeps its complete report. `dispatchAgent` already re-inspects its harness before running.
+
+## Warnings and real installs (R33)
+
+Adapters declare `warnings: { delivery, via, source }` beside `level`. `emit` reads `decision.warning` on allow. Core owns modes and the decision; adapters own only how a harness hears about it.
+
+## Meta Harness CLI and runtime acceptance — 2026-11-05
+
+The route planner and runtime executors share the adapter inventory. Execution remains subject to fresh Total Recall context, native auth, target selection, code-quality gate and validated receipt storage. Expose operation semantics and prerequisite failures through CLI JSON before binding the card. Extracted pure planning functions belong to the declared capability artifact. Agent execution, documents maintenance and state stay in the installed host integration.
+
+Use the host's 600-second ceiling for foreground dispatch, with a lower worker request maximum to leave time for bootstrap and cleanup. For Codex JSONL, retain assistant and terminal frames and apply a separate raw transport bound. Count native Claude permission denials without logging tool input. An explicit request may forward scoped Claude command approval using its documented permission syntax. Existing native deny rules and Total Recall gates still apply.
+
+## Live thread status and plugin pages in Total Recall (R34)
+
+Meta Harness establishes one main-thread identity for an executing task and carries it through local, background and mesh execution. The owner links each agent attempt to its main thread before dispatch and records a terminal state and finish time when the attempt ends. Reuse the validated SSSS thread and execution state and the existing outcome receipts. Associate remote jobs with their owner node and project. Preserve existing thread and receipt readers and reconcile interrupted jobs using verified process or node state.
+
+Expose bounded status summaries through a manifest-declared read operation. Return thread and agent identities, labels, project or node, current state, and known timestamps. Use the authenticated plugin bridge and query the existing mesh owner for remote status. Keep full prompts, logs and credentials outside the status summary. Return explicit coverage and errors when the source cannot verify a status.
+
+Total Recall provides the card link and full-page route through its existing plugin details and workspace loader. Meta Harness supplies the thread view. Its page refreshes while visible with a bounded request cadence, preserves expansion while data updates, and displays the most recent verified state when a refresh fails. Use native link navigation and keyboard-accessible disclosure controls. [React Router routing](https://reactrouter.com/start/declarative/routing) · [W3C disclosure pattern](https://www.w3.org/WAI/ARIA/apg/patterns/disclosure/)
+
+## OpenClaw gate (R35)
+
+OpenClaw runs hooks only from plugin code, so Meta Harness ships a small OpenClaw plugin beside its adapter, in `src/gate-adapters/openclaw-plugin/`. The plugin holds no decision logic. It asks `total-recall preflight gate --harness openclaw` for each call, and the adapter reads the call and writes the answer as it does for every harness.
+
+**Install.** `adapter.install` copies the plugin to `<state dir>/total-recall-gate/` and writes `gate.json` beside it, holding this machine's command path, the folders it needs on `PATH`, and Total Recall's package folder. The copy exists because the installed Meta Harness path changes on upgrade and `gate.json` is machine state that must not land in a repository. It then runs `openclaw plugins install <dir> --link --force --accept-capabilities` and asks the running gateway to reload. Both consents are given because this is the machine owner's own plugin, installed by the owner's own installer. A later run changes nothing unless a file differs or the plugin is no longer registered, and it re-enables a disabled plugin, because the gate has no off switch.
+
+**What the plugin sends.** The tool name and params, `derivedPaths`, the session (`ctx.sessionId`, then `ctx.sessionKey`), the agent's workspace as `cwd`, and `agent_id` only when the session key is a subagent's. `ctx.agentId` is used only to find the workspace. The child gets `HOME`, locale, `PATH` and `TR_*` variables other than the secrets password, never the gateway's whole environment.
+
+**Warnings.** A warned allow holds its text by tool call. Tool-result middleware appends it to that call's result, so the model reads it with the output. The hook itself has no text field.
+
+**When the gate cannot run.** A crash, a timeout or a missing command gives no decision. The plugin then applies `whenGateFails` itself: displaying, reading and searching stay open, as do plain Total Recall commands and changes inside Total Recall's package, and everything else is denied with the cause. OpenClaw's own `plugins disable` is outside Total Recall and always works, so the denial names it for an operator. The child's 8 second limit sits inside the hook's 10 second budget, so an agent reads the real reason rather than a host timeout.
+
+**Tool classes.** Every tool in OpenClaw's catalog gets a class so the report's "unrecognized" list stays meaningful. Delegation tools are `agent`. `process` is `meta`, since it only controls an `exec` the gate already passed. `message` is `ui`, since it is how the agent talks to its operator. External actions such as `gateway`, `nodes` and `computer` have no class of their own and use `mcp`, which `decide` treats the same as `other`.
+
+**Removal.** `adapters.removeAll` calls each adapter's `install({ remove: true })`. Only `total-recall uninstall` calls it. The preflight CLI still has no off switch.

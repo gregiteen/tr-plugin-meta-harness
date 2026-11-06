@@ -311,6 +311,13 @@ Source inventory: `src/executor.mjs` verified node lookup/access and streamed wo
 
 Found by reading the source and running the real commands on the Mini. Mocks had hidden the first two.
 
+### Current acceptance recheck
+
+The current Mini baseline ran `npm test` in background and reported 146 of 147 passed. Existing live pipeline, race, council and escalation evidence remains in the tracker.
+
+- **A-070** The owner declares only a bare `ssss` launcher. It has no named quality gate that validates the selected checkout's native SSSS thread and run-record operations. Code Quality previously proposed that launcher, fixed under its owning A-007.
+- **A-071** The older aged-lock fixture gives the guard no owner. It now fails because the current native store can reclaim ownerless guards by age. An aged guard held by a live process is the actual ownership regression. Native reclamation also reads stale ownership and rename ownership separately, allowing a replacement live guard to be moved. The core launch plan owns that fix.
+
 - **A-056** `learn --emit` calls `remember facts`. The category is `fact`, so every live emit fails, and repeat runs would duplicate proposals.
 - **A-057** `route --jev` always falls back to the heuristic. It sends `prompt`, which the decision plugin ignores, so the provider gets no question text and no per-option criteria.
 - **A-058** A forwarded job gets 15 minutes, the budget of one agent, while a pipeline or cascade runs several agents. The result is also capped at 2 MiB, so a finished job can read as a transport failure, and a dropped connection does not say the job may still be running.
@@ -322,3 +329,55 @@ Found by reading the source and running the real commands on the Mini. Mocks had
 - **A-064** Escalation alert failures are dropped, `--background` points at a thread list routed runs never write to, and the SSH transport strips `SSH_AUTH_SOCK`.
 - **A-065** Core context JSON: the compaction loop stepped its target down by a fixed overage, so it could stop without converging or undershoot the floor and report a feasible budget as overflow. Three core specs failed, two from this and one from a stale `doctor` fixture.
 - **A-066** tr-plugin-auth: `provider_key_id` was dropped by `mergeSecretMeta` and hidden from metadata, so old keys could never be revoked; once stored, the revoke would have read the new id and deleted the new key. The CLI printed "revoked [object Object]" when nothing was revoked, and no CLI could list or revoke provider keys. Fixed in that repo during the key rotation.
+- **A-067** No install path installs the gate. Core tracks this as P-050.
+- **A-068** `route` excludes `agy`, `dsh`, `pi` and `hermes` as "authentication is unverified", `openclaw` for no version and `ollama` for no chat model, leaving `claude` and `codex` on the Mini. A route stamp proves routing, not that the selected harness did the work.
+- **A-069** `cursor`, `devin`, `grok` and `cline` adapters deny test payloads, but those binaries are not installed on the Mini.
+- **A-070** `route` took about 18s because it does work it never uses. It inspects every harness twice, probes them one at a time (3.2s), runs `system-monitor fleet` synchronously (3.6s) even for non-local work, and reads two secrets synchronously (about 0.8s each) plus OpenRouter even when no metered harness can be selected. Synchronous spawns also stall the concurrent probes.
+
+## Gate modes and adapter output (2026-11-05)
+
+- **A-072** Every adapter's `emit` drops anything on allow, so a warned allow cannot reach an agent. The documented field for each harness is tabulated in core audit P-065.
+- **A-073** `install` for Pi, Cline, Hermes, OpenClaw, Devin and DSH writes a file the harness does not read (core audit P-066). `verify` passes because it checks that the file exists. The adapters' own source notes name the right locations for Hermes and Devin.
+- **A-074** Antigravity defines `allow` as automatic approval, and the adapter answers `allow` on every passing call (core audit P-067).
+
+## Meta Harness CLI and runtime acceptance — 2026-11-05
+
+Current Mac mini baseline from a disposable copy of the working source (base `dceb93a` with local changes) and already installed dependencies. `npm test` exited 0. 167 Node tests passed. Installed-host, hardware and provider receipts remain separate.
+
+**MH-B01 (P1)**. The working source includes `capability/index.mjs` and the package lists `capability/` under files. The current `plugin.json` has no `capability` declaration, so a source import and historical scaffold-validator pass do not establish vendoring through the current host contract. Installation also declares setup and two maintenance tasks. Their successful scheduling and upkeep need separate receipts.
+
+**MH-B02 (P1)**. `cli.mjs:66–113` distinguishes route planning, route execution, coordination and background launch. A background receipt is a PID/log pointer. The final command and gate result live in the process/thread evidence. Retain the existing A-072–A-074 acceptance for hooks seen firing, including explicit unwired states. Tests cannot authorize routing all work through Meta Harness.
+
+Reviewed current [Antigravity headless mode](https://antigravity.google/docs/cli/headless/) and [Node child-process lifecycle](https://nodejs.org/api/child_process.html) on November 5. The installed adapter's executable, account, permissions and upkeep remain separate evidence.
+
+**MH-B03.** Actual installed repair dispatch on the Mini exposed three boundaries. A Claude run returned exit 0 and a success result describing denied commands. Two other runs were killed at the manifest's 120-second deadline despite a longer request. Codex repair runs returned `output-limit` at the worker's 2 MiB limit because command-output events share the same buffer as the final result. One timed-out job left work in its checkout, so verify the actual diff and tests before classifying outcomes. The [Claude headless contract](https://code.claude.com/docs/en/headless) documents permission denials and explicit tool approval. The [Codex non-interactive contract](https://learn.chatgpt.com/docs/non-interactive-mode) documents JSONL command and terminal events.
+
+## Live thread status in Total Recall
+
+**A-075 (P1).** `src/coordinator.mjs` creates a pipeline thread before dispatch and appends each agent turn after the dispatch returns. `src/dispatch.mjs` writes the outcome receipt after execution. Council, race, routed and detached jobs lack the same parent-thread creation path. `src/process-manager.mjs` can report liveness for its managed processes. The monitoring view needs an owner record that links a parent thread and each agent from the start of dispatch through its finish.
+
+**A-076 (P2).** Total Recall's `frontend/src/App.tsx` routes plugin details through `/plugins`. `CardEngine.tsx` mounts `WorkspaceHost` in a drawer for a declared workspace. Meta Harness currently declares a card. The `threads` and `process` commands are declared as `write`, and `src/server/routes/plugins.mjs` grants read access only for an exact command declared as `read`. The full page needs a plugin workspace declaration and a bounded read operation.
+
+Home launch is a related Total Recall preflight requirement. A read-only check from the home directory reached a ready context, then `tr-preflight --ack` failed because `rules verify` requires an enabled project brain. Explicit job directories already exist in the routing contract. Verify the home entry point separately from the monitoring view.
+
+The existing owner baseline and the November 5 tracker evidence cover the plugin suite. This supplement traces source and manifest behavior. The development plan specifies installed desktop acceptance.
+
+### OpenClaw gate, 2026-11-06 (A-077–A-084)
+
+Checked against the installed OpenClaw 2026.11.1 (its `.d.ts` types, tool catalog and CLI), the [hooks reference](https://docs.openclaw.ai/plugins/hooks/reference), [tool policy hooks](https://docs.openclaw.ai/plugins/hooks/tool-policy) and [building plugins](https://docs.openclaw.ai/plugins/building-plugins). Install behavior was run for real in a throwaway `OPENCLAW_STATE_DIR`, with the live config's size and time unchanged afterwards.
+
+**A-077 (P1).** OpenClaw has no gate. `src/gate-adapters/openclaw.mjs` reports `not wired`, and `install()` only deletes a dead file. Its reason, "the openclaw command here is a bridge that reports no version", is out of date: this Mac runs the real app.
+
+**A-078 (P1).** The adapter reads tool names OpenClaw does not use (`execute`, `Bash`, `shell`, `Write`, `Edit`, `Read`). The real names are `exec`, `process`, `ls`, `read`, `write`, `edit`, `apply_patch` and others. Every real call would be class `other`, so `tr-preflight --ack` would not match its exemption and an agent could never clear the gate.
+
+**A-079 (P1).** `PluginHookToolContext` has no working folder, so the gate would use the gateway's own. The plugin has to supply the agent's workspace through `api.runtime.agent.resolveAgentWorkspaceDir`, and the adapter has to honor `exec`'s `workdir`, or `ack` and the gate read different repositories.
+
+**A-080 (P1).** `ctx.agentId` is the configured agent, such as `main`, not a subagent marker. The gate reads any `agent_id` as "this is a subagent" (`isSubagentPayload`), so passing it through would exempt every call in OpenClaw. A subagent is a session key of the form `agent:<id>:subagent:<uuid>`.
+
+**A-081 (P1).** `before_tool_call` fails closed: on a throw or timeout OpenClaw blocks the call (reference: "Block the run, tool call, or install"), with a 15 second default budget. Total Recall's binary links to a checkout, so a bad edit crashes the gate before `whenGateFails` can run. In OpenClaw that would block every tool, including the edit that repairs it, against `invariants-d56879a8`. The plugin has to hold the same repair exceptions itself.
+
+**A-082 (P2).** The adapter says warnings cannot be delivered (`delivery: 'none'`). That is wrong. `api.registerAgentToolResultMiddleware` rewrites a tool result before the model sees it, and is open to an installed plugin that declares `contracts.agentToolResultMiddleware` and is explicitly enabled (`registry` source, `canRegisterInstalledTrustedHook`). The hooks pages do not mention it, which is how the earlier reading missed it.
+
+**A-083 (P2).** OpenClaw's installer needs two consents to run unattended: `--force` for a source outside ClawHub and `--accept-capabilities`. `openclaw plugins install <dir> --link --force --accept-capabilities` writes only `plugins.load.paths` and `plugins.entries.<id>`, and prints "Saved for the next Gateway start". `plugins inspect <id> --runtime --json` reports `status: loaded` and the hook. `definePluginEntry` resolves from a linked folder outside OpenClaw's own `node_modules`.
+
+**A-084 (P1, core).** `total-recall uninstall` removes no harness hooks (`src/cli/uninstall.mjs` never mentions them). Claude Code treats a missing hook command as a non-blocking error, but Hermes (`fail_closed: true`) and Pi deny every call once the binary is gone, and OpenClaw would too. Tracked here because the adapters own removal; the call is in core.

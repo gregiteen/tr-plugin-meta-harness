@@ -84,3 +84,19 @@ test('routeTask evaluates complexity and recommends optimal harness from availab
   assert.ok(route.candidates.length === 3);
   assert.ok(route.quotaSnapshot.freeMemGB >= 0);
 });
+
+test('route inspects once and reads no fleet or balance it does not use', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mh-route-'));
+  t.after(() => { delete process.env.TOTAL_RECALL_BIN; fs.rmSync(dir, { recursive: true, force: true }); });
+  const calls = path.join(dir, 'calls');
+  const bin = path.join(dir, 'total-recall');
+  fs.writeFileSync(bin, `#!/bin/sh\necho "$*" >> "${calls}"\n`, { mode: 0o755 });
+  process.env.TOTAL_RECALL_BIN = bin;
+  let inspections = 0;
+  const inspect = async () => { inspections++; return { agents: [{ id: 'codex', installed: true, authenticated: true, version: '1', versionVerified: true }] }; };
+  const route = await routeTask('Refactor the billing module into two files and update every caller', { availableHarnesses: ['codex'], inspect });
+  assert.notEqual(route.tier, 'local');
+  assert.equal(route.selected, 'codex');
+  assert.equal(inspections, 1);
+  assert.equal(fs.existsSync(calls), false, 'route must not run system-monitor or read secrets for this decision');
+});

@@ -130,6 +130,21 @@ test('process worker passes literal stdin and reports real timeout and spawn err
   const missing = await runProcess(path.join(cwd, 'absent'), [], { cwd }); assert.equal(missing.reason, 'spawn-error');
 });
 
+test('a real child can emit large Codex command events without consuming the result budget', async () => {
+  const script = `
+    console.log(JSON.stringify({
+      type: 'item.completed',
+      item: { type: 'command_execution', aggregated_output: 'x'.repeat(3 * 1024 * 1024) }
+    }));
+    console.log(JSON.stringify({ type: 'item.completed', item: { type: 'agent_message', text: 'read complete' } }));
+    console.log(JSON.stringify({ type: 'turn.completed' }));
+  `;
+  const captured = await runProcess(process.execPath, ['-e', script], { codexJsonl: true });
+  assert.equal(captured.reason, null);
+  assert.ok(captured.stdout.length < 1024);
+  assert.equal(parseAgentResult('codex', captured).response, 'read complete');
+});
+
 test('dispatch checks installed account metadata and applies scoped write boolean', async t => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-dispatch-')); t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   fs.writeFileSync(path.join(root, 'codex'), '#!/bin/sh\nexit 0\n', { mode: 0o700 });
@@ -150,4 +165,49 @@ test('a parsed agent result carries the real process exit code and finish reason
   assert.equal(result.exitCode, 0);
   assert.equal(result.model, 'm-1');
   assert.equal(result.finishedReason, 'result');
+});
+
+test('Claude native permission denials prevent a success receipt even when the turn exits zero', () => {
+  const frame = { type: 'result', subtype: 'success', result: 'finished',
+    permission_denials: [{ tool_name: 'Bash', tool_input: { command: 'private argument' } }] };
+  const result = parseAgentResult('claude', { exitCode: 0, stdout: JSON.stringify(frame) });
+  assert.equal(result.ok, false);
+  assert.equal(result.failureKind, 'permission');
+  assert.match(result.error, /denied 1 tool call/);
+  assert.doesNotMatch(JSON.stringify(result), /private argument/);
+});
+
+test('Claude forwards only explicitly scoped tool approvals on a write-authorized request', async t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'mh-claude-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  fs.writeFileSync(path.join(root, 'claude'), '#!/bin/sh\nexit 0\n', { mode: 0o700 });
+  const calls = [];
+  const probe = async (_binary, args) => {
+    calls.push(args);
+    if (args[0] === '--version') return { exitCode: 0, stdout: 'Claude Code 2.0.0' };
+    if (args[0] === 'auth') return { exitCode: 0, stdout: JSON.stringify({
+      loggedIn: true, authMethod: 'claude.ai', apiProvider: 'firstParty', subscriptionType: 'configured-subscription',
+    }) };
+    return { exitCode: 0, stdout: '{"type":"result","subtype":"success","result":"done"}' };
+  };
+  const dependencies = { probe, env: { PATH: root }, bootstrap: async () => 'task' };
+  const request = { agent: 'claude', cwd: root, prompt: 'task', allowedTools: ['Bash(git status *)'] };
+  await assert.rejects(() => dispatchAgent(request, dependencies), /explicit write permission/);
+  await assert.rejects(() => dispatchAgent({ ...request, allowedTools: ['Bash(*)'], permissions: { write: true } }, dependencies), /scoped tool rules/);
+  const result = await dispatchAgent({ ...request, permissions: { write: true } }, dependencies);
+  assert.equal(result.ok, true);
+  const args = calls.at(-1);
+  assert.equal(args[args.indexOf('--allowedTools') + 1], 'Bash(git status *)');
+});
+
+test('inspectAgents probes harnesses at the same time and keeps catalog order', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'mh-inspect-'));
+  try {
+    for (const name of ['agy', 'ollama']) fs.writeFileSync(path.join(root, name), '#!/bin/sh\n', { mode: 0o755 });
+    let active = 0, peak = 0;
+    const probe = async () => { active++; peak = Math.max(peak, active); await new Promise(r => setTimeout(r, 5)); active--; return { exitCode: 0, stdout: '1.0.0', stderr: '' }; };
+    const { agents } = await inspectAgents({ probe, env: { PATH: root, HOME: root }, ids: ['agy', 'ollama'] });
+    assert.ok(peak > 1, `peak concurrency ${peak}`);
+    assert.deepEqual(agents.map(a => a.id), ['agy', 'ollama']);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });

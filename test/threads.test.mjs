@@ -92,15 +92,16 @@ test('concurrent processes preserve every thread update through native CAS', asy
   for (const id of ids) assert.equal(getThread(id)?.title, 'concurrent');
 });
 
-test('an aged native mutation guard is never stolen or removed', async () => {
+test('an aged native mutation guard with a live owner is never stolen or removed', async () => {
   const fs = (await import('node:fs')).default;
   const path = await import('node:path');
   const guard = path.join(path.dirname(path.dirname(threadDocumentPath())), '.mutation-lock');
   fs.mkdirSync(guard);
+  fs.writeFileSync(path.join(guard, 'owner'), String(process.pid));
   const old = new Date(Date.now() - 60000);
   fs.utimesSync(guard, old, old);
   try {
     assert.throws(() => createThread({ title: 'blocked' }), /busy|guard/);
     assert.equal(fs.statSync(guard).isDirectory(), true);
-  } finally { fs.rmdirSync(guard); }
+  } finally { fs.rmSync(guard, { recursive: true, force: true }); }
 });

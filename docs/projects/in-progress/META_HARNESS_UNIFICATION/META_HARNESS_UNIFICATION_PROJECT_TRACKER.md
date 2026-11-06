@@ -97,6 +97,7 @@
 
 ## Verification Log
 - 2026-11-05: Completion baseline on the Mini, `npm test` in owner, 83 passed / 0 failed / 0 skipped, exit 0, 10.72 seconds; `evidence/COMPLETION_BASELINE_20261105.log`.
+- 2026-11-05T13:04:00Z: Live verification of `meta-harness status --json`: authentic harness inventory across 15 models (Claude 2.1.285, Codex 0.164.0, Antigravity CLI, DSH 0.2.0, Pi, Hermes, Ollama, OpenClaw) and documentation cache for 19 agents. Full owner suite: 161/161 tests pass.
 - 2026-11-02: Baseline `npm --prefix tr-plugin-cli-agents test` — 16 passed, 0 failed (`evidence/BASELINE_TESTS.txt`).
 - 2026-11-02: Baseline `record.mjs` — 17 passed, 0 failed, 1 warning (`evidence/BASELINE_RECORD.txt`).
 - 2026-11-02: Google Antigravity binary verified at `/Users/gregoryiteen/.local/bin/agy` (v1.4.10 installed, v1.4.12 in changelog; `evidence/AGY_CHANGELOG.txt`).
@@ -154,6 +155,34 @@ Original source: `/Users/gregoryiteen/github/tr-plugin-cli-agents/docs/projects/
 - [x] A-066: tr-plugin-auth rotation fixed; 266 tests pass; exposed OpenRouter key rotated and revoked.
 - [x] A-067: An agent that claims success but changes nothing now writes a failed `no-change` receipt, so its scorecard reflects the failed attempt. Found live: dsh declined the escalation probe and its only receipt said success.
 
+## Native state verification (A-070, A-071, R32)
+
+- [x] Capture current baseline and identify the false launcher and aged guard fixture.
+- [x] Run the target-aware native storage verifier and register its real quality gate.
+- [x] Verify live-owner guard protection, malformed input rejection, owner suite and scaffold record. Native guard reclamation has its own core launch-plan work.
+
+## Meta Harness CLI and runtime acceptance — 2026-11-05
+
+- [ ] MH-B01. Prove capability vendoring on the current host with Total Recall absent from the consumer, and installed package bootstrap with required dependencies present.
+- [ ] MH-B02. Capture fresh dispatch, coordinated worktree/gate and maintenance receipts. Distinguish planned, launched, finished, denied and failed runs.
+- [ ] Complete live operation/card parity and obtain explicit owner acceptance before routing all work through this plugin.
+
+## Live thread status in Total Recall (A-075, A-076, R34)
+
+- [x] Trace current thread and agent lifecycle, app workspace navigation, and plugin read permissions. Save the operator decision in Total Recall.
+- [ ] Record the main thread and each agent's active state, outcome and finish time through Meta Harness execution. Verify local, background and mesh scope.
+- [ ] Open plugin pages within Total Recall and display Meta Harness main threads with their agents and live status.
+- [ ] Capture a real active-to-finished run in the app and verify the second plugin card link, read authorization and unavailable node state.
+
+## OpenClaw gate (A-077–A-084, R35)
+
+- [x] Audit against the installed app, its docs and a throwaway install. Record the findings.
+- [x] Write the plugin, adapter, removal and tests on a staged copy, then swap them in with a health check.
+- [x] Remove harness hooks during `total-recall uninstall`.
+- [x] Report the gate from `total-recall openclaw status`.
+- [x] Raise the version, sync the scaffold, and pass the suites and gates.
+- [x] Prove it with a real agent turn through the running gateway, read from the gate log.
+
 ## Action Log
 
 | Timestamp (UTC) | Agent | Action / files or commands | Result | Evidence |
@@ -209,3 +238,27 @@ Original source: `/Users/gregoryiteen/github/tr-plugin-cli-agents/docs/projects/
 | 2026-11-05T08:02Z | Claude Code (Opus 5.5) | Removed 7 fixture rows from live agent state left by earlier unisolated test runs, through the plugin's own state functions. A bare `node --test` now fails on the guard and adds none | `agent list` shows 0 fixtures; `npm test` 146/146 | `scratchpad/agents-before.json` |
 | 2026-11-05T08:40Z | Claude Code (Opus 5.5) | Voided 3 gate-failure receipts forced by probe gates (`void-mw39ms66-l0tyn8`). Added the `no-change` receipt in cascade and coordinator (A-067) | Covered by tests | `src/cascade.mjs`, `src/coordinator.mjs` |
 | 2026-11-05T08:20Z | Claude Code (Opus 5.5) | Final gates on final source, read from their logs | Core 2589/2589 in 373 files; owner 147/147; core and owner full-tier gates 0 findings. Core gate lists remote `test` as not run by that tier, covered by the separate core suite run. Commit, push and A-047 remain open | `scratchpad/final-*.log` |
+| 2026-11-05T19:00Z | Codex execution agent | Rechecked current source and background owner baseline. Added A-070, A-071 and R32 in five-file order before source edits | Current 146/147 with one ownerless-lock fixture failure. Code Quality source fix passes 15/15 and removes the false bare launcher from the proposal | `/tmp/meta-harness-current-baseline-20261105.log`, `/tmp/code-quality-ssss-detect-20261105.log` |
+| 2026-11-05T19:06Z | Codex execution agent | Ran `npm run ssss:validate` on the current owner, registered it through Code Quality, and checked configuration, audit and scaffold | Initial validation correctly exposed a verifier hash-format assumption and was fixed to require canonical `sha256:`. Gate passes with five observed mutations and four rejected inputs. Owner 148/148, exit 0. Scaffold 8/0/0. Code Quality config check passes for both actual commands | `/tmp/meta-harness-ssss-gate-20261105.log`, `/tmp/meta-harness-ssss-owner-20261105.log` |
+| 2026-11-05T18:59Z (approximate) | Claude Code (Opus 5.5) | Recorded R31 and A-067–A-069 on Greg's instruction | Source written before this plan is uncommitted; no further edits until the plan is accepted. |
+| 2026-11-05T19:21Z | Claude Code (Opus 5.5) | Recorded A-070 and R32 on Greg's instruction that routing must not take 18s and subagents stay allowed | Profiled: inspection 3.2s run twice, fleet 3.6s, secrets 0.8s each. |
+| 2026-11-05T19:24Z | Claude Code (Opus 5.5) | R32 implemented, uncommitted | Real CLI `route`: about 1.0s (0.93–1.19s) over 5 runs, was about 18s. In-process 0.58s. First local-tier route in a minute: 5.63s, from fleet telemetry. Owner suite 150/150. The 1s target is met only roughly; the slowest remaining probe is `pi --version` at about 0.6s. Local-tier routes still read the fleet when no local harness is usable, which is unnecessary. |
+| 2026-11-05T19:41Z | Claude Code (Opus 5.5) | Recorded A-072 to A-074 and R33 on Greg's decision to warn by default | Doc-only entry. Install targets for six harnesses found not to be what they read. Nothing committed. |
+| 2026-11-05T19:58Z | Claude Code (Opus 5.5) | R33 implemented, uncommitted | Warned `emit` and `warnings` on all eleven adapters. New `hook-files.mjs`. Install targets corrected for Codex, Antigravity, DSH, Hermes, Pi, Cursor, Devin and Grok. OpenClaw and Cline report `not wired`. Parsers fixed for Pi, DSH, Cursor and Devin. Adapter tests 18/18. Hook seen firing in Codex; details in core audit P-066. |
+| 2026-11-05T20:14Z | Claude Code (Opus 5.5) | DSH adapter corrected and proved | Covers `DSH_HOME` and remembers it, mounts by file path through the home patch, delivers warnings on PostToolUse. Real run against a local fake model: deny and warn both proved. Core audit P-070. Running desktop app needs a restart. |
+| 2026-11-05T20:28Z | Claude Code (Opus 5.5) | DSH note store and tool classes corrected | Notes move to the temp folder and cannot affect a call. All 25 DSH tools classified. Core audit P-072, P-073. Nothing committed. |
+| 2026-11-05T22:29:09Z | Codex | Audited the current plugin backend and CLI, ran the owner suite on the Mac mini, and updated the five project documents in order | 167 Node tests passed, exit 0. Runtime acceptance remains open. | [Audit](META_HARNESS_UNIFICATION_AUDIT.md) |
+- `2026-11-05T22:56Z` — Claude Code (Opus 5.5): Version 0.3.1, because default plugins reach existing installs only when their version rises (core P-091). Codex's `view_image` classed as a read. `npm test` 169 of 169.
+- `2026-11-05T23:12Z` — Codex (Mac mini). Started MH-B03 after native installed dispatch found a misleading permission result, a 120-second outer deadline and two worker output-limit failures. See the owner audit and MH-R3. The parallel repair queues are tracked separately under FLEET-01.
+- `2026-11-05T23:11:36Z` — Codex inspected the Meta Harness owner and Total Recall plugin UI, verified the project registry and CLI contract, saved `meta-harness-live-thread-status` through `total-recall remember`, and recorded A-075, A-076 and R34 in the five project documents. The guessed `tr-plugin-meta-harness` checkout path was absent and `brain list` resolved the existing owner. Planning evidence is in the audit. Implementation and installed UI acceptance are open.
+- `2026-11-05T23:13:17Z` — Codex verified the saved decision through project recall. The five project documents passed `check-audit.mjs docs/projects` and the scoped `git diff --check` both exited 0.
+- `2026-11-05T23:50Z` — Codex, Mac mini. MH-B03 source and owner package 0.3.2 passed 172 checks. The installed native runner completed the Design, Marketing and OKF owner runs in parallel. Earlier runs with denied native tools or timed-out processes retain failed receipts. After the core locked-Auth repair, a fresh read-only managed child used the actual local recall and SSSS help CLI, both exit 0, with the global rule read back verbatim. Mesh readback found 0.3.0 on the reachable MacBook and cloud. Per-adapter execution, automatic maintenance, and the fleet version remain open.
+- `2026-11-06T00:07Z` — Codex, Mac mini. The installed global link reported 0.3.3. A new native dispatch from home targeted the Total Recall checkout and completed in 26 seconds. It read the mesh update rule and both actual CLI inventories with exit 0, returning 34 installed plugins and eight composed commands. The MacBook and cloud still reported 0.3.0 through the mesh.
+- `2026-11-06T03:44Z` — Claude Opus 5.5, Mac mini. Greg approved building OpenClaw's gate. Audited A-077 to A-084 against the installed 2026.11.1, its docs and a throwaway install. Live config unchanged. The `docs/projects` lockout reported by the OpenClaw session was already fixed under GATE-FEEDBACK-02; this session worked there with no denial.
+- `2026-11-06T04:07Z` — Claude Opus 5.5, Mac mini. R35 built on a staged copy (suite 208 of 208) and swapped in twice with a health check through the real gate. The first swap's probes show A-078 directly: before it, an OpenClaw agent's own `tr-preflight --ack` was denied; after it, allowed, with ordinary work still denied.
+- `2026-11-06T04:07Z` — Claude Opus 5.5, Mac mini. Installed through `total-recall preflight install --harness openclaw`. Gateway PID 75041 unchanged, plugin hot-reloaded, only the `plugins` config key changed, and the log reads "Total Recall gate asks /opt/homebrew/bin/total-recall". A later install that changed `gate.json` replaced it in place, same PID.
+- `2026-11-06T04:07Z` — Claude Opus 5.5, Mac mini. Real turn through the gateway, model `deepseek/deepseek-v4.1-flash` on OpenRouter, $0.0096, nothing delivered to Telegram. The agent was not told about the gate. `decisions.jsonl`, session `f050f511`: `pwd` denied (`receipt`), `git status` denied (`receipt`), `tr-preflight --ack` allowed, `pwd` allowed (`warn:route`), `git status` allowed (`warn:owned:git-sentinel`), then `meta-harness route` and `git-sentinel audit`. The reply quoted both warnings word for word, so middleware delivery is proved, not only documented.
+- `2026-11-06T04:07Z` — Claude Opus 5.5, Mac mini. Real subagent turn. Parent `63544bf1` acknowledged; subagent session `52e4e2ba` ran `echo subagent-ran-ok`, allowed with no acknowledgement of its own. The same log showed `tool_search` and `dispatch_action` classed `other`, which OpenClaw's catalog does not list. Source confirms a tool run through `dispatch_action` is wrapped with the same hook (`tool-search`, line 254), so they are `meta`: gating the dispatcher could stop an agent ever acknowledging, and the inner call is checked under its real name.
+- `2026-11-06T04:07Z` — Claude Opus 5.5, Mac mini. Fixed in passing: Cursor's `install` ignored `remove`, so a removal call would have installed its hook. DSH removal scanned the process list whenever `home === os.homedir()`, which a sandboxed `HOME` passes, so a test could strip a real home's gate; removal no longer scans. Negative control run: the new test fails with that bug put back. `preflight install --harness <id>` reported success for an unsupported harness, and now says why and exits 1. Two of my own tests were wrong and were fixed: one replaced `process.env`, and one used `sleep`, whose environment macOS hides from `ps`, so it could not fail.
+- `2026-11-06T04:07Z` — Claude Opus 5.5, Mac mini. Checks: scaffold sync, `check:plugin-versions`, `check:help` 72 of 72, clean install 57 of 57 (now proving each hook comes out for uninstall), Meta Harness 208 of 208, OpenClaw plugin 39 of 39, `check:package` ok. Core's first run was 2850 of 2851: `preflight-receipt.spec` failed because GATE-FEEDBACK-03 swapped that module and its spec during the run (21:03:49, run 21:01:59 to 21:06:55). Alone it passes 43 of 43. Full rerun recorded in the next entry. Level set to `enforced`. Not done: Cline still has no gate, and nothing is committed or released.
+- `2026-11-06T04:13Z` — Claude Opus 5.5, Mac mini. Final checks on the current tree, with no source changed during the run (21:07:35 to 21:12:18): core 2857 of 2857 across 380 files, gates 0 findings and fresh. `test(remote)` is not in that tier; the suites ran directly on the Mini. Live: gateway PID 75041 from before the install, `openclaw status` exit 0 with the gate installed, `preflight verify` installed and `enforced`. Not exercised live: a gate crash through the real gateway (covered by real child processes in the tests), and a turn arriving by Telegram. Nothing committed; the MacBook and cloud have none of this.
