@@ -184,3 +184,25 @@ Adapter code loads on every gate call for every harness, so it changes on a stag
 2. Consume the Total Recall capsule's evidence offset and quote the excerpts beside the current request. Retain required rules and the CLI inventories. Verify the previous JSON shape and forged permission text in evidence.
 3. Run the owner gates on the Mini. Compare exact value and source across managed and native turns, then repeat after a persisted native compaction boundary. Record runtime evidence in the launch plan.
 4. Align the staged owner package and manifest at 0.3.6. Sync that version into the Total Recall default scaffold after the owner checks.
+5. Exercise a malformed in-range offset and reject it before preflight or agent launch. Recheck the actual owner bundle and regenerate its scaffold pin.
+6. Verify current corrections against stale retrieved evidence by keeping the request last. Prove the native write and then verify both blind probes through the same staged worker.
+
+## Two-Mac authentication repair (R39)
+
+1. Confirm the MacBook's loopback target, serving Auth store and rejected client token. Verify a scoped replacement with a read before configuring it through Connect, then verify again with the saved configuration.
+2. Request one native ChatGPT token refresh on the MacBook. If the provider requires fresh sign-in, use the documented native flow. Read the included allowance again and dispatch a minimal read-only turn on each Mac.
+3. Verify Claude grant availability in the plan and Console. When visible, validate the grant expiry, billing controls and key hint before binding it through each host's Auth store. Require native managed receipts before marking Claude ready.
+
+## Native Claude Max admission (R40)
+
+1. Record the operator's included-only rule, compare native auth on both Macs, and verify current Anthropic plan billing and credential precedence.
+2. Add subscription binding and dispatch with the existing SSSS policy and worker. Use the same read-only credential check for route visibility, and keep legacy key verification and quota deferral.
+3. Gate on the Mini with focused coverage for subscription, wrong accounts, overage proof, key isolation, and legacy bindings. Verify the provider switch, sign in the MacBook if needed, then run one managed Claude turn on each Mac and read back the receipts.
+
+## Fleet coverage, OpenRouter admission, and tool output (R41)
+
+1. Inventory the supported native installers, host prerequisites, provider defaults, Auth bindings and running gateways. Verify keys at OpenRouter through Auth and install missing supported runtimes.
+2. Add operator-owned OpenRouter bindings and enforce their provider on the destination. Keep automatic routing and included quota deferral isolated from this route.
+3. Preserve bounded native tool results for Codex and Claude. Exercise completed, failed and absent tool events and check that credential output is redacted.
+4. Run the Mini gates, stage the same plugin on reachable peers, and switch verified links atomically. Preserve existing healthy services and verify both the shared and repository entry points.
+5. Run read-only tool calls through the normal launcher on each Mac. Verify live OpenRouter runs for enabled adapters, check gateway health and record unsupported and unavailable nodes.

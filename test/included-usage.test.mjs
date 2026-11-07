@@ -1,10 +1,39 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bindClaudeIncludedKey, enforceIncludedUsage, evaluateCodexAllowance, includedAdmission, readIncludedPolicy } from '../src/included-usage.mjs';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { bindClaudeIncludedKey, bindClaudeMaxPlan, bindOpenRouter, enforceIncludedUsage, evaluateCodexAllowance, includedAdmission, openRouterAdmission, readIncludedPolicy } from '../src/included-usage.mjs';
 import { dispatchWithReceipt } from '../src/dispatch.mjs';
 import { resolvePool } from '../src/pool.mjs';
 import { listIncludedJobs, retryIncludedJob } from '../src/usage-queue.mjs';
-import { classifyFailure, INCLUDED_BILLING } from '../src/worker.mjs';
+import { classifyFailure, dispatchAgent, INCLUDED_BILLING } from '../src/worker.mjs';
+
+test('explicit OpenRouter binding is scoped and its quota cannot enter the subscription queue', async () => {
+  const keyName = 'TEST_OPENROUTER_API_KEY';
+  const model = 'provider/approved-model';
+  const key = 'sk-or-v1-test';
+  await assert.rejects(bindOpenRouter('codex', keyName, model, { verify: () => assert.fail('unexpected key read') }), /supported OpenRouter harness/);
+  await bindOpenRouter('pi', keyName, model, { verify: async name => name === keyName });
+  const policy = await readIncludedPolicy();
+  assert.deepEqual(policy.openRouter.pi, { keyName, model });
+  assert.equal((await openRouterAdmission('hermes', policy, { readKey: () => assert.fail('unexpected key read') })).ok, false);
+  const result = await dispatchWithReceipt({ agent: 'pi', cwd: process.cwd(), prompt: 'OpenRouter probe', permissions: { write: false } }, {
+    usagePolicy: async () => policy,
+    admit: () => assert.fail('must not use subscription admission'),
+    admitOpenRouter: (agent, state) => openRouterAdmission(agent, state, { readKey: async name => name === keyName ? key : '' }),
+    dispatchFn: async request => {
+      assert.deepEqual(request[INCLUDED_BILLING].openRouter, { key, keyName, model });
+      return { ok: false, failureKind: 'quota', exitCode: 1 };
+    },
+    record: async receipt => {
+      assert.equal(receipt.billingMode, 'openrouter');
+      return { id: 'test-receipt' };
+    },
+  });
+  assert.equal(result.billingMode, 'openrouter');
+  assert.equal(result.queued, undefined);
+});
 
 const cwd = process.cwd();
 const validAccount = { account: { type: 'chatgpt', planType: 'prolite' } };
@@ -52,6 +81,54 @@ test('the Max key is blocked until a safe Console binding and after a key change
   assert.equal(run.ok, true);
   const rotated = await includedAdmission('claude', cwd, policy, { readKey: async () => key + 'changed', receipts: async () => [] });
   assert.equal(rotated.failureKind, 'auth');
+});
+
+test('bound Max dispatch verifies the same native account and clears paid credentials', async t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'meta-harness-claude-auth-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  fs.writeFileSync(path.join(root, 'claude'), '#!/bin/sh\nexit 1\n', { mode: 0o700 });
+  const organization = 'fixture-max-organization';
+  const readOrganization = async () => organization;
+  await assert.rejects(bindClaudeMaxPlan({ organization, usageCreditsEnabled: true }, { readOrganization }), /Usage credits are off/);
+  await assert.rejects(bindClaudeMaxPlan({ organization: 'other', usageCreditsEnabled: false }, { readOrganization }), /does not match/);
+  await bindClaudeMaxPlan({ organization, usageCreditsEnabled: false }, { readOrganization });
+  const policy = await readIncludedPolicy();
+  const attempts = [];
+  let active = organization;
+  const probe = async (_binary, args, options) => {
+    if (args[0] === '--version') return { exitCode: 0, stdout: '2.1.285' };
+    const settings = JSON.parse(args[args.indexOf('--settings') + 1]);
+    assert.equal(settings.env.ANTHROPIC_API_KEY, '');
+    assert.equal(settings.env.ANTHROPIC_AUTH_TOKEN, '');
+    assert.equal(settings.env.CLAUDE_CODE_OAUTH_TOKEN, '');
+    assert.equal(settings.env.ANTHROPIC_BASE_URL, 'https://api.anthropic.com');
+    assert.equal(settings.apiKeyHelper, '');
+    assert.equal(options.env.ANTHROPIC_API_KEY, undefined);
+    assert.equal(options.cwd, root);
+    assert.equal(args[args.indexOf('--setting-sources') + 1], 'project');
+    if (args.includes('auth')) return { exitCode: 0, stdout: JSON.stringify({
+      loggedIn: true, authMethod: 'claude.ai', apiProvider: 'firstParty', subscriptionType: 'max', orgId: active,
+    }) };
+    attempts.push(args);
+    return { exitCode: 0, stdout: '{"type":"result","subtype":"success","result":"ready"}' };
+  };
+  const dispatch = () => dispatchWithReceipt({ agent: 'claude', cwd: root, prompt: 'verify plan', settingSources: 'project' }, {
+    usagePolicy: async () => policy,
+    admit: (agent, directory, selected) => includedAdmission(agent, directory, selected, {
+      readKey: () => assert.fail('a subscription run read an API key'), receipts: async () => [],
+    }),
+    dispatchFn: request => dispatchAgent(request, { probe, env: { PATH: root, ANTHROPIC_API_KEY: 'ambient' }, bootstrap: async () => 'verify plan' }),
+    record: async () => {},
+  });
+  assert.equal((await dispatch()).response, 'ready');
+  active = 'different-native-account';
+  assert.equal((await dispatch()).failureKind, 'auth');
+  assert.equal(attempts.length, 1);
+  const pool = await resolvePool({ policy, receipts: async () => [], inspect: async options => {
+    assert.equal(options.claudePlan, organization);
+    return { agents: [{ id: 'claude', installed: true, authenticated: true, versionVerified: true }] };
+  } });
+  assert.deepEqual(pool.ready.map(agent => agent.id), ['claude']);
 });
 
 test('included usage rejects a paid route even when explicitly requested', async () => {

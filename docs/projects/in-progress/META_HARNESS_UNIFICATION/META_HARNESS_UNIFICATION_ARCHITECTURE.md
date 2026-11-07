@@ -275,4 +275,20 @@ The release is built from an immutable owner commit, transferred through the mes
 
 ## Automatic memory handoff (R38)
 
-Total Recall's JSON capsule exposes the offset of its selected task evidence within the existing context string. The worker uses the offset supplied by the renderer to separate the evidence from the operating context. It places the complete operating context and CLI references before the request and quotes the evidence after the request. This keeps citations and preserves rules even when an evidence record contains a heading or directive. An older host supplies its original context as one block. Dispatch builds a fresh capsule on every turn and preserves the same preflight, workspace and permission checks.
+Total Recall's JSON capsule exposes the offset of its selected task evidence within the existing context string. The worker uses the offset supplied by the renderer to separate the evidence from the operating context. It places the complete operating context and CLI references first, followed by quoted evidence and then the current request. This keeps citations close to the request and gives explicit operator corrections precedence over the excerpts. An older host supplies its original context as one block. Dispatch builds a fresh capsule on every turn and preserves the same preflight, workspace and permission checks.
+
+The worker checks the supplied offset against the renderer's evidence heading and line boundary. It uses that one position and never searches through rule or evidence text for a heading.
+
+## Two-Mac authentication repair (R39)
+
+Issue the MacBook's replacement local client PAT through Auth in its serving brain and pass it only to the local Connect process. Verify the existing listener before and after; do not move or start a duplicate background daemon. Use Codex's native ChatGPT refresh or sign-in flow and leave healthy sessions on other machines intact. Keep the Claude grant proof and key checks on each host; a native Max login or an unbound API key is not managed admission evidence.
+
+## Native Claude Max admission (R40)
+
+Record the destination's verified subscription organization in the existing SSSS policy once the provider's Usage credits switch is off. Prefer that path to an API grant. Recheck the effective first-party Max login and account on every launch under the same credential overrides used for the turn. A changed or expired login fails admission. The provider owns the account overage switch and quota limits. Managed jobs continue to load their normal tool and instruction policy. Legacy grant bindings retain their key and expiry checks.
+
+## Fleet coverage, OpenRouter admission, and tool output (R41)
+
+Extend the existing per-host SSSS admission policy with optional OpenRouter bindings for verified built-in adapters. The binding holds an Auth key name and any selected model, with the credential resolved on the destination. Explicitly selected OpenRouter runs have their own billing label. Automatic subscription routing and retries remain on the included lane. For gateway agents, verify the provider and project credentials through the gateway's owner before accepting a route.
+
+The worker consumes structured native completion events. It returns tool name, outcome, available exit status and bounded output independently of the final reply. Remove credential values from the reported output and keep raw transcripts out of the receipt ledger. Keep one shared installed plugin per host and resolve compatibility aliases to that owner.

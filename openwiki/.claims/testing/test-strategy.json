@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:8ac3e790dee54ff3ae0cd052ddb7614ee70cd8088c0b3745e9163bfa78a4885a",
+  "claims": [
+    {
+      "id": "claim_8eac24a562374385b9acde42ceca1684",
+      "statement": "Integration tests verify that multiple components work together correctly.",
+      "evidence": [
+        {
+          "resource": "repo://test/integration.test.mjs",
+          "version": "repo-file-v1:sha256:c6846e89f0ac748efec5386d22804a45b2e893422758d6859125fcd2556c5de8"
+        }
+      ]
+    },
+    {
+      "id": "claim_957cd21835c04f82abb65692f918a7b6",
+      "statement": "Isolation tests target individual units of functionality by mocking dependencies.",
+      "evidence": [
+        {
+          "resource": "repo://test/isolation.test.mjs",
+          "version": "repo-file-v1:sha256:6c5fde55a66476e27e92d218dcceb8a33dbba74a74e309def46425343b1baf9a"
+        }
+      ]
+    },
+    {
+      "id": "claim_a9baff9871c24c0b9a0bbcaf4812ad3f",
+      "statement": "High test coverage ensures most code paths are validated, reducing the risk of undetected issues.",
+      "evidence": [
+        {
+          "resource": "repo://test/integration.test.mjs#L10-L20",
+          "version": "repo-lines-v1:sha256:1081dcee96c554560c7f588ee0b90e5a1a5ad0501c7192ba97de1a9569bb7c08:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMyZGU3N2MzOWYxZDdkZjY2MTAyOGY2ZDVlYjFmM2ZmNmNjNjY2NWU2NjUxNGQ0NDQxYjJhNzllYzY2ZDhiZmMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImM3M2MxNWQyYjViYzljYWQyY2Q4YzJlYjUyNDY1ZTdhYmYzZjlmODE5NTljYjhmZDllZTNhM2I1MjBiNDBkZDQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImZhOTRiNjUwYjYyYjZkODI0ZTkzZTg5MTkzMTE1NDc5NGJiYzkyNWVlN2M0YjNiMjZjNGY3NjU1MDg4ODYxYjAifQ"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.7.3",
+    "at": "2026-11-05T08:30:17.822Z"
+  }
+}

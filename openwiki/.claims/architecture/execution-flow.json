@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:62ac5f67593ef909e75327fc551756055d48f8e27f9a1662dbbe0208f918b74b",
+  "claims": [
+    {
+      "id": "claim_cbd3e5d2852e4addbeac8ca488cdaa53",
+      "statement": "The execution flow begins with request dispatch, where incoming requests are routed to specific handlers.",
+      "evidence": [
+        {
+          "resource": "repo://src/dispatch-request.mjs",
+          "version": "repo-file-v1:sha256:0e786940502cb9fb652e82e7dfe300344d5fb02d1e2b774c11330c607c955975"
+        }
+      ]
+    },
+    {
+      "id": "claim_e1d11cffc4ba4257888649033bfc1872",
+      "statement": "Requests are then routed according to predefined paths to specialized modules for handling.",
+      "evidence": [
+        {
+          "resource": "repo://src/router.mjs",
+          "version": "repo-file-v1:sha256:50e9673c61cfbf55ab777f6e1a08cd12be695e9d3963cbba06bb5ff18b792a31"
+        }
+      ]
+    },
+    {
+      "id": "claim_7f189d55858f49008834d7e0c8b7e202",
+      "statement": "Responses are formatted and returned to the client after processing, setting appropriate status codes and headers.",
+      "evidence": [
+        {
+          "resource": "repo://src/dispatch.mjs",
+          "version": "repo-file-v1:sha256:68e1a339ed0b8c13833c2f6c14c49a80f8c565cae081f5f786f08ef5784e597b"
+        }
+      ]
+    },
+    {
+      "id": "claim_7abcca1e482449c3ac42fd0069cbd90c",
+      "statement": "Errors during execution are intercepted and handled to maintain system robustness.",
+      "evidence": [
+        {
+          "resource": "repo://src/dispatch.mjs",
+          "version": "repo-file-v1:sha256:68e1a339ed0b8c13833c2f6c14c49a80f8c565cae081f5f786f08ef5784e597b"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.7.3",
+    "at": "2026-11-05T08:30:17.822Z"
+  }
+}

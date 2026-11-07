@@ -170,6 +170,22 @@ With the operator's policy enabled, Claude may use only the Auth key bound to ve
 
 Every managed turn with matching Total Recall memory receives the selected excerpts beside the request, with their original source citations. A newer, applicable revision remains available on a resumed or compacted session. Excerpts are quoted evidence. The active request, operating rules and validated preflight control tool authority. Keep the complete rule capsule and inventories available, and preserve dispatch from older hosts whose capsules have only the original context field.
 
+Reject an invalid evidence offset before dispatch. An offset within an operating rule must never reclassify that rule as quoted material.
+
+The current request can supply a new correction. Preserve its precedence over older quoted evidence and verify the resulting native write before scoring the handoff.
+
 ### Approved rollout for R36 and R37
 
 Reachable CLI nodes must serve the same verified release, return adoption data, and refuse managed launches outside included usage. Verify the cloud daemon stays available. Record nodes that cannot be reached and distinguish adoption receipts from configured native hooks.
+
+### R39 Plan-backed readiness on both Macs (A-093)
+
+Restore the MacBook's local instructions access and live ChatGPT plan access. Verify a bounded managed Codex run and destination receipt on both Macs. Verify the Max grant and eligible Auth key before attempting managed Claude on either Mac. Keep quota deferral and the no-paid-fallback policy in effect, and distinguish provider eligibility, native sign-in, and managed execution in the result.
+
+### R40 Native Claude Max admission (A-094)
+
+Allow the verified native Max login for managed Claude without an API grant. A key remains eligible only after included-grant verification. Require the account's Usage credits to be off, check the effective signed-in account on the execution host, and queue at included limits. Prove the Mini and MacBook independently.
+
+### R41 Fleet coverage, OpenRouter admission, and tool output (A-095)
+
+Install and verify compatible harnesses on the active CLI mesh hosts. Record installation, credential readiness, managed execution and gateway health separately. Use the operator's approved Auth OpenRouter bindings for explicitly selected OpenRouter harnesses. Keep subscription routing and quota deferral separate. Show the outcome and bounded output of native tools in the standard managed run result, including failed tools, and preserve destination-owned receipts.

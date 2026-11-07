@@ -39,7 +39,7 @@ test('environment compatibility resolves only this adapter credentials and strip
   assert.deepEqual(native, { PATH: '/bin' });
   assert.deepEqual(asked, []);
   const scoped = await resolveHarnessEnv(HARNESS_SPECS.dsh, { PATH: '/bin', ANTHROPIC_API_KEY: 'unrelated' }, { readSecret: async key => { asked.push(key); return 'fixture-router'; } });
-  assert.deepEqual(asked, ['DEVELOPER_OPENROUTER_API_KEY']);
+  assert.deepEqual(asked, ['OPENROUTER_API_KEY']);
   assert.equal(scoped.OPENROUTER_API_KEY, 'fixture-router');
   assert.equal(scoped.ANTHROPIC_API_KEY, undefined);
 });

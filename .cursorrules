@@ -235,9 +235,9 @@ Propagate every update to every enrolled mesh node and verify each node. Retry f
 
 ---
 
-### Use included agent allowances and queue at quota [meta-harness-included-usage-only]
+### Keep subscription usage separate from approved OpenRouter agents [meta-harness-included-usage-only]
 
-Meta Harness uses Claude keys verified for the Max included credit grant and keeps Codex on ChatGPT plan authentication. Queue jobs at included-usage limits and never switch to paid credentials or providers.
+Codex and Claude use native sign-in for included usage and queue at quota. API keys for either require a verified included grant. DSH, Pi, Hermes and OpenClaw may use their approved Auth OpenRouter keys. Never fall back from a subscription to paid usage.
 
 ---
 
@@ -358,14 +358,14 @@ Composed commands: run `total-recall composable-cli library --json` or `total-re
 - **dsh** v1.1.3 · active · `total-recall dsh`: Check the DSH runtime, sessions, tools and models; Record DSH model configuration in memory.
 - **embeddings** v0.1.2 · active · `total-recall embeddings`: Check embedding models and index coverage; Pull or benchmark a local embedding model.
 - **git-sentinel** v1.1.4 · active · `total-recall git-sentinel`: Check a repository's state before committing or pushing; Review what changed in a working tree; Read the commit identity.
-- **hermes** v0.3.1 · active · `total-recall hermes`: Check whether the Hermes gateway is up on any machine; Start, stop or restart the Hermes gateway; Refresh Hermes's keys from the auth store; Wire Hermes to Total Recall on a machine; Rebuild a broken Hermes install.
+- **hermes** v0.3.2 · active · `total-recall hermes`: Check whether the Hermes gateway is up on any machine; Start, stop or restart the Hermes gateway; Refresh Hermes's keys from the auth store; Wire Hermes to Total Recall on a machine; Rebuild a broken Hermes install.
 - **image-generator** v0.1.3 · active · `total-recall image-generator`: Generate an image; List image models and providers; Track or cancel an image job.
 - **maps** v0.1.3 · active · `total-recall maps`: Turn an address into coordinates, or coordinates into an address; Search for places; Get a route between locations.
 - **marketing** v0.1.2 · active · `total-recall marketing`: Check copy against brand rules; Audit a page's SEO and social tags; Check UTM links and campaigns.
 - **mesh** v0.2.8 · active · `total-recall mesh`: Run a command on another machine; Copy a file to another machine; Check or enroll machines on the mesh; Mesh access, policy and the control server.
-- **meta-harness** v0.3.5 · active · `total-recall meta-harness`: Run work in another agent harness; Choose which harness takes a task; Check harness versions, sign-in and quota; Read a harness's official documentation.
-- **okf** v0.1.1 · active · `total-recall okf`: Validate Open Knowledge Framework documents; Export or import a portable memory bundle.
-- **openclaw** v0.2.1 · active · `total-recall openclaw`: Start, stop or restart the OpenClaw gateway; Check OpenClaw's version, model, workspace and channels; Refresh OpenClaw's keys from the auth store; Check which Telegram bot OpenClaw uses; Copy project instructions into the OpenClaw workspace.
+- **meta-harness** v0.3.8 · active · `total-recall meta-harness`: Run work in another agent harness; Choose which harness takes a task; Check harness versions, sign-in and quota; Read a harness's official documentation.
+- **okf** v0.1.2 · active · `total-recall okf`: Validate Open Knowledge Framework documents; Export or import a portable memory bundle.
+- **openclaw** v0.2.2 · active · `total-recall openclaw`: Start, stop or restart the OpenClaw gateway; Check OpenClaw's version, model, workspace and channels; Refresh OpenClaw's keys from the auth store; Check which Telegram bot OpenClaw uses; Copy project instructions into the OpenClaw workspace.
 - **openwiki** v0.1.9 · active · `total-recall openwiki`: Search or read a repository's wiki; Generate or refresh wiki pages; Ingest documentation into memory.
 - **operator-alerts** v1.0.3 · active · `total-recall alerts`: Send the operator an alert; Test alert channels; Read the alert log.
 - **phone** v0.1.2 · active · `total-recall phone`: Manage phone numbers and lines; Place calls and read voicemail; Check carrier compliance and phone settings.
@@ -490,9 +490,21 @@ Mailcow (mail.ultrachat.app) API auth comes ONLY from its own DB api table. If t
 
 ---
 
+### Keep compatible harnesses ready on active mesh hosts [meta-harness-active-mesh-coverage]
+
+Install and verify every compatible Meta Harness agent on each active CLI-capable mesh host. Keep supported gateway services healthy and verify terminal harnesses on demand. Record platform, credential and reachability gaps separately.
+
+---
+
 ### Route all managed agent work through Meta Harness [meta-harness-managed-agent-coverage]
 
 All Total Recall-managed agent work must enter through Meta Harness with task context and a preflight receipt. Verify adoption from observed launch evidence on each reachable mesh node; report unsupported or unreachable agents separately.
+
+---
+
+### Show native tool outcomes and output [meta-harness-native-tool-evidence]
+
+Meta Harness run results must distinguish completed tools from agent replies. Report native tool outcomes and bounded, redacted output through the standard managed launcher.
 
 ---
 
