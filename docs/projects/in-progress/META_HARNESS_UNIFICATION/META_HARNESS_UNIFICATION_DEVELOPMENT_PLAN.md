@@ -137,6 +137,8 @@ Add `warnings` and warned `emit` to all eleven adapters with tests, then correct
 
 For MH-B03, align the manifest and worker deadlines, discard unneeded command transcript events within a bounded stream, and parse native permission denials. Verify the worker using a real child process emitting large JSONL command output, test denied permission frames and ensure the installed CLI still dispatches through the native agent.
 
+For MH-R3a, capture the native expiry response and a fresh login status. Extend the shared failure classifier and return the same auth failure kind when the login probe rejects a supported account. Test both paths and read back an existing misclassified receipt through the existing learning logic. Verify with the owner suite on the Mini, an installed signed-out dispatch, and a real scoped Claude command after subscription reauthorization. Record those checks separately.
+
 ## R34 live thread view
 
 1. Reuse Meta Harness thread identity at the execution entry points. Link agent attempts at start and record outcomes and finish times for success, failure, cancellation and interruption. Carry the owner identity through background and remote execution. Check compatibility with older records.
@@ -155,3 +157,10 @@ Adapter code loads on every gate call for every harness, so it changes on a stag
 5. `tr-plugin-openclaw`: `status` reports the gate and exits 1 when it is missing.
 6. Raise the version, sync the scaffold, and run `check:plugin-versions`, the install check, both suites and the gates.
 7. Install through `total-recall preflight install --harness openclaw`, apply to the gateway, and run a real agent turn. Read the outcome from the gate log, confirm the gateway and Telegram bot are healthy, and only then mark the adapter `enforced`.
+
+## R36 managed adoption
+
+1. Add exact maintenance admission and public dispatch validation. Cover native launch alternatives, reserved dispatch keys, and denied preflight results.
+2. Forward simple remote dispatch over the recorded mesh path into the target's installed plugin, with an explicit absolute workspace, bounded stdin, and no fallback. Verify success and failure preservation.
+3. Add a read-only local and fleet adoption report. Keep login, hook evidence, launch receipts and node availability independent. Document its command and evidence limits.
+4. Run focused and full owner gates on the Mini. Read the report from the installed link and probe reachable peers. Record exact peer versions and which evidence remains unavailable before any rollout decision.

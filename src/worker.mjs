@@ -205,7 +205,7 @@ export function parseResetTime(text, now = new Date()) {
 export function classifyFailure(message, now) {
   const text = String(message || '');
   if (/resource_exhausted|quota|usage limit|rate.?limit|too many requests|\b429\b|out of credits|insufficient credits|session limit|requires more credits|can only afford|\b402\b/i.test(text)) return { failureKind: 'quota', resetsAt: parseResetTime(text, now) };
-  if (/not logged in|not authenticated|unauthenticated|please (log|sign) in|\b401\b|invalid api key|missing_credential|no api key/i.test(text)) return { failureKind: 'auth' };
+  if (/not logged in|not authenticated|unauthenticated|please (log|sign) in|failed to authenticate|\b(?:login|oauth (?:session|token)) (?:has )?expired\b|\b401\b|invalid api key|missing_credential|no api key/i.test(text)) return { failureKind: 'auth' };
   return { failureKind: 'agent' };
 }
 function frameError(frame) {
@@ -282,9 +282,18 @@ export async function totalRecallBootstrap(request, { probe = runProcess, env = 
   const task = String(request.contextTask || request.prompt).slice(0, 2000);
   const capsule = JSON.parse(await invoke(['context', task, '--action', actions, '--format', 'json']));
   if (capsule.ready !== true || typeof capsule.context !== 'string') throw notReady('Required Total Recall context is not ready');
-  await invoke(['preflight', 'ack', '--task', task, '--action', actions, '--json']);
+  const acknowledge = async directory => {
+    let receipt;
+    try { receipt = JSON.parse(await invoke(['preflight', 'ack', '--task', task, '--action', actions, '--json'], directory)); }
+    catch (error) {
+      if (error.code === 'NOT_READY') throw error;
+      throw notReady('Total Recall preflight returned no valid acknowledgement');
+    }
+    if (receipt?.ok !== true || typeof receipt.receipt !== 'string' || !receipt.receipt) throw notReady('Total Recall preflight did not issue a receipt');
+  };
+  await acknowledge(cwd);
   // A receipt is per checkout, and the agent's own gate reads the one where it works.
-  if (request.cwd !== cwd) await invoke(['preflight', 'ack', '--task', task, '--action', actions, '--json'], request.cwd);
+  if (request.cwd !== cwd) await acknowledge(request.cwd);
   const help = await invoke(['--help']);
   const plugins = JSON.parse(await invoke(['plugin', 'library', '--json']));
   const commands = JSON.parse(await invoke(['composable-cli', 'library', '--json']));
@@ -346,7 +355,9 @@ export async function dispatchAgent(request, { probe = runProcess, env = process
   const inspected = await inspectAgents({ probe, env, ids: [adapter.id] });
   const state = inspected.agents.find(item => item.id === adapter.id);
   if (!state.versionVerified) throw notReady(`${adapter.name} did not report a version`);
-  if (state.authenticated === false) throw notReady(`${adapter.name} is not signed in on this node`);
+  if (state.authenticated === false) {
+    return { agent: adapter.id, ok: false, failureKind: 'auth', error: `${adapter.name} is not signed in on this node`, exitCode: null };
+  }
   if (state.blockedBy === 'no-chat-model') throw notReady(`${adapter.name} has no chat model installed on this node`);
   if (state.authenticated === 'unknown' && request.allowUnknownAuth !== true) throw notReady(`${adapter.name} has no login probe; select it explicitly to verify it through execution`);
   if (request.permissions?.write !== true && !READ_ONLY_ADAPTERS.includes(adapter.id) && request.isolated !== true) throw notReady(`${adapter.name} has no read-only mode, so a read-only run must use a disposable checkout`);
@@ -417,12 +428,17 @@ export async function runWorker(request) {
   if (request.operation === 'inspect') return { ...await inspectAgents(), defaultCwd: os.homedir() };
   if (request.operation === 'dispatch') return dispatchAgent(request);
   if (request.operation === 'direct') {
-    if (!path.isAbsolute(request.cwd || '') || !Array.isArray(request.argv) || request.argv.some(arg => typeof arg !== 'string')) throw new Error('Explicit workspace and argv required');
+    if (!Array.isArray(request.argv) || request.argv.some(arg => typeof arg !== 'string')) throw new Error('Explicit argv required');
+    const useHome = request.useHome === true && request.argv[1] === 'meta-harness' && ['runtime', 'adoption'].includes(request.argv[2]);
+    const cwd = request.cwd ?? (useHome ? os.homedir() : '');
+    if (!path.isAbsolute(cwd)) throw new Error('Explicit workspace required');
     const binary = findBinary('total-recall');
     if (!binary) throw new Error('Total Recall CLI is not installed on the selected node');
     const timeoutMs = request.timeoutMs ?? 300000;
     if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 3600000) throw new Error('Direct operation timeout must be between 1 ms and one hour');
-    const result = await runProcess(binary, request.argv.slice(1), { cwd: request.cwd, timeoutMs, maxBytes: 16 * 1024 * 1024 });
+    const input = request.input ?? '';
+    if (typeof input !== 'string' || Buffer.byteLength(input) > 65536) throw new Error('Direct operation input is too large or invalid');
+    const result = await runProcess(binary, request.argv.slice(1), { cwd, input, timeoutMs, maxBytes: 16 * 1024 * 1024 });
     return { ok: result.exitCode === 0 && !result.reason, output: result.stdout, error: result.reason || (result.exitCode ? 'CLI command failed' : undefined), exitCode: result.exitCode, commandExecutionVerified: result.exitCode === 0 && !result.reason };
   }
   throw new Error('Unknown meta-harness worker operation');

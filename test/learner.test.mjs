@@ -20,6 +20,14 @@ test('a failure once logged as agent is read as the quota wall it was', async ()
   assert.ok(learned.walls.gemma);
 });
 
+test('a previously misclassified OAuth expiry blocks routing without lowering the harness score', async () => {
+  const message = 'Failed to authenticate: OAuth session expired and could not be refreshed';
+  await recordRunReceipt({ harness: 'claude', task: 't', success: false, failureKind: 'agent', error: message });
+  const learned = await learnFromHistory();
+  assert.equal(learned.scorecard.claude, undefined);
+  assert.equal(learned.credentialBlocks.claude?.message, message);
+});
+
 test('quota walls hold until the reset and clear on a later success', () => {
   const at = '2026-11-05T00:00:00.000Z', now = Date.parse(at);
   const wall = { harness: 'agy', timestamp: at, success: false, failureKind: 'quota', resetsAt: '2026-11-05T10:00:00.000Z', error: 'limit' };

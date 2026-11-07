@@ -134,6 +134,8 @@ Each adapter delivers a warned allow through its documented field and declares w
 
 **MH-R3 (MH-B03).** Native permission denials fail dispatch and surface as a distinct receipt. Keep an explicit, bounded foreground timeout. Native command output must not consume the final result budget. Preserve terminal errors and distinguish completed agent responses from verified task effects.
 
+**MH-R3a.** A native login probe that reports signed out or a headless request rejected because the subscription login expired must fail as `auth` without recording an attributable agent failure. Document subscription reauthorization and verify scoped tool execution after a valid login.
+
 ### R34 Live thread status in Total Recall (A-075, A-076)
 
 - Meta Harness owns orchestration and reports the state of its main threads and agents. Total Recall displays that state in the Meta Harness plugin page.
@@ -155,3 +157,7 @@ OpenClaw is gated by the same decision as every other harness, and nobody edits 
 - No vault file changes. OpenClaw's config changes only through OpenClaw's own CLI.
 
 Acceptance is a real agent turn through the running gateway, with the decisions read from the gate log.
+
+### R36 Managed launch admission and fleet adoption (A-085–A-088)
+
+Every managed task uses the shared dispatch boundary, fresh context and a verified preflight receipt. Runtime maintenance cannot launch prompts or sessions. Public dispatch cannot provide internal context or containment flags. Remote dispatch uses the installed destination plugin and records its outcome there. Provide a read-only adoption report for the selected machine or recorded fleet. Show installation and login, hook configuration and observed decisions, the last managed attempt and most recent completed run as separate signals. Make missing hooks, absent receipts, older installs, and unreachable nodes visible. A historical completion is not evidence of current login, enforced native routing or completed task work.

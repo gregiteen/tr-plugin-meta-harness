@@ -231,6 +231,8 @@ The route planner and runtime executors share the adapter inventory. Execution r
 
 Use the host's 600-second ceiling for foreground dispatch, with a lower worker request maximum to leave time for bootstrap and cleanup. For Codex JSONL, retain assistant and terminal frames and apply a separate raw transport bound. Count native Claude permission denials without logging tool input. An explicit request may forward scoped Claude command approval using its documented permission syntax. Existing native deny rules and Total Recall gates still apply.
 
+A signed-out native account returns an auth failure before spawning an agent. A provider rejection after a successful login probe goes through the worker's shared error classifier. Both flow through the existing receipt, credential-block and scorecard logic. The native CLI owns subscription renewal; the plugin does not substitute an API key or expand tool permissions.
+
 ## Live thread status and plugin pages in Total Recall (R34)
 
 Meta Harness establishes one main-thread identity for an executing task and carries it through local, background and mesh execution. The owner links each agent attempt to its main thread before dispatch and records a terminal state and finish time when the attempt ends. Reuse the validated SSSS thread and execution state and the existing outcome receipts. Associate remote jobs with their owner node and project. Preserve existing thread and receipt readers and reconcile interrupted jobs using verified process or node state.
@@ -254,3 +256,9 @@ OpenClaw runs hooks only from plugin code, so Meta Harness ships a small OpenCla
 **Tool classes.** Every tool in OpenClaw's catalog gets a class so the report's "unrecognized" list stays meaningful. Delegation tools are `agent`. `process` is `meta`, since it only controls an `exec` the gate already passed. `message` is `ui`, since it is how the agent talks to its operator. External actions such as `gateway`, `nodes` and `computer` have no class of their own and use `mcp`, which `decide` treats the same as `other`.
 
 **Removal.** `adapters.removeAll` calls each adapter's `install({ remove: true })`. Only `total-recall uninstall` calls it. The preflight CLI still has no off switch.
+
+## Managed launch admission and adoption (R36)
+
+Validate a bounded public dispatch request at the CLI; trusted worktree/context metadata remains internal to coordination. The worker checks the native acknowledgement result before handing control to a harness. The mesh executor sends remote task JSON over stdin to the destination's installed dispatch command and preserves the result and node. The destination is the owner of containment and its receipt. The runtime maintenance allowlist is checked before any local or remote forwarding.
+
+The read-only adoption command combines this host's adapter probes, native preflight configuration and recent decisions, and SSSS run receipts. Only local receipts with a successful native exit count as a managed completion; failed and unobserved rows remain distinct. Use the installed owner on remote nodes. A legacy version, missing access or failed query produces a visible evidence gap. No changes to gateway lifecycle, native policy defaults, vendor accounts, or production rollout are part of this source change.

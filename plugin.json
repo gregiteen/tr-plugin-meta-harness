@@ -68,6 +68,27 @@
         "timeout_ms": 120000
       },
       {
+        "name": "adoption",
+        "description": "Check installed agents, native gate activity and managed run receipts on this node or the mesh",
+        "effect": "read",
+        "output": "json",
+        "args": [
+          {
+            "name": "node",
+            "flag": "--node",
+            "type": "string",
+            "label": "Mesh node"
+          },
+          {
+            "name": "all",
+            "flag": "--all",
+            "type": "boolean",
+            "label": "Check the recorded fleet"
+          }
+        ],
+        "timeout_ms": 120000
+      },
+      {
         "name": "run-command",
         "description": "Run an explicit plugin command through the selected agent and node using a JSON request on stdin",
         "effect": "write",
@@ -77,7 +98,7 @@
       },
       {
         "name": "runtime",
-        "description": "Manage any agent runtime; includes Hermes gateway/auth/skills/plugins and DSH observations",
+        "description": "Inspect a runtime or run supported maintenance; agent tasks use dispatch",
         "effect": "write",
         "output": "json",
         "args": [
@@ -91,7 +112,7 @@
           {
             "name": "operation",
             "type": "string",
-            "label": "Native operation",
+            "label": "Maintenance operation",
             "required": true,
             "positional": true
           }

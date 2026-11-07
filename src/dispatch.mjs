@@ -24,15 +24,16 @@ export async function dispatchWithReceipt(request, { dispatchFn, node = request.
     if (scratch) removeWorktree(request.cwd, scratch);
   }
   const durationMs = Date.now() - started;
+  if (result.execution?.receiptOwner === 'destination' && result.receiptId) return { ...result, durationMs };
   // A finished run keeps its result: the worktree and any cost are real even when bookkeeping fails.
-  let receiptError;
+  let receipt, receiptError;
   try {
-    await record({
+    receipt = await record({
     harness: request.agent, role, node, task: request.contextTask || request.prompt, complexityScore,
     model: result.model ?? null, exitCode: result.exitCode ?? null, finishedReason: result.finishedReason ?? null,
     success: result.ok === true, durationMs, failureKind: result.ok ? null : result.failureKind || 'agent',
     error: result.ok ? null : result.error, resetsAt: result.resetsAt, escalatedFrom,
     });
   } catch (error) { receiptError = String(error?.message || error); }
-  return { ...result, durationMs, ...(receiptError ? { receiptError } : {}) };
+  return { ...result, durationMs, ...(receipt?.id ? { receiptId: receipt.id } : {}), ...(receiptError ? { receiptError } : {}) };
 }

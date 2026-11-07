@@ -122,7 +122,7 @@ test('dispatch bootstrap executes Total Recall context and complete inventories 
  const calls=[];
  const probe=async(_binary,args)=>{
   calls.push(args);
-  const output=args[0]==='context'?{ready:true,context:'REQUIRED RULE'}:args[0]==='plugin'?{commands:['every-plugin-command']}:args[0]==='composable-cli'?{commands:['every-composed-command']}:{ok:true,directory:root};
+  const output=args[0]==='context'?{ready:true,context:'REQUIRED RULE'}:args[0]==='preflight'?{ok:true,receipt:path.join(root,'receipt.json')}:args[0]==='plugin'?{commands:['every-plugin-command']}:args[0]==='composable-cli'?{commands:['every-composed-command']}:{ok:true,directory:root};
   return {exitCode:0,stdout:args[0]==='--help'?'FULL CLI HELP':JSON.stringify(output)};
  };
  const prompt=await totalRecallBootstrap({agent:'codex',cwd:root,prompt:'TASK',permissions:{write:true}},{probe,env:{PATH:root,HOME:root}});
@@ -137,6 +137,17 @@ test('unified runtime management passes literal args and refuses secret-bearing 
  const result=await manageRuntime('hermes',['gateway','status'],{env:{PATH:root,HOME:root},probe:async(binary,args)=>{call={binary,args};return {exitCode:0,stdout:'service status'};}});
  assert.equal(result.ok,true);assert.deepEqual(call.args,['gateway','status']);
  await assert.rejects(manageRuntime('hermes',['--api-key','private']),/Credential/);
+});
+test('runtime cannot launch, resume or host an agent through a native subcommand', async () => {
+ const attempts = [
+  ['codex', ['exec', 'prompt']], ['codex', ['resume', '--last']], ['codex', ['app-server']],
+  ['claude', ['-p', 'prompt']], ['claude', ['auth', 'status', 'prompt']],
+  ['agy', ['-p', 'prompt']], ['dsh', ['headless', 'prompt']], ['hermes', ['chat', '--oneshot']],
+  ['hermes', ['gateway status']], ['openclaw', ['agent', '--message', 'prompt']],
+  ['openclaw', ['cron', 'run', 'job']], ['ollama', ['run', 'model']], ['custom', ['run', 'prompt']],
+ ];
+ const probe = () => assert.fail('Rejected runtime arguments must never reach a native process');
+ for (const [agent, args] of attempts) await assert.rejects(manageRuntime(agent, args, { probe }), /Use meta-harness dispatch/);
 });
 test('setup configures agent instruction surfaces through Total Recall connect and tolerates unsupported clients',async t=>{
  const root=fixture(t);fs.writeFileSync(path.join(root,'total-recall'),'#!/bin/sh\nexit 0\n',{mode:0o700});fs.writeFileSync(path.join(root,'package.json'),'{"name":"total-recall-brain"}');const calls=[];

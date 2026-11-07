@@ -177,6 +177,38 @@ test('Claude native permission denials prevent a success receipt even when the t
   assert.doesNotMatch(JSON.stringify(result), /private argument/);
 });
 
+test('Claude expiry after login discovery is reported as authentication failure', () => {
+  for (const message of [
+    'Failed to authenticate: OAuth session expired and could not be refreshed',
+    'Login expired · Please run /login',
+  ]) {
+    const frame = { type: 'result', is_error: true, result: message };
+    const result = parseAgentResult('claude', { exitCode: 1, stdout: JSON.stringify(frame) });
+    assert.equal(result.ok, false);
+    assert.equal(result.failureKind, 'auth');
+    assert.equal(result.exitCode, 1);
+    assert.equal(result.error, message);
+  }
+});
+
+test('an explicitly signed-out Claude account cannot start an agent', async t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'mh-claude-signed-out-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  fs.writeFileSync(path.join(root, 'claude'), '#!/bin/sh\nexit 0\n', { mode: 0o700 });
+  const result = await dispatchAgent({ agent: 'claude', cwd: root, prompt: 'task' }, {
+    probe: async (_binary, args) => {
+      if (args[0] === '--version') return { exitCode: 0, stdout: 'Claude Code 2.0.0' };
+      if (args[0] === 'auth') return { exitCode: 1, stdout: '{"loggedIn":false,"authMethod":"none","apiProvider":"firstParty"}' };
+      assert.fail('a signed-out account must not start the agent');
+    },
+    env: { PATH: root },
+    bootstrap: async () => assert.fail('a signed-out account must not start bootstrap'),
+  });
+  assert.equal(result.ok, false);
+  assert.equal(result.failureKind, 'auth');
+  assert.match(result.error, /Claude Code is not signed in/);
+});
+
 test('Claude forwards only explicitly scoped tool approvals on a write-authorized request', async t => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'mh-claude-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));

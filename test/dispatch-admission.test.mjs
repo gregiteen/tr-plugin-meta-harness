@@ -1,0 +1,57 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { validateDispatchRequest } from '../src/dispatch-request.mjs';
+import { executeOnNode } from '../src/executor.mjs';
+import { dispatchWithReceipt } from '../src/dispatch.mjs';
+
+const request = { agent: 'codex', cwd: '/target/workspace', prompt: 'Read the project', node: 'build-box' };
+const mesh = { findMeshNode: () => ({ hostname: 'build-box', online: true }) };
+const access = { resolveNodeAccess: () => ({ target: 'builder@build-box' }), buildSshArgs: ({ target }) => [target] };
+
+test('public dispatch rejects caller-supplied containment and alternate task context', () => {
+  for (const extra of [{ isolated: true }, { contextCwd: '/elsewhere' }, { contextTask: 'different' }, { operation: 'direct' }]) {
+    assert.throws(() => validateDispatchRequest({ ...request, ...extra }), /Unsupported dispatch field/);
+  }
+  assert.throws(() => validateDispatchRequest({ ...request, permissions: { write: 'true' } }), /Invalid permission/);
+  assert.equal(validateDispatchRequest(request).permissions.write, false);
+  assert.throws(() => validateDispatchRequest({ ...request, cwd: 'relative' }), /absolute workspace/);
+});
+
+test('remote dispatch uses the installed owner and retains its receipt without recording a duplicate', async () => {
+  const calls = [];
+  const native = { ok: true, response: 'done', receiptId: 'run-on-destination' };
+  const dispatchFn = job => executeOnNode(request.node, { ...job, operation: 'dispatch' }, {
+    mesh, access, worker: () => assert.fail('Remote work must not execute locally'),
+    processRunner: async (_binary, _args, { input }) => {
+      const statement = input.trim().split('\n').at(-1);
+      calls.push(JSON.parse(statement.slice('runWorker('.length, statement.indexOf(').then(result=>'))));
+      return { exitCode: 0, stdout: JSON.stringify({ ok: true, output: JSON.stringify(native), exitCode: 0 }) };
+    },
+  });
+  const result = await dispatchWithReceipt(request, {
+    dispatchFn, record: () => assert.fail('The destination already wrote the run receipt'),
+  });
+  assert.equal(result.receiptId, native.receiptId);
+  assert.equal(result.receiptError, undefined);
+  assert.deepEqual(result.execution, { node: 'build-box', workspace: request.cwd, remote: true, receiptOwner: 'destination' });
+  const [wire] = calls;
+  assert.deepEqual(wire.argv, ['total-recall', 'meta-harness', 'dispatch', '--stdin', '--json']);
+  assert.equal(wire.cwd, request.cwd);
+  const forwarded = JSON.parse(wire.input);
+  assert.equal(forwarded.prompt, request.prompt);
+  assert.equal(forwarded.node, undefined);
+  assert.equal(forwarded.permissions.write, false);
+});
+
+test('remote dispatch does not fall back if the installed owner fails', async () => {
+  const dependencies = { mesh, access, worker: () => assert.fail('No local fallback') };
+  const invoke = payload => executeOnNode(request.node, { ...request, operation: 'dispatch' }, {
+    ...dependencies, processRunner: async () => ({ exitCode: 0, stdout: JSON.stringify(payload) }),
+  });
+  const failure = { ok: false, error: 'Provider signed out', failureKind: 'auth', receiptId: 'run-failed' };
+  const result = await invoke({ ok: false, exitCode: 1, output: JSON.stringify(failure) });
+  assert.equal(result.ok, false);
+  assert.equal(result.failureKind, 'auth');
+  assert.equal(result.execution.receiptOwner, 'destination');
+  await assert.rejects(invoke({ ok: false, exitCode: 1, output: 'Plugin missing' }), /no valid dispatch outcome/);
+});

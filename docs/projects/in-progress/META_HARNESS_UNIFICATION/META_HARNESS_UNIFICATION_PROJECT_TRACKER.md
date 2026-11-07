@@ -165,6 +165,8 @@ Original source: `/Users/gregoryiteen/github/tr-plugin-cli-agents/docs/projects/
 
 - [ ] MH-B01. Prove capability vendoring on the current host with Total Recall absent from the consumer, and installed package bootstrap with required dependencies present.
 - [ ] MH-B02. Capture fresh dispatch, coordinated worktree/gate and maintenance receipts. Distinguish planned, launched, finished, denied and failed runs.
+- [/] MH-B03 / MH-R3a. Classify native login expiry and signed-out dispatch as auth failures and verify their receipts on the Mini.
+- [ ] MH-B03. Verify an explicitly approved Bash call through the actual Claude adapter after subscription sign-in.
 - [ ] Complete live operation/card parity and obtain explicit owner acceptance before routing all work through this plugin.
 
 ## Live thread status in Total Recall (A-075, A-076, R34)
@@ -182,6 +184,15 @@ Original source: `/Users/gregoryiteen/github/tr-plugin-cli-agents/docs/projects/
 - [x] Report the gate from `total-recall openclaw status`.
 - [x] Raise the version, sync the scaffold, and pass the suites and gates.
 - [x] Prove it with a real agent turn through the running gateway, read from the gate log.
+
+## Managed launch admission and adoption (A-085–A-088, R36)
+
+- [x] Establish the owner baseline and inventory the launch paths, current provider CLI contracts, native hook status and mesh availability.
+- [x] Close runtime and public dispatch admission gaps and make the destination own remote dispatch.
+- [x] Add and verify the local/fleet adoption readout and owner regressions on the Mini.
+- [ ] Verify native routing and current launch evidence across the mesh. Record policy, login, hook support and access gaps separately; keep rollout pending until authorized.
+
+The Mini's linked plugin returned five completed managed agents out of eight installed, with recent native decisions from two. MacBook and cloud are reachable but their installed 0.3.4 builds lack the adoption command; each peer's existing `learn` command returned zero run receipts. The Chromebook and an old Mini registration are offline; the iPhone has no CLI access. The Mini's native router policy remains advisory. Verify fresh managed receipts and native policy on each reachable machine after rollout.
 
 ## Action Log
 
@@ -262,3 +273,6 @@ Original source: `/Users/gregoryiteen/github/tr-plugin-cli-agents/docs/projects/
 - `2026-11-06T04:07Z` — Claude Opus 5.5, Mac mini. Fixed in passing: Cursor's `install` ignored `remove`, so a removal call would have installed its hook. DSH removal scanned the process list whenever `home === os.homedir()`, which a sandboxed `HOME` passes, so a test could strip a real home's gate; removal no longer scans. Negative control run: the new test fails with that bug put back. `preflight install --harness <id>` reported success for an unsupported harness, and now says why and exits 1. Two of my own tests were wrong and were fixed: one replaced `process.env`, and one used `sleep`, whose environment macOS hides from `ps`, so it could not fail.
 - `2026-11-06T04:07Z` — Claude Opus 5.5, Mac mini. Checks: scaffold sync, `check:plugin-versions`, `check:help` 72 of 72, clean install 57 of 57 (now proving each hook comes out for uninstall), Meta Harness 208 of 208, OpenClaw plugin 39 of 39, `check:package` ok. Core's first run was 2850 of 2851: `preflight-receipt.spec` failed because GATE-FEEDBACK-03 swapped that module and its spec during the run (21:03:49, run 21:01:59 to 21:06:55). Alone it passes 43 of 43. Full rerun recorded in the next entry. Level set to `enforced`. Not done: Cline still has no gate, and nothing is committed or released.
 - `2026-11-06T04:13Z` — Claude Opus 5.5, Mac mini. Final checks on the current tree, with no source changed during the run (21:07:35 to 21:12:18): core 2857 of 2857 across 380 files, gates 0 findings and fresh. `test(remote)` is not in that tier; the suites ran directly on the Mini. Live: gateway PID 75041 from before the install, `openclaw status` exit 0 with the gate installed, `preflight verify` installed and `enforced`. Not exercised live: a gate crash through the real gateway (covered by real child processes in the tests), and a turn arriving by Telegram. Nothing committed; the MacBook and cloud have none of this.
+- `2026-11-06T05:36Z` — Claude Opus 5.5, Mac mini. Meta Harness 0.3.4 shipped in Total Recall 3.43.0 and is current on the Mini, MacBook and cloud node (cloud checkout d52bf54a). The OpenClaw gate is live only on the Mini, the one machine with the OpenClaw app. Cline still has no gate. Full release evidence is in the Total Recall launch tracker.
+- `2026-11-07T07:15:09Z` — Codex, Mac mini. Read Total Recall context and preflight, the owner worker and receipt paths, and current official Claude CLI documentation. The 0.3.4 installed dispatch failed after the login probe with expired OAuth, CLI exit 1, `failureKind: agent` and no tool execution; the next native login probe reported signed out. Auth store metadata showed no reusable subscription login. Read back 0.3.4 on the Mini, MacBook and cloud; Chromebook offline, iPhone reachable without CLI transport. Recorded MH-R3a in the five-file project before changing the worker.
+- `2026-11-07T07:30:41Z` — Codex, Mac mini. R36: audited and documented runtime and dispatch gaps in five-file order; saved the managed-routing directive to Total Recall. Closed native runtime task launches and public containment/context overrides, required a real preflight acknowledgement, forwarded remote task stdin to the installed owner, and added read-only adoption reporting. Focused checks 49/49; full quality gate passed with 218/218 tests, SSSS verifier 5 events and 4 rejected inputs, zero findings. The first gate attempts respected an active machine-wide lock. Live installed CLI refused both bypass attempts; the actual bootstrap produced context and inventories without a model launch. Project compilation passed with zero drift. The adoption report and peer CLI calls recorded the limits above. No rollout or provider spend was performed.
