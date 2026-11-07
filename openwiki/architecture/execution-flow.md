@@ -3,9 +3,6 @@ type: flow
 title: Execution Flow
 description: Documents the end-to-end flow of request handling in the system, from initial dispatch to final response.
 tags: [execution, flow, dispatch]
-verified:
-  - by: openwiki/0.7.3
-    at: 2026-11-05T08:30:17.822Z
 sources:
   - id: openwiki-source-cc40a5cf9f4dd4e6edd64fa3
     resource: repo://src/dispatch-request.mjs
@@ -14,6 +11,9 @@ sources:
   - id: openwiki-source-39c39d4dfb4869b20c1747de
     resource: repo://src/router.mjs
 generated: { by: "openwiki/0.7.3", at: "2026-11-05T08:30:17.822Z" }
+verified:
+  - by: openwiki/0.7.3
+    at: 2026-11-07T22:01:05.461Z
 ---
 
 ## Execution Flow

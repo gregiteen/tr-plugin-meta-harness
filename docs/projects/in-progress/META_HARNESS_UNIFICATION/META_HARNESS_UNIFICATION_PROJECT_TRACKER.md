@@ -234,16 +234,23 @@ At the 0.3.5 rollout, the Mini, MacBook and cloud reported included usage enforc
 ## Fleet coverage, OpenRouter admission, and tool output (A-095, R41)
 
 - [x] Save the operator's scope and billing rules, inspect the active mesh, and verify the provider and tool event contracts.
-- [ ] Resolve key binding and provider selection for the approved OpenRouter harnesses.
-- [ ] Expose native tool outcomes and output through the managed launcher.
-- [ ] Install missing compatible harnesses and verify gateway placement.
-- [ ] Gate the owner on the Mini, activate the verified release across the reachable mesh and read back normal-launch evidence.
+- [x] Resolve key binding and provider selection for the approved OpenRouter harnesses.
+- [x] Expose native tool outcomes and output through the managed launcher.
+- [x] Install missing compatible harness binaries and verify gateway placement.
+- [x] Gate the owner on the Mini, activate the verified release across the reachable mesh and read back normal-launch evidence.
 
 ### R42 Tool output across the approved OpenRouter adapters
 
 - [x] Verify the native contracts and the OpenClaw transcript read against a managed MacBook run.
-- [ ] Expose verified tool outcomes and redacted output across the four approved adapters.
-- [ ] Resolve the cloud gateway and DSH documentation checks and verify the fleet release.
+- [x] Expose verified tool outcomes and redacted output across the four approved adapters.
+- [x] Resolve the cloud gateway and DSH documentation checks and verify the fleet release.
+
+### R43 Background tool output and documentation availability
+
+- [x] Verify the existing background log returns native tool output after the run.
+- [x] Refresh the cloud DSH documentation through the Git transport if REST is rate-limited.
+- [x] Keep Pi progress snapshots within the managed output budget and repeat the Mini background Read.
+- [x] Reconcile the initiating process summaries after reading the completed peer logs.
 
 ## Action Log
 
@@ -339,3 +346,6 @@ At the 0.3.5 rollout, the Mini, MacBook and cloud reported included usage enforc
 - `2026-11-07T20:04:22Z` — Codex, Mac mini. R39: the MacBook's native ChatGPT session was already active when checked through the mesh. Its live included-usage probe returned Pro Lite with allowance available. The destination-owned managed turn returned `MH_CODEX_MACBOOK_OK` with exit 0. Adoption read back `run-mw6tzg35-xcalc1` and the existing Claude receipt on the MacBook under 0.3.7. The Mini's 0.3.7 adoption report read back its earlier Codex and Claude receipts, and its live Codex allowance probe passed.
 - `2026-11-07T20:58Z` — Codex, Mac mini. R41: Greg authorized the fleet repair, approved OpenRouter for the named agents, and requested tool outcome and output evidence. Recorded the directives in Total Recall and the five-file plan. The live cloud CLI selected the legacy 0.3.4 plugin. The baseline managed Mac results returned successful replies and receipts, with tool evidence absent. Host inventory and official provider and CLI contracts are in A-095.
 - `2026-11-07T21:36Z` — Codex, Mac mini. Metaharness 0.3.8 is active on the three CLI hosts. Both Macs proved Codex and Claude tools. DSH and Pi answered through OpenRouter on both Macs, Pi and Hermes answered on cloud, and OpenClaw answered on both Macs. Started R42 after confirming native results are available for the four approved adapters. The cloud gateway is healthy under its user systemd session; cloud DSH is blocked at GitHub documentation fetch.
+- `2026-11-07T21:56Z` — Codex, Mac mini. 0.3.9 active and manifest-valid across the three CLI hosts. The Mini passed 230 tests, SSSS validation and the full quality gate after clearing temporary files and the npm cache. Both Macs retained native subscription-backed Codex and Claude receipts. DSH, Pi, Hermes and OpenClaw returned native Read output on all three hosts. Cloud tool receipts include `run-mw6xurgw-vgs4a2` (DSH), `run-mw6xu5tk-okx7ez` (Pi), `run-mw6xvw2r-2dcuak` (Hermes), and `run-mw6xvtm6-3ppzyk` (OpenClaw). The MacBook's Hermes owner probe timed out under parallel load and passed on retry in `run-mw6xxqcf-8mrkfc`. Its DSH hook bridge was installed for the matching native version and managed read `run-mw6y1bqb-fu6r62` passed. All 15 binaries are detected on each CLI host. The cloud Claude account is signed out, Cursor authorization is unverified, and additional adapters lack managed billing or native hook support. The Chromebook and duplicate Mini registration are offline. The iPhone lacks a CLI transport. R43 records the remaining background-output and upstream refresh gaps.
+- `2026-11-07T22:08Z` — Codex, Mac mini. 0.3.10 installed and manifest-valid on all three CLI hosts after 231 tests and SSSS validation. Read actual background tool output through the normal logs command on MacBook and cloud. The Mini recorded an output-limit failure. The cloud DSH refresh used the real Git tree and downloaded all 679 official pages under a forced HTTP 429, with hashes verified. The MacBook's vendor-published Ollama 0.12.4 runs as a loopback LaunchAgent on macOS 13 and returned `MH_OLLAMA_OK` from its downloaded local model.
+- `2026-11-07T22:13Z` — Codex, Mac mini. Metaharness 0.3.11 passed all 233 tests, five SSSS events and four rejection checks, with zero full quality findings. The package SHA-256 was `7042024713bcc41ba153408dc926e141a54b2e06353ad459e4924429e86d33d5`. Read back the manifest and 15 binaries on the Mini, MacBook and cloud. The Mini background retry `agent-pi-bf96779b-1ee2-413a-8e51-d88139c88e06` returned Read output containing `/bin/bash` and exit zero. Re-read MacBook job `agent-pi-05644808-7ce9-44da-b2de-87f99d5eebd2` and cloud job `agent-pi-4379704c-69a1-4aeb-9a7d-0f69520ef151`. Both native outputs were visible and the initiating process list showed all three completed. The cloud Hermes and OpenClaw gateways stayed healthy. Cloud Claude still needs native Max sign-in. Additional installed adapters have separate provider and native gate gaps.

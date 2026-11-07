@@ -34,10 +34,16 @@ test('managed read-only work reaches common dispatch with original context and e
       assert.equal(request.permissions.write, false);
       assert.equal(request.allowUnknownAuth, false);
       assert.equal(metadata.role, 'Process');
-      return { ok: true, exitCode: 0, response: 'fixture response' };
+      return { ok: true, exitCode: 0, response: 'fixture response',
+        toolResults: [{ tool: 'shell', status: 'completed', exitCode: 0, output: 'actual output' }],
+        toolExecutionVerified: true, commandExecutionVerified: true };
     } });
     assert.equal(result.status, 'completed');
-    assert.equal(loadAgentState().find(record => record.id === job.id).result, 'fixture response');
+    assert.equal(result.toolResults[0].output, 'actual output');
+    assert.equal(result.toolExecutionVerified, true);
+    const state = loadAgentState().find(record => record.id === job.id);
+    assert.equal(state.result, 'fixture response');
+    assert.equal(state.toolResults, undefined);
   } finally { fs.rmSync(job.cwd, { recursive: true, force: true }); }
 });
 
@@ -58,6 +64,21 @@ test('writing processes isolate changes and retain a real deliverable commit', a
     assert.equal(fs.readFileSync(path.join(job.cwd, 'source.txt'), 'utf8'), 'original\n');
     assert.equal(fs.existsSync(directory), false);
   } finally { fs.rmSync(job.cwd, { recursive: true, force: true }); }
+});
+
+test('remote completion logs reconcile status without storing tool output in local state', async () => {
+  const id = `agent-pi-${crypto.randomUUID()}`;
+  updateAgentRecord(id, { harness: 'pi', remote: true, node: 'peer', cwd: '/workspace', status: 'running' });
+  const terminal = { id, status: 'completed', exitCode: 0, endedAt: new Date().toISOString(),
+    toolResults: [{ tool: 'read', status: 'completed', output: '/bin/sh' }] };
+  const logs = `diagnostic\n${JSON.stringify(terminal)}\n${JSON.stringify({ ...terminal, id: 'different-job' })}\n`;
+  const executeOnNode = async () => ({ ok: true, stdout: JSON.stringify({ logs }) });
+  assert.equal(await getAgentLogs(id, 20, { executeOnNode }), logs);
+  const state = loadAgentState().find(record => record.id === id);
+  assert.equal(state.status, 'completed');
+  assert.equal(state.exitCode, 0);
+  assert.equal(state.endedAt, terminal.endedAt);
+  assert.equal(state.toolResults, undefined);
 });
 
 test('a failed writing process removes its checkout and branch', async () => {

@@ -296,3 +296,9 @@ The worker consumes structured native completion events. It returns tool name, o
 ## Tool output across the approved OpenRouter adapters (R42)
 
 Normalize the DSH, Pi and Hermes native result frames through the existing bounded output path. For an OpenClaw run started by the worker, query the authenticated gateway for only the explicit session created for the run. Check the returned identity before reading its history and keep only native tool results. Use real exit status where the harness reports it. Retain the existing receipt summaries without persisting tool output. Surface documentation refresh failures using the owner's reported error.
+
+Include the dispatch tool fields in the background worker's existing owner-only completion log. Keep the native state and receipt summaries separate. On REST tree access limits, discover Markdown paths through a bounded, unauthenticated Git clone with no checkout, then reuse the approved document downloader and integrity checks.
+
+Use the existing bounded line reader for Pi's JSON stream. Retain only native tool completions, final assistant text and errors. Apply a separate transport cap to the full stream.
+
+Reconcile remote process summaries from a matching terminal record when the operator reads the owner log. Store only status and exit metadata in local state.

@@ -3,15 +3,15 @@ type: testing
 title: Test Coverage
 description: Documentation of the areas covered by tests and any identified gaps in the OpenWiki system.
 tags: [testing, coverage, quality]
-verified:
-  - by: openwiki/0.7.3
-    at: 2026-11-05T08:30:17.822Z
 sources:
   - id: openwiki-source-c9a216afc7657cceaf5ac889
     resource: repo://test/manifest.test.mjs
   - id: openwiki-source-998414ea6e514dc9e3993b7e
     resource: repo://test/release-hardening.test.mjs
 generated: { by: "openwiki/0.7.3", at: "2026-11-05T08:30:17.822Z" }
+verified:
+  - by: openwiki/0.7.3
+    at: 2026-11-07T22:01:05.461Z
 ---
 
 ## Test Coverage Overview

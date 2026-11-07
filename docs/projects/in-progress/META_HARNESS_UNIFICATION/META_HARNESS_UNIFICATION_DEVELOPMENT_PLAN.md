@@ -212,3 +212,9 @@ Adapter code loads on every gate call for every harness, so it changes on a stag
 1. Consume each native tool-result contract and cap and redact the user-visible output. Verify failed calls, unmatched requests and a missing transcript.
 2. Repair cloud documentation readiness and let the OpenClaw owner resolve its Linux user service without relying on shell initialization.
 3. Run the Mini gates, activate the staged release on each reachable CLI host and use read-only native tools to verify the dispatch output and destination receipt.
+
+For R43, test background results with existing process state and test Git tree discovery under a REST limit. Stage the gated release and verify a real background Read and a complete cloud DSH documentation refresh.
+
+Exercise a Pi stream with large intermediate snapshots and small native results, then repeat the failed Mini background Read through the installed build.
+
+Read the completed peer logs again and confirm the initiating process list reflects the terminal results.

@@ -33,6 +33,29 @@ test('documentation refuses redirects away from official origins',async t=>{
  const result=await refreshDocumentation({directory:fixture(t),agent:'claude',fetchImpl:async()=>new Response('',{status:302,headers:{location:'https://untrusted.invalid/docs'}})});
  assert.equal(result.ok,false);assert.match(result.agents[0].error,/Unapproved/);
 });
+test('GitHub REST limits fall back to official Git paths and retain documentation integrity', async t => {
+ const directory = fixture(t);
+ const requests = [];
+ const result = await refreshDocumentation({
+   directory, agent: 'dsh',
+   readGitPaths: async source => {
+     assert.equal(source.repo, 'deepseek-ai/deepseek-harness');
+     assert.equal(source.branch, 'master');
+     return ['docs/CLI guide.md', 'apps/cli/README.md', 'outside/README.md', 'docs/ignore.json'];
+   },
+   fetchImpl: async url => {
+     requests.push(url.href);
+     if (url.hostname === 'api.github.com') return new Response('rate limited', { status: 403 });
+     return new Response('# Official reference\nThis source is long enough to validate.');
+   },
+ });
+ assert.equal(result.ok, true);
+ assert.equal(result.agents[0].treeSource, 'github-git');
+ assert.equal(result.agents[0].pages, 2);
+ assert.ok(requests.some(url => url.endsWith('/docs/CLI%20guide.md')));
+ assert.ok(requests.every(url => !url.includes('outside') && !url.includes('ignore.json')));
+ assert.equal(documentationStatus({ directory, agent: 'dsh' }).ok, true);
+});
 test('partial catalog downloads retain successful pages and report every failed source',async t=>{
  const directory=fixture(t);
  const index='# Official documentation\nhttps://code.claude.com/docs/good.md\nhttps://code.claude.com/docs/missing.md\n';

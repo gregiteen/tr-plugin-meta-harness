@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:f8b2424a3d740736311c342cd5fed0070c95e164ff017660753394f8901ded8b",
+  "pageVersion": "sha256:62a87ba29679054e904dde27db94ceba0280d476509cd15530f0b42f4c889911",
   "claims": [
     {
       "id": "claim_d4587a8f14b34118bf0e2e178affe428",
-      "statement": "The Core Runtime System provides the foundational runtime environment for executing tasks across different model providers and adapters",
+      "statement": "The Core Runtime System integrates adapter discovery, task dispatch, and process execution across model providers",
       "evidence": [
         {
           "resource": "repo://src/runtime.mjs#L1-L58",
@@ -15,8 +15,8 @@
           "version": "repo-lines-v1:sha256:d21f64093f3d07d03ddb1655780b0a4e2716ca28604d76a731fdea5e33c2d88d:eyJzZWxlY3RlZExpbmVDb3VudCI6MTE5LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJlNzc1MTI5YWI4MTUwNDlkNTRhZTdjNmQ4NzQ0NjlkM2IzOTJkMDI4ZTFhYmNlNzAzNWMyMWZiZTJkNTRjNmVkIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI0MTJjYTM0NWNjZjc1YmY5YzA4MDZiY2U2OTViZThkZTgwOGI3OTk4NDI1MWE3YTU0ZDIwMmNmNjEwMWRkNDUxIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MCwicHJlY2VkaW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MCwiZm9sbG93aW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1In0"
         },
         {
-          "resource": "repo://src/worker.mjs#L1-L482",
-          "version": "repo-lines-v1:sha256:6e0a786465fc96d0677eb5cfbce0e2cd850e2adec49156c533ed0c7c1672f114:eyJzZWxlY3RlZExpbmVDb3VudCI6NDgyLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJhZmZiMGNhNmU2MzQzM2M2ZDNiNzQzZjE0YjRhNGUyYzk0MWQ2NzExYzA3ODIyNGMwMTBmM2RjZjM2NTZjMjExIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI0MTJjYTM0NWNjZjc1YmY5YzA4MDZiY2U2OTViZThkZTgwOGI3OTk4NDI1MWE3YTU0ZDIwMmNmNjEwMWRkNDUxIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MCwicHJlY2VkaW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MCwiZm9sbG93aW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1In0"
+          "resource": "repo://src/worker.mjs#L1-L711",
+          "version": "repo-lines-v1:sha256:c608fad81c597089f13579ceeb7f50eddadf96316ecdc387523b5d5e7bfd7c68:eyJzZWxlY3RlZExpbmVDb3VudCI6NzExLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJhZmZiMGNhNmU2MzQzM2M2ZDNiNzQzZjE0YjRhNGUyYzk0MWQ2NzExYzA3ODIyNGMwMTBmM2RjZjM2NTZjMjExIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI0MTJjYTM0NWNjZjc1YmY5YzA4MDZiY2U2OTViZThkZTgwOGI3OTk4NDI1MWE3YTU0ZDIwMmNmNjEwMWRkNDUxIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MCwicHJlY2VkaW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MCwiZm9sbG93aW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1In0"
         }
       ]
     },
@@ -42,17 +42,17 @@
     },
     {
       "id": "claim_416aaac0054140f4b1040b142d9466f6",
-      "statement": "The worker system manages adapter discovery, task dispatch, and process execution",
+      "statement": "The worker system handles adapter discovery, task dispatch, and process execution",
       "evidence": [
         {
-          "resource": "repo://src/worker.mjs#L1-L482",
-          "version": "repo-lines-v1:sha256:6e0a786465fc96d0677eb5cfbce0e2cd850e2adec49156c533ed0c7c1672f114:eyJzZWxlY3RlZExpbmVDb3VudCI6NDgyLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJhZmZiMGNhNmU2MzQzM2M2ZDNiNzQzZjE0YjRhNGUyYzk0MWQ2NzExYzA3ODIyNGMwMTBmM2RjZjM2NTZjMjExIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI0MTJjYTM0NWNjZjc1YmY5YzA4MDZiY2U2OTViZThkZTgwOGI3OTk4NDI1MWE3YTU0ZDIwMmNmNjEwMWRkNDUxIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MCwicHJlY2VkaW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MCwiZm9sbG93aW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1In0"
+          "resource": "repo://src/worker.mjs#L1-L711",
+          "version": "repo-lines-v1:sha256:c608fad81c597089f13579ceeb7f50eddadf96316ecdc387523b5d5e7bfd7c68:eyJzZWxlY3RlZExpbmVDb3VudCI6NzExLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJhZmZiMGNhNmU2MzQzM2M2ZDNiNzQzZjE0YjRhNGUyYzk0MWQ2NzExYzA3ODIyNGMwMTBmM2RjZjM2NTZjMjExIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI0MTJjYTM0NWNjZjc1YmY5YzA4MDZiY2U2OTViZThkZTgwOGI3OTk4NDI1MWE3YTU0ZDIwMmNmNjEwMWRkNDUxIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MCwicHJlY2VkaW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MCwiZm9sbG93aW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1In0"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.7.3",
-    "at": "2026-11-05T08:30:17.822Z"
+    "at": "2026-11-07T22:01:05.461Z"
   }
 }

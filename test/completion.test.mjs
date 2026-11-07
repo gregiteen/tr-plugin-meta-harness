@@ -151,6 +151,26 @@ test('OpenClaw reads actual output only from its own managed session', async t =
   assert.deepEqual(other.toolResults, []);
 });
 
+test('Pi progress snapshots do not exhaust the budget for native tool and final results', async () => {
+  const oversized = 'repeated intermediate thinking '.repeat(100);
+  const assistant = { role: 'assistant', model: 'test/model', stopReason: 'stop',
+    content: [{ type: 'thinking', thinking: oversized }, { type: 'text', text: 'Done' }] };
+  const frames = [
+    ...Array.from({ length: 20 }, () => ({ type: 'message_update', message: assistant })),
+    { type: 'tool_execution_end', toolName: 'read', isError: false,
+      result: { content: [{ type: 'text', text: '/bin/sh' }] } },
+    { type: 'agent_end', messages: [{ role: 'user', content: oversized }, assistant] },
+  ];
+  const input = frames.map(frame => JSON.stringify(frame)).join('\n');
+  const execution = await runProcess(process.execPath, ['-e', 'process.stdin.pipe(process.stdout)'], { input, piJsonl: true, maxBytes: 1024 });
+  assert.equal(execution.reason, null);
+  assert.doesNotMatch(execution.stdout, /repeated intermediate thinking/);
+  const result = parseAgentResult('pi', execution);
+  assert.equal(result.response, 'Done');
+  assert.equal(result.model, 'test/model');
+  assert.deepEqual(result.toolResults, [{ tool: 'read', status: 'completed', output: '/bin/sh' }]);
+});
+
 test('adapter declarations reject traversal, symlinks and unsafe credential contracts', t => {
   const root = fixture(t);
   for (const id of ['../outside', '/absolute', '.', 'UPPER', 'two/parts']) assert.throws(() => adapterPath(root, id), /identifier/);

@@ -193,3 +193,11 @@ Install and verify compatible harnesses on the active CLI mesh hosts. Record ins
 ### R42 Tool output across the approved OpenRouter adapters (A-096)
 
 Return verified tool results for DSH, Pi, Hermes and OpenClaw in the same managed result as Codex and Claude. Identify tool errors and known denials separately from a successful tool. Show an evidence error if the OpenClaw transcript cannot be read. Make cloud bootstrap failures actionable and repair the owner's gateway health detection from the mesh.
+
+### R43 Background tool output and documentation availability (A-097)
+
+Expose the same bounded tool results through managed background logs. Use public Git tree discovery when GitHub's REST tree is denied, throttled or truncated. Keep the documentation freshness and hash requirements.
+
+Retain Pi's native tool completions and authoritative final reply under the existing output budget during foreground and background runs.
+
+Update the initiating host's process status when a remote log confirms that the same managed job has finished.

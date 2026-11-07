@@ -354,7 +354,7 @@ Composed commands: run `total-recall composable-cli library --json` or `total-re
 
 - **auth** v1.2.9 · active · `total-recall auth`: Read, store or rotate a credential; Issue or revoke API keys; Passkeys, passwords and sign-in sessions; Audit where secrets are used.
 - **code-quality** v0.2.6 · active · `total-recall code-quality`: Run this repository's quality gates; Read the latest gate report; Set up or change a repository's gates.
-- **composable-cli** v0.2.4 · active · `total-recall composable-cli`: Turn a repeated sequence into a reusable command; List, test or roll back a composed command.
+- **composable-cli** v0.2.5 · active · `total-recall composable-cli`: Turn a repeated sequence into a reusable command; List, test or roll back a composed command.
 - **creative-search** v2.1.2 · active · `total-recall csearch`: Search the web through your own metasearch instance; Run deep research across search engines; Save search findings to memory.
 - **decision** v0.1.3 · active · `total-recall decision`: Choose, classify or rank with a typed decision; Read the decision log.
 - **deploy** v0.4.0 · active · `total-recall deploy`: Put an app online from its project folder; Read an app's logs, roll it back or take it down; Stage, switch or release a deployment with zero downtime; Roll back a release; Check deploy hosts and providers; Run doctl with a token from the auth store.
@@ -363,15 +363,15 @@ Composed commands: run `total-recall composable-cli library --json` or `total-re
 - **dsh** v1.1.3 · active · `total-recall dsh`: Check the DSH runtime, sessions, tools and models; Record DSH model configuration in memory.
 - **embeddings** v0.1.3 · active · `total-recall embeddings`: Check embedding models and index coverage; Pull or benchmark a local embedding model.
 - **git-sentinel** v1.1.5 · active · `total-recall git-sentinel`: Check a repository's state before committing or pushing; Review what changed in a working tree; Read the commit identity.
-- **hermes** v0.3.3 · active · `total-recall hermes`: Check whether the Hermes gateway is up on any machine; Start, stop or restart the Hermes gateway; Refresh Hermes's keys from the auth store; Wire Hermes to Total Recall on a machine; Rebuild a broken Hermes install.
+- **hermes** v0.3.4 · active · `total-recall hermes`: Check whether the Hermes gateway is up on any machine; Start, stop or restart the Hermes gateway; Refresh Hermes's keys from the auth store; Wire Hermes to Total Recall on a machine; Rebuild a broken Hermes install.
 - **image-generator** v0.1.3 · active · `total-recall image-generator`: Generate an image; List image models and providers; Track or cancel an image job.
 - **maps** v0.1.3 · active · `total-recall maps`: Turn an address into coordinates, or coordinates into an address; Search for places; Get a route between locations.
 - **marketing** v0.1.2 · active · `total-recall marketing`: Check copy against brand rules; Audit a page's SEO and social tags; Check UTM links and campaigns.
-- **mesh** v0.2.8 · active · `total-recall mesh`: Run a command on another machine; Copy a file to another machine; Check or enroll machines on the mesh; Mesh access, policy and the control server.
-- **meta-harness** v0.3.9 · active · `total-recall meta-harness`: Run work in another agent harness; Choose which harness takes a task; Check harness versions, sign-in and quota; Read a harness's official documentation.
+- **mesh** v0.2.9 · active · `total-recall mesh`: Run a command on another machine; Copy a file to another machine; Check or enroll machines on the mesh; Mesh access, policy and the control server.
+- **meta-harness** v0.3.11 · active · `total-recall meta-harness`: Run work in another agent harness; Choose which harness takes a task; Check harness versions, sign-in and quota; Read a harness's official documentation.
 - **okf** v0.1.2 · active · `total-recall okf`: Validate Open Knowledge Framework documents; Export or import a portable memory bundle.
 - **openclaw** v0.2.3 · active · `total-recall openclaw`: Start, stop or restart the OpenClaw gateway; Check OpenClaw's version, model, workspace and channels; Refresh OpenClaw's keys from the auth store; Check which Telegram bot OpenClaw uses; Copy project instructions into the OpenClaw workspace.
-- **openwiki** v0.1.9 · active · `total-recall openwiki`: Search or read a repository's wiki; Generate or refresh wiki pages; Ingest documentation into memory.
+- **openwiki** v0.1.10 · active · `total-recall openwiki`: Search or read a repository's wiki; Generate or refresh wiki pages; Ingest documentation into memory.
 - **operator-alerts** v1.0.3 · active · `total-recall alerts`: Send the operator an alert; Test alert channels; Read the alert log.
 - **phone** v0.1.2 · active · `total-recall phone`: Manage phone numbers and lines; Place calls and read voicemail; Check carrier compliance and phone settings.
 - **phone-companion** v0.3.2 · active · `total-recall phone-companion`: Run or pair the mobile companion app; Send a device notification.
@@ -380,7 +380,7 @@ Composed commands: run `total-recall composable-cli library --json` or `total-re
 - **skill-manager** v1.1.4 · active · `total-recall skill-manager`: Audit or optimize skills; Find which skill fits a task; Configure scheduled skill optimization.
 - **ssss** v0.1.3 · active · `total-recall ssss`: Validate SSSS documents and registries; Scaffold a standalone SSSS project; Run the SSSS conformance suites; Restore a missing SSSS skill or scaffold.
 - **stripe** v0.1.4 · active · `total-recall stripe`: Create a checkout session or payment intent; Issue a refund; Verify a webhook event.
-- **system-monitor** v1.1.4 · active · `total-recall system-monitor`: Check a machine's load and memory; Compare resources across the mesh.
+- **system-monitor** v1.2.0 · active · `total-recall system-monitor`: Check a machine's load and memory; Compare resources across the mesh; Free up disk space.
 - **text** v0.1.2 · active · `total-recall text`: Send or read SMS and MMS; Manage numbers and message threads; Check message delivery.
 - **tickets** v0.1.2 · active · `total-recall tickets`: Manage ticket tiers and inventory; Hold, issue or scan tickets; Create a QR or wallet pass.
 - **tr-transcribe** v0.1.4 · active · `total-recall tr-transcribe`: Transcribe an audio file.
