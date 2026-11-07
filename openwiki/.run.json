@@ -10,8 +10,8 @@
   "initialPages": [
     "/openwiki/quickstart.md"
   ],
-  "sourceFingerprint": "sha256:dbcc93bd4a45c1b8c2d04d0c5811384f9e9ec66018ad973bb1b996b133dfc970",
-  "targetGitHead": "dceb93a9128bd4a93df95579fddf605c334693ed",
+  "sourceFingerprint": "sha256:e7ddde324dab47dd423669b485954dc3866b4a9eea9f606882676137a2e753de",
+  "targetGitHead": "d52bf54a4f44cd768fd41657f9b76f045dc063bf",
   "actor": {
     "producerActor": "openwiki/0.7.3",
     "metadataModel": "deepseek/deepseek-chat"
@@ -39,48 +39,110 @@
   "plan": {
     "pages": [
       {
-        "id": "452920f8-aeff-478a-820e-7a3dae23765b",
-        "path": "/openwiki/architecture/gate-adapters.md",
-        "title": "Gate Adapters",
-        "purpose": "Describe the role and implementation of gate adapters in mediating interactions between the system and external services.",
+        "id": "a98389af-4776-4998-ac61-33b8ba0786f6",
+        "path": "/openwiki/architecture/agent-runtime.md",
+        "title": "Agent Runtime Architecture",
+        "purpose": "Document the core agent runtime components and their interactions",
         "seedPaths": [
-          "src/gate-adapters/agy.mjs",
-          "src/gate-adapters/claude.mjs"
+          "src/coordinator.mjs",
+          "src/process-manager.mjs",
+          "src/runtime.mjs",
+          "src/worker.mjs"
         ],
         "relatedPages": [
-          "/openwiki/quickstart.md"
+          "/openwiki/architecture/gate-adapter.md",
+          "/openwiki/architecture/task-execution.md"
         ],
         "instructions": [],
-        "status": "complete",
-        "completedBy": "openwiki/0.7.3"
+        "status": "skipped"
       },
       {
-        "id": "b079793c-269b-4981-9bda-512d2d25c780",
-        "path": "/openwiki/workflows/process-manager.md",
-        "title": "Process Manager",
-        "purpose": "Outline the workflows managed by the process manager, including process lifecycle and error handling.",
+        "id": "295a62b8-bb98-450a-b345-d405c174c8f1",
+        "path": "/openwiki/architecture/gate-adapter.md",
+        "title": "Gate Adapter Architecture",
+        "purpose": "Describe the gate adapter system and its role in agent communication",
         "seedPaths": [
-          "src/process-manager.mjs"
+          "src/gate-adapters/",
+          "src/gate.mjs"
         ],
         "relatedPages": [
-          "/openwiki/quickstart.md"
+          "/openwiki/architecture/agent-runtime.md",
+          "/openwiki/architecture/task-execution.md"
         ],
         "instructions": [],
         "status": "pending"
       },
       {
-        "id": "0fecf273-c231-4461-b9d9-4623aef45eb5",
-        "path": "/openwiki/quickstart.md",
-        "title": "Quickstart Guide",
-        "purpose": "Provide an entry point for new contributors and coding agents to understand the system architecture and navigate the wiki.",
+        "id": "5f92a4a5-137a-40cc-bf7f-aea402d370f3",
+        "path": "/openwiki/architecture/task-execution.md",
+        "title": "Task Execution Architecture",
+        "purpose": "Outline the task execution workflow and component responsibilities",
         "seedPaths": [
-          "INSTRUCTIONS.md",
-          "README.md"
+          "src/dispatch.mjs",
+          "src/executor.mjs",
+          "src/remote-operation.mjs"
         ],
         "relatedPages": [
-          "/openwiki/architecture/gate-adapters.md",
-          "/openwiki/workflows/process-manager.md"
+          "/openwiki/architecture/agent-runtime.md",
+          "/openwiki/architecture/gate-adapter.md"
         ],
+        "instructions": [],
+        "status": "pending"
+      },
+      {
+        "id": "234c7609-366c-4490-9ca0-e59aafd935a0",
+        "path": "/openwiki/concepts/model-catalog.md",
+        "title": "Model Catalog",
+        "purpose": "Explain the purpose and usage of the model catalog component",
+        "seedPaths": [
+          "src/model-catalog.mjs"
+        ],
+        "relatedPages": [
+          "/openwiki/architecture/agent-runtime.md"
+        ],
+        "instructions": [],
+        "status": "pending"
+      },
+      {
+        "id": "7f095c14-49da-4bc3-8d82-a99a5b7dc4a4",
+        "path": "/openwiki/testing/testing-strategy.md",
+        "title": "Testing Strategy",
+        "purpose": "Describe the overall testing approach and key test suites",
+        "seedPaths": [
+          "test/"
+        ],
+        "relatedPages": [
+          "/openwiki/architecture/agent-runtime.md",
+          "/openwiki/architecture/task-execution.md"
+        ],
+        "instructions": [],
+        "status": "pending"
+      },
+      {
+        "id": "27b1681d-53a4-4846-aa37-cfc0029f31a5",
+        "path": "/openwiki/workflows/task-lifecycle.md",
+        "title": "Task Lifecycle",
+        "purpose": "Document the end-to-end lifecycle of a task from creation to completion",
+        "seedPaths": [
+          "src/executor.mjs",
+          "src/process-manager.mjs",
+          "src/worker.mjs"
+        ],
+        "relatedPages": [
+          "/openwiki/architecture/task-execution.md"
+        ],
+        "instructions": [],
+        "status": "pending"
+      },
+      {
+        "id": "0879414c-d9d8-40b0-bcf8-0d5fd324e3b7",
+        "path": "/openwiki/quickstart.md",
+        "title": "Quickstart",
+        "purpose": "Route readers through the wiki hierarchy and provide a concise overview of the system",
+        "seedPaths": [
+          "README.md"
+        ],
+        "relatedPages": [],
         "instructions": [],
         "status": "pending"
       }

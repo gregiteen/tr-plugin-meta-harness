@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:9f4c811eaf6d1c39c9a75a8486d7a19962acaa974272b8b17072f9605258ea64",
+  "claims": [
+    {
+      "id": "claim_1515ac7e73bf448d96120cf5c781337a",
+      "statement": "The Coordinator manages content lifecycle (creation, updates, deletion)",
+      "evidence": [
+        {
+          "resource": "repo://src/coordinator.mjs",
+          "version": "repo-file-v1:sha256:e0a41bf9460a7d537d650e4e862ea68ba9753546772829f8d79829feeb694b45"
+        }
+      ]
+    },
+    {
+      "id": "claim_b721f146b32e42e7b622543beae22bcb",
+      "statement": "The Executor handles workflow execution including processing page assignments and managing job queues",
+      "evidence": [
+        {
+          "resource": "repo://src/executor.mjs",
+          "version": "repo-file-v1:sha256:727a271a1bd6910a3bb0aea440545bd34d8e284d796aaa1ccd325627ae49294a"
+        }
+      ]
+    },
+    {
+      "id": "claim_5271b9732fc641318825b5f585b9bde0",
+      "statement": "The Runtime provides essential services including content storage, indexing, and plugin infrastructure",
+      "evidence": [
+        {
+          "resource": "repo://src/runtime.mjs",
+          "version": "repo-file-v1:sha256:26648f901a623389bd560a15816b09038c17b26df2488b0ff4b4501c54f96ddd"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.7.3",
+    "at": "2026-11-05T08:30:17.822Z"
+  }
+}
