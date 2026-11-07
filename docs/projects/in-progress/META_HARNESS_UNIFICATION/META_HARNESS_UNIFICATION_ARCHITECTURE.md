@@ -271,7 +271,7 @@ The common dispatch boundary applies policy and defers quota failures. The pool 
 
 ## Mesh rollout for R36 and R37
 
-The release is built from an immutable owner commit, transferred through the mesh and staged per host. The cloud's existing compatibility link stays available through canonical plugin installation. A same-directory atomic rename switches the compatibility path to the checked release. The old checkout remains available for rollback until the live checks finish. The plugin manager records the canonical install. The included-usage state is set through the staged owner before activation and remains in each host's own brain.
+The release is built from an immutable owner commit, transferred through the mesh and staged per host. A same-directory atomic rename switches the cloud's compatibility path to the checked release. That path stays available while the plugin manager records the canonical install. Verified stale project links target the shared compatibility path. The old checkout remains available for rollback until the live checks finish. The included-usage state is set through the staged owner before activation and remains in each host's own brain.
 
 ## Automatic memory handoff (R38)
 

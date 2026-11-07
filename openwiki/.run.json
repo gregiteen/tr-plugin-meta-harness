@@ -10,8 +10,8 @@
   "initialPages": [
     "/openwiki/quickstart.md"
   ],
-  "sourceFingerprint": "sha256:03b9dcbc8706f11f880dc80ede851f27c31fa4f86a1f73b239934c41ad3fa82a",
-  "targetGitHead": "5fff622c5cc83ef5b566d53df87acea9782a2982",
+  "sourceFingerprint": "sha256:cf2a380901b29ad1d39ef4a37fa79f2e336f9217a256deefaab23cb7c89a0c40",
+  "targetGitHead": "4e2180c21a81b2c77cd2fc636a2b471bc5e1462e",
   "actor": {
     "producerActor": "openwiki/0.7.3",
     "metadataModel": "deepseek/deepseek-chat"
@@ -39,71 +39,68 @@
   "plan": {
     "pages": [
       {
-        "id": "a204abb6-3380-489e-bd85-fac651dfbef9",
+        "id": "58d13743-2b63-4d05-a91d-6dda059c3713",
         "path": "/openwiki/architecture/core-systems.md",
-        "title": "Core Systems",
-        "purpose": "Document the core systems including runtime, executor, and model catalog",
+        "title": "Core Systems Overview",
+        "purpose": "Describe the main components and their interactions within the Meta Harness system",
         "seedPaths": [
+          "src/coordinator.mjs",
+          "src/dispatch.mjs",
           "src/executor.mjs",
-          "src/model-catalog.mjs",
           "src/runtime.mjs"
         ],
         "relatedPages": [
-          "/openwiki/architecture/gate-adapters.md",
-          "/openwiki/quickstart.md"
+          "/openwiki/quickstart.md",
+          "/openwiki/workflows/dispatch-process.md"
         ],
-        "instructions": [],
+        "instructions": [
+          "Describe the Dispatch system and its routing logic",
+          "Detail the role and functionality of the Coordinator",
+          "Explain how the Executor handles task execution"
+        ],
         "status": "complete",
         "completedBy": "openwiki/0.7.3"
       },
       {
-        "id": "0298a608-1f78-4581-b8a1-95d2e3419550",
-        "path": "/openwiki/architecture/gate-adapters.md",
-        "title": "Gate Adapters",
-        "purpose": "Detail the gate adapters architecture and integrations",
+        "id": "30c2948e-5e1f-4e2f-977b-97e4e4ccdec6",
+        "path": "/openwiki/workflows/dispatch-process.md",
+        "title": "Dispatch Process",
+        "purpose": "Detail the workflow and steps involved in dispatching tasks within Meta Harness",
         "seedPaths": [
-          "src/gate-adapters/agy.mjs",
-          "src/gate-adapters/claude.mjs",
-          "src/gate-adapters/codex.mjs"
+          "src/dispatch.mjs",
+          "src/process-manager.mjs",
+          "src/remote-operation.mjs"
         ],
         "relatedPages": [
           "/openwiki/architecture/core-systems.md",
-          "/openwiki/concepts/adapters.md"
+          "/openwiki/concepts/dispatch-receipt.md"
         ],
-        "instructions": [],
-        "status": "complete",
-        "completedBy": "openwiki/0.7.3"
-      },
-      {
-        "id": "0bdc8224-7c77-4969-9b4e-29fbdd8f948a",
-        "path": "/openwiki/concepts/adapters.md",
-        "title": "Adapters Concept",
-        "purpose": "Explain the adapter pattern used across the system",
-        "seedPaths": [
-          "src/gate-adapters/agy.mjs",
-          "src/gate-adapters/claude.mjs",
-          "src/gate-adapters/codex.mjs"
+        "instructions": [
+          "Describe how remote operations are managed",
+          "Explain the flow from task creation to execution",
+          "Include details on process monitoring and termination"
         ],
-        "relatedPages": [
-          "/openwiki/architecture/core-systems.md",
-          "/openwiki/architecture/gate-adapters.md"
-        ],
-        "instructions": [],
         "status": "pending"
       },
       {
-        "id": "901c72a7-c1e3-4b51-989a-3bb220fce4d8",
+        "id": "54a6711c-c1b4-4c0f-9d90-d098875e42be",
         "path": "/openwiki/quickstart.md",
-        "title": "Quickstart",
-        "purpose": "Provide onboarding instructions and high-level navigation for the OpenWiki",
+        "title": "Quickstart Guide",
+        "purpose": "Provide a quick introduction and initial routes for navigating the Meta Harness OpenWiki",
         "seedPaths": [
+          "AGENTS.md",
+          "CLAUDE.md",
+          "INSTRUCTIONS.md",
           "README.md"
         ],
         "relatedPages": [
-          "/openwiki/architecture/core-systems.md",
-          "/openwiki/concepts/adapters.md"
+          "/openwiki/architecture/core-systems.md"
         ],
-        "instructions": [],
+        "instructions": [
+          "Include a brief overview of the Meta Harness system",
+          "Include instructions for basic CLI commands and setup",
+          "Provide links to key architecture and workflow pages"
+        ],
         "status": "pending"
       }
     ],

@@ -2,18 +2,18 @@
   "schemaVersion": 1,
   "pages": {
     "/openwiki/architecture/core-systems.md": {
-      "gitHead": "5fff622c5cc83ef5b566d53df87acea9782a2982",
-      "sourceFingerprint": "sha256:03b9dcbc8706f11f880dc80ede851f27c31fa4f86a1f73b239934c41ad3fa82a",
       "pageVersion": "sha256:a6b0f5bee66c1a353510ee38c1bad10cd2bcd9e1126f73897bc54fd9916dfdd6",
       "completedBy": "openwiki/0.7.3",
-      "completedRunId": "0cd02afb-2463-4df0-817d-2c271f16da1f"
+      "completedRunId": "0cd02afb-2463-4df0-817d-2c271f16da1f",
+      "gitHead": "4e2180c21a81b2c77cd2fc636a2b471bc5e1462e",
+      "sourceFingerprint": "sha256:cf2a380901b29ad1d39ef4a37fa79f2e336f9217a256deefaab23cb7c89a0c40"
     },
     "/openwiki/architecture/gate-adapters.md": {
+      "gitHead": "5fff622c5cc83ef5b566d53df87acea9782a2982",
+      "sourceFingerprint": "sha256:03b9dcbc8706f11f880dc80ede851f27c31fa4f86a1f73b239934c41ad3fa82a",
       "pageVersion": "sha256:31e916a2313c270a9bf2bb597b8a07dd5dfc0c7f29b6672e5921fd99d3616919",
       "completedBy": "openwiki/0.7.3",
-      "completedRunId": "0cd02afb-2463-4df0-817d-2c271f16da1f",
-      "gitHead": "5fff622c5cc83ef5b566d53df87acea9782a2982",
-      "sourceFingerprint": "sha256:03b9dcbc8706f11f880dc80ede851f27c31fa4f86a1f73b239934c41ad3fa82a"
+      "completedRunId": "0cd02afb-2463-4df0-817d-2c271f16da1f"
     },
     "/openwiki/integrations/adapters.md": {
       "gitHead": "d52bf54a4f44cd768fd41657f9b76f045dc063bf",

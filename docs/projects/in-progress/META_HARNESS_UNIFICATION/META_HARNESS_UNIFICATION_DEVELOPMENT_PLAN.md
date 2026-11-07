@@ -176,10 +176,11 @@ Adapter code loads on every gate call for every harness, so it changes on a stag
 
 1. Align the owner package and manifest at 0.3.5 and run the full owner gate on the Mini. Package only release files from the verified commit.
 2. Transfer and verify the artifact through the mesh. Stage runtime dependencies and verify native plugin loading and included policy before switching live paths. Preserve rollback for each prior install.
-3. Verify the live CLI, included-usage policy, adoption, and cloud startup before retiring temporary staging files. Repeat reachability checks and document devices without a CLI transport. Record native hook and launch receipt evidence separately.
+3. Verify the live CLI, included-usage policy, adoption, and cloud startup before retiring temporary staging files. Check plugin resolution in the actual target workspace and retarget any confirmed stale aliases. Repeat reachability checks and document devices without a CLI transport. Record native hook and launch receipt evidence separately.
 
 ## Automatic memory handoff (R38)
 
 1. Record the previous live outcomes and the current Mini owner baseline. Validate the audit before editing the worker.
 2. Consume the Total Recall capsule's evidence offset and quote the excerpts beside the current request. Retain required rules and the CLI inventories. Verify the previous JSON shape and forged permission text in evidence.
 3. Run the owner gates on the Mini. Compare exact value and source across managed and native turns, then repeat after a persisted native compaction boundary. Record runtime evidence in the launch plan.
+4. Align the staged owner package and manifest at 0.3.6. Sync that version into the Total Recall default scaffold after the owner checks.
