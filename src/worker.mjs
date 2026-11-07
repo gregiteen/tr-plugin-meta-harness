@@ -216,19 +216,51 @@ function nativeToolResults(agent, frames) {
     tool: 'shell', status: item.status === 'completed' && item.exit_code === 0 ? 'completed' : 'failed',
     exitCode: item.exit_code, output: item.aggregated_output,
   }));
-  if (agent !== 'claude') return [];
   const names = new Map();
   const results = [];
   for (const frame of frames) {
-    for (const block of claudeToolBlocks(frame)) {
-      if (block.type === 'tool_use') names.set(block.id, block.name);
-      else if (names.has(block.tool_use_id) && results.length < TOOL_RESULT_LIMIT) {
-        results.push({ tool: names.get(block.tool_use_id), status: block.is_error ? 'failed' : 'completed', output: block.content });
-        names.delete(block.tool_use_id);
+    if (results.length >= TOOL_RESULT_LIMIT) break;
+    if (agent === 'claude') {
+      for (const block of claudeToolBlocks(frame)) {
+        if (block.type === 'tool_use') names.set(block.id, block.name);
+        else if (names.has(block.tool_use_id) && results.length < TOOL_RESULT_LIMIT) {
+          results.push({ tool: names.get(block.tool_use_id), status: block.is_error ? 'failed' : 'completed', output: block.content });
+          names.delete(block.tool_use_id);
+        }
       }
+    } else if (agent === 'dsh') {
+      if (frame.type === 'tool_call' && typeof frame.callId === 'string' && typeof frame.tool === 'string') {
+        names.set(frame.callId, frame.tool);
+      } else if (frame.type === 'tool_result' && names.has(frame.callId) && ['completed', 'error'].includes(frame.status)) {
+        const denied = ['AUTO_REVIEW_DENIED', 'AUTO_REVIEW_FAILED'].includes(frame.error?.code);
+        results.push(toolResult(names.get(frame.callId), frame.result, frame.status === 'error', { denied }));
+        names.delete(frame.callId);
+      }
+    } else if (agent === 'pi' && frame.type === 'tool_execution_end' && typeof frame.toolName === 'string' && typeof frame.isError === 'boolean') {
+      results.push(toolResult(frame.toolName, frame.result?.content, frame.isError));
+    } else if (agent === 'hermes' && frame.type === 'tool_result' && typeof frame.name === 'string' && typeof frame.is_error === 'boolean') {
+      results.push(toolResult(frame.name, frame.output, frame.is_error));
     }
   }
   return results;
+}
+
+function toolResult(name, content, failed, { exitCode, denied = false } = {}) {
+  return {
+    tool: name.slice(0, 120),
+    status: denied ? 'blocked' : failed || (Number.isInteger(exitCode) && exitCode !== 0) ? 'failed' : 'completed',
+    ...(Number.isInteger(exitCode) ? { exitCode } : {}),
+    output: toolOutput(content),
+  };
+}
+
+function toolEvidence(toolResults) {
+  return {
+    toolResults,
+    toolExecutionVerified: toolResults.some(result => result.status !== 'blocked'),
+    commandExecutionVerified: toolResults.some(result =>
+      ['shell', 'Bash', 'bash', 'exec', 'terminal'].includes(result.tool) && result.status === 'completed'),
+  };
 }
 
 export function runProcess(binary, args, { cwd, input = '', timeoutMs = 300000, env = agentEnvironment(), maxBytes = 2 * 1024 * 1024, codexJsonl = false, claudeJsonl = false } = {}) {
@@ -327,8 +359,9 @@ function agentFailure(message, stderr = '') {
 const PLAIN_TEXT_ADAPTERS = ['ollama', 'openclaw', 'aider', 'goose', 'openhands', 'cline'];
 export function parseAgentResult(id, result) {
   const stderr = String(result.stderr || '').trim().slice(-2000);
-  if (result.reason) return { ok: false, error: result.reason, failureKind: 'process' };
+  const processFailure = result.reason ? { ok: false, error: result.reason, failureKind: 'process' } : null;
   if (PLAIN_TEXT_ADAPTERS.includes(id) || loadCustomAdapters().some(c => c.id === id)) {
+    if (processFailure) return processFailure;
     if (result.exitCode !== 0) return agentFailure(null, stderr || `Agent process exited ${result.exitCode}`);
     const text = String(result.stdout || '').trim();
     return text ? { ok: true, response: text, commandExecutionVerified: false } : { ok: false, error: 'Agent returned no result', failureKind: 'agent' };
@@ -336,21 +369,26 @@ export function parseAgentResult(id, result) {
   let frames;
   try { const value = JSON.parse(result.stdout); frames = Array.isArray(value) ? value : [value]; }
   catch {
-    try { frames = String(result.stdout).trim().split('\n').filter(Boolean).map(line => JSON.parse(line)); }
-    catch { return result.exitCode === 0 ? { ok: false, error: 'Agent output is not valid structured data', failureKind: 'agent' } : agentFailure(null, stderr || `Agent process exited ${result.exitCode}`); }
+    try {
+      frames = String(result.stdout).trim().split('\n').filter(Boolean).flatMap(line => {
+        try { return [JSON.parse(line)]; }
+        catch (error) { if (processFailure) return []; throw error; }
+      });
+    } catch {
+      return result.exitCode === 0 ? { ok: false, error: 'Agent output is not valid structured data', failureKind: 'agent' } : agentFailure(null, stderr || `Agent process exited ${result.exitCode}`);
+    }
   }
   frames = (frames || []).filter(frame => frame && typeof frame === 'object');
   const last = frames.at(-1);
-  const toolResults = nativeToolResults(id, frames);
   const metadata = {
     exitCode: result.exitCode ?? null,
     model: frames.findLast(frame => typeof frame.model === 'string')?.model ?? null,
     finishedReason: last?.finished_reason ?? last?.messages?.at(-1)?.stopReason ?? last?.stopReason ?? last?.type ?? null,
-    toolResults,
-    toolExecutionVerified: toolResults.length > 0,
-    commandExecutionVerified: toolResults.some(result => ['shell', 'Bash'].includes(result.tool) && result.status === 'completed'),
+    ...toolEvidence(nativeToolResults(id, frames)),
   };
-  const failed = frames.find(frame => frameError(frame) || frame.is_error || ['error', 'turn.failed'].includes(frame.type) || ['FAILED', 'ERROR', 'CANCELED', 'WAITING'].includes(frame.status) || ['print_timeout', 'interrupted', 'error'].includes(frame.finished_reason));
+  if (processFailure) return { ...processFailure, ...metadata };
+  const failed = frames.find(frame => !['tool_result', 'tool_execution_end'].includes(frame.type) &&
+    (frameError(frame) || frame.is_error || ['error', 'turn.failed'].includes(frame.type) || ['FAILED', 'ERROR', 'CANCELED', 'WAITING'].includes(frame.status) || ['print_timeout', 'interrupted', 'error'].includes(frame.finished_reason)));
   if (failed) return { ...agentFailure(frameError(failed) || frameReason(failed), stderr), ...metadata };
   if (result.exitCode !== 0) return { ...agentFailure(null, stderr || `Agent process exited ${result.exitCode}`), ...metadata };
   if (!frames.length) return { ok: false, error: 'Agent returned no result', failureKind: 'agent' };
@@ -365,7 +403,7 @@ export function parseAgentResult(id, result) {
   if (id === 'hermes' && last.type === 'result' && last.exit_code === 0) text = last.text;
   if (id === 'pi' && last.type === 'agent_end') {
     const messages = last.messages || [];
-    if (messages.some(message => ['error', 'aborted'].includes(message.stopReason))) return { ok: false, error: 'Pi turn failed' };
+    if (messages.some(message => ['error', 'aborted'].includes(message.stopReason))) return { ok: false, error: 'Pi turn failed', failureKind: 'agent', ...metadata };
     text = messages.filter(message => message.role === 'assistant').flatMap(message => message.content || []).filter(part => part.type === 'text').map(part => part.text).join('\n');
   }
   // The official headless contract documents JSONL plus exit status, not MSP
@@ -373,6 +411,43 @@ export function parseAgentResult(id, result) {
   // Exit zero certifies a finished turn only; it never certifies the requested work.
   if (id === 'muse') return { ok: true, response: result.stdout.trim(), events: frames, completionEvidence: 'headless-process-exit', commandExecutionVerified: false };
   return typeof text === 'string' && text.trim() ? { ok: true, response: text, ...metadata } : { ok: false, error: 'Agent did not produce a recognized completed result', failureKind: 'agent', ...metadata };
+}
+
+async function readOpenClawResult(execution, { binary, cwd, env, probe, sessionId }) {
+  const fallback = parseAgentResult('openclaw', execution);
+  let run;
+  try { run = JSON.parse(execution.stdout); } catch { /* No structured run to attribute. */ }
+  const meta = run?.result?.meta;
+  if (meta?.agentMeta?.sessionId !== sessionId) {
+    return {
+      ...(fallback.ok ? agentFailure('OpenClaw did not return the requested session') : fallback),
+      ...toolEvidence([]),
+      toolEvidenceError: 'OpenClaw did not confirm the managed session',
+    };
+  }
+  const reply = run.result.payloads?.flatMap(payload => typeof payload.text === 'string' ? [payload.text] : []).join('\n');
+  const result = {
+    ...(fallback.ok && run.status === 'ok' && reply ? { ok: true, response: reply } :
+      fallback.ok ? agentFailure(run.summary || 'OpenClaw did not complete the turn') : fallback),
+    model: meta.agentMeta.model ?? null,
+    provider: meta.agentMeta.provider ?? null,
+  };
+  if (meta.toolSummary?.calls === 0) return { ...result, ...toolEvidence([]) };
+  try {
+    const key = `agent:main:explicit:${sessionId}`;
+    const history = await probe(binary, ['gateway', 'call', 'sessions.get', '--params', JSON.stringify({ key, limit: 40 }),
+      '--timeout', '10000', '--json'], { cwd, env, timeoutMs: 15000 });
+    if (history.exitCode !== 0 || history.reason) throw new Error('OpenClaw transcript query failed');
+    const { messages } = JSON.parse(history.stdout);
+    if (!Array.isArray(messages) || !messages.length) throw new Error('OpenClaw returned no transcript');
+    const tools = messages.filter(message => message?.role === 'toolResult' && typeof message.toolName === 'string' &&
+      typeof message.isError === 'boolean').slice(0, TOOL_RESULT_LIMIT);
+    if (!tools.length && meta.toolSummary?.calls > 0) throw new Error('OpenClaw transcript did not include tool results');
+    return { ...result, ...toolEvidence(tools.map(message =>
+      toolResult(message.toolName, message.content, message.isError, { exitCode: message.details?.exitCode }))) };
+  } catch {
+    return { ...result, ...toolEvidence([]), toolEvidenceError: 'Could not read tool results from the OpenClaw gateway' };
+  }
 }
 
 /** Rebuild the instruction payload from the selected node/workspace, never a cached prompt. */
@@ -384,9 +459,13 @@ export async function totalRecallBootstrap(request, { probe = runProcess, env = 
   const invoke = async (args, at = cwd) => {
     const result = await probe(binary, args, { cwd: at, timeoutMs: 120000, maxBytes: 4 * 1024 * 1024, env: agentEnvironment(env) });
     if (result.reason || result.exitCode !== 0) {
-      let detail = String(result.stderr || '').trim();
-      try { detail = JSON.parse(result.stdout).problems?.join('; ') || detail; } catch { /* plain output */ }
-      throw notReady(`Total Recall ${args[0]} failed in ${at}, so dispatch was refused${detail ? `: ${detail.slice(0, 300)}` : ''}`);
+      let detail = result.reason || String(result.stderr || '').trim();
+      try {
+        const report = JSON.parse(result.stdout);
+        detail = report.problems?.join('; ') || report.agents?.find(agent => agent.error)?.error || report.error || detail;
+      } catch { /* plain output */ }
+      const diagnostic = toolOutput(detail).slice(0, 300);
+      throw notReady(`Total Recall ${args[0]} failed in ${at}, so dispatch was refused${diagnostic ? `: ${diagnostic}` : ''}`);
     }
     return result.stdout;
   };
@@ -546,10 +625,11 @@ export async function dispatchAgent(request, { probe = runProcess, env = process
     credentials[name] = value;
   }
   const args = [...adapter.args];
+  const openClawSession = openRouter && adapter.id === 'openclaw' ? randomUUID() : null;
   if (openRouter) {
     if (adapter.id === 'pi') args.push('--model', openRouter.model);
     if (adapter.id === 'hermes') args.push('--provider', 'openrouter', '--model', openRouter.model);
-    if (adapter.id === 'openclaw') args.splice(1, 0, '--agent', 'main', '--session-id', randomUUID(),
+    if (openClawSession) args.splice(1, 0, '--agent', 'main', '--session-id', openClawSession,
       '--model', `openrouter/${openRouter.model}`, '--json');
   } else if (request.model !== undefined) {
     if (typeof request.model !== 'string' || !request.model.trim() || /[\0\r\n]/.test(request.model)) throw new Error('Invalid requested model');
@@ -591,7 +671,9 @@ export async function dispatchAgent(request, { probe = runProcess, env = process
   }
   const execution = await probe(binary, args, { cwd: request.cwd, input, timeoutMs: request.timeoutMs || 900000,
     codexJsonl: adapter.id === 'codex', claudeJsonl: adapter.id === 'claude', env: { ...agentEnvironment(env), ...credentials, TR_META_HARNESS_RUN: '1' } });
-  const parsed = parseAgentResult(adapter.id, execution);
+  const parsed = openClawSession ? await readOpenClawResult(execution, {
+    binary, cwd: request.cwd, env: agentEnvironment(env), probe, sessionId: openClawSession,
+  }) : parseAgentResult(adapter.id, execution);
   const frames = parsed.events || [];
   return { agent: adapter.id, ...parsed, exitCode: execution.exitCode ?? null,
     model: parsed.model ?? frames.find(frame => frame.model)?.model ?? null,

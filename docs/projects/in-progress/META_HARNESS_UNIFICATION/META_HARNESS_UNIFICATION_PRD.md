@@ -189,3 +189,7 @@ Allow the verified native Max login for managed Claude without an API grant. A k
 ### R41 Fleet coverage, OpenRouter admission, and tool output (A-095)
 
 Install and verify compatible harnesses on the active CLI mesh hosts. Record installation, credential readiness, managed execution and gateway health separately. Use the operator's approved Auth OpenRouter bindings for explicitly selected OpenRouter harnesses. Keep subscription routing and quota deferral separate. Show the outcome and bounded output of native tools in the standard managed run result, including failed tools, and preserve destination-owned receipts.
+
+### R42 Tool output across the approved OpenRouter adapters (A-096)
+
+Return verified tool results for DSH, Pi, Hermes and OpenClaw in the same managed result as Codex and Claude. Identify tool errors and known denials separately from a successful tool. Show an evidence error if the OpenClaw transcript cannot be read. Make cloud bootstrap failures actionable and repair the owner's gateway health detection from the mesh.

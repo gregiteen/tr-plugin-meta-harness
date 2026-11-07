@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { adapterPath, validateCustomAdapter, loadCustomAdapters, getCustomAdaptersDirs, totalRecallBootstrap, parseAgentResult, runProcess } from '../src/worker.mjs';
+import { adapterPath, validateCustomAdapter, loadCustomAdapters, getCustomAdaptersDirs, totalRecallBootstrap, parseAgentResult, runProcess, dispatchAgent, INCLUDED_BILLING } from '../src/worker.mjs';
 import { refreshDocumentation, documentationStatus } from '../src/documentation.mjs';
 import { executeCommand } from '../src/executor.mjs';
 import { readReceipts } from '../src/learner.mjs';
@@ -57,6 +57,98 @@ test('Claude pairs only reported tool results and bounds and redacts their outpu
   assert.doesNotMatch(result.toolResults[0].output, /fake-secret|unmatched output/);
   assert.match(result.toolResults[0].output, /\[output truncated\]$/);
   assert.equal(parseAgentResult('claude', { stdout: JSON.stringify(frames.at(-1)), exitCode: 0 }).toolExecutionVerified, false);
+});
+
+test('DSH, Pi and Hermes report native tool outcomes independently of the final reply', () => {
+  const parse = (agent, frames) => parseAgentResult(agent, { exitCode: 0, stdout: frames.map(frame => JSON.stringify(frame)).join('\n') });
+  const dsh = parse('dsh', [
+    { type: 'tool_result', callId: 'unknown', status: 'completed', result: 'unmatched' },
+    { type: 'tool_call', callId: 'denied', tool: 'shell' },
+    { type: 'tool_result', callId: 'denied', status: 'error', error: { code: 'AUTO_REVIEW_DENIED', message: 'Denied' }, result: 'Denied' },
+    { type: 'tool_call', callId: 'actual', tool: 'read_file' },
+    { type: 'tool_result', callId: 'actual', status: 'completed', result: '/bin/sh' },
+    { type: 'final', text: 'Done' },
+  ]);
+  assert.equal(dsh.response, 'Done');
+  assert.equal(dsh.commandExecutionVerified, false);
+  assert.deepEqual(dsh.toolResults, [
+    { tool: 'shell', status: 'blocked', output: 'Denied' },
+    { tool: 'read_file', status: 'completed', output: '/bin/sh' },
+  ]);
+  const pi = parse('pi', [
+    { type: 'tool_execution_start', toolName: 'bash' },
+    { type: 'tool_execution_end', toolName: 'read', isError: false, result: { content: [{ type: 'text', text: '/bin/sh' }] } },
+    { type: 'agent_end', messages: [{ role: 'assistant', content: [{ type: 'text', text: 'Done' }] }] },
+  ]);
+  assert.equal(pi.response, 'Done');
+  assert.equal(pi.commandExecutionVerified, false);
+  assert.deepEqual(pi.toolResults, [{ tool: 'read', status: 'completed', output: '/bin/sh' }]);
+  const hermes = parse('hermes', [
+    { type: 'tool_use', name: 'read_file' },
+    { type: 'tool_result', name: 'terminal', is_error: true, output: 'native failure' },
+    { type: 'result', exit_code: 0, text: 'Recovered' },
+  ]);
+  assert.equal(hermes.response, 'Recovered');
+  assert.equal(hermes.toolExecutionVerified, true);
+  assert.deepEqual(hermes.toolResults, [{ tool: 'terminal', status: 'failed', output: 'native failure' }]);
+  const interrupted = parseAgentResult('pi', { reason: 'timeout', stdout: '{"type":"tool_execution_end","toolName":"read","isError":false,"result":{"content":[{"type":"text","text":"complete"}]}}\n{"type":' });
+  assert.equal(interrupted.failureKind, 'process');
+  assert.equal(interrupted.toolResults[0].output, 'complete');
+});
+
+test('OpenClaw reads actual output only from its own managed session', async t => {
+  const cwd = fixture(t);
+  for (const name of ['total-recall', 'openclaw']) fs.writeFileSync(path.join(cwd, name), '', { mode: 0o700 });
+  const model = 'test/model';
+  const request = {
+    agent: 'openclaw', cwd, prompt: 'Inspect the file', permissions: { write: true },
+    [INCLUDED_BILLING]: { openRouter: { keyName: 'OPENCLAW_OPENROUTER_API_KEY', model } },
+  };
+  let sessionId;
+  let mismatch = false;
+  let noHistory = false;
+  const probe = async (binary, args) => {
+    if (args[0] === '--version') return { exitCode: 0, stdout: '2026.11.1' };
+    if (path.basename(binary) === 'total-recall') return { exitCode: 0, stdout: JSON.stringify({
+      gateway: { running: true }, gate: { installed: true }, model: `openrouter/${model}`, problems: [],
+    }) };
+    if (args[0] === 'agent') {
+      sessionId = args[args.indexOf('--session-id') + 1];
+      return { exitCode: 0, stdout: JSON.stringify({
+        status: 'ok', result: { payloads: [{ text: 'Done' }], meta: {
+          agentMeta: { sessionId: mismatch ? 'another-session' : sessionId, model, provider: 'openrouter' },
+          toolSummary: { calls: 2 },
+        } },
+      }) };
+    }
+    assert.equal(mismatch, false);
+    assert.deepEqual(args.slice(0, 3), ['gateway', 'call', 'sessions.get']);
+    assert.deepEqual(JSON.parse(args[args.indexOf('--params') + 1]), { key: `agent:main:explicit:${sessionId}`, limit: 40 });
+    return noHistory ? { exitCode: 1, stdout: '' } : { exitCode: 0, stdout: JSON.stringify({
+      messages: [
+        { role: 'assistant', content: [{ type: 'text', text: 'My tool worked' }] },
+        { role: 'toolResult', toolName: 'exec', isError: false, details: { exitCode: 2 }, content: [{ type: 'text', text: 'Native error' }] },
+        { role: 'toolResult', toolName: 'read', isError: false, content: [{ type: 'text', text: '/bin/sh' }] },
+      ],
+    }) };
+  };
+  const run = () => dispatchAgent(request, { env: { HOME: cwd, PATH: cwd }, bootstrap: async () => 'Context', probe });
+  const result = await run();
+  assert.equal(result.response, 'Done');
+  assert.equal(result.provider, 'openrouter');
+  assert.equal(result.commandExecutionVerified, false);
+  assert.deepEqual(result.toolResults, [
+    { tool: 'exec', status: 'failed', exitCode: 2, output: 'Native error' },
+    { tool: 'read', status: 'completed', output: '/bin/sh' },
+  ]);
+  noHistory = true;
+  const missing = await run();
+  assert.equal(missing.ok, true);
+  assert.match(missing.toolEvidenceError, /gateway/);
+  mismatch = true;
+  const other = await run();
+  assert.equal(other.ok, false);
+  assert.deepEqual(other.toolResults, []);
 });
 
 test('adapter declarations reject traversal, symlinks and unsafe credential contracts', t => {

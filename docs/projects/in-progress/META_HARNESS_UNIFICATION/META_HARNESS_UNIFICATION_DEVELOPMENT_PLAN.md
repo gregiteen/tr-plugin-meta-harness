@@ -206,3 +206,9 @@ Adapter code loads on every gate call for every harness, so it changes on a stag
 3. Preserve bounded native tool results for Codex and Claude. Exercise completed, failed and absent tool events and check that credential output is redacted.
 4. Run the Mini gates, stage the same plugin on reachable peers, and switch verified links atomically. Preserve existing healthy services and verify both the shared and repository entry points.
 5. Run read-only tool calls through the normal launcher on each Mac. Verify live OpenRouter runs for enabled adapters, check gateway health and record unsupported and unavailable nodes.
+
+## Tool output across the approved OpenRouter adapters (R42)
+
+1. Consume each native tool-result contract and cap and redact the user-visible output. Verify failed calls, unmatched requests and a missing transcript.
+2. Repair cloud documentation readiness and let the OpenClaw owner resolve its Linux user service without relying on shell initialization.
+3. Run the Mini gates, activate the staged release on each reachable CLI host and use read-only native tools to verify the dispatch output and destination receipt.

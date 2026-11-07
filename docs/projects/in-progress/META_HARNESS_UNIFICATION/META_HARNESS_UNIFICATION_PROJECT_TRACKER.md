@@ -239,6 +239,12 @@ At the 0.3.5 rollout, the Mini, MacBook and cloud reported included usage enforc
 - [ ] Install missing compatible harnesses and verify gateway placement.
 - [ ] Gate the owner on the Mini, activate the verified release across the reachable mesh and read back normal-launch evidence.
 
+### R42 Tool output across the approved OpenRouter adapters
+
+- [x] Verify the native contracts and the OpenClaw transcript read against a managed MacBook run.
+- [ ] Expose verified tool outcomes and redacted output across the four approved adapters.
+- [ ] Resolve the cloud gateway and DSH documentation checks and verify the fleet release.
+
 ## Action Log
 
 | Timestamp (UTC) | Agent | Action / files or commands | Result | Evidence |
@@ -332,3 +338,4 @@ At the 0.3.5 rollout, the Mini, MacBook and cloud reported included usage enforc
 - `2026-11-07T19:50Z` — Codex, Mac mini. The MacBook's destination-owned managed Claude turn returned `MH_CLAUDE_MAX_MACBOOK_OK` with native exit 0. Adoption read back `run-mw6tghgd-941kpx` from the MacBook and confirmed 0.3.7. The Mini reported Claude as a routing candidate, with its Max binding active and no API grant key on either Mac. Saved the included-only rule to the MacBook's own global memory through Total Recall and compiled its instructions. Removed the transfer archive from both hosts and kept the previous MacBook installation for rollback.
 - `2026-11-07T20:04:22Z` — Codex, Mac mini. R39: the MacBook's native ChatGPT session was already active when checked through the mesh. Its live included-usage probe returned Pro Lite with allowance available. The destination-owned managed turn returned `MH_CODEX_MACBOOK_OK` with exit 0. Adoption read back `run-mw6tzg35-xcalc1` and the existing Claude receipt on the MacBook under 0.3.7. The Mini's 0.3.7 adoption report read back its earlier Codex and Claude receipts, and its live Codex allowance probe passed.
 - `2026-11-07T20:58Z` — Codex, Mac mini. R41: Greg authorized the fleet repair, approved OpenRouter for the named agents, and requested tool outcome and output evidence. Recorded the directives in Total Recall and the five-file plan. The live cloud CLI selected the legacy 0.3.4 plugin. The baseline managed Mac results returned successful replies and receipts, with tool evidence absent. Host inventory and official provider and CLI contracts are in A-095.
+- `2026-11-07T21:36Z` — Codex, Mac mini. Metaharness 0.3.8 is active on the three CLI hosts. Both Macs proved Codex and Claude tools. DSH and Pi answered through OpenRouter on both Macs, Pi and Hermes answered on cloud, and OpenClaw answered on both Macs. Started R42 after confirming native results are available for the four approved adapters. The cloud gateway is healthy under its user systemd session; cloud DSH is blocked at GitHub documentation fetch.

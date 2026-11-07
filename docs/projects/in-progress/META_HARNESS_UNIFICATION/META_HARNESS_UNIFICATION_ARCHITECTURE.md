@@ -292,3 +292,7 @@ Record the destination's verified subscription organization in the existing SSSS
 Extend the existing per-host SSSS admission policy with optional OpenRouter bindings for verified built-in adapters. The binding holds an Auth key name and any selected model, with the credential resolved on the destination. Explicitly selected OpenRouter runs have their own billing label. Automatic subscription routing and retries remain on the included lane. For gateway agents, verify the provider and project credentials through the gateway's owner before accepting a route.
 
 The worker consumes structured native completion events. It returns tool name, outcome, available exit status and bounded output independently of the final reply. Remove credential values from the reported output and keep raw transcripts out of the receipt ledger. Keep one shared installed plugin per host and resolve compatibility aliases to that owner.
+
+## Tool output across the approved OpenRouter adapters (R42)
+
+Normalize the DSH, Pi and Hermes native result frames through the existing bounded output path. For an OpenClaw run started by the worker, query the authenticated gateway for only the explicit session created for the run. Check the returned identity before reading its history and keep only native tool results. Use real exit status where the harness reports it. Retain the existing receipt summaries without persisting tool output. Surface documentation refresh failures using the owner's reported error.
