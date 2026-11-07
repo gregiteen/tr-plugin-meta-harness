@@ -240,6 +240,12 @@ Propagate every update to every enrolled mesh node and verify each node. Retry f
 
 ---
 
+### Use included agent allowances and queue at quota [meta-harness-included-usage-only]
+
+Meta Harness uses Claude keys verified for the Max included credit grant and keeps Codex on ChatGPT plan authentication. Queue jobs at included-usage limits and never switch to paid credentials or providers.
+
+---
+
 ### Never refer to the chat interface or AI companion as 'Co-Pilot'. [never-use-copilot]
 
 Never refer to the chat interface or AI companion as 'Co-Pilot'. Always refer to it simply as 'Chat'.
@@ -351,9 +357,9 @@ Composed commands: run `total-recall composable-cli library --json` or `total-re
 - **composable-cli** v0.2.4 · active · `total-recall composable-cli`: Turn a repeated sequence into a reusable command; List, test or roll back a composed command.
 - **creative-search** v2.1.2 · active · `total-recall csearch`: Search the web through your own metasearch instance; Run deep research across search engines; Save search findings to memory.
 - **decision** v0.1.3 · active · `total-recall decision`: Choose, classify or rank with a typed decision; Read the decision log.
-- **deploy** v0.3.0 · active · `total-recall deploy`: Put an app online from its project folder; Read an app's logs, roll it back or take it down; Stage, switch or release a deployment with zero downtime; Roll back a release; Check deploy hosts and providers; Run doctl with a token from the auth store.
+- **deploy** v0.4.0 · active · `total-recall deploy`: Put an app online from its project folder; Read an app's logs, roll it back or take it down; Stage, switch or release a deployment with zero downtime; Roll back a release; Check deploy hosts and providers; Run doctl with a token from the auth store.
 - **design** v0.2.2 · active · `total-recall design`: Read a project's design tokens; Export design tokens as CSS or Tailwind.
-- **domains** v0.3.2 · active · `total-recall domains`: Change DNS records or domain settings; Search, buy, renew or transfer a domain; Set up mailboxes and mail routing; Issue or check certificates.
+- **domains** v0.3.3 · active · `total-recall domains`: Change DNS records or domain settings; Search, buy, renew or transfer a domain; Set up mailboxes and mail routing; Issue or check certificates.
 - **dsh** v1.1.3 · active · `total-recall dsh`: Check the DSH runtime, sessions, tools and models; Record DSH model configuration in memory.
 - **embeddings** v0.1.2 · active · `total-recall embeddings`: Check embedding models and index coverage; Pull or benchmark a local embedding model.
 - **git-sentinel** v1.1.4 · active · `total-recall git-sentinel`: Check a repository's state before committing or pushing; Review what changed in a working tree; Read the commit identity.

@@ -3,6 +3,9 @@ type: integration
 title: Adapters
 description: Dispatch adapters and native preflight adapters in Meta Harness
 tags: [integration, architecture]
+verified:
+  - by: openwiki/0.7.3
+    at: 2026-11-05T08:30:17.822Z
 ---
 
 ## Overview

@@ -4,6 +4,7 @@ import { pathToFileURL } from 'node:url';
 import { runWorker, runProcess, getActiveAdapters, notReady, agentEnvironment } from './worker.mjs';
 import { dispatchWithReceipt } from './dispatch.mjs';
 import { commandPermissions, destinationDispatchRequest } from './dispatch-request.mjs';
+import { readIncludedPolicy } from './included-usage.mjs';
 
 export { DEFAULT_PERMISSIONS, commandPermissions } from './dispatch-request.mjs';
 
@@ -61,6 +62,9 @@ export async function executeOnNode(node, request, { worker = runWorker, process
     if (Buffer.byteLength(input) > 65536) throw new Error('Remote dispatch request is too large');
     transport = { operation: 'direct', cwd: request.cwd, argv: ['total-recall', 'meta-harness', 'dispatch', '--stdin', '--json'], input, timeoutMs: 600000 };
   }
+  const managed = dispatch || (transport.argv?.[1] === 'meta-harness' &&
+    ['route', 'coordinate', 'review', 'process', 'run-command', 'usage-retry'].includes(transport.argv[2]));
+  if (managed && (await readIncludedPolicy()).enabled) transport = { ...transport, requireIncluded: true };
   if (target.self) {
     const result = destinationDispatchResult(await worker(transport), 'local', request);
     result.execution.remote = false;

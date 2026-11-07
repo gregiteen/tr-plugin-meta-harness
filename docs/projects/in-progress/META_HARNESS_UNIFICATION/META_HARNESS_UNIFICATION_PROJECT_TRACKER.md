@@ -192,7 +192,25 @@ Original source: `/Users/gregoryiteen/github/tr-plugin-cli-agents/docs/projects/
 - [x] Add and verify the local/fleet adoption readout and owner regressions on the Mini.
 - [ ] Verify native routing and current launch evidence across the mesh. Record policy, login, hook support and access gaps separately; keep rollout pending until authorized.
 
+## Included usage and quota deferral (A-089–A-091, R37)
+
+- [/] Verify the Claude key against its Max-linked Console organization and check its included balance and overage settings.
+- [x] Implement and verify the included-usage dispatch policy and durable queue on the Mini.
+- [ ] Verify enabled billing modes and deployed policy on each enrolled mesh node.
+
 The Mini's linked plugin returned five completed managed agents out of eight installed, with recent native decisions from two. MacBook and cloud are reachable but their installed 0.3.4 builds lack the adoption command; each peer's existing `learn` command returned zero run receipts. The Chromebook and an old Mini registration are offline; the iPhone has no CLI access. The Mini's native router policy remains advisory. Verify fresh managed receipts and native policy on each reachable machine after rollout.
+
+## Approved rollout of 0.3.5
+
+- [x] Record the operator's approval and compare installed plugin paths, included policy, and mesh access.
+- [ ] Gate and pin the release on the Mini, stage the same artifact on both reachable peers, and verify before activation.
+- [ ] Read back the installed release, adoption and included-only state. Verify cloud availability and record devices that cannot receive the update.
+
+## Automatic memory handoff (A-092, R38)
+
+- [x] Audit the prior Mini handoff and confirm the current owner baseline.
+- [ ] Place current cited evidence beside the request through the shared worker and verify authority boundaries.
+- [ ] Run the Mini owner gates and compare real managed and native sessions across a compaction boundary.
 
 ## Action Log
 
@@ -277,3 +295,5 @@ The Mini's linked plugin returned five completed managed agents out of eight ins
 - `2026-11-07T07:15:09Z` — Codex, Mac mini. Read Total Recall context and preflight, the owner worker and receipt paths, and current official Claude CLI documentation. The 0.3.4 installed dispatch failed after the login probe with expired OAuth, CLI exit 1, `failureKind: agent` and no tool execution; the next native login probe reported signed out. Auth store metadata showed no reusable subscription login. Read back 0.3.4 on the Mini, MacBook and cloud; Chromebook offline, iPhone reachable without CLI transport. Recorded MH-R3a in the five-file project before changing the worker.
 - `2026-11-07T07:30:41Z` — Codex, Mac mini. R36: audited and documented runtime and dispatch gaps in five-file order; saved the managed-routing directive to Total Recall. Closed native runtime task launches and public containment/context overrides, required a real preflight acknowledgement, forwarded remote task stdin to the installed owner, and added read-only adoption reporting. Focused checks 49/49; full quality gate passed with 218/218 tests, SSSS verifier 5 events and 4 rejected inputs, zero findings. The first gate attempts respected an active machine-wide lock. Live installed CLI refused both bypass attempts; the actual bootstrap produced context and inventories without a model launch. Project compilation passed with zero drift. The adoption report and peer CLI calls recorded the limits above. No rollout or provider spend was performed.
 - `2026-11-07T07:33:58Z` — Codex, Mac mini. During the final repository check, corrected whitespace and inaccurate architecture descriptions from the existing interrupted OpenWiki generation. OpenWiki lint returned zero broken links, and context readback used the corrected text with stale provenance flagged. No agent code changed after the quality gate.
+- `2026-11-07T08:18:14Z` — Codex, Mac mini. R37: verified current official auth and credit contracts, checked the Anthropic key metadata in Total Recall Auth, and read Max on the subscriber billing page. The Console required its own sign-in and the browser connection detached during the handoff, so the linked organization, key hint, and Console billing controls remain unverified. Saved and read back the included-only rule in Total Recall, then recorded the audit and plan. The isolated owner suite passed 223 tests, plugin contract checks passed 24 of 24, and the installed owner's full gate reported zero findings with both checks at exit 0. The old global checker could not resolve the repo config. The owning `code-quality-check` command used the registered config and returned a fresh clean report. Refreshed CLI inventory and enabled included-only dispatch on the Mini. Native read-only Codex completed in 16.9 seconds under ChatGPT, receipt `run-mw64s3li-ux09mr`, with paid credit unavailable before and after. The installed CLI blocked Claude and DSH before launch. Quota deferral, reset and concurrent retry were exercised with isolated SSSS state. Live queue empty. MacBook and cloud returned unknown `included-status` through the mesh. Production rollout and Claude binding remain open. Removed the staged worktree.
+- `2026-11-07T08:29Z` — Codex, Mac mini. Opened R38 after checking the prior replay receipts, native CLI and compaction documentation, current bootstrap, and Mini owner baseline of 223 passing tests. Recorded the requirement as project fact `fact-ae944896-6267-4b2d-992c-0cc7d18dbac7`.

@@ -2,18 +2,18 @@
   "schemaVersion": 1,
   "pages": {
     "/openwiki/architecture/core-systems.md": {
-      "gitHead": "d52bf54a4f44cd768fd41657f9b76f045dc063bf",
-      "sourceFingerprint": "sha256:be52b98bd9bb67327ab213985a8b24f3ca6f0cdf15f007bc88e1595813d4184d",
-      "pageVersion": "sha256:9f4c811eaf6d1c39c9a75a8486d7a19962acaa974272b8b17072f9605258ea64",
+      "gitHead": "5fff622c5cc83ef5b566d53df87acea9782a2982",
+      "sourceFingerprint": "sha256:03b9dcbc8706f11f880dc80ede851f27c31fa4f86a1f73b239934c41ad3fa82a",
+      "pageVersion": "sha256:a6b0f5bee66c1a353510ee38c1bad10cd2bcd9e1126f73897bc54fd9916dfdd6",
       "completedBy": "openwiki/0.7.3",
       "completedRunId": "0cd02afb-2463-4df0-817d-2c271f16da1f"
     },
     "/openwiki/architecture/gate-adapters.md": {
-      "gitHead": "d52bf54a4f44cd768fd41657f9b76f045dc063bf",
-      "sourceFingerprint": "sha256:be52b98bd9bb67327ab213985a8b24f3ca6f0cdf15f007bc88e1595813d4184d",
       "pageVersion": "sha256:31e916a2313c270a9bf2bb597b8a07dd5dfc0c7f29b6672e5921fd99d3616919",
       "completedBy": "openwiki/0.7.3",
-      "completedRunId": "0cd02afb-2463-4df0-817d-2c271f16da1f"
+      "completedRunId": "0cd02afb-2463-4df0-817d-2c271f16da1f",
+      "gitHead": "5fff622c5cc83ef5b566d53df87acea9782a2982",
+      "sourceFingerprint": "sha256:03b9dcbc8706f11f880dc80ede851f27c31fa4f86a1f73b239934c41ad3fa82a"
     },
     "/openwiki/integrations/adapters.md": {
       "gitHead": "d52bf54a4f44cd768fd41657f9b76f045dc063bf",
@@ -37,11 +37,11 @@
       "completedRunId": "0cd02afb-2463-4df0-817d-2c271f16da1f"
     },
     "/openwiki/testing/integration-tests.md": {
+      "gitHead": "d52bf54a4f44cd768fd41657f9b76f045dc063bf",
+      "sourceFingerprint": "sha256:be52b98bd9bb67327ab213985a8b24f3ca6f0cdf15f007bc88e1595813d4184d",
       "pageVersion": "sha256:a858ea04c32124125d6167454fec201a5bb8e39e1317e3375e6b75e12e7f04c0",
       "completedBy": "openwiki/0.7.3",
-      "completedRunId": "0cd02afb-2463-4df0-817d-2c271f16da1f",
-      "gitHead": "d52bf54a4f44cd768fd41657f9b76f045dc063bf",
-      "sourceFingerprint": "sha256:be52b98bd9bb67327ab213985a8b24f3ca6f0cdf15f007bc88e1595813d4184d"
+      "completedRunId": "0cd02afb-2463-4df0-817d-2c271f16da1f"
     }
   }
 }

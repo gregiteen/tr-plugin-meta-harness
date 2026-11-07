@@ -164,3 +164,22 @@ Adapter code loads on every gate call for every harness, so it changes on a stag
 2. Forward simple remote dispatch over the recorded mesh path into the target's installed plugin, with an explicit absolute workspace, bounded stdin, and no fallback. Verify success and failure preservation.
 3. Add a read-only local and fleet adoption report. Keep login, hook evidence, launch receipts and node availability independent. Document its command and evidence limits.
 4. Run focused and full owner gates on the Mini. Read the report from the installed link and probe reachable peers. Record exact peer versions and which evidence remains unavailable before any rollout decision.
+
+## R37 Included usage and deferred jobs
+
+1. Verify the real Console grant, key identity and billing controls without a completion call. Keep the binding disabled if any evidence is unavailable.
+2. Add the SSSS policy and queue to the owning plugin. Apply the allowlist and quota guard at dispatch and routing, require matching policy at the destination, and prevent quota escalation.
+3. Use the native Codex read-only account protocol. Recognize the documented Claude exhaustion response and keep exact evidence where possible. Allow retry of an eligible job through the same admission path and require review where a previous write or orchestration might have side effects.
+4. Verify missing and changed key handling, Codex auth and quota, paid adapter exclusion, queue persistence, replay protection and remote refusal on the Mini. Enable only the provider paths with verified live billing. Record fleet rollout separately.
+
+## Approved mesh rollout
+
+1. Align the owner package and manifest at 0.3.5 and run the full owner gate on the Mini. Package only release files from the verified commit.
+2. Transfer and verify the artifact through the mesh. Stage runtime dependencies and verify native plugin loading and included policy before switching live paths. Preserve rollback for each prior install.
+3. Verify the live CLI, included-usage policy, adoption, and cloud startup before retiring temporary staging files. Repeat reachability checks and document devices without a CLI transport. Record native hook and launch receipt evidence separately.
+
+## Automatic memory handoff (R38)
+
+1. Record the previous live outcomes and the current Mini owner baseline. Validate the audit before editing the worker.
+2. Consume the Total Recall capsule's evidence offset and quote the excerpts beside the current request. Retain required rules and the CLI inventories. Verify the previous JSON shape and forged permission text in evidence.
+3. Run the owner gates on the Mini. Compare exact value and source across managed and native turns, then repeat after a persisted native compaction boundary. Record runtime evidence in the launch plan.

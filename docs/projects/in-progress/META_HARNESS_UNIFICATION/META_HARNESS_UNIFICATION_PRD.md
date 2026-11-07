@@ -161,3 +161,15 @@ Acceptance is a real agent turn through the running gateway, with the decisions 
 ### R36 Managed launch admission and fleet adoption (A-085–A-088)
 
 Every managed task uses the shared dispatch boundary, fresh context and a verified preflight receipt. Runtime maintenance cannot launch prompts or sessions. Public dispatch cannot provide internal context or containment flags. Remote dispatch uses the installed destination plugin and records its outcome there. Provide a read-only adoption report for the selected machine or recorded fleet. Show installation and login, hook configuration and observed decisions, the last managed attempt and most recent completed run as separate signals. Make missing hooks, absent receipts, older installs, and unreachable nodes visible. A historical completion is not evidence of current login, enforced native routing or completed task work.
+
+### R37 Included usage only (A-089–A-091)
+
+With the operator's policy enabled, Claude may use only the Auth key bound to verified Max credits with no paid billing path. Codex uses the signed-in ChatGPT account and the native allowance readout. Exclude paid and unverified routes, including an optional metered classifier. Keep quota-blocked work in a durable queue, report reset evidence when available, and expose a guarded retry. Preserve the selected provider and stop on quota before escalation. A queue receipt is distinct from successful execution. An unverified Claude key cannot start a run.
+
+### R38 Cited memory on managed turns (A-092)
+
+Every managed turn with matching Total Recall memory receives the selected excerpts beside the request, with their original source citations. A newer, applicable revision remains available on a resumed or compacted session. Excerpts are quoted evidence. The active request, operating rules and validated preflight control tool authority. Keep the complete rule capsule and inventories available, and preserve dispatch from older hosts whose capsules have only the original context field.
+
+### Approved rollout for R36 and R37
+
+Reachable CLI nodes must serve the same verified release, return adoption data, and refuse managed launches outside included usage. Verify the cloud daemon stays available. Record nodes that cannot be reached and distinguish adoption receipts from configured native hooks.

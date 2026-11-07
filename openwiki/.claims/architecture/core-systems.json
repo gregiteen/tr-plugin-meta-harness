@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:9f4c811eaf6d1c39c9a75a8486d7a19962acaa974272b8b17072f9605258ea64",
+  "pageVersion": "sha256:a6b0f5bee66c1a353510ee38c1bad10cd2bcd9e1126f73897bc54fd9916dfdd6",
   "claims": [
     {
       "id": "claim_1515ac7e73bf448d96120cf5c781337a",
@@ -14,21 +14,21 @@
     },
     {
       "id": "claim_b721f146b32e42e7b622543beae22bcb",
-      "statement": "The Executor handles workflow execution including processing page assignments and managing job queues",
+      "statement": "The Executor handles task execution by resolving mesh targets and managing command execution through Total Recall plugins",
       "evidence": [
         {
           "resource": "repo://src/executor.mjs",
-          "version": "repo-file-v1:sha256:727a271a1bd6910a3bb0aea440545bd34d8e284d796aaa1ccd325627ae49294a"
+          "version": "repo-file-v1:sha256:ba9c7f235f2663dd56c1735446e2da9312e0e42536550ac37958ccea8ec85258"
         }
       ]
     },
     {
       "id": "claim_5271b9732fc641318825b5f585b9bde0",
-      "statement": "The Runtime provides essential services including content storage, indexing, and plugin infrastructure",
+      "statement": "The Runtime provides core infrastructure services including diagnostics, maintenance, and workflow execution",
       "evidence": [
         {
           "resource": "repo://src/runtime.mjs",
-          "version": "repo-file-v1:sha256:26648f901a623389bd560a15816b09038c17b26df2488b0ff4b4501c54f96ddd"
+          "version": "repo-file-v1:sha256:0dfd5333f33da5bf9db3da2a0f98d00d82d93d7c8fd34ae9f6199d14c95b4e89"
         }
       ]
     }

@@ -1,7 +1,7 @@
 {
   "id": "meta-harness",
   "name": "Meta Harness",
-  "version": "0.3.4",
+  "version": "0.3.5",
   "description": "Discover, configure, document, track, and run coding agent harnesses through Total Recall across mesh nodes.",
   "gate": {
     "tasks": ["Run work in another agent harness", "Choose which harness takes a task", "Check harness versions, sign-in and quota", "Read a harness's official documentation"],
@@ -126,6 +126,49 @@
         "output": "json",
         "args": [],
         "timeout_ms": 600000
+      },
+      {
+        "name": "included-status",
+        "description": "Read included usage policy and optionally check Codex allowance without a turn",
+        "effect": "read",
+        "output": "json",
+        "args": [{ "name": "probe", "flag": "--probe", "type": "boolean", "label": "Read live Codex allowance" }]
+      },
+      {
+        "name": "included-enforce",
+        "description": "Require included usage for managed agent dispatch on this node",
+        "effect": "write",
+        "output": "json",
+        "args": []
+      },
+      {
+        "name": "included-bind-claude",
+        "description": "Bind verified Max credit evidence on stdin to an existing Auth key",
+        "effect": "write",
+        "output": "json",
+        "args": []
+      },
+      {
+        "name": "usage-queue",
+        "description": "List jobs waiting for included usage and their reset evidence",
+        "effect": "read",
+        "output": "json",
+        "args": []
+      },
+      {
+        "name": "usage-retry",
+        "description": "Retry a waiting job after checking included usage",
+        "effect": "write",
+        "output": "json",
+        "args": [{ "name": "job", "type": "string", "label": "Queued job ID", "required": true, "positional": true }],
+        "timeout_ms": 600000
+      },
+      {
+        "name": "usage-cancel",
+        "description": "Cancel a waiting included usage job",
+        "effect": "write",
+        "output": "json",
+        "args": [{ "name": "job", "type": "string", "label": "Queued job ID", "required": true, "positional": true }]
       },
       {
         "name": "docs-status",

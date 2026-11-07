@@ -94,6 +94,25 @@ async function runOperation(argv) {
     if (!result.ok) process.exitCode = 1;
   }
   else if (operation === 'quota') result = await inspectQuotas({ node: value('--node') || 'local' });
+  else if (['included-status', 'included-enforce', 'included-bind-claude'].includes(operation)) {
+    const usage = await import('./src/included-usage.mjs');
+    if (operation === 'included-status') result = await usage.includedUsageStatus({ probe: has('--probe') });
+    else if (operation === 'included-enforce') result = await usage.enforceIncludedUsage();
+    else {
+      if (!has('--stdin')) throw new Error('Pass verified Claude Console evidence as JSON on stdin.');
+      const input = fs.readFileSync(0, 'utf8');
+      if (Buffer.byteLength(input) > 4096) throw new Error('Claude billing evidence is too large.');
+      result = await usage.bindClaudeIncludedKey(JSON.parse(input));
+    }
+  }
+  else if (['usage-queue', 'usage-retry', 'usage-cancel'].includes(operation)) {
+    const queue = await import('./src/usage-queue.mjs');
+    if (operation === 'usage-queue') result = { ok: true, jobs: await queue.listIncludedJobs() };
+    else if (!positional[0]) throw new Error('Choose a queued job ID.');
+    else if (operation === 'usage-cancel') result = { ok: true, job: await queue.cancelIncludedJob(positional[0]) };
+    else result = await queue.retryIncludedJob(positional[0]);
+    if (!result.ok) process.exitCode = 1;
+  }
   else if (operation === 'benchmarks') result = await getBenchmarks();
   else if (operation === 'route') {
     const task = positional.join(' ');

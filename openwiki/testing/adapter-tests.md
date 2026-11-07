@@ -3,6 +3,9 @@ type: testing strategy
 title: Adapter Tests
 description: Tests for Total Recall's native preflight adapters
 tags: [testing, adapters, gates]
+verified:
+  - by: openwiki/0.7.3
+    at: 2026-11-05T08:30:17.822Z
 ---
 
 ## Overview

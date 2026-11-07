@@ -262,3 +262,17 @@ OpenClaw runs hooks only from plugin code, so Meta Harness ships a small OpenCla
 Validate a bounded public dispatch request at the CLI; trusted worktree/context metadata remains internal to coordination. The worker checks the native acknowledgement result before handing control to a harness. The mesh executor sends remote task JSON over stdin to the destination's installed dispatch command and preserves the result and node. The destination is the owner of containment and its receipt. The runtime maintenance allowlist is checked before any local or remote forwarding.
 
 The read-only adoption command combines this host's adapter probes, native preflight configuration and recent decisions, and SSSS run receipts. Only local receipts with a successful native exit count as a managed completion; failed and unobserved rows remain distinct. Use the installed owner on remote nodes. A legacy version, missing access or failed query produces a visible evidence gap. No changes to gateway lifecycle, native policy defaults, vendor accounts, or production rollout are part of this source change.
+
+## Included usage policy and deferred jobs (R37)
+
+The owning plugin stores the local included-usage switch, fingerprint-bound Claude billing evidence and deferred job state through native SSSS. Policy activation can leave Claude blocked. Only a verified Max grant, matching key fingerprint and credit-only prepaid billing may admit Claude. The key is read from the Auth runtime and scoped to the native Claude process. A key rotation or expired proof blocks dispatch. Codex pins ChatGPT and the built-in provider, and reads current quota and credit availability through the native account protocol before a turn. Native provider errors still own quota rejection after a turn starts.
+
+The common dispatch boundary applies policy and defers quota failures. The pool filters admission, and route execution can defer when a quota wall leaves no eligible runner. Direct requests retain replayable arguments under the original workspace. A partial write or an orchestration stage outside a stable checkout requires review before replay. The installed destination must prove the same included policy before any forwarded execution. The retry path checks policy again and claims one job atomically before running it.
+
+## Mesh rollout for R36 and R37
+
+The release is built from an immutable owner commit, transferred through the mesh and staged per host. The cloud's existing compatibility link stays available through canonical plugin installation. A same-directory atomic rename switches the compatibility path to the checked release. The old checkout remains available for rollback until the live checks finish. The plugin manager records the canonical install. The included-usage state is set through the staged owner before activation and remains in each host's own brain.
+
+## Automatic memory handoff (R38)
+
+Total Recall's JSON capsule exposes the offset of its selected task evidence within the existing context string. The worker uses the offset supplied by the renderer to separate the evidence from the operating context. It places the complete operating context and CLI references before the request and quotes the evidence after the request. This keeps citations and preserves rules even when an evidence record contains a heading or directive. An older host supplies its original context as one block. Dispatch builds a fresh capsule on every turn and preserves the same preflight, workspace and permission checks.

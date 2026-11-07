@@ -7,6 +7,10 @@ import { createInterface } from 'node:readline';
 
 /** These adapters can be told not to write. Any other runs read-only work only inside a disposable checkout. */
 export const READ_ONLY_ADAPTERS = ['codex', 'claude', 'agy', 'muse', 'pi'];
+// Internal only. Public and remote dispatch requests cannot carry this symbol.
+export const INCLUDED_BILLING = Symbol('included-billing');
+export const CODEX_PLAN_ARGS = ['-c', 'forced_login_method="chatgpt"', '-c', 'model_provider="openai"'];
+const claudeIncludedEnv = key => ({ ANTHROPIC_API_KEY: key, ANTHROPIC_BASE_URL: 'https://api.anthropic.com' });
 
 /** The harness or node could not start the work. This says nothing about the quality of the harness. */
 export function notReady(message) {
@@ -204,7 +208,7 @@ export function parseResetTime(text, now = new Date()) {
 }
 export function classifyFailure(message, now) {
   const text = String(message || '');
-  if (/resource_exhausted|quota|usage limit|rate.?limit|too many requests|\b429\b|out of credits|insufficient credits|session limit|requires more credits|can only afford|\b402\b/i.test(text)) return { failureKind: 'quota', resetsAt: parseResetTime(text, now) };
+  if (/resource_exhausted|quota|usage limit|rate.?limit|too many requests|\b429\b|out of credits|insufficient credits|credit balance (?:is )?too low|credit_balance_exhausted|session limit|requires more credits|can only afford|\b402\b/i.test(text)) return { failureKind: 'quota', resetsAt: parseResetTime(text, now) };
   if (/not logged in|not authenticated|unauthenticated|please (log|sign) in|failed to authenticate|\b(?:login|oauth (?:session|token)) (?:has )?expired\b|\b401\b|invalid api key|missing_credential|no api key/i.test(text)) return { failureKind: 'auth' };
   return { failureKind: 'agent' };
 }
@@ -309,7 +313,7 @@ export async function totalRecallBootstrap(request, { probe = runProcess, env = 
 }
 
 /** Authentication is `true` or `false` only when a real probe says so. Everything else stays 'unknown' until a run proves it. */
-export async function inspectAgents({ probe = runProcess, env = process.env, ids } = {}) {
+export async function inspectAgents({ probe = runProcess, env = process.env, ids, claudeKey } = {}) {
   const selected = getActiveAdapters().filter(adapter => !ids || ids.includes(adapter.id));
   // Probes run together: this is on the path of every route, and each harness answers on its own.
   const agents = await Promise.all(selected.map(async adapter => {
@@ -323,8 +327,13 @@ export async function inspectAgents({ probe = runProcess, env = process.env, ids
         const auth = await probe(binary, ['login', 'status'], { timeoutMs: 15000 });
         item.authenticated = auth.exitCode === 0 && /Logged in using ChatGPT/i.test(auth.stdout + auth.stderr);
       } else if (adapter.id === 'claude') {
-        const auth = await probe(binary, ['auth', 'status'], { timeoutMs: 15000 });
-        try { const value = JSON.parse(auth.stdout); item.authenticated = auth.exitCode === 0 && value.loggedIn === true && value.authMethod === 'claude.ai' && value.apiProvider === 'firstParty' && !value.apiKeySource && Boolean(value.subscriptionType); } catch { item.authenticated = false; }
+        const auth = await probe(binary, ['auth', 'status'], { timeoutMs: 15000,
+          ...(claudeKey ? { env: { ...agentEnvironment(env), ...claudeIncludedEnv(claudeKey) } } : {}) });
+        try {
+          const value = JSON.parse(auth.stdout);
+          item.authenticated = auth.exitCode === 0 && value.loggedIn === true && value.apiProvider === 'firstParty' &&
+            (claudeKey ? value.authMethod === 'api_key' : value.authMethod === 'claude.ai' && !value.apiKeySource && Boolean(value.subscriptionType));
+        } catch { item.authenticated = false; }
       } else if (adapter.id === 'cursor') {
         const auth = await probe(binary, ['status'], { timeoutMs: 15000 });
         item.authenticated = auth.exitCode === 0 && /logged in|authenticated/i.test(auth.stdout) && !/not authenticated|not logged in/i.test(auth.stdout);
@@ -352,11 +361,16 @@ export async function dispatchAgent(request, { probe = runProcess, env = process
   if (!fs.statSync(request.cwd).isDirectory()) throw new Error('Selected workspace is not a directory');
   const binary = findBinary(adapter.binary, env);
   if (!binary) throw notReady(`${adapter.name} is not installed on the selected node`);
-  const inspected = await inspectAgents({ probe, env, ids: [adapter.id] });
+  const billing = request[INCLUDED_BILLING];
+  if (billing && (adapter.custom || !['codex', 'claude'].includes(adapter.id))) throw notReady('Included usage requires the built-in Claude or Codex adapter.');
+  const claudeKey = billing && adapter.id === 'claude' ? billing.key : undefined;
+  if (billing && adapter.id === 'claude' && !claudeKey) throw notReady('Claude has no verified included usage key.');
+  const inspected = await inspectAgents({ probe, env, ids: [adapter.id], claudeKey });
   const state = inspected.agents.find(item => item.id === adapter.id);
   if (!state.versionVerified) throw notReady(`${adapter.name} did not report a version`);
   if (state.authenticated === false) {
-    return { agent: adapter.id, ok: false, failureKind: 'auth', error: `${adapter.name} is not signed in on this node`, exitCode: null };
+    return { agent: adapter.id, ok: false, failureKind: 'auth',
+      error: claudeKey ? 'Claude did not select the verified Anthropic API key.' : `${adapter.name} is not signed in on this node`, exitCode: null };
   }
   if (state.blockedBy === 'no-chat-model') throw notReady(`${adapter.name} has no chat model installed on this node`);
   if (state.authenticated === 'unknown' && request.allowUnknownAuth !== true) throw notReady(`${adapter.name} has no login probe; select it explicitly to verify it through execution`);
@@ -364,7 +378,7 @@ export async function dispatchAgent(request, { probe = runProcess, env = process
   const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'meta-harness-prompt-'));
   try {
   const prompt = await bootstrap({ ...request, bootstrapDirectory: temporary }, { probe, env });
-  const credentials = {};
+  const credentials = claudeKey ? claudeIncludedEnv(claudeKey) : {};
   for (const [name, candidates] of Object.entries(adapter.credentials || {})) {
     const auth = findBinary('total-recall', env);
     let value = null;
@@ -404,6 +418,7 @@ export async function dispatchAgent(request, { probe = runProcess, env = process
   }
   const allowWrites = request.permissions?.write === true;
   if (adapter.id === 'codex') args[args.indexOf('--sandbox') + 1] = allowWrites ? 'workspace-write' : 'read-only';
+  if (billing && adapter.id === 'codex') args.unshift(...CODEX_PLAN_ARGS);
   if (adapter.id === 'claude') args[args.indexOf('--permission-mode') + 1] = allowWrites ? 'acceptEdits' : 'plan';
   if (adapter.id === 'agy') args[args.indexOf('--mode') + 1] = allowWrites ? 'accept-edits' : 'plan';
   if (adapter.id === 'muse' && !allowWrites) args.push('--disable-write');
@@ -434,6 +449,15 @@ export async function runWorker(request) {
     if (!path.isAbsolute(cwd)) throw new Error('Explicit workspace required');
     const binary = findBinary('total-recall');
     if (!binary) throw new Error('Total Recall CLI is not installed on the selected node');
+    if (request.requireIncluded === true) {
+      const policy = await runProcess(binary, ['meta-harness', 'included-status', '--json'], { cwd, timeoutMs: 10000, maxBytes: 32768 });
+      let status;
+      try { status = JSON.parse(policy.stdout); } catch { /* an old or unavailable destination */ }
+      if (policy.exitCode !== 0 || status?.ok !== true || status.enabled !== true || status.policyVersion !== 1) {
+        const error = 'The destination did not prove it enforces the included usage policy.';
+        return { ok: false, error, output: JSON.stringify({ ok: false, failureKind: 'billing-policy', launchPrevented: true, error }), exitCode: 1 };
+      }
+    }
     const timeoutMs = request.timeoutMs ?? 300000;
     if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 3600000) throw new Error('Direct operation timeout must be between 1 ms and one hour');
     const input = request.input ?? '';
