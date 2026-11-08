@@ -46,6 +46,41 @@
         "args": []
       },
       {
+        "name": "chat-target",
+        "description": "Resolve the default Chat harness and prepare a draft for the selected brains",
+        "effect": "read",
+        "output": "json",
+        "args": [
+          {
+            "name": "brains",
+            "flag": "--brains",
+            "type": "string",
+            "label": "Selected brain IDs, comma separated"
+          }
+        ]
+      },
+      {
+        "name": "chat-default",
+        "description": "Save the default Chat harness for every brain selection",
+        "effect": "write",
+        "output": "json",
+        "args": [
+          {
+            "name": "adapter",
+            "type": "string",
+            "label": "Metaharness adapter ID",
+            "required": true,
+            "positional": true
+          },
+          {
+            "name": "url",
+            "flag": "--url",
+            "type": "string",
+            "label": "Optional Chat launch URL"
+          }
+        ]
+      },
+      {
         "name": "nodes",
         "description": "List recorded mesh targets without probing or changing them",
         "effect": "read",

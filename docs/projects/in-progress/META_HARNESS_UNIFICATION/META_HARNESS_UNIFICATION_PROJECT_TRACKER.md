@@ -252,6 +252,12 @@ At the 0.3.5 rollout, the Mini, MacBook and cloud reported included usage enforc
 - [x] Keep Pi progress snapshots within the managed output budget and repeat the Mini background Read.
 - [x] Reconcile the initiating process summaries after reading the completed peer logs.
 
+### R44 Default Chat handoff
+
+- [ ] Declare the owner CLI read and write contracts and persist the default with SSSS.
+- [ ] Ship the root design and one owner-authored Chat handoff chunk.
+- [ ] Verify the Mac mini checkout, the SSSS state gate, and the packaged design and chunk.
+
 ## Action Log
 
 | Timestamp (UTC) | Agent | Action / files or commands | Result | Evidence |

@@ -302,3 +302,9 @@ Include the dispatch tool fields in the background worker's existing owner-only 
 Use the existing bounded line reader for Pi's JSON stream. Retain only native tool completions, final assistant text and errors. Apply a separate transport cap to the full stream.
 
 Reconcile remote process summaries from a matching terminal record when the operator reads the owner log. Store only status and exit metadata in local state.
+
+## Default Chat handoff (R44)
+
+Use the owner CLI for both operations. `chat-default` validates a registered adapter and stores its ID and optional launch URL through the native SSSS plugin state store. `chat-target` resolves that setting against the current adapter catalog and returns minimal display fields, a draft context containing the selected IDs, and an eligible launch URL. The owner allowlists documented Codex Chat links and explicit HTTPS destinations without credentials or query parameters. An external HTTPS launch leaves the context separate for the operator to copy. There is no session or provider operation in target resolution.
+
+Use `ui/chunks/chat-handoff.md` for the static, owner-designed explanation. The host continues to own the authenticated launch and settings controls. The plugin's root `DESIGN.md` defines the colors, typography and spacing.

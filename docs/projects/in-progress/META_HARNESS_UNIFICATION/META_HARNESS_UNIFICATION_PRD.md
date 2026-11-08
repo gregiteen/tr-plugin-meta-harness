@@ -201,3 +201,9 @@ Expose the same bounded tool results through managed background logs. Use public
 Retain Pi's native tool completions and authoritative final reply under the existing output budget during foreground and background runs.
 
 Update the initiating host's process status when a remote log confirms that the same managed job has finished.
+
+### R44 Default Chat handoff (A-098)
+
+Let the operator choose one registered harness as the default for Chat. The choice applies to every brain selection. Return the current selection as copyable context, with a prefilled native draft when the adapter supports it. Opening a draft requires the operator to select the link.
+
+Ship an owner-authored Chat handoff HTML chunk whose searchable frontmatter and root design can be discovered by Total Recall.

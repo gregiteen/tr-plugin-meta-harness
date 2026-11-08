@@ -218,3 +218,10 @@ For R43, test background results with existing process state and test Git tree d
 Exercise a Pi stream with large intermediate snapshots and small native results, then repeat the failed Mini background Read through the installed build.
 
 Read the completed peer logs again and confirm the initiating process list reflects the terminal results.
+
+## Default Chat handoff (R44)
+
+1. Declare separate read and write commands and bind the preference to the existing host SSSS state store.
+2. Verify target resolution for unset, single and multiple brain selections, an unavailable saved adapter, and invalid launch URLs.
+3. Author the root design and Chat handoff chunk. Validate the design, chunk registry and packaged file list.
+4. Verify the owner suite and SSSS state gate on the Mac mini in an isolated worktree. Keep runtime activation and provider execution separate from checkout verification.
