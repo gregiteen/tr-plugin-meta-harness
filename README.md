@@ -159,6 +159,11 @@ Use the installed plugin for CLI execution and maintenance. The repository has a
 
 ## Default Chat
 
+Open **Metaharness** from the dashboard's Plugins folder to select and save a
+default harness. The Chat drawer uses that default with the selected brains.
+Customize the native Home in `DESIGN.md`. The owner blocks in `ui/chunks/`
+cover execution, routing, usage, documentation, maintenance and run evidence.
+
 `total-recall meta-harness chat-default codex --json` sets the host's default
 Chat harness. Choose an adapter from the catalog or from the choices returned
 by `total-recall meta-harness chat-target --json`. The default applies to every

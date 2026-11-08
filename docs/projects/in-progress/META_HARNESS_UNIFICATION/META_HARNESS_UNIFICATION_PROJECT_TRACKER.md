@@ -254,9 +254,16 @@ At the 0.3.5 rollout, the Mini, MacBook and cloud reported included usage enforc
 
 ### R44 Default Chat handoff
 
-- [ ] Declare the owner CLI read and write contracts and persist the default with SSSS.
-- [ ] Ship the root design and one owner-authored Chat handoff chunk.
-- [ ] Verify the Mac mini checkout, the SSSS state gate, and the packaged design and chunk.
+- [x] Declare the owner CLI read and write contracts and persist the default with SSSS.
+- [x] Ship the root design and one owner-authored Chat handoff chunk.
+- [x] Verify the Mac mini checkout, the SSSS state gate, and the packaged design and chunk.
+
+### R45 Native Home and complete workflow catalog
+
+- [x] Audit the candidate-linked owner, Chat contract and 40-operation CLI inventory.
+- [x] Replace the legacy card with native Chat settings and bind the Home chunk.
+- [x] Author the remaining workflow blocks and verify coverage and safe fields.
+- [x] Verify owner suite, SSSS state, candidate contract, package and browser on the Mini.
 
 ## Action Log
 
@@ -355,3 +362,5 @@ At the 0.3.5 rollout, the Mini, MacBook and cloud reported included usage enforc
 - `2026-11-07T21:56Z` — Codex, Mac mini. 0.3.9 active and manifest-valid across the three CLI hosts. The Mini passed 230 tests, SSSS validation and the full quality gate after clearing temporary files and the npm cache. Both Macs retained native subscription-backed Codex and Claude receipts. DSH, Pi, Hermes and OpenClaw returned native Read output on all three hosts. Cloud tool receipts include `run-mw6xurgw-vgs4a2` (DSH), `run-mw6xu5tk-okx7ez` (Pi), `run-mw6xvw2r-2dcuak` (Hermes), and `run-mw6xvtm6-3ppzyk` (OpenClaw). The MacBook's Hermes owner probe timed out under parallel load and passed on retry in `run-mw6xxqcf-8mrkfc`. Its DSH hook bridge was installed for the matching native version and managed read `run-mw6y1bqb-fu6r62` passed. All 15 binaries are detected on each CLI host. The cloud Claude account is signed out, Cursor authorization is unverified, and additional adapters lack managed billing or native hook support. The Chromebook and duplicate Mini registration are offline. The iPhone lacks a CLI transport. R43 records the remaining background-output and upstream refresh gaps.
 - `2026-11-07T22:08Z` — Codex, Mac mini. 0.3.10 installed and manifest-valid on all three CLI hosts after 231 tests and SSSS validation. Read actual background tool output through the normal logs command on MacBook and cloud. The Mini recorded an output-limit failure. The cloud DSH refresh used the real Git tree and downloaded all 679 official pages under a forced HTTP 429, with hashes verified. The MacBook's vendor-published Ollama 0.12.4 runs as a loopback LaunchAgent on macOS 13 and returned `MH_OLLAMA_OK` from its downloaded local model.
 - `2026-11-07T22:13Z` — Codex, Mac mini. Metaharness 0.3.11 passed all 233 tests, five SSSS events and four rejection checks, with zero full quality findings. The package SHA-256 was `7042024713bcc41ba153408dc926e141a54b2e06353ad459e4924429e86d33d5`. Read back the manifest and 15 binaries on the Mini, MacBook and cloud. The Mini background retry `agent-pi-bf96779b-1ee2-413a-8e51-d88139c88e06` returned Read output containing `/bin/bash` and exit zero. Re-read MacBook job `agent-pi-05644808-7ce9-44da-b2de-87f99d5eebd2` and cloud job `agent-pi-4379704c-69a1-4aeb-9a7d-0f69520ef151`. Both native outputs were visible and the initiating process list showed all three completed. The cloud Hermes and OpenClaw gateways stayed healthy. Cloud Claude still needs native Max sign-in. Additional installed adapters have separate provider and native gate gaps.
+| 2026-11-08T09:31:08Z | Codex | Audited the dedicated candidate-linked owner and added the native Home and 40-operation coverage plan. | Ready preflight and Codex route. Existing Chat handoff and Auth were verified in the owner manifest. | [Audit](META_HARNESS_UNIFICATION_AUDIT.md) |
+| 2026-11-08T09:38:23Z | Codex | Completed R44 and R45 in the candidate-linked owner. Ran the owner suite and state gate with the explicit candidate host, then validated the design, manifest, package and the eleven SSSS blocks. | 230 tests and 18 candidate checks passed. Native SSSS verified five persisted events and four rejected inputs. Coverage is 40 of 40 operations and 15 verified safe pointers. Chrome showed the real Home at 360 px and verified read-only load, explicit default save, a draft for three brain IDs, URL rejection and saved destination reload against disposable state. | [Development plan](META_HARNESS_UNIFICATION_DEVELOPMENT_PLAN.md) |

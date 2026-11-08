@@ -3,6 +3,7 @@ name: Metaharness
 description: A clear handoff from Total Recall's brain selection to the operator's chosen Chat harness.
 colors:
   canvas: '#0c1427'
+  background: '{colors.canvas}'
   surface: '#1e293b'
   text: '#f1f5f9'
   muted: '#94a3b8'
@@ -62,18 +63,24 @@ Use the quiet, compact {typography.label} for handoff stages. Use
 Give the heading and route a full-width row at narrow drawer sizes. Stack route
 stages when their labels would wrap. In a wider drawer, use one route line.
 
+## Elevation & Depth
+
+Separate the saved route from its controls with a single border. Keep the
+workflow blocks flat so their order stays clear when combined in a drawer.
+
+## Shapes
+
+Use compact rounded frames and controls. Label the route stages with text.
+
 ## Components
 
-The Chat handoff chunk explains the route. The dashboard supplies the current
-selection and the launch controls. When the destination accepts a draft, the
-operator sees that draft in the destination composer before sending it.
-
-## Motion
-
-Keep the handoff marker static. Use the dashboard's normal focus and hover states
-for actions.
+The Chat handoff block explains the route. The native Home shows the saved
+harness, registered choices and the optional destination. The bottom drawer
+supplies brain selection and the launch and copy controls. Each operational
+block describes one separate workflow and its observed owner data.
 
 ## Do's and Don'ts
 
 Show the route in reading order. Keep operational state sourced from Metaharness.
-Avoid decorative status lights, modeled activity counts and remote fonts.
+Keep the handoff marker still and show clear focus and loading states. Use text
+to distinguish saved configuration, draft behavior and unavailable reads.

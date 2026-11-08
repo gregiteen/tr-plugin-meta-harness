@@ -225,3 +225,10 @@ Read the completed peer logs again and confirm the initiating process list refle
 2. Verify target resolution for unset, single and multiple brain selections, an unavailable saved adapter, and invalid launch URLs.
 3. Author the root design and Chat handoff chunk. Validate the design, chunk registry and packaged file list.
 4. Verify the owner suite and SSSS state gate on the Mac mini in an isolated worktree. Keep runtime activation and provider execution separate from checkout verification.
+
+## Native Home and complete workflow catalog (R45)
+
+1. Inventory the dedicated candidate-linked owner and review the verified Chat and SSSS interfaces.
+2. Replace the card and card-only checks with a useful native Chat settings Home and complete the root design. Keep the owner CLI contracts and the Auth declaration.
+3. Hand-author the 11 workflow blocks and verify all 40 manifest operations are covered. Verify safe field bindings using local owner commands, an isolated setting and existing route preview evidence.
+4. Run the owner's test and SSSS state gates, the candidate creator and SSSS validators, package inspection and an isolated browser bridge check on the Mini. Verify Home load, explicit Save and invalid URL handling without launching Chat or a managed run.

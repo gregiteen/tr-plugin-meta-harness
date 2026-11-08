@@ -308,3 +308,9 @@ Reconcile remote process summaries from a matching terminal record when the oper
 Use the owner CLI for both operations. `chat-default` validates a registered adapter and stores its ID and optional launch URL through the native SSSS plugin state store. `chat-target` resolves that setting against the current adapter catalog and returns minimal display fields, a draft context containing the selected IDs, and an eligible launch URL. The owner allowlists documented Codex Chat links and explicit HTTPS destinations without credentials or query parameters. An external HTTPS launch leaves the context separate for the operator to copy. There is no session or provider operation in target resolution.
 
 Use `ui/chunks/chat-handoff.md` for the static, owner-designed explanation. The host continues to own the authenticated launch and settings controls. The plugin's root `DESIGN.md` defines the colors, typography and spacing.
+
+## Native Home and complete workflow catalog (R45)
+
+Declare a native `home` panel and bind it from the Chat handoff block. It uses the authenticated command bridge to read `chat-target` and submits `chat-default` through a dedicated Save button. The selector uses actual adapter choices from the owner. The panel projects only adapter identity and handoff mode. A previously saved explicit destination appears in its edit field, and the bottom drawer owns selected brain scope and launching the resulting draft.
+
+Organize the remaining commands into inventory, managed execution, routing, reviews, included access, quota recovery, documentation, fleet maintenance, run ledger, and routing evidence blocks. A block can bind safe fields from the owner JSON. Agent inputs, outputs, credentials, and account data stay outside metadata. Bundled Auth and the native SSSS setting provide the existing authority boundaries.

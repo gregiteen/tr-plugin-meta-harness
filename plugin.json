@@ -724,29 +724,15 @@
     "font": "system"
   },
   "ui": {
+    "home": "home",
+    "design_tokens": "DESIGN.md",
     "elements": [
       {
-        "id": "meta-harness-card",
-        "kind": "card",
-        "tag": "meta-harness-card",
-        "module": "ui/card.js",
-        "description": "Metaharness multi-agent coordination matrix"
-      }
-    ]
-  },
-  "card_face": {
-    "quick_actions": [
-      {
-        "subcommand": "status",
-        "label": "Local agents"
-      },
-      {
-        "subcommand": "nodes",
-        "label": "Mesh nodes"
-      },
-      {
-        "subcommand": "catalog",
-        "label": "Adapters"
+        "id": "home",
+        "kind": "panel",
+        "tag": "tr-metaharness-home",
+        "module": "ui/home.js",
+        "description": "Default Chat harness and launch destination"
       }
     ]
   },

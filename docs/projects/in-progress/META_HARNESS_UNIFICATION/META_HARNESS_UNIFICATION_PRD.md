@@ -207,3 +207,10 @@ Update the initiating host's process status when a remote log confirms that the 
 Let the operator choose one registered harness as the default for Chat. The choice applies to every brain selection. Return the current selection as copyable context, with a prefilled native draft when the adapter supports it. Opening a draft requires the operator to select the link.
 
 Ship an owner-authored Chat handoff HTML chunk whose searchable frontmatter and root design can be discovered by Total Recall.
+
+### R45 Native Home and complete workflow catalog (A-099)
+
+- Give Metaharness a native Home showing the saved Chat default and a control to select or update it. Preserve the bottom drawer's native launch and copy controls.
+- Retire the card and expose independent owner blocks covering all 40 operations grouped by workflow.
+- Use actual scalar or public metadata bindings where a safe read or disposable receipt proves them. Keep managed execution and quota decisions behind their owner commands.
+- Loading the Home must only read the local Chat setting and adapter choices. Dashboard authentication continues through Auth.
