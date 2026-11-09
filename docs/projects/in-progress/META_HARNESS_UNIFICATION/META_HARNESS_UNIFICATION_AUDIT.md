@@ -520,3 +520,8 @@ Finding: `docs-status` lists 19 harnesses. Only Claude (240 pages) and Codex (19
 ## A-118 — Durable reviews, scheduled quota alerts, clean thread history (2026-11-09)
 
 From the unused-features audit: F10 `review` results are not stored when no thread is given, and no job has run a review; F11 quota alerts run only by hand, and `learn --emit` writes routing advice to memory that the router never reads (the router reads receipts directly); F13 most of the 15 stored threads are test fixtures written before the test-store guard. F12 is A-117.
+
+### Gate inputs missing in checkouts; no disk admission (A-119, A-120, 2026-11-09)
+
+- A-119: an agent cannot run the repository gate inside its checkout. The code-quality configuration (`.agent/skills/code-quality`) is gitignored and is copied in only after the agent finishes (`linkDependencies`), and build outputs the gate checks (Total Recall core: `frontend/dist/index.html`) are absent, so package and bundle gates fail in every core job (jobs C1, C3, C4 on 2026-11-09).
+- A-120: Metaharness admits jobs by memory and quota only. On 2026-11-09 eleven parallel jobs, two of them running a gate-triggered `npm ci`, filled the Mac mini disk (152 MB free); every running job then failed tests with ENOSPC. The system-monitor cleanup freed 17 GB.
