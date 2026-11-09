@@ -486,3 +486,29 @@ Verified fix, 2026-11-09, Codex: cancellation state is set before the agent rece
 ### Agent work deleted when its commit failed (A-114, 2026-11-09)
 
 - `commitAll` staged with the pathspec `:!node_modules`. Since A-109 every checkout has its own `node_modules`, and git refuses a pathspec that names an ignored path, so every commit failed in a repository that ignores `node_modules`. The cleanup then removed the checkout and deleted the branch, so finished work was lost: the automations rename job and the A-111/A-112 Codex attempt (recovered from a snapshot). Fix: stage with `add -A` and unstage `node_modules` afterwards; a commit failure never deletes a dirty checkout, which stays with its branch as `keptWorktree`.
+
+### Jobs run one way, and the harness control features go unused (A-115, 2026-11-09)
+
+Finding: a Metaharness job is one-way. The operator sends a brief and reads events. No reply, steer, approval answer, goal, budget or fork reaches a running agent. Job A of the git plugin build asked a question on 2026-11-09 and got no answer. Both harnesses that Metaharness runs most offer these controls; Metaharness uses none of them. Greg's direction (2026-11-09): build each control into Metaharness itself, the same for every harness. Use the harness's own mechanism when it has one; otherwise Metaharness supplies the control.
+
+Sources (read from the Metaharness official-documentation cache, retrieved 2026-11-09):
+- Codex app server, https://learn.chatgpt.com/docs/app-server.md: transport `codex app-server` with `--listen stdio://` (default, JSONL). Methods: `thread/start`, `thread/resume`, `thread/fork` (`lastTurnId`, `ephemeral`), `turn/start`, `turn/steer` (append input to the in-flight turn), `turn/interrupt`, `thread/goal/set|get|clear`, `thread/compact/start`, `thread/name/set`, `review/start` (reviewer mode), `account/rateLimits/read`, `model/list`, `thread/backgroundTerminals/list|clean|terminate`. Server requests to the client: `item/commandExecution/requestApproval`, `item/fileChange/requestApproval`, `item/permissions/requestApproval`, `tool/requestUserInput` (1–3 questions). Notifications: `turn/diff/updated`, `turn/plan/updated`, `thread/tokenUsage/updated`, `account/rateLimits/updated`, `model/rerouted`, `hook/started|completed`, `item/*` deltas. `thread/rollback` is removed.
+- Codex SDK, https://learn.chatgpt.com/docs/codex-sdk.md: start, continue and resume threads; `thread_fork`; per-turn service tier.
+- Claude Code CLI reference, https://code.claude.com/docs/en/cli-reference.md: `--input-format stream-json` (each stdin line is a user message to the running session; queued messages start new turns), `--replay-user-messages` (acknowledges each message), `--permission-prompt-tool mcp__<server>__<tool>` (permission prompts go to an MCP tool), `--json-schema` (validated structured result), `--max-budget-usd`, `--max-turns`, `--fallback-model`, `--session-id`, `--resume` with `--fork-session`, `--name`, `--effort`, `--include-hook-events`, `--forward-subagent-text`, `--include-partial-messages`, `--agents`, `--append-subagent-system-prompt`.
+- Claude Code headless, https://code.claude.com/docs/en/headless.md: the `system/init` event carries a `capabilities` array (for example `interrupt_receipt_v1`, `interrupt_cancel_queued_v1`) for feature detection; SIGTERM stops a run and keeps the session resumable.
+- Claude Agent SDK streaming input, https://code.claude.com/docs/en/agent-sdk/streaming-vs-single-mode.md: long-lived process, queued messages, real-time interruption.
+
+Gaps in Metaharness today:
+1. No reply or steer to a running agent; questions from agents go nowhere.
+2. Approval requests are not routed; every launch runs with full access and no answerable prompt.
+3. No job goal; completion is judged by the agent's own report (A-106).
+4. No budget or turn limit per job; token usage is not read live.
+5. No fork or resume of a job session from the CLI.
+6. No structured job result; results are free text.
+7. Review after a passing gate is not run (`review` exists but no job uses it).
+8. Live plan and diff updates, subagent text, hook events and model reroutes are not shown in `watch`.
+9. No harness capability detection; features are assumed by version.
+
+### Private plans are missing from agent checkouts (A-116, 2026-11-09)
+
+Finding: repositories keep their five-file plans in `docs/projects/`, which is private and gitignored in public repositories (Total Recall core). A worktree has only tracked files, so an agent in a core job did not find TOTAL_RECALL_LAUNCH_PLAN and started to create a duplicate plan (job mw9mwg4b, stopped). Briefs now carry the absolute plan path by hand; that is a workaround.

@@ -1,0 +1,164 @@
+{
+  "schemaVersion": 1,
+  "runId": "3ae78470-4d8b-4299-97fd-d5930aca966c",
+  "mode": "update",
+  "phase": "generating",
+  "startedAt": "2026-11-09T19:31:33.998Z",
+  "language": "en",
+  "languageChanged": false,
+  "requiredRewritePages": [],
+  "initialPages": [
+    "/openwiki/architecture/core-runtime.md",
+    "/openwiki/architecture/execution-flow.md",
+    "/openwiki/quickstart.md",
+    "/openwiki/testing/test-coverage.md",
+    "/openwiki/testing/test-strategy.md"
+  ],
+  "sourceFingerprint": "sha256:6d0d243875405251e0085ea57a4830a780c7013d3485e8243a5a32da449c6799",
+  "targetGitHead": "efac1e29e6324a07b6689c77a5f738abaf8d2b91",
+  "actor": {
+    "producerActor": "openwiki/0.7.3",
+    "metadataModel": "deepseek/deepseek-chat"
+  },
+  "previousLastUpdate": {
+    "updatedAt": "2026-11-08T05:32:53.654Z",
+    "command": "update",
+    "gitHead": "3a22bb973c7f2db96e58ceea842e55e21df6035c",
+    "model": "deepseek/deepseek-chat",
+    "status": "complete",
+    "language": "en"
+  },
+  "baseGitHead": "3a22bb973c7f2db96e58ceea842e55e21df6035c",
+  "beforeContentSnapshot": "8a8fb8102ce73a8b9c71794a92cc55aa2687ce14379f79d0c69aa5b40468169a",
+  "preparedWiki": {
+    "generatedProvenance": [
+      {
+        "page": "/openwiki/architecture/core-runtime.md",
+        "bodyHash": "cebfa7a229bf9eca69b87f5b01b2957ec712a39c6f8bbd03d1c193387b6d4a52",
+        "generated": {
+          "by": "openwiki/0.7.3",
+          "at": "2026-11-05T08:30:17.822Z"
+        }
+      },
+      {
+        "page": "/openwiki/architecture/execution-flow.md",
+        "bodyHash": "a73af9abb7b517a867af7b6e4eef308a2d49631643ad8669017a519fcf4fbbd2",
+        "generated": {
+          "by": "openwiki/0.7.3",
+          "at": "2026-11-05T08:30:17.822Z"
+        }
+      },
+      {
+        "page": "/openwiki/quickstart.md",
+        "bodyHash": "f4f65e1860596ce4fc50df9689fa2661d80a0299a446eba97f265f3f49bb2e2d",
+        "generated": {
+          "by": "openwiki/0.7.3",
+          "at": "2026-11-04T21:31:25.685Z"
+        }
+      },
+      {
+        "page": "/openwiki/testing/test-coverage.md",
+        "bodyHash": "2cf0f63462265fe71ba272a4600568e37eac6df04e589c1fd43fad8718b49a75",
+        "generated": {
+          "by": "openwiki/0.7.3",
+          "at": "2026-11-05T08:30:17.822Z"
+        }
+      },
+      {
+        "page": "/openwiki/testing/test-strategy.md",
+        "bodyHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "generated": {
+          "by": "openwiki/0.7.3",
+          "at": "2026-11-05T08:30:17.822Z"
+        }
+      }
+    ]
+  },
+  "plan": {
+    "pages": [
+      {
+        "id": "ca4dd6dc-1c36-49c9-8646-33c10fb144a2",
+        "path": "/openwiki/architecture/core-runtime.md",
+        "title": "Core Runtime",
+        "purpose": "Document the core runtime components and their interactions",
+        "seedPaths": [
+          "src/worker.mjs"
+        ],
+        "relatedPages": [
+          "/openwiki/architecture/execution-flow.md",
+          "/openwiki/testing/test-strategy.md"
+        ],
+        "instructions": [],
+        "status": "complete",
+        "completedBy": "openwiki/0.7.3"
+      },
+      {
+        "id": "7bda4430-f895-430c-a68e-b96785df6a2d",
+        "path": "/openwiki/architecture/execution-flow.md",
+        "title": "Execution Flow",
+        "purpose": "Document the end-to-end execution flow of tasks through the system",
+        "seedPaths": [
+          "src/dispatch-request.mjs",
+          "src/dispatch.mjs"
+        ],
+        "relatedPages": [
+          "/openwiki/architecture/core-runtime.md",
+          "/openwiki/testing/test-coverage.md"
+        ],
+        "instructions": [],
+        "status": "complete",
+        "completedBy": "openwiki/0.7.3"
+      },
+      {
+        "id": "e6985d71-6a8b-46ba-8065-0c005d267a60",
+        "path": "/openwiki/testing/test-coverage.md",
+        "title": "Test Coverage",
+        "purpose": "Document the test coverage strategy and key test scenarios",
+        "seedPaths": [
+          "test/cascade.test.mjs",
+          "test/manifest.test.mjs"
+        ],
+        "relatedPages": [
+          "/openwiki/architecture/execution-flow.md",
+          "/openwiki/testing/test-strategy.md"
+        ],
+        "instructions": [],
+        "status": "complete",
+        "completedBy": "openwiki/0.7.3"
+      },
+      {
+        "id": "54cfa6aa-e53a-403b-9a54-358623fb9ee6",
+        "path": "/openwiki/testing/test-strategy.md",
+        "title": "Test Strategy",
+        "purpose": "Document the overall testing strategy and approach",
+        "seedPaths": [
+          "test/capability.test.mjs",
+          "test/executor.test.mjs"
+        ],
+        "relatedPages": [
+          "/openwiki/architecture/core-runtime.md",
+          "/openwiki/testing/test-coverage.md"
+        ],
+        "instructions": [],
+        "status": "complete",
+        "completedBy": "openwiki/0.7.3"
+      },
+      {
+        "id": "d0eaaf3f-d6b8-4e30-aec0-9730ed1b1e48",
+        "path": "/openwiki/quickstart.md",
+        "title": "Quickstart",
+        "purpose": "Provide a task-routing map to help users navigate the OpenWiki hierarchy",
+        "seedPaths": [
+          "README.md"
+        ],
+        "relatedPages": [
+          "/openwiki/architecture/core-runtime.md",
+          "/openwiki/architecture/execution-flow.md"
+        ],
+        "instructions": [],
+        "status": "pending"
+      }
+    ],
+    "deletePages": []
+  }
+}

@@ -308,3 +308,32 @@ Reconcile remote process summaries from a matching terminal record when the oper
 The worker owns cancellation state and the active process groups. The signal handler sets this state before it stops any child. Dispatch and coordination check this state before each launch. The operation finishes its WIP commit and worktree cleanup before the CLI records the terminal result. Job logs retain PID identity and results; PID files exist only while jobs run. Cancellation resolves these owner records and waits for the terminal log result. Node signal listeners remove the default exit behavior; use `process.exitCode` so output can drain (Node process and child process documentation, checked 2026-11-09). The cached Claude headless contract remains the source for native streams; this change adds no provider API.
 
 Public local writing dispatch uses an owned branch and checkout so a cancelled dispatch can keep its WIP without committing the operator's working tree. Internal route and pipeline dispatch keep their existing checkouts. Each job also has a progress record. Attempt status records carry their owner's PID so an attempt ID from `watch` can resolve to the job log and its active PID file. No signal is sent from an attempt status alone.
+
+## Job session control (R45)
+
+**Session drivers.** `dispatchAgent` stops launching one-shot commands for harnesses that support a live session. A session driver owns the agent process for the whole job and has one interface: `start(brief, options)`, `send(text)`, `interrupt()`, `answer(requestId, value)`, `fork(atTurn)`, `close()`, plus a stream of normalized events (the A-107 event kinds, extended with `question`, `approval`, `plan`, `diff`, `usage`, `reroute`, `hook`, `subagent`).
+- `ClaudeStreamDriver`: `claude -p --input-format stream-json --output-format stream-json --verbose --replay-user-messages --include-hook-events --forward-subagent-text --name <job> --session-id <uuid>`, plus `--max-turns`, `--max-budget-usd`, `--json-schema`, `--effort`, `--fallback-model` when set. `send` writes one user message line; `interrupt` sends the interrupt control message when `system/init` lists the capability, else SIGTERM (the session stays resumable).
+- `CodexAppServerDriver`: `codex app-server --listen stdio://`, JSON-RPC over JSONL: `initialize`, `thread/start` (cwd, sandbox, approval policy), `thread/name/set`, `thread/goal/set`, `turn/start`; `send` = `turn/steer`; `interrupt` = `turn/interrupt`; `fork` = `thread/fork`; server requests (`requestApproval`, `tool/requestUserInput`) become `approval` and `question` events and are answered through `answer`.
+- `ResumeDriver` (every other harness): runs the harness's existing one-shot command. `send` stops the run and starts it again with the harness's resume command and the message; `answer` is the same. Harnesses with no resume get the message at the next attempt and say so in `capabilities`.
+
+**Capabilities.** Each driver reports what it supports from the harness itself (Claude `system/init` `capabilities`; Codex `initialize` result), never from a version. The job status records, per control, `native`, `metaharness` or `unsupported`.
+
+**Control channel.** Each job has an inbox, `jobs/<job>.inbox.jsonl`, next to its events and status. `reply`, `approve`, `interrupt`, `goal`, `fork` and `resume` append a command line; the worker tails the inbox and calls the driver. For a remote job the CLI appends to the remote inbox through `mesh exec`. Each command gets an `ack` event. This keeps the worker free of sockets and works the same locally and over the mesh.
+
+**Metaharness MCP server.** `meta-harness mcp` is a stdio MCP server with two tools: `ask` (the agent asks the operator; the call returns the reply) and `approve` (the permission-prompt tool). It reads `TR_METAHARNESS_JOB` to find the job's inbox and events. Claude gets it through `--mcp-config` and `--permission-prompt-tool mcp__metaharness__approve`; Codex through `-c mcp_servers.metaharness.*`; any harness with MCP gets `ask`. A question waits for a reply or the job's question timeout, then continues with "no answer; proceed on your best judgment" and records that.
+
+**Approval policy.** `--approvals auto|operator|rules`. `auto` answers allow at once (full access stays the default, A-110). `operator` waits for `approve`. `rules` asks `total-recall decision` with the request and records the decision.
+
+**Goal and completion.** The goal goes into the brief and, for Codex, `thread/goal/set`. When the agent finishes, the driver runs one more turn in the same session: "Check the goal against what you did. Answer with the schema {met, evidence, remaining}". Native structured output when available; otherwise Metaharness validates the JSON. `met: false` fails the attempt with `remaining` as the diagnostic for the next attempt (A-106).
+
+**Limits.** Native limits are passed through. For the rest, the driver sums `usage` events and calls `interrupt` at the cap, then fails the attempt with `failureKind: 'limit'`, which does not escalate.
+
+**Review before push.** After the gate passes, the cascade runs `review` on the attempt's diff with a reviewer of another model family (Codex reviewer through `review/start` when Codex is chosen). Findings marked blocking fail the attempt with the findings as the diagnostic; others go to the job result. The push (A-113) runs only after the review.
+
+**Remote shipping.** `worker.mjs` is shipped whole to remote nodes and may import only Node built-ins. The drivers live in `src/session/*.mjs` with the same rule, and the executor ships the worker together with `src/session/` as one bundle.
+
+**Watch.** `watch` renders the new event kinds: questions and approvals waiting, plan steps, diff summary, usage against limits, reroutes and hook events.
+
+## Plans in every agent checkout (R46)
+
+`createWorktree` links `<root>/docs/projects` into the checkout when the source exists and `git ls-files docs/projects` is empty (untracked or ignored). `commitAll` unstages the link the same way as `node_modules`. Tracked plans need nothing: the checkout has them.

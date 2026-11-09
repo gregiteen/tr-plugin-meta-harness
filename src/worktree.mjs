@@ -30,7 +30,21 @@ export function createWorktree(cwd, { branch, ref = 'HEAD', prefix = 'meta-harne
   }
   ACTIVE_WORKTREES.set(directory, { cwd, branch: branch || null, base: headCommit(directory) });
   seedMandatorySkills(cwd, directory);
+  linkPrivatePlans(cwd, directory);
   return directory;
+}
+/**
+ * Plans in docs/projects are private and untracked in public repositories, so a checkout lacks them
+ * and an agent would start a duplicate plan (A-116). Link the one real plan folder in; never commit it.
+ */
+const PLANS = 'docs/projects';
+function linkPrivatePlans(cwd, directory) {
+  const root = git(cwd, ['rev-parse', '--show-toplevel']).stdout.trim();
+  const source = path.join(root, PLANS), target = path.join(directory, PLANS);
+  if (!root || !fs.existsSync(source) || fs.existsSync(target)) return;
+  if (git(cwd, ['ls-files', '--', PLANS]).stdout.trim()) return;
+  fs.mkdirSync(path.dirname(target), { recursive: true });
+  fs.symlinkSync(source, target);
 }
 /**
  * An agent's own Total Recall preflight needs these two files at the repository root, and they are
@@ -95,7 +109,9 @@ export const deleteBranch = (cwd, branch) => git(cwd, ['branch', '-D', branch]).
 export function removeWorktree(cwd, directory) {
   if (!directory) return;
   ACTIVE_WORKTREES.delete(directory);
-  try { if (fs.lstatSync(path.join(directory, 'node_modules')).isSymbolicLink()) fs.rmSync(path.join(directory, 'node_modules')); } catch { /* no link */ }
+  for (const link of ['node_modules', PLANS]) {
+    try { if (fs.lstatSync(path.join(directory, link)).isSymbolicLink()) fs.rmSync(path.join(directory, link)); } catch { /* no link */ }
+  }
   git(cwd, ['worktree', 'remove', '--force', directory], 60000);
   fs.rmSync(directory, { recursive: true, force: true });
 }
@@ -105,6 +121,8 @@ export function commitAll(directory, message) {
   // ignored (A-114), so it is unstaged afterwards instead, for repositories that do not ignore it.
   must(directory, ['add', '-A'], 'Staging agent changes');
   git(directory, ['rm', '-r', '--cached', '-q', '--ignore-unmatch', '--', 'node_modules']);
+  // The linked private plan folder (A-116) is the operator's, never part of the agent's commit.
+  try { if (fs.lstatSync(path.join(directory, PLANS)).isSymbolicLink()) git(directory, ['rm', '-r', '--cached', '-q', '--ignore-unmatch', '--', PLANS]); } catch { /* no link */ }
   // Seeded skills are scaffolding, not the agent's work. A repository that tracks them keeps normal history.
   for (const file of MANDATORY_SKILLS) if (git(directory, ['cat-file', '-e', `HEAD:${file}`]).status !== 0) git(directory, ['rm', '--cached', '-q', '--ignore-unmatch', '--', file]);
   if (git(directory, ['diff', '--cached', '--quiet']).status === 0) return null;

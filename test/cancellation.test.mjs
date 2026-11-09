@@ -214,3 +214,25 @@ test('a finished job pushes its own branch, and never a non-job branch (A-113)',
     assert.equal(pushBranch(dir, 'production').pushed, false);
   } finally { fsm.rmSync(tmp, { recursive: true, force: true }); }
 });
+
+test('an untracked plan folder is linked into the checkout and never committed (A-116)', async () => {
+  const { createWorktree, commitAll, removeWorktree } = await import('../src/worktree.mjs');
+  const { execFileSync } = await import('node:child_process');
+  const fsm = await import('node:fs'); const osm = await import('node:os'); const pathm = await import('node:path');
+  const dir = fsm.mkdtempSync(pathm.join(osm.tmpdir(), 'mh-a116-'));
+  const g = (...a) => execFileSync('git', a, { cwd: dir, env: { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@example.com', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@example.com' }, encoding: 'utf8' });
+  let tree;
+  try {
+    g('init', '-q', '-b', 'main'); g('config', 'commit.gpgsign', 'false'); g('config', 'user.name', 't'); g('config', 'user.email', 't@example.com');
+    fsm.writeFileSync(pathm.join(dir, '.gitignore'), 'docs/projects\n'); g('add', '.'); g('commit', '-qm', 'base');
+    fsm.mkdirSync(pathm.join(dir, 'docs/projects/in-progress/PLAN'), { recursive: true });
+    fsm.writeFileSync(pathm.join(dir, 'docs/projects/in-progress/PLAN/PLAN_PROJECT_TRACKER.md'), '# tracker\n');
+    tree = createWorktree(dir, { branch: 'meta-harness/a116' });
+    assert.ok(fsm.existsSync(pathm.join(tree, 'docs/projects/in-progress/PLAN/PLAN_PROJECT_TRACKER.md')));
+    fsm.appendFileSync(pathm.join(tree, 'docs/projects/in-progress/PLAN/PLAN_PROJECT_TRACKER.md'), '- agent entry\n');
+    fsm.writeFileSync(pathm.join(tree, 'work.mjs'), 'export {};\n');
+    assert.ok(commitAll(tree, 'work'));
+    assert.deepEqual(execFileSync('git', ['show', '--name-only', '--format=', 'HEAD'], { cwd: tree, encoding: 'utf8' }).trim().split('\n'), ['work.mjs']);
+    assert.match(fsm.readFileSync(pathm.join(dir, 'docs/projects/in-progress/PLAN/PLAN_PROJECT_TRACKER.md'), 'utf8'), /agent entry/);
+  } finally { if (tree) removeWorktree(dir, tree); fsm.rmSync(dir, { recursive: true, force: true }); }
+});

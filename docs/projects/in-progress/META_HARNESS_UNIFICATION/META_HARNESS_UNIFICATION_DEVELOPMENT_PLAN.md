@@ -225,3 +225,20 @@ Read the completed peer logs again and confirm the initiating process list refle
 2. Keep the current changes on their branch, remove worktrees, then record cancelled progress and the final job result.
 3. Record job PIDs and add `cancel` to the CLI and manifest by hand. Resolve job prefixes and reject finished or unknown jobs.
 4. Test real signals against fake harness processes, including a live cancel and a finished job. Run all of `npm test`. Tick A-111 and A-112 only after their specs pass. Do not commit or push.
+
+## Job session control (R45, A-115)
+
+1. **S1 Control channel and events.** Job inbox (`jobs/<job>.inbox.jsonl`), inbox tailing in the worker, `ack` events, new event kinds in `normalizeFrame` and `watch`. CLI: `reply`, `approve`, `interrupt`, `goal`, by hand in plugin.json. Remote delivery through `mesh exec`. Specs: a fake driver receives each command in order and acknowledges it; a remote command is routed to `mesh exec`.
+2. **S2 Claude stream driver.** `src/session/claude.mjs`: stream-json in and out, session id and name, limits, effort, fallback model, schema, hook and subagent events, capability read from `system/init`, interrupt by control message or SIGTERM. Specs with a fake `claude` that speaks stream-json, including a reply mid-turn and an interrupt.
+3. **S3 Codex app-server driver.** `src/session/codex.mjs`: JSON-RPC client over stdio, thread and turn lifecycle, `turn/steer`, `turn/interrupt`, `thread/fork`, `thread/goal/set`, `thread/name/set`, server requests to `approval`/`question`, usage, plan, diff and reroute notifications. Specs with a fake app server.
+4. **S4 Resume driver.** `src/session/resume.mjs` for all other adapters: send = stop and resume with the message; capabilities report the path. Specs with a fake one-shot harness.
+5. **S5 Metaharness MCP server.** `meta-harness mcp` with `ask` and `approve`; wiring for Claude (`--mcp-config`, `--permission-prompt-tool`) and Codex (`-c mcp_servers…`). Approval policies `auto|operator|rules`. Question timeout. Specs drive the server over stdio.
+6. **S6 Goal, limits, structured result.** `--goal`, `--max-turns`, `--max-budget-usd`, `--max-tokens`, `--result-schema` on route, coordinate and dispatch; goal-check turn; limit interrupt with `failureKind: 'limit'`. Specs: unmet goal fails with `remaining`; a limit stops the turn without escalation.
+7. **S7 Fork and resume.** `fork <job> [--at <turn>]`, `resume <job> "<text>"`, on the job's branch. Specs with both fake drivers.
+8. **S8 Review before push.** Cascade runs a cross-family review after the gate and before A-113's push; blocking findings fail the attempt. Specs with a fake reviewer.
+9. **S9 Dispatch switch and shipping.** `dispatchAgent` uses the drivers; the executor ships `src/session/` with the worker to remote nodes. Specs: a remote dispatch bundle imports only Node built-ins; existing 252 specs still pass.
+10. **S10 Live check.** On the Mac mini, one real Claude job and one real Codex job: send a reply mid-turn, answer a question, interrupt, fork; record evidence. Update the skill (`skills/meta-harness/SKILL.md`) with every new command.
+
+## Plans in every agent checkout (R46, A-116)
+
+1. Link untracked `docs/projects` into each checkout in `createWorktree`; unstage it in `commitAll`. Specs: an ignored plan folder is visible in the checkout and absent from the commit; a tracked one is unchanged.

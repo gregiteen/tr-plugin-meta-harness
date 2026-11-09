@@ -110,6 +110,18 @@
 - [x] A-111: `meta-harness cancel <job>` stops a running route or dispatch job by its recorded pid and waits for the `cancelled` result. Live, finished, unknown and attempt-ID specs pass; manifest declared by hand.
 - [x] A-112: SIGTERM/SIGINT stop the cascade: no further attempt, active worktrees removed, `cancelled` written to the job log and status. Both signal specs pass; WIP and process-tree cleanup verified for route, pipeline and dispatch.
 - [x] A-114: staging no longer names node_modules; a failed commit keeps the dirty checkout and branch (spec in test/cancellation.test.mjs, credential spec in test/cascade.test.mjs).
+- [ ] A-115 / R45 Job session control, the same for every harness:
+  - [ ] S1 Control channel, inbox, ack, new event kinds, `reply|approve|interrupt|goal`
+  - [ ] S2 Claude stream-json session driver
+  - [ ] S3 Codex app-server session driver
+  - [ ] S4 Resume driver for every other harness
+  - [ ] S5 Metaharness MCP server (`ask`, `approve`) and approval policies
+  - [ ] S6 Goal check, limits, structured result
+  - [ ] S7 `fork` and `resume`
+  - [ ] S8 Cross-family review before push
+  - [ ] S9 Dispatch on drivers; remote shipping of `src/session/`
+  - [ ] S10 Live check with real Claude and Codex jobs; skill updated
+- [x] A-116 / R46 Untracked `docs/projects` linked into every agent checkout, never committed
 - [x] A-113: a job whose gate passes pushes its `meta-harness/...` branch to origin; no other branch is ever pushed (spec in test/cancellation.test.mjs).
 - [ ] A-108: stream remote dispatch progress back to the dispatching node (progress file on the destination plus `watch --node`).
 - [ ] A-106: route --execute judges success by changed repository files, so operational tasks (memory, mesh, config) are reported failed; give such tasks a completion check of their own.
@@ -380,3 +392,5 @@ At the 0.3.5 rollout, the Mini, MacBook and cloud reported included usage enforc
 - `2026-11-09T19:21Z` — Codex, Mac mini, acceptance. Final plain npm test passed 250/250, exit 0. SSSS validation initially lacked the native host path; rerun with TR_PACKAGE_ROOT set to this checkout's installed total-recall-brain passed: five state/ledger events and four rejection checks. code-quality config get returned null for this checkout; no separate gate was configured. Read git-sentinel audit and diff; no conflicts, no commit or push. Marked A-111/A-112 complete only after their specs passed, and added audit and architecture evidence at the requested private path. Tests and temporary child jobs completed.
 - `2026-11-09T19:45Z` — Claude Code (Opus 5.5), Mac mini. A-114 found when the automations job and the A-111 Codex attempt lost their work at commit. Restored the A-111/A-112 Codex work from a 5-second worktree snapshot, fixed staging and cleanup, `npm test` 251/251.
 - `2026-11-09T19:55Z` — Claude Code (Opus 5.5), Mac mini. A-113: `pushBranch` in `src/worktree.mjs`, called by the cascade on success. `npm test` 252/252. Installed on the Mac mini.
+- `2026-11-09T20:20Z` — Claude Code (Opus 5.5), Mac mini. A-115 (Greg: use all useful features of Claude Code and Codex, built into Metaharness for every harness). Read the cached official docs: Codex app-server and SDK; Claude CLI reference, headless, Agent SDK streaming. Wrote audit A-115, PRD R45, architecture, plan S1–S10 and tracker items. No code yet.
+- `2026-11-09T20:35Z` — Claude Code (Opus 5.5), Mac mini. A-116: `linkPrivatePlans` in `src/worktree.mjs`; the link is unstaged in `commitAll` and removed in `removeWorktree`. Spec in test/cancellation.test.mjs. `npm test` 253/253. Installed on the Mac mini.

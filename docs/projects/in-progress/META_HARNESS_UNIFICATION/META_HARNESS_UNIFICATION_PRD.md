@@ -205,3 +205,23 @@ Update the initiating host's process status when a remote log confirms that the 
 ### R44 Running job cancellation (A-111, A-112)
 
 Route, coordinate and dispatch must stop on SIGTERM or SIGINT. Stop the agent process tree. Do not start another attempt or stage. Keep changed work in a WIP commit and report its branch. Remove active worktrees. Record `ok: false` and `cancelled: true` in the job log and set progress to `cancelled`. Exit 143 for SIGTERM or 130 for SIGINT. Each background job records its PID on the first log line and in `jobs/<id>.pid`. `meta-harness cancel <job>` resolves a job prefix, sends SIGTERM and waits at most 60 seconds for the cancelled result. Unknown and finished jobs return errors.
+
+### R45 Job session control, the same for every harness (A-115)
+
+Metaharness owns each job's session. Every control below works through `total-recall meta-harness` for any harness. Metaharness uses the harness's own mechanism when the harness has one and supplies the control itself when it does not. `capabilities` on each job says which path each control takes.
+
+1. **Reply and steer.** `reply <job> "<text>"` delivers a message to the running agent. Native: Codex `turn/steer`; Claude a stream-json user message. Otherwise: stop the turn and resume the session with the message. The message is acknowledged in the job events.
+2. **Agent questions.** Every agent gets the Metaharness `ask` tool (MCP). Native questions (Codex `tool/requestUserInput`) map to the same path. A question appears as a `question` event in `watch` and as an operator alert. `reply` answers it.
+3. **Approvals.** Approval requests (Codex `requestApproval`; Claude `--permission-prompt-tool`) go to the job's approval policy: `auto` (default, keeps full access per A-110), `operator` (wait for `approve <job> <id> allow|deny`), or `rules` (a Total Recall decision). Each request and answer is in the job events.
+4. **Goal.** `--goal "<text>"` on route, coordinate and dispatch. Metaharness gives the goal to the agent (Codex `thread/goal/set`; otherwise in the brief) and checks it at the end against the result; a job is done only when its goal check passes (closes A-106).
+5. **Limits.** `--max-turns`, `--max-budget-usd`, `--max-tokens` per job. Native where offered (Claude `--max-turns`, `--max-budget-usd`); otherwise Metaharness reads token usage live (Codex `thread/tokenUsage/updated`, Claude `result.usage`) and interrupts at the cap. Usage is in the job status.
+6. **Interrupt, fork and resume.** `interrupt <job>` stops the current turn and keeps the session. `fork <job> [--at <turn>]` starts a new job from the session history (Codex `thread/fork`; Claude `--resume --fork-session`). `resume <job> "<text>"` continues a finished job's session on its branch.
+7. **Structured result.** `--result-schema <file>` makes the job return validated JSON (Claude `--json-schema`; otherwise Metaharness validates the final message and asks the agent to correct it once).
+8. **Review.** After a gate passes, Metaharness runs a review by another model family (`review`, or Codex `review/start` when Codex is the reviewer) before the push. Findings go to the job result; blocking findings stop the push.
+9. **Live view.** `watch` shows plan updates, diff summaries, subagent text, hook events, model reroutes, rate-limit and token usage, questions and approvals, besides the current events.
+10. **Capabilities.** At start, Metaharness reads what the harness supports (Claude `system/init` `capabilities`; Codex `initialize`) and records it on the job. No feature is assumed from a version string.
+11. **Names and effort.** Each session is named after its job (`--name`, `thread/name/set`). The routed tier sets the effort (Claude `--effort`; Codex reasoning effort).
+
+### R46 Plans in every agent checkout (A-116)
+
+When `docs/projects` exists in the operator's checkout and is not tracked, each agent checkout gets a link to it at the same path, so the agent reads and updates the one real plan. The link is never committed. A brief never needs an absolute plan path.
