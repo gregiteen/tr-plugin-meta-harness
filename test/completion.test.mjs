@@ -1,3 +1,4 @@
+import { dispatchAgent } from './probe-session.mjs';
 import test, { mock } from 'node:test';
 import childProcess from 'node:child_process';
 import { syncBuiltinESMExports } from 'node:module';
@@ -5,7 +6,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { adapterPath, validateCustomAdapter, loadCustomAdapters, getCustomAdaptersDirs, totalRecallBootstrap, parseAgentResult, runProcess, dispatchAgent, INCLUDED_BILLING } from '../src/worker.mjs';
+import { adapterPath, validateCustomAdapter, loadCustomAdapters, getCustomAdaptersDirs, totalRecallBootstrap, parseAgentResult, runProcess, INCLUDED_BILLING } from '../src/worker.mjs';
 import { refreshDocumentation, documentationStatus } from '../src/documentation.mjs';
 import { executeCommand } from '../src/executor.mjs';
 import { readReceipts } from '../src/learner.mjs';

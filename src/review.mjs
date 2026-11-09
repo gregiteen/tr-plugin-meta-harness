@@ -166,6 +166,14 @@ export function parseReviewVerdict(response) {
   return { verdict: 'NEEDS_DISCUSSION', parsed: false, riskScore: null, summary: text.slice(0, 300) || 'The reviewer returned nothing readable.', findings: [] };
 }
 
+export function reviewBlocksPush(result) {
+  if (result?.ok !== true) return true;
+  if (result.verdict === 'NO_DIFF') return false;
+  const review = result.review;
+  return !review || review.parsed === false || review.verdict !== 'APPROVE' ||
+    review.findings?.some(f => f.blocking === true || ['blocking', 'critical'].includes(f.severity));
+}
+
 export async function executeCodeReview(options = {}) {
   const remote = await forwardRemoteOperation('review', null, options);
   if (remote) return remote;
@@ -191,6 +199,7 @@ export async function executeCodeReview(options = {}) {
     agent: reviewer.id, node: 'local', cwd: snapshot.directory, contextCwd: cwd, contextTask: options.task || `Review the code changes in ${diffResult.target}`,
     prompt: buildReviewPrompt(diffResult.diff, { task: options.task, branch: options.branch || diffResult.target, stat: diffResult.stat, untracked: diffResult.untracked }),
     permissions: { read: true, write: false }, allowUnknownAuth: options.allowUnknownAuth === true,
+    ...(reviewer.id === 'codex' ? { reviewTarget: { type: 'custom', instructions: buildReviewPrompt(diffResult.diff, { task: options.task, branch: diffResult.target }) } } : {}),
   }, { dispatchFn: options.dispatchFn, role: 'Reviewer' }); }
   finally { removeWorktree(cwd, snapshot.directory); }
   if (!result.ok) return { ok: false, target: diffResult.target, reviewer: reviewer.id, error: result.error, failureKind: result.failureKind, excluded };

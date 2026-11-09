@@ -116,16 +116,16 @@
   - [x] S3 Codex app-server session driver
   - [x] S4 Resume driver for every other harness
   - [x] S5 Metaharness MCP server (`ask`, `approve`), approval policies, and Claude/Codex configuration helpers (stdio specs pass; driver wiring stays with S9's owner)
-  - [ ] S6 Goal check, limits, structured result
-  - [ ] S7 `fork` and `resume`
-  - [ ] S8 Cross-family review before push
-  - [ ] S9 Dispatch on drivers; remote shipping of `src/session/`
+  - [x] S6 Goal check, limits, structured result
+  - [x] S7 `fork` and `resume`
+  - [x] S8 Cross-family review before push
+  - [x] S9 Dispatch on drivers; remote shipping of `src/session/`
   - [ ] S10 Live check with real Claude and Codex jobs; skill updated
 - [x] A-116 / R46 Untracked `docs/projects` linked into every agent checkout, never committed
 - [ ] A-117 Documentation and model maintenance run on their schedule for every harness: assign both maintenance tasks at setup, refresh docs for all 19 harnesses, report failures (cause in audit A-117)
 - [x] A-113: a job whose gate passes pushes its `meta-harness/...` branch to origin; no other branch is ever pushed (spec in test/cancellation.test.mjs).
 - [ ] A-108: stream remote dispatch progress back to the dispatching node (progress file on the destination plus `watch --node`).
-- [ ] A-106: route --execute judges success by changed repository files, so operational tasks (memory, mesh, config) are reported failed; give such tasks a completion check of their own.
+- [x] A-106: completion uses a validated goal check with evidence. Operational tasks can pass without changing repository files. R45 S6 fixture specs pass.
 
 ## Verification Log
 - 2026-11-05: Completion baseline on the Mini, `npm test` in owner, 83 passed / 0 failed / 0 skipped, exit 0, 10.72 seconds; `evidence/COMPLETION_BASELINE_20261105.log`.
@@ -408,3 +408,9 @@ At the 0.3.5 rollout, the Mini, MacBook and cloud reported included usage enforc
 - `2026-11-09T19:49Z` — Codex, Mac mini, R45 S5 implementation. Added `src/mcp-server.mjs` and `mcp` CLI operation: JSONL JSON-RPC initialize/list/call, protocol errors, pings, cancellation and EOF cleanup. `ask` records questions and answers, with a 600000 ms default and the required timeout response. Approval policies are `auto`, `operator`, and `rules`; rules call `total-recall decision run` and record the result, and failures deny. MCP answers use `recipient: mcp` so the driver does not receive them twice. `mcpConfigFor(job, options)` returns `.claude` (MCP config object), `.codex` (config argument array), `.claudeArgs` (including the permission prompt tool), and `.codexArgs`. It carries the job and store into the server process. Worker/driver changes remain outside this job's assigned files.
 - `2026-11-09T19:49Z` — Codex, Mac mini, R45 S1/S5 verification. Added `test/control.test.mjs` and `test/mcp-server.test.mjs` with fake processes and no model calls. Initial targeted run found three timeouts caused by the fake client's Node launcher consuming CLI flags; added the argument separator and reran successfully: 14/14. Full `npm test` passed 267/267, exit 0; `total-recall git-sentinel diff --check` passed. Specs cover ordered delivery, restart acknowledgments, partial lines, remote routing/quoting, prefix errors, watch waiting state, MCP schemas/errors, concurrent replies, approval ID matching, timeout, all policies, decision-owner failures, cancellation, EOF and config. Checked S1/S5 only after these results. No commit, push, install or deploy.
 - `2026-11-09T23:10Z` — Claude Code (Opus 5.5), Mac mini. Merged the four R45 jobs (S1+S5 control channel and MCP server, S2 Claude driver, S3 Codex app-server driver, S4 resume driver). `npm test` 335/335. Installed on the Mac mini. Next: S6–S10 (goal, limits, structured result; fork and resume; review before push; dispatch on drivers and remote shipping; live check). Not pushed: R45 is not finished.
+
+- `2026-11-09T20:53Z` — Codex, R45 S6–S9 audit. Read A-115, R45 and S6–S9 in all five plan files. Read the worker, executor, cascade, coordinator, review, control, jobs and session drivers. Used Total Recall context and docs-search/docs-read for the current Claude CLI and Codex app-server contracts. Existing preflight acknowledgment retained. Plan: wire drivers and portable shipping first; then goal/limits/schema, branch session continuation and review. No commit or push.
+
+- `2026-11-09T20:55:49.993126+00:00` — Codex, R45 S6–S9 implementation and first verification. Wired driver dispatch, job control/MCP, portable worker bundle, goal-check turns, limits, JSON validation with one correction, saved-session fork/resume and review before push. Added real-pipe fixture specs. First full npm test: 353/355; failures were old bundle parsing and a limit interrupt/close race. Fixed both. The next focused run hit host ENOSPC while making fixture directories; df later showed 1.1 GiB free. No unrelated host files removed. Rechecking.
+
+- `2026-11-09T21:05:47.243410+00:00` — Codex, R45 S6–S9 final verification. npm test passed 362/362, exit 0, 21.33 s. Total Recall git diff --check passed. Added 27 fixture specs for native dispatch, same-session goal checks, unmet and malformed goals, one JSON correction, usage and remaining native caps, shared job limits, no escalation at limits, questions and approvals, steering and interrupt, native fork/resume on saved branches, live fork acknowledgment, remote continuation ownership, portable shipping, generic-driver goal fallback, queued controls and review ordering/blocking before a fixture-only push. Updated skills/meta-harness/SKILL.md and plugin.json by hand. Existing admission specs use an explicit test-only probe seam; real-pipe specs exercise the production drivers. The host ENOSPC condition cleared; no unrelated files were removed. Total Recall code-quality config get returned null; no separate gate is configured. Marked S6–S9 and A-106 after the full suite passed. S10 remains unchecked. No real model, credential or remote-node tests ran. No checkout commit, push, install or deployment.

@@ -1,3 +1,4 @@
+import { dispatchAgent } from './probe-session.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -6,8 +7,8 @@ import path from 'node:path';
 import { bindClaudeIncludedKey, bindClaudeMaxPlan, bindOpenRouter, enforceIncludedUsage, evaluateCodexAllowance, includedAdmission, openRouterAdmission, readIncludedPolicy } from '../src/included-usage.mjs';
 import { dispatchWithReceipt } from '../src/dispatch.mjs';
 import { resolvePool } from '../src/pool.mjs';
-import { listIncludedJobs, retryIncludedJob } from '../src/usage-queue.mjs';
-import { classifyFailure, dispatchAgent, INCLUDED_BILLING } from '../src/worker.mjs';
+import { listIncludedJobs, retryIncludedJob, queueIncludedJob } from '../src/usage-queue.mjs';
+import { classifyFailure, INCLUDED_BILLING } from '../src/worker.mjs';
 
 test('explicit OpenRouter binding is scoped and its quota cannot enter the subscription queue', async () => {
   const keyName = 'TEST_OPENROUTER_API_KEY';
@@ -177,4 +178,18 @@ test('a Claude credit error queues a started write for review without replaying 
   assert.equal(result.queued, true);
   assert.equal(result.needsReview, true);
   await assert.rejects(retryIncludedJob(result.queueId), /Review the prior attempt/);
+});
+
+test('a deferred route retains its goal, limits and result schema on retry', async () => {
+  await enforceIncludedUsage();
+  const controls = { goal: 'verify the operation', maxTurns: 4, maxTokens: 100, maxBudgetUsd: 1, resultSchema: { type: 'object' } };
+  const queued = await queueIncludedJob({ agent: 'codex', cwd, prompt: 'operation' }, { failureKind: 'quota' }, {
+    role: 'Routed', launchPrevented: true, replay: { kind: 'route', controls, gate: true },
+  });
+  const result = await retryIncludedJob(queued.id, { route: async (task, options) => {
+    assert.equal(task, 'operation');
+    for (const [key, value] of Object.entries(controls)) assert.deepEqual(options[key], value);
+    return { ok: true };
+  } });
+  assert.equal(result.ok, true);
 });

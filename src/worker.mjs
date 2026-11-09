@@ -183,7 +183,7 @@ export function cancelExecution(signal = 'SIGTERM', graceMs = 500) {
   return cancellationResult();
 }
 export function stopActiveProcesses(signal = 'SIGTERM') {
-  for (const pid of ACTIVE_GROUPS.keys()) { try { process.kill(process.platform === 'win32' ? pid : -pid, signal); } catch { /* already gone */ } }
+  for (const pid of ACTIVE_GROUPS.keys()) { if (typeof pid !== 'number') continue; try { process.kill(process.platform === 'win32' ? pid : -pid, signal); } catch { /* already gone */ } }
   return ACTIVE_GROUPS.size;
 }
 
@@ -450,7 +450,7 @@ export function parseAgentResult(id, result) {
   return typeof text === 'string' && text.trim() ? { ok: true, response: text, ...metadata } : { ok: false, error: 'Agent did not produce a recognized completed result', failureKind: 'agent', ...metadata };
 }
 
-async function readOpenClawResult(execution, { binary, cwd, env, probe, sessionId }) {
+export async function readOpenClawResult(execution, { binary, cwd, env, probe, sessionId }) {
   const fallback = parseAgentResult('openclaw', execution);
   let run;
   try { run = JSON.parse(execution.stdout); } catch { /* No structured run to attribute. */ }
@@ -592,7 +592,7 @@ export async function inspectAgents({ probe = runProcess, env = process.env, ids
   return { agents, evidence: 'Version and login probes only; actual execution requires a completed run' };
 }
 
-export async function dispatchAgent(request, { probe = runProcess, env = process.env, bootstrap = totalRecallBootstrap } = {}) {
+export async function dispatchAgent(request, { probe = runProcess, env = process.env, bootstrap = totalRecallBootstrap, sessionRunner } = {}) {
   const adapter = getActiveAdapters().find(item => item.id === request.agent);
   if (!adapter || !path.isAbsolute(request.cwd || '') || typeof request.prompt !== 'string' || !request.prompt.trim()) throw new Error('Explicit supported agent, absolute workspace and prompt required');
   if (Buffer.byteLength(request.prompt) > 65536) throw notReady(`The prompt is ${Buffer.byteLength(request.prompt)} bytes and the limit is 65536, so it was not sent`);
@@ -707,30 +707,52 @@ export async function dispatchAgent(request, { probe = runProcess, env = process
   if (adapter.id === 'muse' && !allowWrites) args.push('--disable-write');
   if (adapter.id === 'pi') args[args.indexOf('--tools') + 1] = allowWrites ? 'read,bash,edit,write' : 'read';
   if (adapter.id === 'ollama') args.push(env.TR_OLLAMA_MODEL || state.chatModels[0]);
-  const input = adapter.input === 'stdin' ? prompt : '';
-  if (adapter.input === 'argument' || adapter.input === 'file') {
-    const file = path.join(temporary, 'prompt.txt'); fs.writeFileSync(file, prompt, { mode: 0o600 });
-    if (adapter.input === 'file') args.push('--prompt-file', file);
-    else args.push(`Read ${file} completely before taking action. It contains the required Total Recall task context, CLI reference location, official documentation location and the requested task. Carry out that task using the supplied context.`);
-  }
-  // A-107: a run with a progress file streams every event to it live and is watched for stalls.
-  const progress = typeof request.progressFile === 'string' && path.isAbsolute(request.progressFile)
-    ? createProgress({ file: request.progressFile, harness: adapter.id,
-      onStall: reason => sendStallAlert(`Metaharness: ${adapter.id} stalled`, `${reason}. Live log: ${request.progressFile}`) })
-    : null;
-  const execution = await probe(binary, args, { cwd: request.cwd, input, timeoutMs: request.timeoutMs || 900000,
-    codexJsonl: adapter.id === 'codex', claudeJsonl: adapter.id === 'claude', piJsonl: adapter.id === 'pi',
-    ...(progress ? { onFrame: frame => progress.event(frame) } : {}),
-    env: { ...agentEnvironment(env), ...credentials, TR_META_HARNESS_RUN: '1' } });
-  const parsed = openClawSession ? await readOpenClawResult(execution, {
-    binary, cwd: request.cwd, env: agentEnvironment(env), probe, sessionId: openClawSession,
-  }) : parseAgentResult(adapter.id, execution);
-  const frames = parsed.events || [];
-  progress?.close(parsed);
-  return { agent: adapter.id, ...parsed, exitCode: execution.exitCode ?? null,
-    model: parsed.model ?? frames.find(frame => frame.model)?.model ?? null,
-    finishedReason: parsed.finishedReason ?? frames.findLast(frame => frame.finished_reason || frame.stopReason)?.finished_reason ?? execution.reason ?? null,
-    ...(progress ? { sessionId: progress.status().session_id, progressFile: request.progressFile, statusFile: progress.statusFile } : {}) };
+  const progressFile = request.progressFile || path.join(
+    env.TR_SECRETS_BRAIN || path.join(env.AGENT_DIR || path.join(env.HOME || os.homedir(), '.agent'), 'skills/total-recall'),
+    'config/meta-harness/jobs', `${request.jobId || process.env.TR_METAHARNESS_JOB || `session-${randomUUID()}`}.events.jsonl`);
+  const progress = createProgress({ file: progressFile, harness: adapter.id,
+    onStall: reason => sendStallAlert(`Metaharness: ${adapter.id} stalled`, `${reason}. Live log: ${progressFile}`) });
+  const ownerId = request.jobId || process.env.TR_METAHARNESS_JOB;
+  const ownerFile = ownerId ? path.join(path.dirname(progressFile), `${ownerId}.events.jsonl`) : progressFile;
+  const ownerProgress = ownerFile !== progressFile ? createProgress({ file: ownerFile, harness: adapter.id }) : null;
+  const liveProgress = ownerProgress ? { event: frame => { progress.event(frame); ownerProgress.event(frame); } } : progress;
+  const { runSession, sessionOptions } = await import('./session/run.mjs');
+  const savedRequest = Object.fromEntries(['agent', 'model', 'tools', 'settingSources', 'allowedTools', 'permissions', 'allowUnknownAuth',
+    'goal', 'maxTurns', 'maxTokens', 'maxBudgetUsd', 'resultSchema', 'approvalPolicy', 'questionTimeoutMs', 'effort', 'fallbackModel'].filter(key => request[key] !== undefined).map(key => [key, request[key]]));
+  if (savedRequest.resultSchema !== undefined) savedRequest.resultSchema = sessionOptions(request).resultSchema;
+  const snapshot = JSON.stringify({ workspace: request.contextCwd || request.cwd, branch: request.branch, request: savedRequest });
+  fs.writeFileSync(progressFile.replace('.events.jsonl', '.session.json'), snapshot, { mode: 0o600 });
+  if (ownerProgress) fs.writeFileSync(ownerFile.replace('.events.jsonl', '.session.json'), snapshot, { mode: 0o600 });
+  let parsed;
+  const frames = [];
+  const captureFrame = frame => {
+    if (frames.length >= 80) return;
+    if (adapter.id === 'claude') {
+      const content = claudeToolBlocks(frame);
+      if (content.length) frames.push({ type: frame.type, message: { content } });
+    } else if (adapter.id === 'codex') {
+      const item = frame.method === 'item/completed' ? frame.params?.item : null;
+      if (item?.type === 'commandExecution' && Number.isInteger(item.exitCode)) frames.push({ type: 'item.completed',
+        item: { type: 'command_execution', status: item.status, exit_code: item.exitCode, aggregated_output: toolOutput(item.aggregatedOutput) } });
+    } else if (['tool_call', 'tool_result', 'tool_execution_end'].includes(frame.type)) frames.push(frame);
+  };
+  try {
+    parsed = await (sessionRunner || runSession)({ request, adapter, binary, args,
+      env: { ...agentEnvironment(env), ...credentials, TR_META_HARNESS_RUN: '1' }, prompt, progress: liveProgress, onFrame: captureFrame,
+      register: stop => { const id = Symbol('session'); ACTIVE_GROUPS.set(id, stop); return () => ACTIVE_GROUPS.delete(id); } });
+    if (cancellationResult()) parsed = { ...parsed, ...cancellationResult() };
+    if (frames.length) Object.assign(parsed, toolEvidence(nativeToolResults(adapter.id, frames)));
+    if (openClawSession && parsed.execution) {
+      const evidence = await readOpenClawResult(parsed.execution, { binary, cwd: request.cwd, env: agentEnvironment(env), probe, sessionId: openClawSession });
+      Object.assign(parsed, toolEvidence(evidence.toolResults || []), { provider: evidence.provider, toolEvidenceError: evidence.toolEvidenceError });
+      if (!evidence.ok) Object.assign(parsed, { ok: false, error: evidence.error, failureKind: evidence.failureKind });
+      delete parsed.execution;
+    }
+  } catch (error) { parsed = { ok: false, error: error.message, failureKind: error.failureKind || 'agent' }; }
+  finally { progress.close(parsed); ownerProgress?.close(parsed); }
+  return { agent: adapter.id, ...parsed, progressFile, statusFile: progress.statusFile,
+    sessionId: parsed.sessionId || progress.status().session_id,
+    exitCode: parsed.ok ? 0 : parsed.exitCode ?? null };
   } finally { fs.rmSync(temporary, { recursive: true, force: true }); }
 }
 
@@ -788,6 +810,18 @@ const clip = value => {
 /** One readable event per agent frame, or null for frames that carry nothing a person needs. */
 export function normalizeFrame(harness, frame) {
   if (!frame || typeof frame !== 'object') return null;
+  if (typeof frame.kind === 'string') {
+    const entry = { ...frame, text: clip(toolOutput(frame.text)) };
+    // Native tool frames can be megabytes long and contain command output.
+    // The worker keeps bounded tool evidence separately from the live view.
+    delete entry.item;
+    delete entry.input;
+    delete entry.response;
+    delete entry.structured;
+    delete entry.server;
+    if (entry.request) entry.request = toolOutput(JSON.stringify(entry.request));
+    return entry;
+  }
   if (harness === 'codex') {
     const item = frame.item || {};
     switch (frame.type) {
@@ -846,9 +880,9 @@ export function createProgress({ file, harness, stallMs = STALL_MS, longStepMs =
     const temp = `${statusFile}.${process.pid}.tmp`;
     try { fs.writeFileSync(temp, JSON.stringify(status, null, 2), { mode: 0o600 }); fs.renameSync(temp, statusFile); } catch { /* status is best effort; events stay authoritative */ }
   };
-  const write = (kind, text) => {
+  const write = (kind, text, fields = {}) => {
     const at = new Date(now()).toISOString();
-    try { fs.appendFileSync(file, JSON.stringify({ t: at, kind, text }) + '\n', { mode: 0o600 }); } catch { /* keep the run going */ }
+    try { fs.appendFileSync(file, JSON.stringify({ ...fields, t: at, kind, text }) + '\n', { mode: 0o600 }); } catch { /* keep the run going */ }
     status.events += 1; status.last_event_at = at;
   };
   write('start', `${harness} started`);
@@ -874,17 +908,26 @@ export function createProgress({ file, harness, stallMs = STALL_MS, longStepMs =
     event(frame) {
       const entry = normalizeFrame(harness, frame);
       if (!entry) return;
-      if (entry.session) status.session_id = entry.session;
+      if (entry.session || entry.sessionId) status.session_id = entry.session || entry.sessionId;
+      if (entry.capabilities) status.capabilities = entry.capabilities;
+      if (entry.kind === 'usage') status.usage = { ...entry };
+      if (entry.kind === 'session') status.cwd = entry.cwd || status.cwd;
       if (entry.kind === 'step-start') { status.in_progress += 1; status.step_started_at = new Date(now()).toISOString(); }
       if (entry.kind === 'step-end') { status.in_progress = Math.max(0, status.in_progress - 1); if (!status.in_progress) status.step_started_at = null; }
       if (['step-start', 'message', 'edit', 'plan', 'search'].includes(entry.kind)) status.current = entry.text;
       // A new event after a stall means the agent is working again.
       if (stalled && status.state === 'stalled') { stalled = false; status.state = 'running'; }
-      write(entry.kind, entry.text);
+      write(entry.kind, entry.text, entry);
       saveStatus();
     },
     close(result = {}) {
       clearInterval(timer);
+      // The CLI and its active attempt can share the job status. Keep the last
+      // session snapshot when the CLI writes the terminal bookkeeping record.
+      try {
+        const latest = JSON.parse(fs.readFileSync(statusFile, 'utf8'));
+        for (const key of ['session_id', 'capabilities', 'usage']) if (latest[key] != null) status[key] = latest[key];
+      } catch { /* no prior status */ }
       status.state = result.cancelled ? 'cancelled' : result.ok ? 'finished' : 'failed';
       status.in_progress = 0;
       status.step_started_at = null;

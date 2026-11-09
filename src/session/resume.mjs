@@ -58,7 +58,7 @@ const failureKind = text => /quota|rate.?limit|resource_exhausted|\b429\b|insuff
  * so the next attempt can carry them without pretending they were delivered.
  */
 export function createResumeDriver({ harness, binary, args = [], cwd, env, job,
-  options = {}, onEvent = () => {}, spawnFn = spawn }) {
+  options = {}, onEvent = () => {}, onFrame = () => {}, spawnFn = spawn }) {
   for (const key of ['maxTurns', 'maxTokens', 'maxBudgetUsd']) {
     const value = options[key];
     if (value != null && (typeof value !== 'number' || !Number.isFinite(value) || value < 0 ||
@@ -73,8 +73,8 @@ export function createResumeDriver({ harness, binary, args = [], cwd, env, job,
     ? job.pendingMessages.filter(item => typeof item?.text === 'string').map(item => ({ ...item })) : [];
   let sessionId = options.sessionId || null, active = null, settled = false, closed = false, closeRequested = false;
   let started = false, directory, totalUsage = emptyUsage(), totalTurns = 0, limitError;
-  let resolveDone, controls = Promise.resolve();
-  const done = new Promise(resolve => { resolveDone = resolve; });
+  let resolveDone, controls = Promise.resolve(), lastResponse;
+  let done = new Promise(resolve => { resolveDone = resolve; });
   const capabilities = { reply: 'unsupported', interrupt: 'metaharness', answer: 'unsupported',
     fork: 'unsupported', goal: 'unsupported', limits: 'metaharness', schema: 'unsupported', review: 'unsupported' };
   const emit = event => { try { onEvent(event); } catch { /* A view cannot stop a job. */ } };
@@ -97,6 +97,7 @@ export function createResumeDriver({ harness, binary, args = [], cwd, env, job,
     if (directory) fs.rmSync(directory, { recursive: true, force: true });
     const value = { response: null, structured: null, error: null, failureKind: null, ...result,
       sessionId, usage: resultUsage(), ...(pendingMessages.length ? { pendingMessages: [...pendingMessages] } : {}) };
+    lastResponse = value.response;
     emit({ kind: 'finish', text: value.ok ? 'Finished' : value.error, ...value });
     resolveDone(value);
   };
@@ -138,6 +139,7 @@ export function createResumeDriver({ harness, binary, args = [], cwd, env, job,
     return Boolean(limitError);
   };
   const frame = (run, value) => {
+    onFrame(value);
     if (!value || typeof value !== 'object') return;
     if (Array.isArray(value)) { for (const item of value) frame(run, item); return; }
     run.frames.push(value);
@@ -283,6 +285,7 @@ export function createResumeDriver({ harness, binary, args = [], cwd, env, job,
         (code !== 0 ? run.stderr.trim() || `Agent process exited ${code ?? signalName}` : null) ||
         (typeof response !== 'string' || !response.trim() ? 'Agent returned no completed result.' : null);
       finish({ ok: !error, response: typeof response === 'string' ? response : null, structured: run.structured ?? null,
+        ...(options.captureExecution ? { execution: { stdout: run.stdout, stderr: run.stderr, exitCode: code } } : {}),
         error, failureKind: error ? run.spawnError || run.stopReason ? 'process' : failureKind(error) : null });
     };
     child.once('close', exit);
@@ -324,7 +327,9 @@ export function createResumeDriver({ harness, binary, args = [], cwd, env, job,
       if (active || started) throw new Error('The session has already started.');
       if (typeof brief !== 'string' || !brief.trim()) throw new Error('A non-empty brief is required.');
       started = true;
-      await launch(brief, { resume: Boolean(options.sessionId && knownResume) });
+      if (options.sessionId && !knownResume) throw new Error('Resume is unsupported for this harness.');
+      if (options.forkSession && (!canFork || options.atTurn !== undefined)) throw new Error('Fork is unsupported for this harness or turn.');
+      await launch(brief, { resume: Boolean(options.sessionId && knownResume), fork: options.forkSession === true });
     }),
     send: text => deliver(text, 'send'),
     answer: (requestId, value) => deliver(typeof value === 'string' ? value : JSON.stringify(value), 'answer', requestId),
@@ -353,6 +358,15 @@ export function createResumeDriver({ harness, binary, args = [], cwd, env, job,
         if (!settled) finish({ ok: false, error: 'Session closed.', failureKind: 'cancelled' });
       });
     },
-    done,
+    get done() { return done; },
+    next: async text => {
+      await serialize(async () => {
+      if (!settled || closed || closeRequested) throw new Error('The session is not ready for another turn.');
+      settled = false;
+      done = new Promise(resolve => { resolveDone = resolve; });
+      await launch(knownResume && sessionId ? text : `Previous result:\n${lastResponse}\n\n${text}`, { resume: Boolean(knownResume && sessionId) });
+      });
+      return done;
+    },
   };
 }

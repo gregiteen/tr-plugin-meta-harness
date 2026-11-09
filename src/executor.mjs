@@ -34,8 +34,28 @@ export async function listTargets() {
 }
 
 export function workerProgram(request) {
-  const source = fs.readFileSync(new URL('./worker.mjs', import.meta.url), 'utf8');
-  return source + '\nrunWorker(' + JSON.stringify(request) + ').then(result=>console.log(JSON.stringify(result))).catch(error=>{console.error(String(error?.message||"Selected agent worker failed"));process.exitCode=1;});\n';
+  // Materialize a portable module graph. The stdin launcher imports only Node
+  // built-ins. Relative imports resolve inside this owned bundle on the node.
+  const names = ['worker.mjs', 'control.mjs', 'jobs.mjs', 'paths.mjs', 'mcp-server.mjs',
+    ...fs.readdirSync(new URL('./session/', import.meta.url)).filter(name => name.endsWith('.mjs')).map(name => `session/${name}`)];
+  const files = Object.fromEntries(names.map(name => [name, fs.readFileSync(new URL(name, import.meta.url), 'utf8')]));
+  return `import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'metaharness-worker-'));
+try {
+  for (const [name, source] of Object.entries(${JSON.stringify(files)})) {
+    const file = path.join(directory, name);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, source, { mode: 0o600 });
+  }
+  const { runWorker } = await import(pathToFileURL(path.join(directory, 'worker.mjs')).href);
+  console.log(JSON.stringify(await runWorker(${JSON.stringify(request)})));
+} catch (error) { console.error(String(error?.message || 'Selected agent worker failed')); process.exitCode = 1; }
+finally { fs.rmSync(directory, { recursive: true, force: true }); }
+`;
+
 }
 
 function destinationDispatchResult(result, node, request) {

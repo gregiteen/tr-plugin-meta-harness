@@ -18,17 +18,21 @@ const failureKind = (text, subtype) => /error_max_(turns|budget_usd)/.test(subty
 
 /** Own one Claude stream-json process. Only Node built-ins are used on remote nodes. */
 export function createClaudeDriver({ harness, binary, args = [], cwd, env, job,
-  options = {}, onEvent = () => {}, spawnFn = spawn } = {}) {
+  options = {}, onEvent = () => {}, onFrame = () => {}, spawnFn = spawn } = {}) {
   const capabilities = Object.fromEntries(controls.map(key => [key, 'unsupported']));
-  let sessionId = options.sessionId || randomUUID();
+  let sessionId = options.forkSession ? randomUUID() : options.sessionId || randomUUID();
   let child, lines, started = false, closing = false, exited = false, initialized = false;
-  let settled = false, stderr = '', response = '', closePromise;
+  let settled = false, stderr = '', response = '', closePromise, continuation;
   let usage = { inputTokens: 0, outputTokens: 0, costUsd: 0 };
   let resolveReady, rejectReady, resolveDone, resolveExit;
   const ready = new Promise((resolve, reject) => { resolveReady = resolve; rejectReady = reject; });
   ready.catch(() => {}); // start() is the public reader of startup errors.
-  const done = new Promise(resolve => { resolveDone = resolve; });
+  let done = new Promise(resolve => { resolveDone = resolve; });
   const exit = new Promise(resolve => { resolveExit = resolve; });
+  const signal = name => {
+    try { if (process.platform !== 'win32' && child?.pid) process.kill(-child.pid, name); else child?.kill(name); return true; }
+    catch { return false; }
+  };
   const pending = new Map();
   const requests = new Map();
   const emit = (kind, fields = {}) => { try { onEvent({ kind, text: '', ...fields }); } catch { /* observers do not own the process */ } };
@@ -67,6 +71,7 @@ export function createClaudeDriver({ harness, binary, args = [], cwd, env, job,
     entry.resolve(value);
   };
   const handle = frame => {
+    onFrame(frame);
     if (!frame || typeof frame !== 'object') throw new Error('Invalid Claude stream message.');
     const parent = frame.parent_tool_use_id;
     const parentFields = parent ? { parent_tool_use_id: parent } : {};
@@ -150,6 +155,7 @@ export function createClaudeDriver({ harness, binary, args = [], cwd, env, job,
       const ok = frame.subtype === 'success' && !frame.is_error;
       const error = ok ? null : frame.errors?.join('\n') || frame.result || frame.subtype || 'Claude reported failure.';
       const result = { ok, response: frame.result ?? response, sessionId, usage: { ...usage },
+        ...(options.trackTurns ? { turns: frame.num_turns || 1 } : {}),
         structured: frame.structured_output, error, failureKind: ok ? null : failureKind(error, frame.subtype) };
       emit('usage', { ...usage });
       emit('finish', { text: ok ? 'Finished' : error, ...result });
@@ -174,7 +180,14 @@ export function createClaudeDriver({ harness, binary, args = [], cwd, env, job,
       result.push(args[i]);
     }
     result.push('-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose',
-      '--replay-user-messages', '--include-hook-events', '--forward-subagent-text', '--session-id', sessionId);
+      '--replay-user-messages', '--include-hook-events', '--forward-subagent-text');
+    if (options.resumeSession) result.push('--resume', options.sessionId);
+    else result.push('--session-id', sessionId);
+    if (options.forkSession) {
+      if (options.atTurn !== undefined) throw new Error('Claude CLI cannot fork at a selected turn.');
+      result.push('--fork-session');
+      result.push('--session-id', sessionId);
+    }
     const name = options.name ?? (typeof job === 'string' ? job : job?.id ?? job?.job);
     for (const [flag, value] of [['--name', name], ['--max-turns', options.maxTurns],
       ['--max-budget-usd', options.maxBudgetUsd], ['--json-schema', options.resultSchema],
@@ -186,7 +199,26 @@ export function createClaudeDriver({ harness, binary, args = [], cwd, env, job,
   }
 
   return {
-    capabilities, done,
+    capabilities, get done() { return done; },
+    async next(text, { resultSchema, maxTurns = options.maxTurns, maxBudgetUsd = options.maxBudgetUsd } = {}) {
+      if (continuation) return continuation.next(text, { resultSchema, maxTurns, maxBudgetUsd });
+      writable();
+      if (!settled) throw new Error('The current turn has not finished.');
+      // The schema is a process flag. Reopen the same native session when a
+      // goal-check turn needs a different schema from the requested result.
+      if (JSON.stringify(resultSchema) !== JSON.stringify(options.resultSchema) || maxTurns !== options.maxTurns || maxBudgetUsd !== options.maxBudgetUsd) {
+        await this.close();
+        continuation = createClaudeDriver({ harness, binary, args, cwd, env, job, spawnFn, onEvent, onFrame,
+          options: { ...options, sessionId, resumeSession: true, forkSession: false, resultSchema, maxTurns, maxBudgetUsd } });
+        await continuation.start(text);
+        done = continuation.done;
+        return done;
+      }
+      settled = false; response = '';
+      done = new Promise(resolve => { resolveDone = resolve; });
+      write(userMessage(text));
+      return done;
+    },
     async start(brief) {
       if (started) return ready;
       if (closing) throw new Error('Claude session is closed.');
@@ -194,7 +226,7 @@ export function createClaudeDriver({ harness, binary, args = [], cwd, env, job,
       started = true;
       try {
         child = spawnFn(binary || harness?.binary || 'claude', launchArgs(), {
-          cwd, env, shell: false, stdio: ['pipe', 'pipe', 'pipe'],
+          cwd, env, shell: false, detached: process.platform !== 'win32', stdio: ['pipe', 'pipe', 'pipe'],
         });
         child.once('error', error => { fail(error); if (!child.pid) { exited = true; resolveExit(); } });
         child.stdin.on('error', error => { if (!closing && !exited) fail(error); });
@@ -204,7 +236,7 @@ export function createClaudeDriver({ harness, binary, args = [], cwd, env, job,
         lines.on('line', line => {
           if (!line.trim()) return;
           try { handle(JSON.parse(line)); }
-          catch (error) { fail(new Error(`Invalid Claude stream: ${error.message}`)); child.kill('SIGTERM'); }
+          catch (error) { fail(new Error(`Invalid Claude stream: ${error.message}`)); signal('SIGTERM'); }
         });
         child.once('close', (code, signal) => {
           exited = true; lines.close(); resolveExit();
@@ -219,6 +251,7 @@ export function createClaudeDriver({ harness, binary, args = [], cwd, env, job,
       return ready;
     },
     async send(text) {
+      if (continuation) return continuation.send(text);
       if (typeof text !== 'string') throw new TypeError('The reply must be text.');
       writable();
       const frame = userMessage(text);
@@ -228,10 +261,11 @@ export function createClaudeDriver({ harness, binary, args = [], cwd, env, job,
       });
     },
     async interrupt() {
+      if (continuation) return continuation.interrupt();
       writable();
       if (!initialized) throw new Error('Claude session is not live.');
       if (capabilities.interrupt !== 'native') {
-        if (!child.kill('SIGTERM')) throw new Error('Cannot interrupt Claude.');
+        if (!signal('SIGTERM')) throw new Error('Cannot interrupt Claude.');
         emit('ack', { command: 'interrupt', via: 'metaharness' });
         return { ack: true, via: 'metaharness' };
       }
@@ -244,6 +278,7 @@ export function createClaudeDriver({ harness, binary, args = [], cwd, env, job,
       });
     },
     async answer(requestId, value) {
+      if (continuation) return continuation.answer(requestId, value);
       if (!requests.has(requestId)) throw new Error('No native approval has this ID. Answer MCP requests through the Metaharness inbox.');
       write({ type: 'control_response', response: { subtype: 'success', request_id: requestId, response: value } });
       requests.delete(requestId);
@@ -251,10 +286,11 @@ export function createClaudeDriver({ harness, binary, args = [], cwd, env, job,
       return { ack: true, via: 'native' };
     },
     async fork({ atTurn } = {}) {
+      if (continuation) return continuation.fork({ atTurn });
       if (!initialized) throw new Error('Claude session is not live.');
       if (atTurn !== undefined) throw new Error('Claude CLI cannot fork at a selected turn.');
-      const fork = createClaudeDriver({ harness, binary, args: [...args, '--resume', sessionId, '--fork-session'],
-        cwd, env, job, options: { ...options, sessionId: randomUUID() }, spawnFn });
+      const fork = createClaudeDriver({ harness, binary, args,
+        cwd, env, job, options: { ...options, sessionId, resumeSession: true, forkSession: true }, spawnFn });
       try {
         // /rename is a documented local print-mode command. It materializes the fork
         // without replaying the brief or asking a model to do more work.
@@ -265,6 +301,7 @@ export function createClaudeDriver({ harness, binary, args = [], cwd, env, job,
       } finally { await fork.close(); }
     },
     async close() {
+      if (continuation) return continuation.close();
       if (closePromise) return closePromise;
       closing = true;
       rejectPending(new Error('Claude session is closed.'));
@@ -272,9 +309,9 @@ export function createClaudeDriver({ harness, binary, args = [], cwd, env, job,
       closePromise = (async () => {
         if (exited) return;
         child.stdin.end();
-        const term = setTimeout(() => child.kill('SIGTERM'), 1000);
-        const kill = setTimeout(() => child.kill('SIGKILL'), 2000);
-        try { await exit; } finally { clearTimeout(term); clearTimeout(kill); }
+        const term = setTimeout(() => signal('SIGTERM'), 1000);
+        const kill = setTimeout(() => signal('SIGKILL'), 2000);
+        try { await exit; } finally { signal('SIGKILL'); clearTimeout(term); clearTimeout(kill); }
       })();
       return closePromise;
     },
