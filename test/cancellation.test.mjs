@@ -77,9 +77,11 @@ async function runningJob(t, mode = 'route') {
   child.stdout.on('data', chunk => { stdout += chunk; });
   child.stderr.on('data', chunk => { stderr += chunk; });
   t.after(() => { if (child.exitCode === null) child.kill('SIGKILL'); });
-  await until(() => fs.existsSync(ready) || child.exitCode !== null);
+  // The fake agent writes this file without an atomic rename: wait until it parses, not only exists.
+  const readAgent = () => { try { return JSON.parse(fs.readFileSync(ready, 'utf8')); } catch { return null; } };
+  await until(() => readAgent() || child.exitCode !== null);
   assert.equal(child.exitCode, null, stderr);
-  const agent = JSON.parse(fs.readFileSync(ready, 'utf8'));
+  const agent = readAgent();
   t.after(() => { try { process.kill(-agent.pid, 'SIGKILL'); } catch { /* exited */ } });
   return { id, cwd, git, child, exited, agent, calls, output: () => stdout,
     log: path.join(configDir(), 'jobs', `${id}.log`) };

@@ -119,7 +119,8 @@ export function createResumeDriver({ harness, binary, args = [], cwd, env, job,
     run.stopReason ||= reason;
     signal(run, 'SIGTERM');
     // Wait for close (all output drained) before a replacement can start.
-    const timer = setTimeout(() => signal(run, 'SIGKILL'), 500);
+    // Harnesses write their final result (session id, usage) after SIGTERM; give them time on a busy machine.
+    const timer = setTimeout(() => signal(run, 'SIGKILL'), options.stopGraceMs ?? 5000);
     try { await run.exit; } finally {
       clearTimeout(timer);
       // A descendant can keep running after its parent exits on SIGTERM.

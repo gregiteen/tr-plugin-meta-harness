@@ -322,7 +322,7 @@ test('spawn errors settle done and reject start without an unhandled rejection',
 });
 
 test('SIGTERM-resistant children are reaped before close returns', async t => {
-  const { driver, children, ready } = setup(t, { mode: 'ignore-term' });
+  const { driver, children, ready } = setup(t, { mode: 'ignore-term', options: { stopGraceMs: 200 } });
   await driver.start('Brief'); await ready();
   await driver.close();
   assert.equal(children[0].signalCode, 'SIGKILL');
