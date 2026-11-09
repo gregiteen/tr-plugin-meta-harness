@@ -6,10 +6,6 @@ tags: [execution, flow, dispatch]
 sources:
   - id: openwiki-source-cc40a5cf9f4dd4e6edd64fa3
     resource: repo://src/dispatch-request.mjs
-  - id: openwiki-source-03442588c742069a038da904
-    resource: repo://src/dispatch.mjs
-  - id: openwiki-source-39c39d4dfb4869b20c1747de
-    resource: repo://src/router.mjs
 generated: { by: "openwiki/0.7.3", at: "2026-11-05T08:30:17.822Z" }
 verified:
   - by: openwiki/0.7.3

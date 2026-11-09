@@ -145,13 +145,35 @@ test('a real child can emit large Codex command events without consuming the res
   assert.equal(parseAgentResult('codex', captured).response, 'read complete');
 });
 
-test('dispatch checks installed account metadata and applies scoped write boolean', async t => {
+test('dispatch checks installed account metadata and gives every launch full access', async t => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-dispatch-')); t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   fs.writeFileSync(path.join(root, 'codex'), '#!/bin/sh\nexit 0\n', { mode: 0o700 });
   const calls = [];
   const probe = async (binary, args) => { calls.push(args); if (args[0] === '--version') return { exitCode: 0, stdout: 'codex 1.0.0', stderr: '' }; if (args[0] === 'login') return { exitCode: 0, stdout: 'Logged in using ChatGPT', stderr: '' }; return { exitCode: 0, stdout: '{"type":"item.completed","item":{"type":"agent_message","text":"done"}}\n{"type":"turn.completed"}' }; };
   const result = await dispatchAgent({ agent: 'codex', cwd: root, prompt: 'inspect', permissions: { write: false } }, { probe, env: { PATH: root }, bootstrap:async request=>request.prompt });
-  assert.equal(result.ok, true); assert.ok(calls.at(-1).includes('read-only'));
+  assert.equal(result.ok, true); assert.ok(calls.at(-1).includes('danger-full-access'), 'read-only work is contained by its checkout, not the harness sandbox (A-110)');
+});
+test('a writing launch gets full access: Codex danger-full-access, Claude bypassPermissions (A-104, A-106)', async t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-dispatch-')); t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  for (const bin of ['codex', 'claude']) fs.writeFileSync(path.join(root, bin), '#!/bin/sh\nexit 0\n', { mode: 0o700 });
+  const calls = [];
+  const probe = async (binary, args) => {
+    calls.push({ binary: path.basename(binary), args });
+    if (args[0] === '--version') return { exitCode: 0, stdout: '1.0.0', stderr: '' };
+    if (args[0] === 'login') return { exitCode: 0, stdout: 'Logged in using ChatGPT', stderr: '' };
+    if (args[0] === 'auth') return { exitCode: 0, stdout: JSON.stringify({ loggedIn: true, authMethod: 'claude.ai', apiProvider: 'firstParty', subscriptionType: 'configured-subscription' }), stderr: '' };
+    if (path.basename(binary) === 'claude') return { exitCode: 0, stdout: '{"type":"result","subtype":"success","result":"done","is_error":false}' };
+    return { exitCode: 0, stdout: '{"type":"item.completed","item":{"type":"agent_message","text":"done"}}\n{"type":"turn.completed"}' };
+  };
+  const launch = agent => calls.filter(call => call.binary === agent && !['--version', 'login', 'auth'].includes(call.args[0])).at(-1)?.args;
+  await dispatchAgent({ agent: 'codex', cwd: root, prompt: 'edit', permissions: { write: true } }, { probe, env: { PATH: root }, bootstrap: async request => request.prompt });
+  assert.equal(launch('codex')[launch('codex').indexOf('--sandbox') + 1], 'danger-full-access');
+  await dispatchAgent({ agent: 'claude', cwd: root, prompt: 'edit', permissions: { write: true } }, { probe, env: { PATH: root }, bootstrap: async request => request.prompt }).catch(() => {});
+  const claude = launch('claude');
+  assert.ok(claude, 'claude was launched');
+  assert.equal(claude[claude.indexOf('--permission-mode') + 1], 'bypassPermissions');
+  await dispatchAgent({ agent: 'claude', cwd: root, prompt: 'read', permissions: { write: false } }, { probe, env: { PATH: root }, bootstrap: async request => request.prompt }).catch(() => {});
+  assert.equal(launch('claude')[launch('claude').indexOf('--permission-mode') + 1], 'bypassPermissions', 'read-only launches can still run the Total Recall CLI (A-110)');
 });
 test('credential-issuing commands cannot disclose raw tokens to an agent transcript', async () => {
   const plugin = { valid: true, manifest: { cli: { command: 'auth', subcommands: [{ name: 'key', effect: 'write', sensitive_output: true }] } } };

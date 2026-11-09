@@ -855,7 +855,7 @@ export class CommandFleetCard extends HTMLElement {
 
       <div class="header">
         <div class="brand-group">
-          <div class="wordmark-badge">META HARNESS</div>
+          <div class="wordmark-badge">METAHARNESS</div>
           <div class="title-meta">
             <h3 class="plugin-title">Metaharness Fleet</h3>
             <p class="plugin-subtitle">Multi-agent runtime coordination, quotas & benchmarks</p>

@@ -57,6 +57,29 @@ export function linkDependencies(cwd, directory) {
   const target = path.join(directory, '.agent/skills/code-quality');
   if (fs.existsSync(quality) && !fs.existsSync(target)) fs.cpSync(quality, target, { recursive: true, filter: source => !source.includes(`${path.sep}reports`) });
 }
+/**
+ * Give an agent's checkout its own dependencies before it starts (A-109). A link would let an
+ * agent's `npm install` write into the operator's tree, so the checkout gets a copy-on-write
+ * clone of `node_modules` (macOS clonefile, Linux reflink: no extra disk), or, when the operator
+ * has none, a frozen install from the lockfile. Returns what it did, for the attempt record.
+ */
+export function provideDependencies(cwd, directory, { run = spawnSync } = {}) {
+  if (!fs.existsSync(path.join(directory, 'package.json'))) return { action: 'none', reason: 'no package.json' };
+  const target = path.join(directory, 'node_modules');
+  if (fs.existsSync(target)) return { action: 'present' };
+  const modules = path.join(cwd, 'node_modules');
+  if (fs.existsSync(modules)) {
+    const args = process.platform === 'darwin' ? ['-c', '-R', modules, target] : ['-a', '--reflink=auto', modules, target];
+    const copied = run('cp', args, { stdio: 'ignore' });
+    if (copied.status === 0) return { action: 'cloned' };
+  }
+  const lock = [['package-lock.json', 'npm', ['ci', '--no-audit', '--no-fund']], ['pnpm-lock.yaml', 'pnpm', ['install', '--frozen-lockfile']], ['yarn.lock', 'yarn', ['install', '--frozen-lockfile']]]
+    .find(([file]) => fs.existsSync(path.join(directory, file)));
+  if (!lock) return { action: 'none', reason: 'no lockfile' };
+  const installed = run(lock[1], lock[2], { cwd: directory, stdio: 'ignore', timeout: 600000 });
+  return installed.status === 0 ? { action: 'installed', manager: lock[1] } : { action: 'failed', manager: lock[1] };
+}
+
 export const deleteBranch = (cwd, branch) => git(cwd, ['branch', '-D', branch]).status === 0;
 export function removeWorktree(cwd, directory) {
   if (!directory) return;

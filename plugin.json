@@ -128,6 +128,16 @@
         "timeout_ms": 600000
       },
       {
+        "name": "watch",
+        "description": "Show a dispatched agent's live status and latest events: current step, session, last event time and stall state",
+        "effect": "read",
+        "output": "json",
+        "args": [
+          { "name": "job", "type": "string", "label": "Job id prefix or event log path", "positional": true },
+          { "name": "tail", "flag": "--tail", "type": "string", "label": "Events to show" }
+        ]
+      },
+      {
         "name": "included-status",
         "description": "Read included usage policy and optionally check Codex allowance without a turn",
         "effect": "read",

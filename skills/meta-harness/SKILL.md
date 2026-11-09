@@ -4,7 +4,7 @@ description: Discover, route, coordinate, review and run coding agent harnesses 
 repo_scoped: false
 ---
 
-# Meta Harness
+# Metaharness
 
 Coordinates coding agent harnesses across mesh nodes. `cli-agents` is an alias of `meta-harness`. Run `total-recall meta-harness --help` for flags.
 

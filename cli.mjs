@@ -196,7 +196,7 @@ async function runOperation(argv) {
     if (sub === 'check') {
       const { quotas } = await inspectQuotas({});
       result = await checkAlerts({ quotas, threshold: Number(value('--threshold')) || 85, dryRun: has('--dry-run') });
-    } else if (sub === 'test') result = await notifyAlert({ title: 'Meta Harness: test alert', message: 'Alert delivery check.', dryRun: has('--dry-run') });
+    } else if (sub === 'test') result = await notifyAlert({ title: 'Metaharness: test alert', message: 'Alert delivery check.', dryRun: has('--dry-run') });
     else throw new Error(`Unsupported alerts operation: ${sub}`);
     if (!result.ok) process.exitCode = 1;
   }
@@ -296,11 +296,28 @@ async function runOperation(argv) {
       result = { ok: true, logs: await processes.getAgentLogs(target, Number(value('--tail') || 50)) };
     } else throw new Error(`Unsupported process operation: ${action}`);
   }
+  else if (operation === 'watch') {
+    // A-107: a dispatched agent's live status and latest events, by log path or job prefix.
+    const target = positional[0];
+    const jobs = path.join(configDir(), 'jobs');
+    let file = target && target.endsWith('.events.jsonl') ? path.resolve(target) : null;
+    if (!file) {
+      const names = fs.existsSync(jobs) ? fs.readdirSync(jobs).filter(name => name.endsWith('.events.jsonl') && (!target || name.startsWith(target))) : [];
+      const newest = names.map(name => ({ name, at: fs.statSync(path.join(jobs, name)).mtimeMs })).sort((a, b) => b.at - a.at)[0];
+      if (!newest) throw new Error(target ? `No job log matches ${target}` : 'No dispatched job has a live log yet');
+      file = path.join(jobs, newest.name);
+    }
+    const { readProgress } = await import('./src/worker.mjs');
+    result = { ok: true, file, ...readProgress(file, Number(value('--tail') || 20)) };
+  }
   else if(operation==='dispatch') {
     if(!args.includes('--stdin'))throw new Error('Task requests must arrive through stdin: pass --stdin with JSON {agent, cwd, prompt}');
     const input=fs.readFileSync(0,'utf8');if(Buffer.byteLength(input)>65536)throw new Error('Task request too large');
     const request=validateDispatchRequest(JSON.parse(input));
-    result=await dispatchWithReceipt(request,{node:request.node || 'local',role:'Dispatch'});
+    // A-107: a local dispatch streams its agent's events to a live log, announced before it starts.
+    const progressFile=(request.node||'local')==='local'?path.join(configDir(),'jobs',`dispatch-${Date.now().toString(36)}-${request.agent}.events.jsonl`):undefined;
+    if(progressFile)console.error(JSON.stringify({progress:progressFile,agent:request.agent}));
+    result=await dispatchWithReceipt(progressFile?{...request,progressFile}:request,{node:request.node || 'local',role:'Dispatch'});
     if(!result.ok)process.exitCode=1;
   }
   else if (operation === 'inspect') {

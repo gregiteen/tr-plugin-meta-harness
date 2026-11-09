@@ -19,7 +19,7 @@ Pre-audit exploration inspected Total Recall core harness commands, `tr-plugin-c
   3. Eradicate deprecated Google `gemini` CLI adapters across core and plugin sources, replacing all Google agent execution with the official Antigravity CLI (`agy`).
   4. Implement automated upstream agent harness tracking for version detection, CLI contracts, changelogs, and official documentation updates across an all-inclusive, extensible adapter registry.
   5. Transfer unfinished items and evidence links from the superseded `CLI_AGENTS_CARD` project tracker before archival.
-  6. Incorporate 2026 meta-harness innovations: unified usage/quota telemetry, live coding benchmark tracking, cost-vs-frontier smart routing with deterministic gate cascading, role-specialized multi-agent coordination with git worktree isolation, local agent mesh offloading, self-learning trajectory loops into SSSS proposals, proactive operator notifications, and a vendorable `capability/` brick with a bundled operational skill.
+  6. Incorporate 2026 Metaharness innovations: unified usage/quota telemetry, live coding benchmark tracking, cost-vs-frontier smart routing with deterministic gate cascading, role-specialized multi-agent coordination with git worktree isolation, local agent mesh offloading, self-learning trajectory loops into SSSS proposals, proactive operator notifications, and a vendorable `capability/` brick with a bundled operational skill.
 - **Repositories and paths in scope**:
   - `/Users/gregoryiteen/github/total-recall`:
     - `src/cli/harness.mjs`
@@ -60,13 +60,13 @@ Pre-audit exploration inspected Total Recall core harness commands, `tr-plugin-c
   - Full source file reads across `src/core/meta-harness.mjs`, `src/cli/harness.mjs`, `tr-plugin-cli-agents/src/`, and `tr-plugin-cli-agents/ui/`.
   - Executed tests via `npm --prefix /Users/gregoryiteen/github/tr-plugin-cli-agents test` and validation via `node .agent/skills/plugin/scripts/record.mjs`.
   - Executed live CLI inspection of Google Antigravity binary (`/Users/gregoryiteen/.local/bin/agy`) and reviewed `agy changelog` up to v1.4.12.
-  - Conducted web and literature research on 2026 meta-harness architectures (Stanford Meta-Harness outer loop, RouteLLM, FrugalGPT cascading, SWE-bench Pro, Terminal-Bench 2.0, Artificial Analysis API, and rolling quota telemetry), documented in `META_HARNESS_RESEARCH_REPORT.md`.
+  - Conducted web and literature research on 2026 Metaharness architectures (Stanford Metaharness outer loop, RouteLLM, FrugalGPT cascading, SWE-bench Pro, Terminal-Bench 2.0, Artificial Analysis API, and rolling quota telemetry), documented in `META_HARNESS_RESEARCH_REPORT.md`.
 
 ## 2. Inventory
 | Area | Path | Size | Authored / generated | Tracked in git |
 |---|---|---|---|---|
 | Total Recall Core Harness CLI | `src/cli/harness.mjs` | 4.3 KB | Authored | Yes |
-| Total Recall Core Meta-Harness | `src/core/meta-harness.mjs` | 26.8 KB | Authored | Yes |
+| Total Recall Core Metaharness | `src/core/meta-harness.mjs` | 26.8 KB | Authored | Yes |
 | Total Recall Brief Summary | `src/cli/brief.mjs` | 8.9 KB | Authored | Yes |
 | CLI Agents Plugin Manifest | `tr-plugin-cli-agents/plugin.json` | 6.2 KB | Authored | Yes |
 | CLI Agents Plugin Entrypoint | `tr-plugin-cli-agents/cli.mjs` | 8.8 KB | Authored | Yes |
@@ -166,7 +166,7 @@ Pre-audit exploration inspected Total Recall core harness commands, `tr-plugin-c
 - Core `src/core/meta-harness.mjs` duplicates logic now owned by the plugin architecture.
 - Core `src/core/meta-harness.mjs:473-486` contains hardcoded Node version paths (`.nvm/versions/node/v24.12.0/`) that fail on the current Node v25.9.0 runtime.
 - Hardcoded fallback versions (`agy: '1.3.1'`, `ollama: '0.24.0'`, `hermes: '0.1.0'`) cause erroneous downgrade suggestions in `total-recall brief`.
-- Deprecated `gemini` adapter code in core meta-harness represents dead code that causes confusion.
+- Deprecated `gemini` adapter code in core Metaharness represents dead code that causes confusion.
 - Card UI in `tr-plugin-cli-agents/ui/card.js:45` queries `this.host.run('catalog')` and expects `res.agents`, but `catalog` returns `{ adapters, permissions }`, leaving `this.agents` unpopulated.
 
 ## 10. Deploy and operations
@@ -267,7 +267,7 @@ Follow-up findings from real runs, 2026-11-05: A-035 dsh's default route (`deeps
 
 ## Completion audit — 2026-11-05, Codex and three direct audit agents
 
-The operator requires finishing Meta Harness before using it, then routing all tasks through it with concurrent independent agents. During repair, direct tooling and native parallel agents are authorized. Cloudroom follows. This entire project and its evidence moved intact from core into this owner repository; archival of the core location does not close unfinished work.
+The operator requires finishing Metaharness before using it, then routing all tasks through it with concurrent independent agents. During repair, direct tooling and native parallel agents are authorized. Cloudroom follows. This entire project and its evidence moved intact from core into this owner repository; archival of the core location does not close unfinished work.
 
 Baseline on `Gregorys-Mac-mini.local`: `npm test` (background), exit 0, 83 passed, zero failed/skipped, 10.72 seconds; evidence `evidence/COMPLETION_BASELINE_20261105.log`. The existing uncommitted fixes address many earlier findings, but this baseline does not certify live orchestration.
 
@@ -281,7 +281,7 @@ Baseline on `Gregorys-Mac-mini.local`: `npm test` (background), exit 0, 83 passe
 | A-044 | P1 | `worker.mjs:215–223` explicitly requests 24,000 context tokens and appends full help and both command libraries. Core context already reports semantic ranking and automatic compaction at 7,000, but dispatch bypasses that budget. | Use bounded compact context and discoverable CLI reference with semantic, task-scoped command loading; measure delivered bootstrap, keep rules accounted for, verify core token work against current source/tests. |
 | A-045 | P2 | Card remote selector still loads local status; review omits selected thread/author; required Coordination and Docs/Changelogs controls are absent. | Complete real UI/CLI parity with truthful node targeting and browser verification. |
 | A-046 | P2 | Owner has no repository quality state; quality CLI falls back to an unrelated global product configuration. | Configure this owner's actual Node suite and ensure missing repository state never runs another product's gates. |
-| A-047 | P2 | No standalone Cloudroom five-file plan found; only `cloudroom/README.md` and `setup.sh`, with obsolete dependency pins. | Preserve Cloudroom scope; audit/setup plan in its owning plugin before implementation after Meta Harness acceptance. |
+| A-047 | P2 | No standalone Cloudroom five-file plan found; only `cloudroom/README.md` and `setup.sh`, with obsolete dependency pins. | Preserve Cloudroom scope; audit/setup plan in its owning plugin before implementation after Metaharness acceptance. |
 
 Current official references fetched 2026-11-05: [Codex CLI reference](https://learn.chatgpt.com/docs/cli/reference), [Claude Code CLI reference](https://code.claude.com/docs/en/cli-reference), [Git worktree](https://git-scm.com/docs/git-worktree). These verify current noninteractive/sandbox/auth and worktree contracts; no new provider spending or deployment is authorized. Creative Search returned no relevant official results, so official pages were fetched directly.
 
@@ -293,7 +293,7 @@ Current official references fetched 2026-11-05: [Codex CLI reference](https://le
 |---|---|---|---|
 | A-048 | P1 | `coordinator`, `cascade` and `review` lack complete remote job transport. The existing `executeOnNode(node, {operation:'direct', cwd, argv, timeoutMs})` already runs the owning installed CLI through recorded mesh access, but isolated flows currently reject remote nodes. Automatic placement has no remote workspace mapping. | Send the whole owning CLI job to the selected node with an explicit absolute remote workspace, force nested node selection to `local`, preserve remote job/branch identity and failures, and never infer a remote workspace from the caller's local path. Unmapped automatic recommendations must not claim execution. |
 
-Source inventory: `src/executor.mjs` verified node lookup/access and streamed worker transport; `src/worker.mjs` direct CLI invocation; `cli.mjs` option forwarding; assigned coordinator/cascade/review and their existing tests. No new remote service/provider API is introduced. The current official Git layout/worktree references above define checkout ownership. Live Meta Harness task execution remains prohibited during repair; transport tests may inject recorded responses and must identify their synthetic scope.
+Source inventory: `src/executor.mjs` verified node lookup/access and streamed worker transport; `src/worker.mjs` direct CLI invocation; `cli.mjs` option forwarding; assigned coordinator/cascade/review and their existing tests. No new remote service/provider API is introduced. The current official Git layout/worktree references above define checkout ownership. Live Metaharness task execution remains prohibited during repair; transport tests may inject recorded responses and must identify their synthetic scope.
 
 ### A-049 — Cleanup failures are hidden (R25)
 
@@ -340,25 +340,25 @@ The current Mini baseline ran `npm test` in background and reported 146 of 147 p
 - **A-073** `install` for Pi, Cline, Hermes, OpenClaw, Devin and DSH writes a file the harness does not read (core audit P-066). `verify` passes because it checks that the file exists. The adapters' own source notes name the right locations for Hermes and Devin.
 - **A-074** Antigravity defines `allow` as automatic approval, and the adapter answers `allow` on every passing call (core audit P-067).
 
-## Meta Harness CLI and runtime acceptance — 2026-11-05
+## Metaharness CLI and runtime acceptance — 2026-11-05
 
 Current Mac mini baseline from a disposable copy of the working source (base `dceb93a` with local changes) and already installed dependencies. `npm test` exited 0. 167 Node tests passed. Installed-host, hardware and provider receipts remain separate.
 
 **MH-B01 (P1)**. The working source includes `capability/index.mjs` and the package lists `capability/` under files. The current `plugin.json` has no `capability` declaration, so a source import and historical scaffold-validator pass do not establish vendoring through the current host contract. Installation also declares setup and two maintenance tasks. Their successful scheduling and upkeep need separate receipts.
 
-**MH-B02 (P1)**. `cli.mjs:66–113` distinguishes route planning, route execution, coordination and background launch. A background receipt is a PID/log pointer. The final command and gate result live in the process/thread evidence. Retain the existing A-072–A-074 acceptance for hooks seen firing, including explicit unwired states. Tests cannot authorize routing all work through Meta Harness.
+**MH-B02 (P1)**. `cli.mjs:66–113` distinguishes route planning, route execution, coordination and background launch. A background receipt is a PID/log pointer. The final command and gate result live in the process/thread evidence. Retain the existing A-072–A-074 acceptance for hooks seen firing, including explicit unwired states. Tests cannot authorize routing all work through Metaharness.
 
 Reviewed current [Antigravity headless mode](https://antigravity.google/docs/cli/headless/) and [Node child-process lifecycle](https://nodejs.org/api/child_process.html) on November 5. The installed adapter's executable, account, permissions and upkeep remain separate evidence.
 
 **MH-B03.** Actual installed repair dispatch on the Mini exposed three boundaries. A Claude run returned exit 0 and a success result describing denied commands. Two other runs were killed at the manifest's 120-second deadline despite a longer request. Codex repair runs returned `output-limit` at the worker's 2 MiB limit because command-output events share the same buffer as the final result. One timed-out job left work in its checkout, so verify the actual diff and tests before classifying outcomes. The [Claude headless contract](https://code.claude.com/docs/en/headless) documents permission denials and explicit tool approval. The [Codex non-interactive contract](https://learn.chatgpt.com/docs/non-interactive-mode) documents JSONL command and terminal events.
 
-**MH-B03 follow-up (P1, 2026-11-07).** Installed Meta Harness 0.3.4 on the Mini passed Claude's initial login probe, then its scoped Bash canary returned CLI exit 1 and `Failed to authenticate: OAuth session expired and could not be refreshed` with `failureKind: agent`. No Bash tool ran. The next native `auth status` reported `loggedIn: false` and exit 1. The shared classifier misses this terminal response, and dispatch currently treats an explicitly signed-out native account as a generic readiness failure. The existing receipt reader and routing block already handle classified auth failures. [Claude Code authentication](https://code.claude.com/docs/en/iam#renew-an-expiring-login) confirms that an unrefreshable login requires a new sign-in; [the CLI reference](https://code.claude.com/docs/en/cli-reference#cli-commands) distinguishes login metadata from a headless run.
+**MH-B03 follow-up (P1, 2026-11-07).** Installed Metaharness 0.3.4 on the Mini passed Claude's initial login probe, then its scoped Bash canary returned CLI exit 1 and `Failed to authenticate: OAuth session expired and could not be refreshed` with `failureKind: agent`. No Bash tool ran. The next native `auth status` reported `loggedIn: false` and exit 1. The shared classifier misses this terminal response, and dispatch currently treats an explicitly signed-out native account as a generic readiness failure. The existing receipt reader and routing block already handle classified auth failures. [Claude Code authentication](https://code.claude.com/docs/en/iam#renew-an-expiring-login) confirms that an unrefreshable login requires a new sign-in; [the CLI reference](https://code.claude.com/docs/en/cli-reference#cli-commands) distinguishes login metadata from a headless run.
 
 ## Live thread status in Total Recall
 
 **A-075 (P1).** `src/coordinator.mjs` creates a pipeline thread before dispatch and appends each agent turn after the dispatch returns. `src/dispatch.mjs` writes the outcome receipt after execution. Council, race, routed and detached jobs lack the same parent-thread creation path. `src/process-manager.mjs` can report liveness for its managed processes. The monitoring view needs an owner record that links a parent thread and each agent from the start of dispatch through its finish.
 
-**A-076 (P2).** Total Recall's `frontend/src/App.tsx` routes plugin details through `/plugins`. `CardEngine.tsx` mounts `WorkspaceHost` in a drawer for a declared workspace. Meta Harness currently declares a card. The `threads` and `process` commands are declared as `write`, and `src/server/routes/plugins.mjs` grants read access only for an exact command declared as `read`. The full page needs a plugin workspace declaration and a bounded read operation.
+**A-076 (P2).** Total Recall's `frontend/src/App.tsx` routes plugin details through `/plugins`. `CardEngine.tsx` mounts `WorkspaceHost` in a drawer for a declared workspace. Metaharness currently declares a card. The `threads` and `process` commands are declared as `write`, and `src/server/routes/plugins.mjs` grants read access only for an exact command declared as `read`. The full page needs a plugin workspace declaration and a bounded read operation.
 
 Home launch is a related Total Recall preflight requirement. A read-only check from the home directory reached a ready context, then `tr-preflight --ack` failed because `rules verify` requires an enabled project brain. Explicit job directories already exist in the routing contract. Verify the home entry point separately from the monitoring view.
 
@@ -386,7 +386,7 @@ Checked against the installed OpenClaw 2026.11.1 (its `.d.ts` types, tool catalo
 
 ### Managed agent adoption, 2026-11-07 (A-085–A-088)
 
-The scope is Total Recall-managed CLI dispatch, including compatibility calls, routed and coordinated jobs, process workers and agent-mediated plugin commands. Native IDE and gateway sessions have a separate hook policy; tool decisions there do not establish that Meta Harness launched the agent. The Mac mini working-tree baseline at `d52bf54` (with existing local manifest, wiki and tracker changes) passed 208/208 tests and both configured full-tier gates, including the SSSS runtime verifier.
+The scope is Total Recall-managed CLI dispatch, including compatibility calls, routed and coordinated jobs, process workers and agent-mediated plugin commands. Native IDE and gateway sessions have a separate hook policy; tool decisions there do not establish that Metaharness launched the agent. The Mac mini working-tree baseline at `d52bf54` (with existing local manifest, wiki and tracker changes) passed 208/208 tests and both configured full-tier gates, including the SSSS runtime verifier.
 
 - **A-085 (P1), native runtime escape.** `src/runtime.mjs:7–36` forwards arbitrary argv, including native prompts and resume/server entry points, without the dispatch bootstrap or receipt. `cli.mjs` forwards remote runtime arguments directly and uses the caller's local directory on the target. Allow only reviewed maintenance tuples before either local spawn or mesh forwarding. Keep DSH observations and the existing Hermes auth projection; use the service owner for gateway changes.
 - **A-086 (P1), public dispatch trusts internal fields.** `cli.mjs` spreads the stdin object into the internal request. `src/dispatch.mjs` and `src/worker.mjs` accept `isolated`, `contextCwd` and `contextTask` as trusted coordination metadata. A caller can claim its real checkout is disposable or substitute the rules for another workspace or task. Validate public fields and boolean permissions at admission. Verify that the native preflight owner actually returns a receipt before starting an agent.
@@ -410,7 +410,7 @@ Official CLI references checked 2026-11-07: [Codex non-interactive mode](https:/
 
 ### Mesh rollout audit, 2026-11-07
 
-The approved rollout covers R36 and retains the R37 included-usage policy already enabled on the Mini. Both reachable peers run Total Recall 3.43.3 with older Meta Harness 0.3.4 builds. The cloud daemon is healthy. Its canonical and compatibility plugin paths both point to the same old checkout, and discovery currently resolves the compatibility path first. The MacBook’s shared startup check already reports `instructions-http-401`, while the installed CLI responds. The Chromebook is offline and the iPhone lacks CLI access. `plugin install --replace` moves the original entry before placing the new one, so the cloud must retain one serving path through the swap.
+The approved rollout covers R36 and retains the R37 included-usage policy already enabled on the Mini. Both reachable peers run Total Recall 3.43.3 with older Metaharness 0.3.4 builds. The cloud daemon is healthy. Its canonical and compatibility plugin paths both point to the same old checkout, and discovery currently resolves the compatibility path first. The MacBook’s shared startup check already reports `instructions-http-401`, while the installed CLI responds. The Chromebook is offline and the iPhone lacks CLI access. `plugin install --replace` moves the original entry before placing the new one, so the cloud must retain one serving path through the swap.
 
 The first cloud dispatch reached the correct node and stopped before launching because the Total Recall workspace resolved a project compatibility link to the old 0.3.4 checkout. Its `included-status` operation was missing even though the shared copy passed. The copies command preserves symlinks. Retarget the proven stale link atomically to the shared owner so the workspace follows the fleet version.
 
@@ -445,3 +445,33 @@ The first cloud dispatch reached the correct node and stopped before launching b
 - A validated 679-page DSH cache unblocked cloud dispatch. A later GitHub REST rate limit can still prevent an automatic refresh. GitHub documents 403 and 429 rate-limit responses. The official public Git transport can list the same branch's tree with a shallow partial clone. [GitHub REST rate limits](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api), [Git clone](https://git-scm.com/docs/git-clone), [Git ls-tree](https://git-scm.com/docs/git-ls-tree).
 - Both remote background jobs recorded native Read output after activation. Mini job `agent-pi-f54743b5-3ea1-4e90-9ca2-85e8be8314e5` hit the 2 MiB output limit before recording a completed tool. Pi sends progress snapshots alongside authoritative `tool_execution_end` and `agent_end` events. Keeping every snapshot can exhaust the retained output budget. [Pi JSON events](https://github.com/badlogic/pi-mono/blob/v0.73.1/packages/coding-agent/docs/json.md).
 - The remote worker logs show exit zero and a completed Read, while the initiating host's process list still says running for the same job IDs. Reading an authenticated remote completion log should update that host's process summary.
+
+### Route complexity misrates security-sensitive multi-repo work (A-098, 2026-11-09)
+
+- `meta-harness route` rated the GIT_PLUGIN build (a credential helper, a core runner change, a rename across three repositories and a rollout to every mesh node) as score 50, tier `budget`, factors `security-sensitive` and `low-complexity-edit`. Greg flagged it as wrong.
+- Cause 1, `capability/index.mjs` `classifyTaskComplexity`: one easy keyword (`rename`, `readme`, `comment`, `typo`, `docstring`, `formatting`, `lint fix`) subtracts 30 even when security or architectural signals are present, so `rename` cancelled `credential`. Breadth signals such as several repositories, every node or machine, mesh, fleet, core, production, rollout, deploy and multiple phases score nothing; only `across (all|every)`, `entire (repo|fleet)`, `multi-file` and `worktree` count.
+- Cause 2, `src/router.mjs` `routeTask`: the decision-plugin classifier runs only with `--jev` and never while the included-usage policy is enabled, so on this Mac mini every route uses the keyword heuristic and nothing cross-checks it.
+- Fix (this finding): easy-edit keywords lower the score only when no risk or breadth signal is present; add breadth and production signals; count several distinct work items; specs for the GIT_PLUGIN task text and the existing frontier/local cases. Cause 2 is recorded as A-099 for the classifier to run through an included-usage harness when the policy is on.
+
+### Managed execution loses long work and escalations cannot run commands (A-101–A-104, 2026-11-09)
+
+Evidence: job `mw9jrj7j` (`route --execute --background`, GIT_PLUGIN Phase 1). Codex ran 920 s in its worktree and was killed (`error: timeout`, `output: null`); Claude escalation ran 50 s and stopped with "Claude denied 6 tool call(s)"; the result carries `branch: null`.
+
+- A-101: `src/worker.mjs` falls back to a fixed `timeoutMs: 900000` for every task. A frontier, multi-part task gets the same 15 minutes as a one-line edit.
+- A-102: `src/process-manager.mjs` (about lines 164–170) removes the worktree and deletes the branch whenever the attempt produced no commit, so a timed-out or failed attempt's work is destroyed instead of kept for review or continuation.
+- A-103: nothing the agent printed before a timeout is saved (`output: null`), so a failed run cannot be diagnosed.
+- A-104: with write permission the worker starts Claude with `--permission-mode acceptEdits`. Per code.claude.com/docs/en/permissions (read 2026-11-09), `acceptEdits` auto-accepts only file edits and `mkdir`, `touch`, `mv`, `cp`; every other Bash call needs approval, which a headless run cannot give, so it is denied. That includes `total-recall tr-preflight --ack` and the repository's tests. `bypassPermissions` is documented for containers or VMs only, so the fix is scoped `--allowedTools` rules for the Total Recall CLI and the repository's declared test commands.
+
+### Dispatched agents are invisible while they run (A-107, 2026-11-09)
+
+- Greg (2026-11-09, invariants-ea4028eb): full visibility into every dispatched agent at all times.
+- Evidence: a routed background job's log stays empty until it ends (`cli.mjs` `detachRun` writes only the final JSON); a dispatch prints nothing until exit; the read-only audit dispatch on 2026-11-09 ran 549 s and returned only `timeout`. The dispatcher learns only that a process exited; stalls and failures are not reported to it.
+- Both harnesses already stream every event live, and `src/worker.mjs` `runProcess` already parses both streams (`codexJsonl`, `claudeJsonl`) but keeps the events until exit:
+  - Claude Code (code.claude.com/docs/en/headless, read 2026-11-09): `--output-format stream-json --verbose` emits `system/init` (model, tools, plugin and MCP load errors), every `assistant`/`user` message with `tool_use` and `tool_result` (subagents tagged by `parent_tool_use_id`), `system/api_retry` (attempt, delay, error category), `permission_denied`, and a final `result` with cost and `session_id`. `--resume <session_id>` continues a run. SIGINT ends the turn cleanly; SIGTERM leaves it unfinished.
+  - Codex (learn.chatgpt.com/docs/non-interactive-mode, read 2026-11-09): `codex exec --json` streams `thread.started`, `turn.started`, `item.*` (agent messages, reasoning, command executions, file changes, MCP tool calls, web searches, plan updates), `turn.completed` with token usage, `turn.failed` and `error`; progress also goes to stderr. `codex exec resume <SESSION_ID>` continues a run.
+- Fix (A-107): write each event, normalized, to the job's event log as it arrives; keep a live status record (current step, last event time, session id); a watchdog marks a job stalled when no event arrives for the stall window and no command is in progress, and alerts; notify the dispatching agent and Greg on stall, failure, escalation and finish; `meta-harness watch <job>` shows status and the event stream; a stalled or timed-out run keeps its session id for resume.
+
+### Agent checkouts lacked dependencies, and read-only agents could not unlock auth (A-109, A-110, 2026-11-09)
+
+- A-109: `route --execute` checkouts had no `node_modules`; `linkDependencies` linked them only for the gate after the agent ran, so the agent's tests failed to load (GIT_PLUGIN job, 2026-11-09). A link is unsafe for an agent, whose `npm install` would write into the operator's tree. Fix: `provideDependencies` gives the checkout a copy-on-write clone (macOS clonefile, Linux reflink), or a frozen lockfile install when the operator has none.
+- A-110: a read-only dispatch ran Codex with `--sandbox read-only`, which blocks the macOS Keychain (the auth store's unlock carrier on the Mac mini) and the network, so every Total Recall command needing a credential failed ("Unlock auth to read the encrypted credential store"; auto-deploy check, 2026-11-09). Claude's read-only `plan` mode cannot run commands at all. Fix (Greg's full-access rule): every launch gets full access; read-only work stays contained by its disposable checkout in dispatch.mjs.

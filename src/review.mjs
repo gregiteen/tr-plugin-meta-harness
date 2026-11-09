@@ -1,5 +1,5 @@
 /**
- * Meta Harness Universal Cross-Model Adversarial Code Review Engine
+ * Metaharness Universal Cross-Model Adversarial Code Review Engine
  *
  * Runs automated code reviews across integrated agent platforms (claude, codex, agy,
  * grok, dsh, hermes, etc.).

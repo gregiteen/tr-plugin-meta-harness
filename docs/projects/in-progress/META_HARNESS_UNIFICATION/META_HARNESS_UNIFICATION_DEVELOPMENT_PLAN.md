@@ -47,7 +47,7 @@ Exit: `record.mjs --scaffold` passes with zero errors and zero warnings; every h
 Exit: Unit tests for `capability`, `router`, `coordinator`, and `learner` pass 100%; CLI subcommands verified end-to-end.
 
 ## Phase 5 — Bespoke card interface and branding (R6)
-1. Author card presentation under the clean descriptive name "Meta Harness" (eradicating legacy `[FLEET//COMMAND]` styling).
+1. Author card presentation under the clean descriptive name "Metaharness" (eradicating legacy `[FLEET//COMMAND]` styling).
 2. Fix card lifecycle data binding in `ui/card.js` by calling `status` instead of empty `catalog` data so `this.agents` populates immediately.
 3. Add interactive views for Fleet/Quotas, Smart Router/Benchmarks, and Changelogs/Docs, plus the dynamic mesh node switcher.
 Exit: Card renders real agent, quota, benchmark, and node data without placeholders.
@@ -89,7 +89,7 @@ Exit: no fabricated data; every operation verified live or explicitly reported a
 4. Validate custom adapter paths/contracts and documentation; complete typed thread CLI.
 5. Audit actual per-task semantic/vicinity/compaction assembly and enabled configuration. Repair evidenced gaps, bound worker bootstrap and measure useful context retained versus tokens delivered.
 6. Unify executor receipts and metadata, finish real card controls/targeting, and configure actual owner quality gates.
-7. Run focused regressions then the full owner/core suites and required quality gates in background on the Mini; validate scaffold/contracts and inspect the real UI. Do not use Meta Harness for task work until acceptance passes. Cloudroom follows with its own audit/plan.
+7. Run focused regressions then the full owner/core suites and required quality gates in background on the Mini; validate scaffold/contracts and inspect the real UI. Do not use Metaharness for task work until acceptance passes. Cloudroom follows with its own audit/plan.
 
 Parallel ownership: execution agent owns coordinator/cascade/pool/review/threads and tests; core ownership agent owns core harness/runtime/process migration plus new plugin compatibility modules and tests; root owns this plan, CLI/worker/executor/receipt/card integration and verification. Context assembly audit is independent read-only until its findings enter the owning core launch plan.
 
@@ -98,7 +98,7 @@ Parallel ownership: execution agent owns coordinator/cascade/pool/review/threads
 1. Record A-048 and the explicit workspace/transport contract before implementation.
 2. Add the shared remote-operation helper and call it before any local repository/pool inspection in route, coordination and review. Root forwards CLI cwd and supplies the direct worker's bounded timeout.
 3. Preserve node, workspace, remote branch/commit and failure identity; reject missing/relative cwd and unmapped automatic remote execution without local fallback.
-4. Add injected transport regressions for all three operation families, option/JSON integrity, nested local selection, timeouts, failed/malformed responses and absence of local dispatch. Run focused tests in background on the Mini and report exact limits; no live Meta Harness job is authorized during repair.
+4. Add injected transport regressions for all three operation families, option/JSON integrity, nested local selection, timeouts, failed/malformed responses and absence of local dispatch. Run focused tests in background on the Mini and report exact limits; no live Metaharness job is authorized during repair.
 
 ## Release hardening (R30)
 
@@ -129,7 +129,7 @@ Parallel ownership: execution agent owns coordinator/cascade/pool/review/threads
 
 Add `warnings` and warned `emit` to all eleven adapters with tests, then correct the six install targets, one harness at a time from its documentation. Accept only a hook seen firing, or report it as not proved.
 
-## Meta Harness CLI and runtime acceptance — 2026-11-05
+## Metaharness CLI and runtime acceptance — 2026-11-05
 
 1. Reconcile the capability declaration with the importable surface, then pack and verify exactly what the host will install.
 2. Run direct, coordinator and remote failure cases in disposable checkouts. Collect final thread/exit/gate receipts with target and source identity. Recheck installed adapter warnings and upkeep receipts independently.
@@ -141,9 +141,9 @@ For MH-R3a, capture the native expiry response and a fresh login status. Extend 
 
 ## R34 live thread view
 
-1. Reuse Meta Harness thread identity at the execution entry points. Link agent attempts at start and record outcomes and finish times for success, failure, cancellation and interruption. Carry the owner identity through background and remote execution. Check compatibility with older records.
+1. Reuse Metaharness thread identity at the execution entry points. Link agent attempts at start and record outcomes and finish times for success, failure, cancellation and interruption. Carry the owner identity through background and remote execution. Check compatibility with older records.
 2. Expose bounded read-only thread status through the existing authenticated plugin command path. Verify the read operation with read access and verify that mutation commands still require write access.
-3. Connect **Open plugin** to a full page inside Total Recall using existing plugin detail and workspace rendering. Add the owner-defined Meta Harness view with an expandable thread list and live agent status.
+3. Connect **Open plugin** to a full page inside Total Recall using existing plugin detail and workspace rendering. Add the owner-defined Metaharness view with an expandable thread list and live agent status.
 4. Run a real managed thread in an isolated project. Observe the parent and child as active, then confirm that the same child row reports the outcome and finish time after completion and reopening. Exercise a failed or cancelled child, a remote node with unavailable status, and the card link for a second plugin. Record the CLI and browser evidence separately.
 
 ## R35 OpenClaw gate

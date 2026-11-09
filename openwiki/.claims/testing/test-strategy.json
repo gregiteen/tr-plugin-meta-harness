@@ -8,7 +8,7 @@
       "evidence": [
         {
           "resource": "repo://test/integration.test.mjs",
-          "version": "repo-file-v1:sha256:c6846e89f0ac748efec5386d22804a45b2e893422758d6859125fcd2556c5de8"
+          "version": "repo-file-v1:sha256:17c3a39d3533542a6817f448ead9961adc70d473dcd64346a1bacb1a7935eb8d"
         }
       ]
     },

@@ -7,6 +7,9 @@ sources:
   - id: openwiki-source-23775c3de52f3ab95a13cb8b
     resource: repo://README.md
 generated: { by: "openwiki/0.7.3", at: "2026-11-04T21:31:25.685Z" }
+verified:
+  - by: openwiki/0.7.3
+    at: 2026-11-07T22:01:05.461Z
 ---
 # Quickstart
 

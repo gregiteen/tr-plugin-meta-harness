@@ -42,7 +42,7 @@ function destinationDispatchResult(result, node, request) {
   let payload;
   try { payload = JSON.parse(result.output); } catch { /* No structured result from the installed owner. */ }
   if (!payload || typeof payload.ok !== 'boolean' || (payload.ok && !result.ok)) {
-    throw notReady(`Installed Meta Harness on ${node} returned no valid dispatch outcome (exit ${result.exitCode ?? 'unknown'})`);
+    throw notReady(`Installed Metaharness on ${node} returned no valid dispatch outcome (exit ${result.exitCode ?? 'unknown'})`);
   }
   return { ...payload, execution: { node, workspace: request.cwd, remote: true,
     ...(typeof payload.receiptId === 'string' ? { receiptOwner: 'destination' } : {}) } };
@@ -60,7 +60,9 @@ export async function executeOnNode(node, request, { worker = runWorker, process
   if (dispatch) {
     const input = JSON.stringify(destinationDispatchRequest(request));
     if (Buffer.byteLength(input) > 65536) throw new Error('Remote dispatch request is too large');
-    transport = { operation: 'direct', cwd: request.cwd, argv: ['total-recall', 'meta-harness', 'dispatch', '--stdin', '--json'], input, timeoutMs: 600000 };
+    // The transport outlives the attempt it carries by a minute, so the destination reports its own timeout (A-101).
+    transport = { operation: 'direct', cwd: request.cwd, argv: ['total-recall', 'meta-harness', 'dispatch', '--stdin', '--json'], input,
+      timeoutMs: Number.isInteger(request.timeoutMs) && request.timeoutMs > 0 ? request.timeoutMs + 60_000 : 600000 };
   }
   const managed = dispatch || (transport.argv?.[1] === 'meta-harness' &&
     ['route', 'coordinate', 'review', 'process', 'run-command', 'usage-retry'].includes(transport.argv[2]));

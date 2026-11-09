@@ -24,7 +24,7 @@ Total Recall core retains thin command delegation for `total-recall harness ...`
   - Replace hardcoded fallback version maps with dynamic execution (`<binary> --version`, `npm view <pkg> version`, and native changelog inspection).
   - Replace manual harness selection with a two-stage Cost-vs-Frontier Smart Router (`src/router.mjs`) combining up-front Jev complexity classification (`decision`) with verification-gated escalation (`code-quality`).
   - Replace single-agent unverified execution on complex tasks with role-specialized, worktree-isolated coordination (`src/coordinator.mjs`) and post-run SSSS trajectory learning (`src/learner.mjs`).
-  - Replace the broken `ui/card.js` initialization that reads empty `catalog` data with direct `status`, `quota`, `benchmarks`, and `route` consumption under the descriptive brand "Meta Harness".
+  - Replace the broken `ui/card.js` initialization that reads empty `catalog` data with direct `status`, `quota`, `benchmarks`, and `route` consumption under the descriptive brand "Metaharness".
 - **Remove**:
   - Remove all deprecated Google `gemini` CLI adapters, commands, and options across core and plugin sources.
   - Remove `tr-plugin-sticker-generator` across all project and global plugin links, registrations, and surfaces.
@@ -40,7 +40,7 @@ Total Recall core retains thin command delegation for `total-recall harness ...`
                                      |
                                      v
 +-------------------------------------------------------------------------+
-|                    Meta-Harness Plugin (cli.mjs)                        |
+|                    Metaharness Plugin (cli.mjs)                        |
 |                                                                         |
 |  +-------------------------------------------------------------------+  |
 |  | Vendorable Capability Brick (capability/index.mjs + BRICK.md)     |  |
@@ -148,7 +148,7 @@ Every harness execution—whether invoked via `dispatch`, `route --execute`, or 
    - Bundled inside the plugin and synchronized to `.agent/skills/meta-harness/SKILL.md`, providing agents with clear instructions for `route`, `quota`, `benchmarks`, `coordinate`, `learn`, `adapter`, and `dispatch`.
 
 ## 8. Interface design and card specification (`ui/card.js`)
-- **Brand name**: Meta Harness (registering `<meta-harness-card>` and backwards-compatible `<command-fleet-card>`).
+- **Brand name**: Metaharness (registering `<meta-harness-card>` and backwards-compatible `<command-fleet-card>`).
 - **Operational views**:
   1. **Fleet & Quotas**: Mesh node switcher (`local`, `cloud`, `macbook`), live installed vs. upstream version badges, and quota/RAM health indicators.
   2. **Smart Router & Benchmarks**: Displays top-ranked harnesses across SWE-bench Pro, Terminal-Bench 2.0, and local empirical pass rates, plus interactive route inspection.
@@ -225,7 +225,7 @@ The owner script `npm run ssss:validate` selects its checkout through `--target 
 
 Adapters declare `warnings: { delivery, via, source }` beside `level`. `emit` reads `decision.warning` on allow. Core owns modes and the decision; adapters own only how a harness hears about it.
 
-## Meta Harness CLI and runtime acceptance — 2026-11-05
+## Metaharness CLI and runtime acceptance — 2026-11-05
 
 The route planner and runtime executors share the adapter inventory. Execution remains subject to fresh Total Recall context, native auth, target selection, code-quality gate and validated receipt storage. Expose operation semantics and prerequisite failures through CLI JSON before binding the card. Extracted pure planning functions belong to the declared capability artifact. Agent execution, documents maintenance and state stay in the installed host integration.
 
@@ -235,17 +235,17 @@ A signed-out native account returns an auth failure before spawning an agent. A 
 
 ## Live thread status and plugin pages in Total Recall (R34)
 
-Meta Harness establishes one main-thread identity for an executing task and carries it through local, background and mesh execution. The owner links each agent attempt to its main thread before dispatch and records a terminal state and finish time when the attempt ends. Reuse the validated SSSS thread and execution state and the existing outcome receipts. Associate remote jobs with their owner node and project. Preserve existing thread and receipt readers and reconcile interrupted jobs using verified process or node state.
+Metaharness establishes one main-thread identity for an executing task and carries it through local, background and mesh execution. The owner links each agent attempt to its main thread before dispatch and records a terminal state and finish time when the attempt ends. Reuse the validated SSSS thread and execution state and the existing outcome receipts. Associate remote jobs with their owner node and project. Preserve existing thread and receipt readers and reconcile interrupted jobs using verified process or node state.
 
 Expose bounded status summaries through a manifest-declared read operation. Return thread and agent identities, labels, project or node, current state, and known timestamps. Use the authenticated plugin bridge and query the existing mesh owner for remote status. Keep full prompts, logs and credentials outside the status summary. Return explicit coverage and errors when the source cannot verify a status.
 
-Total Recall provides the card link and full-page route through its existing plugin details and workspace loader. Meta Harness supplies the thread view. Its page refreshes while visible with a bounded request cadence, preserves expansion while data updates, and displays the most recent verified state when a refresh fails. Use native link navigation and keyboard-accessible disclosure controls. [React Router routing](https://reactrouter.com/start/declarative/routing) · [W3C disclosure pattern](https://www.w3.org/WAI/ARIA/apg/patterns/disclosure/)
+Total Recall provides the card link and full-page route through its existing plugin details and workspace loader. Metaharness supplies the thread view. Its page refreshes while visible with a bounded request cadence, preserves expansion while data updates, and displays the most recent verified state when a refresh fails. Use native link navigation and keyboard-accessible disclosure controls. [React Router routing](https://reactrouter.com/start/declarative/routing) · [W3C disclosure pattern](https://www.w3.org/WAI/ARIA/apg/patterns/disclosure/)
 
 ## OpenClaw gate (R35)
 
-OpenClaw runs hooks only from plugin code, so Meta Harness ships a small OpenClaw plugin beside its adapter, in `src/gate-adapters/openclaw-plugin/`. The plugin holds no decision logic. It asks `total-recall preflight gate --harness openclaw` for each call, and the adapter reads the call and writes the answer as it does for every harness.
+OpenClaw runs hooks only from plugin code, so Metaharness ships a small OpenClaw plugin beside its adapter, in `src/gate-adapters/openclaw-plugin/`. The plugin holds no decision logic. It asks `total-recall preflight gate --harness openclaw` for each call, and the adapter reads the call and writes the answer as it does for every harness.
 
-**Install.** `adapter.install` copies the plugin to `<state dir>/total-recall-gate/` and writes `gate.json` beside it, holding this machine's command path, the folders it needs on `PATH`, and Total Recall's package folder. The copy exists because the installed Meta Harness path changes on upgrade and `gate.json` is machine state that must not land in a repository. It then runs `openclaw plugins install <dir> --link --force --accept-capabilities` and asks the running gateway to reload. Both consents are given because this is the machine owner's own plugin, installed by the owner's own installer. A later run changes nothing unless a file differs or the plugin is no longer registered, and it re-enables a disabled plugin, because the gate has no off switch.
+**Install.** `adapter.install` copies the plugin to `<state dir>/total-recall-gate/` and writes `gate.json` beside it, holding this machine's command path, the folders it needs on `PATH`, and Total Recall's package folder. The copy exists because the installed Metaharness path changes on upgrade and `gate.json` is machine state that must not land in a repository. It then runs `openclaw plugins install <dir> --link --force --accept-capabilities` and asks the running gateway to reload. Both consents are given because this is the machine owner's own plugin, installed by the owner's own installer. A later run changes nothing unless a file differs or the plugin is no longer registered, and it re-enables a disabled plugin, because the gate has no off switch.
 
 **What the plugin sends.** The tool name and params, `derivedPaths`, the session (`ctx.sessionId`, then `ctx.sessionKey`), the agent's workspace as `cwd`, and `agent_id` only when the session key is a subagent's. `ctx.agentId` is used only to find the workspace. The child gets `HOME`, locale, `PATH` and `TR_*` variables other than the secrets password, never the gateway's whole environment.
 

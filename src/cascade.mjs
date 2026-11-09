@@ -9,9 +9,14 @@ import { recordRunReceipt } from './learner.mjs';
 import { resolvePool, localExecutionNode } from './pool.mjs';
 import { routeTask } from './router.mjs';
 import { runQualityGate } from './gate.mjs';
-import { isGitRepo, createWorktree, removeWorktree, commitAll, linkDependencies, deleteBranch } from './worktree.mjs';
+import { isGitRepo, createWorktree, removeWorktree, commitAll, linkDependencies, deleteBranch, provideDependencies } from './worktree.mjs';
 import { forwardRemoteOperation } from './remote-operation.mjs';
 import { queueIncludedJob } from './usage-queue.mjs';
+import { configDir } from './paths.mjs';
+import path from 'node:path';
+
+// A routed attempt gets time in proportion to the work the route measured (A-101); --timeout-ms overrides.
+export const ROUTED_TIMEOUT_MS = { local: 15 * 60_000, budget: 30 * 60_000, frontier: 90 * 60_000 };
 
 export async function executeRoutedTask(task, options = {}) {
   const remote = await forwardRemoteOperation('route', task, { ...options, execute: true });
@@ -35,21 +40,33 @@ export async function executeRoutedTask(task, options = {}) {
   const attempts = [];
   const alerts = [];
   const tried = new Set();
-  let harness = route.selected, diagnostic = null, previous = null;
+  let harness = route.selected, diagnostic = null, previous = null, carried = null;
+  const timeoutMs = options.timeoutMs || ROUTED_TIMEOUT_MS[route.tier] || ROUTED_TIMEOUT_MS.budget;
 
   for (let index = 1; index <= maxAttempts && harness; index += 1) {
     tried.add(harness);
     const branch = `meta-harness/${id}-${index}-${harness}`;
-    const directory = createWorktree(cwd, { branch });
-    const attempt = { harness, branch: null, commit: null, gate: null, escalatedFrom: previous };
+    // An escalation continues from the previous attempt's unfinished work instead of starting over (A-102).
+    const directory = createWorktree(cwd, { branch, ...(carried ? { ref: carried } : {}) });
+    // A-107: each attempt streams its agent's events here live; the path is announced first.
+    const progressFile = options.progressDir === false ? undefined
+      : path.join(options.progressDir || path.join(configDir(), 'jobs'), `${id}-${index}-${harness}.events.jsonl`);
+    const attempt = { harness, branch: null, commit: null, gate: null, escalatedFrom: previous, ...(progressFile ? { progressFile } : {}) };
     attempts.push(attempt);
+    if (progressFile) console.error(JSON.stringify({ progress: progressFile, attempt: index, harness }));
+    // A-109: the agent gets the repository's dependencies in its own checkout, so its tests run.
+    attempt.dependencies = (options.provideDependencies || provideDependencies)(cwd, directory);
     let stopped;
     try {
       const prompt = `Work only in this checkout. Do not commit; the harness commits your changes.\nTask:\n${task}${diagnostic ? `\n\nA previous attempt by ${previous} failed. Diagnostic:\n${diagnostic}` : ''}`;
-      const result = await dispatchWithReceipt({ agent: harness, node, cwd: directory, contextCwd: cwd, contextTask: task, prompt, permissions: { read: true, write: true }, allowUnknownAuth: options.allowUnknownAuth === true }, { dispatchFn: options.dispatchFn, role: 'Routed', complexityScore: route.complexity?.score, escalatedFrom: previous, replay, retryId: options.retryId });
+      const result = await dispatchWithReceipt({ agent: harness, node, cwd: directory, contextCwd: cwd, contextTask: task, prompt, permissions: { read: true, write: true }, timeoutMs,
+        ...(progressFile ? { progressFile } : {}), allowUnknownAuth: options.allowUnknownAuth === true }, { dispatchFn: options.dispatchFn, role: 'Routed', complexityScore: route.complexity?.score, escalatedFrom: previous, replay, retryId: options.retryId });
       attempt.ok = result.ok === true;
       attempt.durationMs = result.durationMs;
-      attempt.output = result.response || null;
+      attempt.timeoutMs = timeoutMs;
+      attempt.output = result.response || result.partialOutput || null;
+      if (result.sessionId) attempt.sessionId = result.sessionId;
+      if (!attempt.ok && result.stderr) attempt.stderr = result.stderr;
       if (result.ok) {
         attempt.commit = commitAll(directory, `meta-harness: ${task.slice(0, 60)}\n\nAgent: ${harness}`);
         if (attempt.commit) attempt.branch = branch;
@@ -78,9 +95,15 @@ export async function executeRoutedTask(task, options = {}) {
       attempt.ok = false;
       attempt.error = String(error.message);
     } finally {
+      // A failed attempt's edits are kept as an unfinished commit on its branch for review and for the
+      // next attempt to continue from; only an attempt that changed nothing loses its branch (A-102).
+      if (!attempt.ok && !attempt.commit) {
+        let wip = null;
+        try { wip = commitAll(directory, `meta-harness: unfinished attempt by ${harness}\n\n${String(attempt.error || '').slice(0, 300)}`); } catch { /* reported below */ }
+        if (wip) { attempt.wip = wip; attempt.branch = branch; carried = wip; }
+      } else if (!attempt.ok && attempt.commit) carried = attempt.commit;
       removeWorktree(cwd, directory);
-      // Only the branch this run hands back survives; the attempt record keeps what happened.
-      if (!attempt.ok) { deleteBranch(cwd, branch); attempt.branch = null; }
+      if (!attempt.ok && !attempt.wip && !attempt.commit) { deleteBranch(cwd, branch); attempt.branch = null; }
     }
 
     if (attempt.ok) return { ok: true, route, gateApplied: Boolean(options.gate), branch: attempt.branch, commit: attempt.commit, harness, attempts, alerts };
@@ -91,7 +114,7 @@ export async function executeRoutedTask(task, options = {}) {
     diagnostic = attempt.gate?.summary || attempt.error || 'The previous attempt failed.';
     previous = harness;
     harness = next?.recommendedHarness && !tried.has(next.recommendedHarness) ? next.recommendedHarness : null;
-    if (harness) alerts.push(await notifyAlert({ title: 'Meta Harness: escalating', message: `${previous} failed on "${task.slice(0, 60)}"; escalating to ${harness}.`, severity: 'warning' }));
+    if (harness) alerts.push(await notifyAlert({ title: 'Metaharness: escalating', message: `${previous} failed on "${task.slice(0, 60)}"; escalating to ${harness}.`, severity: 'warning' }));
   }
   return { ok: false, route, gateApplied: Boolean(options.gate), attempts, alerts, error: 'No attempt passed.' };
 }

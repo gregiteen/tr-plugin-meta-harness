@@ -31,7 +31,40 @@ test('a gate failure escalates with the diagnostic, and the passing branch is re
   assert.equal(git('show', `${result.branch}:${result.harness}.txt`), 'x');
   assert.ok(!fs.existsSync(path.join(cwd, 'dsh.txt')));
   assert.ok((await readReceipts()).some(run => run.failureKind === 'gate' && run.harness === 'dsh'));
-  assert.equal(git('branch', '--list', 'meta-harness/*').trim().split('\n').length, 1, 'only the returned branch survives');
+  // The gate-failed attempt keeps its branch for review, and the escalation continued from it (A-102).
+  assert.equal(git('branch', '--list', 'meta-harness/*').trim().split('\n').length, 2);
+  assert.equal(git('show', `${result.attempts[0].branch}:dsh.txt`), 'x');
+  assert.equal(git('show', `${result.branch}:dsh.txt`), 'x', 'the escalation started from the failed attempt');
+});
+
+test('a timed-out attempt keeps its unfinished work and output, and the next attempt continues it (A-101..A-103)', async t => {
+  const { cwd, git } = repo(t);
+  const seen = [];
+  const result = await executeRoutedTask('long task', { cwd, route: { ...route, tier: 'frontier' }, pool: ['dsh', 'codex'], dispatchFn: async req => {
+    seen.push(req);
+    fs.writeFileSync(path.join(req.cwd, `${req.agent}.txt`), 'partial');
+    return req.agent === 'dsh' ? { ok: false, error: 'timeout', failureKind: 'process', partialOutput: 'wrote dsh.txt, running tests', stderr: 'still running' } : { ok: true, response: 'done' };
+  } });
+  assert.equal(seen[0].timeoutMs, 90 * 60_000, 'a frontier route gets the frontier time limit');
+  const [first] = result.attempts;
+  assert.equal(first.ok, false);
+  assert.ok(first.wip, 'the unfinished work is committed');
+  assert.equal(git('show', `${first.branch}:dsh.txt`), 'partial');
+  assert.equal(first.output, 'wrote dsh.txt, running tests');
+  assert.equal(first.stderr, 'still running');
+  assert.equal(result.ok, true);
+  assert.equal(git('show', `${result.branch}:dsh.txt`), 'partial', 'the escalation continued the unfinished work');
+});
+
+test('an explicit timeout wins, and an attempt that changed nothing leaves no branch', async t => {
+  const { cwd, git } = repo(t);
+  const seen = [];
+  const result = await executeRoutedTask('task', { cwd, route, timeoutMs: 1234, pool: ['dsh'], maxAttempts: 1,
+    dispatchFn: async req => { seen.push(req); return { ok: false, error: 'boom', failureKind: 'agent' }; } });
+  assert.equal(seen[0].timeoutMs, 1234);
+  assert.equal(result.ok, false);
+  assert.equal(result.attempts[0].branch, null);
+  assert.equal(git('branch', '--list', 'meta-harness/*').trim(), '');
 });
 
 test('an agent that claims success but changes nothing leaves a failed receipt and escalates', async t => {
@@ -50,8 +83,9 @@ test('a gate that cannot run stops the cascade instead of blaming the agent', as
   assert.equal(dispatches, 1);
   assert.match(result.error, /unconfigured/);
   assert.equal(result.attempts[0].ok, false);
-  assert.equal(result.attempts[0].branch, null);
-  assert.equal(git('branch', '--list', 'meta-harness/*').trim(), '');
+  // The agent's committed work is kept for review; only the gate could not judge it (A-102).
+  assert.ok(result.attempts[0].commit);
+  assert.equal(git('show', `${result.attempts[0].branch}:dsh.txt`), 'x');
   assert.equal(git('worktree', 'list').trim().split('\n').length, 1);
 });
 
