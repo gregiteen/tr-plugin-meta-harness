@@ -246,3 +246,11 @@ Read the completed peer logs again and confirm the initiating process list refle
 ## A-118 — Durable reviews, scheduled quota alerts, clean thread history
 
 1. Review store. 2. Quota alert task. 3. Remove `learn --emit`. 4. Fixture thread cleanup with record.
+
+Source implementation uses an append-only native SSSS review ledger, the existing daemon task scheduler and a one-time atomic thread cleanup. Fixture specs cover independent review retention, failed review writes, exact task placement, all 19 documentation sources, owner failures, emit rejection and cleanup records. Live placement and live cleanup require a separate operation outside this checkout-only job.
+
+## A-117 — Maintenance placement and documentation coverage
+
+1. Assign every selected-node manifest task at setup, including `maintenance --models` and `alerts check`. Preserve unrelated placements.
+2. Attempt all stale documentation sources and report failures. Continue documentation after setup or gate errors.
+3. Verify with isolated fixtures and the full repository test command. Do not install or change live node state in this job.

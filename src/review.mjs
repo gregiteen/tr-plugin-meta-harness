@@ -19,6 +19,7 @@ import { resolvePool, localExecutionNode } from './pool.mjs';
 import { lastJsonWith } from './json-reply.mjs';
 import { createWorktree, removeWorktree, commitAll, headCommit } from './worktree.mjs';
 import { forwardRemoteOperation } from './remote-operation.mjs';
+import { recordReview } from './reviews.mjs';
 
 const MAX_DIFF = 30000;
 // Generated surfaces say nothing a reviewer can act on, and they crowd out the source.
@@ -170,10 +171,25 @@ export async function executeCodeReview(options = {}) {
   const remote = await forwardRemoteOperation('review', null, options);
   if (remote) return remote;
   localExecutionNode(options);
+  const selection = { workspace: options.cwd || process.cwd(), target: options.target || (options.staged ? '--staged' : 'working tree'), reviewer: options.reviewer || null };
+  let result;
+  try { result = await executeLocalReview(options, selection); }
+  catch (error) {
+    // Preserve the existing CLI error contract, but retain failed attempts too.
+    try { recordReview({ ok: false, error: error.message }, selection); }
+    catch (storeError) { throw new Error(`${error.message}; review store failed: ${storeError.message}`); }
+    throw error;
+  }
+  try { return { ...result, reviewId: recordReview(result, selection).id }; }
+  catch (error) { return { ...result, ok: false, reviewStoreError: error.message }; }
+}
+
+async function executeLocalReview(options, selection) {
   const cwd = options.cwd || process.cwd();
   const author = options.author || null;
   const diffResult = extractGitDiff({ cwd, target: options.target, staged: options.staged });
   if (!diffResult.ok) throw new Error(`Failed to read the diff: ${diffResult.error}`);
+  Object.assign(selection, { diff: diffResult.diff, untracked: diffResult.untracked, target: diffResult.target, commit: headCommit(cwd) });
   if (!diffResult.diff && !diffResult.untracked?.length) return { ok: true, verdict: 'NO_DIFF', target: diffResult.target, summary: `Nothing to review for ${diffResult.target}.` };
 
   const { ready, excluded } = await resolvePool(options);
@@ -184,8 +200,10 @@ export async function executeCodeReview(options = {}) {
   const reviewerFamily = ADAPTER_CATALOG[reviewer.id]?.family || reviewer.family || null;
   if (author && (reviewer.id === author || (authorFamily && authorFamily === reviewerFamily))) throw new Error(`${reviewer.id} shares a model family with the author ${author}, so it cannot review this independently`);
   const independence = author ? 'verified' : 'unverified: the author was not named';
+  selection.reviewer = reviewer.id;
   const truncated = diffResult.diff.length > MAX_DIFF;
   const snapshot = reviewSnapshot(cwd, diffResult);
+  selection.commit = snapshot.commit;
   let result;
   try { result = await dispatchWithReceipt({
     agent: reviewer.id, node: 'local', cwd: snapshot.directory, contextCwd: cwd, contextTask: options.task || `Review the code changes in ${diffResult.target}`,

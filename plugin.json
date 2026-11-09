@@ -551,16 +551,10 @@
       },
       {
         "name": "learn",
-        "description": "Summarize run receipts into scorecards and quota walls; --emit writes proposals to memory",
+        "description": "Summarize run receipts into scorecards, quota walls and proposals",
         "effect": "write",
         "output": "json",
         "args": [
-          {
-            "name": "emit",
-            "flag": "--emit",
-            "type": "boolean",
-            "label": "Write proposals through the memory owner"
-          },
           { "name": "void", "flag": "--void", "type": "string", "label": "Comma-separated receipt ids to void" },
           { "name": "reason", "flag": "--reason", "type": "string", "label": "Why the receipts are void" }
         ]
@@ -661,7 +655,7 @@
           {
             "name": "action",
             "type": "string",
-            "label": "list | show | create | update | close | delete",
+            "label": "list | show | create | update | close | delete | cleanup-fixtures",
             "required": true,
             "positional": true
           },
@@ -675,7 +669,8 @@
           { "name": "summary", "flag": "--summary", "type": "string", "label": "Thread summary" },
           { "name": "status", "flag": "--status", "type": "string", "label": "Lifecycle status or list filter" },
           { "name": "platform", "flag": "--platform", "type": "string", "label": "Harness platform or list filter" },
-          { "name": "branch", "flag": "--branch", "type": "string", "label": "Deliverable branch" }
+          { "name": "branch", "flag": "--branch", "type": "string", "label": "Deliverable branch" },
+          { "name": "dryRun", "flag": "--dry-run", "type": "boolean", "label": "Preview fixture cleanup" }
         ]
       },
       {
@@ -699,6 +694,13 @@
           { "name": "noDetach", "type": "boolean", "flag": "--no-detach", "label": "Await the managed process result" },
           { "name": "allowUnknownAuth", "type": "boolean", "flag": "--allow-unknown-auth", "label": "Explicitly allow an unknown login state" }
         ]
+      },
+      {
+        "name": "reviews",
+        "description": "Read durable review results, including disposition and selected diff",
+        "effect": "read",
+        "output": "json",
+        "args": []
       },
       {
         "name": "review",
@@ -818,6 +820,13 @@
       "command": "maintenance --models",
       "placement": "selected-node",
       "timeout_ms": 300000
+    },
+    {
+      "intent": "Report quota walls and measured usage to the operator",
+      "schedule": "*/15 * * * *",
+      "command": "alerts check",
+      "placement": "selected-node",
+      "timeout_ms": 60000
     }
   ]
 }

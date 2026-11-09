@@ -47,15 +47,14 @@ test('a missing credential holds a harness out for an hour and clears on success
   assert.deepEqual(activeCredentialBlocks([failed, { harness: 'dsh', timestamp: at, success: true }], now), {});
 });
 
-test('learn --emit reports each write through the memory owner, including failures', async () => {
+test('learn reports proposals without writing them to memory', async () => {
   const proposals = proposalsFrom({ dsh: { total: 4, passRate: 25 } }, []);
   assert.equal(proposals[0].targetHarness, 'dsh');
   for (let index = 0; index < 4; index += 1) await recordRunReceipt({ harness: 'pi', task: 't', success: false, failureKind: 'agent' });
-  const calls = [];
-  const learned = await learnFromHistory({ emit: true, runner: (bin, args) => { calls.push(args); return { status: 1, stderr: 'no vault' }; } });
-  assert.equal(learned.ok, false);
-  assert.equal(calls[0][0], 'remember');
-  assert.match(learned.emitted.find(row => row.id.includes('-pi')).error, /no vault/);
+  const learned = await learnFromHistory();
+  assert.equal(learned.ok, true);
+  assert.ok(learned.proposals.some(row => row.targetHarness === 'pi'));
+  assert.equal(learned.emitted, undefined);
 });
 
 test('a voided receipt leaves scorecards and walls but stays on record, and voiding is explicit', async () => {

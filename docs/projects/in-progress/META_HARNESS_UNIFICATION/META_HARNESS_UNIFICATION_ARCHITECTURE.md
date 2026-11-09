@@ -341,3 +341,11 @@ Public local writing dispatch uses an owned branch and checkout so a cancelled d
 ## A-118 — Durable reviews, scheduled quota alerts, clean thread history
 
 Review store beside threads; `alerts check` as a manifest task; remove the emit path; a one-time cleanup that selects threads by fixture titles from the test sources and records what it removed.
+
+The review store is `config/meta-harness-reviews.jsonl`, through native `PluginStateStore` ledger operations. Each entry retains the selected diff, commit, reviewer, verdict, disposition and result. It exists independently of thread state. `reviews` reads the ledger. Failed writes return `reviewStoreError` and retain the completed result in the response.
+
+`threads cleanup-fixtures --dry-run` previews exact fixture titles from the two source test files. Apply removes those threads and records their IDs, titles, statuses and retained IDs in one thread-store CAS operation. The cleanup ID makes repeat calls read the original record. Real end-to-end attempts do not match the fixture titles.
+
+## A-117 — Maintenance placement and failure reporting
+
+Setup reads selected-node tasks from the plugin manifest and assigns each full command to the selected hostname. It preserves unrelated task placements. Maintenance attempts every stale documentation source. Setup and gate failures do not skip documentation. The returned result reports each owner's failure; the existing daemon records the task exit and output.
