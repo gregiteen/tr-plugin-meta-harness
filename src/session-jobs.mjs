@@ -46,7 +46,14 @@ export async function continueJob(target, text, { fork = false, atTurn, dispatch
     sessionId = event.sessionId;
   }
   const parentBranch = attempt?.branch || job.result?.branch || saved.branch;
-  if (!fork && (!parentBranch || !parentBranch.startsWith('meta-harness/'))) throw new Error('This job has no saved job branch.');
+  if (!fork && (!parentBranch || !parentBranch.startsWith('meta-harness/'))) {
+    // A dispatch job worked in its own folder and has no job branch: resume it there, as it ran (A-123).
+    if (!saved.workspace) throw new Error('This job has no saved job branch or workspace.');
+    const result = await dispatchWithReceipt({ ...saved.request, sessionId, cwd: saved.workspace, contextCwd: saved.workspace,
+      contextTask: text, prompt: text, permissions: saved.request?.permissions || { read: true, write: true } },
+      { dispatchFn, role: 'Resume' });
+    return { ...result, parentJob: job.id, workspace: saved.workspace };
+  }
   const branch = fork ? `meta-harness/fork-${randomUUID()}` : parentBranch;
   const cwd = saved.workspace;
   const directory = createWorktree(cwd, { branch, existingBranch: !fork, ref: parentBranch || 'HEAD' });

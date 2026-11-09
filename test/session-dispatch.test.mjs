@@ -230,6 +230,22 @@ for (const agent of ['claude', 'codex']) {
  });
 }
 
+test('resume continues a branch-less dispatch job in its own folder with the same session (A-123)', { timeout: 20000 }, async t => {
+  const f = fixture(t, 'claude');
+  repo(t, f.root);
+  const job = startJob('dispatch', { id: f.request.jobId });
+  const result = await f.run(); job.finish(result);
+  assert.equal(result.ok, true, result.error);
+  const dispatchFn = req => dispatchAgent(req, {
+    env: { ...process.env, HOME: f.root, PATH: `${f.root}${path.delimiter}${process.env.PATH}` }, bootstrap: async () => 'continue fixture',
+  });
+  const resumed = await continueJob(job.job, 'continue the work', { dispatchFn });
+  assert.equal(resumed.ok, true, resumed.error);
+  assert.equal(resumed.sessionId, result.sessionId);
+  assert.equal(resumed.branch, undefined);
+  assert.equal(fs.realpathSync(resumed.workspace), fs.realpathSync(f.root));
+});
+
 test('a limit ends the cascade without escalating to another harness', { timeout: 10000 }, async t => {
   const { root } = repo(t); let calls = 0;
   const result = await executeRoutedTask('bounded task', { cwd: root, route: { selected: 'claude' }, pool: ['claude', 'codex'],

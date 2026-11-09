@@ -110,7 +110,7 @@
 - [x] A-111: `meta-harness cancel <job>` stops a running route or dispatch job by its recorded pid and waits for the `cancelled` result. Live, finished, unknown and attempt-ID specs pass; manifest declared by hand.
 - [x] A-112: SIGTERM/SIGINT stop the cascade: no further attempt, active worktrees removed, `cancelled` written to the job log and status. Both signal specs pass; WIP and process-tree cleanup verified for route, pipeline and dispatch.
 - [x] A-114: staging no longer names node_modules; a failed commit keeps the dirty checkout and branch (spec in test/cancellation.test.mjs, credential spec in test/cascade.test.mjs).
-- [ ] A-115 / R45 Job session control, the same for every harness:
+- [x] A-115 / R45 Job session control, the same for every harness:
   - [x] S1 Control channel, inbox, ack, `reply|approve|interrupt|goal`, and waiting requests in `watch` (control/CLI specs pass; worker event normalization and dispatch wiring stay with S9's owner)
   - [x] S2 Claude stream-json session driver
   - [x] S3 Codex app-server session driver
@@ -120,13 +120,14 @@
   - [x] S7 `fork` and `resume`
   - [x] S8 Cross-family review before push
   - [x] S9 Dispatch on drivers; remote shipping of `src/session/`
-  - [ ] S10 Live check with real Claude and Codex jobs; skill updated
+  - [x] S10 Live check with real Claude and Codex jobs; skill updated
 - [x] A-116 / R46 Untracked `docs/projects` linked into every agent checkout, never committed
 - [ ] A-117 Documentation and model maintenance run on their schedule for every harness: assign both maintenance tasks at setup, refresh docs for all 19 harnesses, report failures (cause in audit A-117)
 - [ ] A-119 Gate inputs in every checkout: code-quality configuration at creation; declared build outputs built or linked before the gate
 - [ ] A-120 Disk admission: refuse or queue a job below a free-disk threshold; dependency installs clone, never reinstall into a full disk
 - [ ] A-121 Job context sized to the task: a dispatch carries only the task-relevant capsule; measured on the S10 check (802,617 input tokens for one file)
 - [x] A-122 Review blocks the push only for a failed or unreadable review or a blocking finding (R45.8); the reviewer gets job evidence (spec in test/cancellation.test.mjs)
+- [x] A-123 `resume` continues a branch-less dispatch job in its own folder with the same session (spec in test/session-dispatch.test.mjs; proven live on Claude)
   - [x] Source and fixture specs: setup assigns every selected-node task by full command; all stale harness docs receive an attempt; setup, gate and docs failures are reported. Full `npm test`: 344/344.
   - [ ] Apply placement and verify live scheduled runs after this checkout-only job.
 - [x] A-113: a job whose gate passes pushes its `meta-harness/...` branch to origin; no other branch is ever pushed (spec in test/cancellation.test.mjs).
@@ -429,3 +430,4 @@ At the 0.3.5 rollout, the Mini, MacBook and cloud reported included usage enforc
 - `2026-11-09T20:49Z` — Codex, verification and findings. Initial targeted run: 32/33; corrected the new empty-pool spec to inject an empty inspection result instead of allowing native discovery. First full `npm test`: 341/343, exit 1. Unrelated failures: `test/cancellation.test.mjs:82` read `ready.json` before its JSON write completed; `test/session-resume.test.mjs:169` OpenClaw usage was 3/2 tokens instead of 6/4. Did not change those files or their protected owners. The cancellation failure left two owned fake processes (29795, 29798); stopped both with SIGKILL. Focused rerun including both failures and changed behavior: 79/79, exit 0. Second full `npm test`: 344/344, exit 0, no skipped tests. Native manifest specs and `total-recall git diff --check` pass. `total-recall code-quality config get --json` reports no configured layer. Current Claude headless contract read through `meta-harness docs-read`; native task/state contracts read from the declared test host. Source checks do not certify live activation or cleanup. No commit, push, publication or install.
 - `2026-11-10T00:20Z` — Claude Code (Opus 5.5), Mac mini. Merged M1 (R45 S6–S9) and M2 (A-117, A-118). Combined the skill file by hand (M1 commands; M2 `reviews`, fixture cleanup; `learn` without `--emit`). Fixed two load-dependent test failures at their source: the cancellation fixture now waits until the ready file parses; the resume driver gives a harness 5 s (`stopGraceMs`) after SIGTERM to write its final result, where 500 ms lost usage on a busy machine. `npm test` 371/371. Installed on the Mac mini. Next: S10 live check.
 - `2026-11-10T00:45Z` — Claude Code (Opus 5.5), Mac mini. S10 live check on Codex: question through MCP `ask`, reply "galaxy" through `reply`, answer.txt correct on the job branch, goal check passed, native capabilities reported. The review blocked it (A-122, fixed); the Claude retry was cancelled with `cancel`, and its start confirmed the Claude driver reports its capabilities. A-121 recorded. `npm test` 372/372.
+- `2026-11-10T01:10Z` — Claude Code (Opus 5.5), Mac mini. S10 live checks on the Mac mini. Codex (route job mw9r7x7u): native capabilities reported; question through MCP `ask`; `reply galaxy`; answer.txt = galaxy; goal check passed. Claude (dispatch job mw9ret54): question through MCP `ask`; `reply teal`; claude-answer.txt = teal; goal check met with evidence. Claude (dispatch job mw9rnu3x): `interrupt` acknowledged natively within 50 ms, job ended "Turn interrupted; the session can be resumed"; `resume` refused (no job branch) → A-123 fixed; `resume` then continued session 8b1e7970… and wrote slow.txt. Fork is covered by fixture specs only (not run live). `npm test` 373/373. R45 complete.
