@@ -130,10 +130,12 @@ export function buildReviewPrompt(diff, context = {}) {
 You are an independent, highly critical senior security and architecture engineer performing an adversarial code review.
 You did NOT write this code. Do not rubber-stamp. Look for vulnerabilities, silent failures, regressions, anti-patterns, and test coverage gaps.
 
-${task}${branch}${context.stat ? `Files changed:\n${context.stat}\n\n` : ''}${context.untracked?.length ? `New untracked files, not in the diff; read them too:\n${context.untracked.slice(0, 100).join('\n')}\n\n` : ''}${diff.length > MAX_DIFF ? `This diff is cut at ${MAX_DIFF} of ${diff.length} characters. Read the remainder from the repository and say so if you could not.\n` : ''}GIT DIFF TO REVIEW:
+${task}${branch}${context.evidence ? `Job evidence (recorded by Metaharness, not by the author):\n${JSON.stringify(context.evidence, null, 2).slice(0, 8000)}\n\n` : ''}${context.stat ? `Files changed:\n${context.stat}\n\n` : ''}${context.untracked?.length ? `New untracked files, not in the diff; read them too:\n${context.untracked.slice(0, 100).join('\n')}\n\n` : ''}${diff.length > MAX_DIFF ? `This diff is cut at ${MAX_DIFF} of ${diff.length} characters. Read the remainder from the repository and say so if you could not.\n` : ''}GIT DIFF TO REVIEW:
 \`\`\`diff
 ${diff.slice(0, MAX_DIFF)}
 \`\`\`
+
+Judge the diff. Use the job evidence for claims about how the job ran (questions asked, replies, the goal check, the gate). A claim you cannot verify from the diff or the evidence is a "suggestion" marked unverified in its issue text; it is never "critical" or blocking. Mark a finding "critical" only for a defect in the diff itself.
 
 Evaluate the diff against these strict criteria:
 1. Security & Blast Radius (privilege escalation, token leakage, unhandled exceptions)
@@ -171,8 +173,10 @@ export function reviewBlocksPush(result) {
   if (result?.ok !== true) return true;
   if (result.verdict === 'NO_DIFF') return false;
   const review = result.review;
-  return !review || review.parsed === false || review.verdict !== 'APPROVE' ||
-    review.findings?.some(f => f.blocking === true || ['blocking', 'critical'].includes(f.severity));
+  // R45.8: only blocking findings stop the push; other findings go to the job result.
+  // An unreadable review cannot clear a push, so it blocks.
+  return !review || review.parsed === false ||
+    review.findings?.some(f => f.blocking === true || ['blocking', 'critical'].includes(f.severity)) === true;
 }
 
 export async function executeCodeReview(options = {}) {
@@ -215,9 +219,9 @@ async function executeLocalReview(options, selection) {
   let result;
   try { result = await dispatchWithReceipt({
     agent: reviewer.id, node: 'local', cwd: snapshot.directory, contextCwd: cwd, contextTask: options.task || `Review the code changes in ${diffResult.target}`,
-    prompt: buildReviewPrompt(diffResult.diff, { task: options.task, branch: options.branch || diffResult.target, stat: diffResult.stat, untracked: diffResult.untracked }),
+    prompt: buildReviewPrompt(diffResult.diff, { task: options.task, evidence: options.evidence, branch: options.branch || diffResult.target, stat: diffResult.stat, untracked: diffResult.untracked }),
     permissions: { read: true, write: false }, allowUnknownAuth: options.allowUnknownAuth === true,
-    ...(reviewer.id === 'codex' ? { reviewTarget: { type: 'custom', instructions: buildReviewPrompt(diffResult.diff, { task: options.task, branch: diffResult.target }) } } : {}),
+    ...(reviewer.id === 'codex' ? { reviewTarget: { type: 'custom', instructions: buildReviewPrompt(diffResult.diff, { task: options.task, evidence: options.evidence, branch: diffResult.target }) } } : {}),
   }, { dispatchFn: options.dispatchFn, role: 'Reviewer' }); }
   finally { removeWorktree(cwd, snapshot.directory); }
   if (!result.ok) return { ok: false, target: diffResult.target, reviewer: reviewer.id, error: result.error, failureKind: result.failureKind, excluded };

@@ -17,9 +17,27 @@ import path from 'node:path';
 import { cancellationResult } from './worker.mjs';
 import { executeCodeReview, reviewBlocksPush } from './review.mjs';
 import { sessionOptions } from './session/run.mjs';
+import fs from 'node:fs';
+import { jobPaths } from './control.mjs';
 
 // A routed attempt gets time in proportion to the work the route measured (A-101); --timeout-ms overrides.
 export const ROUTED_TIMEOUT_MS = { local: 15 * 60_000, budget: 30 * 60_000, frontier: 90 * 60_000 };
+
+/**
+ * What Metaharness itself recorded about this job, for the reviewer (A-122): questions the agent
+ * asked, the operator's replies, the goal check and the gate. The reviewer sees only the diff
+ * otherwise and cannot verify claims about how the job ran.
+ */
+export function reviewEvidence(jobId, attempt = {}) {
+  const evidence = { goalCheck: attempt.goalCheck ?? null, gate: attempt.gate ? { status: attempt.gate.status, passed: attempt.gate.passed } : null, questions: [], replies: [] };
+  if (!jobId) return evidence;
+  let paths;
+  try { paths = jobPaths(jobId); } catch { return evidence; }
+  const lines = file => { try { return fs.readFileSync(file, 'utf8').split('\n').filter(Boolean).map(l => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean); } catch { return []; } };
+  for (const e of lines(paths.events)) if (e.kind === 'question') evidence.questions.push({ requestId: e.requestId, questions: e.questions || e.text, source: e.source, t: e.t });
+  for (const c of lines(paths.inbox)) if (c.type === 'reply' || c.command === 'reply') evidence.replies.push({ requestId: c.requestId || null, text: c.text, t: c.t });
+  return evidence;
+}
 
 export async function executeRoutedTask(task, options = {}) {
   if (cancellationResult()) return cancellationResult();
@@ -102,6 +120,7 @@ export async function executeRoutedTask(task, options = {}) {
       }
       if (attempt.ok && attempt.commit && !cancellationResult()) {
         attempt.review = await (options.reviewFn || executeCodeReview)({ cwd, author: harness, task,
+          evidence: reviewEvidence(options.jobId || process.env.TR_METAHARNESS_JOB, attempt),
           target: `HEAD...${attempt.commit}`, dispatchFn: options.dispatchFn, reviewer: options.reviewer,
           allowUnknownAuth: options.allowUnknownAuth === true, availableHarnesses: options.availableHarnesses });
         if (reviewBlocksPush(attempt.review)) {

@@ -238,3 +238,18 @@ test('an untracked plan folder is linked into the checkout and never committed (
     assert.match(fsm.readFileSync(pathm.join(dir, 'docs/projects/in-progress/PLAN/PLAN_PROJECT_TRACKER.md'), 'utf8'), /agent entry/);
   } finally { if (tree) removeWorktree(dir, tree); fsm.rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('a review blocks the push only for a blocking finding, and the reviewer gets the job evidence (A-122)', async () => {
+  const { reviewBlocksPush, buildReviewPrompt } = await import('../src/review.mjs');
+  const ok = review => ({ ok: true, review: { parsed: true, ...review } });
+  assert.equal(reviewBlocksPush(ok({ verdict: 'REQUEST_CHANGES', findings: [{ severity: 'warning', issue: 'unverified: ask call count' }] })), false);
+  assert.equal(reviewBlocksPush(ok({ verdict: 'APPROVE', findings: [] })), false);
+  assert.equal(reviewBlocksPush(ok({ verdict: 'APPROVE', findings: [{ severity: 'critical', issue: 'token leak' }] })), true);
+  assert.equal(reviewBlocksPush(ok({ verdict: 'NEEDS_DISCUSSION', findings: [{ severity: 'suggestion', blocking: true }] })), true);
+  assert.equal(reviewBlocksPush({ ok: true, review: { parsed: false } }), true);
+  assert.equal(reviewBlocksPush({ ok: false, error: 'reviewer unavailable' }), true);
+  const prompt = buildReviewPrompt('diff --git a/x b/x', { task: 't', evidence: { questions: [{ questions: ['Which word?'] }], replies: [{ text: 'galaxy' }], goalCheck: { met: true } } });
+  assert.match(prompt, /Job evidence \(recorded by Metaharness/);
+  assert.match(prompt, /galaxy/);
+  assert.match(prompt, /never "critical" or blocking/);
+});
