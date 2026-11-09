@@ -5,6 +5,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { selectAdversarialReviewer, buildReviewPrompt, parseReviewVerdict, extractGitDiff, executeCodeReview } from '../src/review.mjs';
+import { readReviews, recordReview } from '../src/reviews.mjs';
+import { createThread, getThread, deleteThread } from '../src/threads.mjs';
 
 test('adversarial code reviewer selection: distinct model family', () => {
   const pool = [
@@ -149,4 +151,73 @@ test('review refuses remote node targeting and option-shaped references', async 
   const invalid = extractGitDiff({ cwd, target: '--output=elsewhere' });
   assert.equal(invalid.ok, false);
   assert.match(invalid.error, /not options/);
+});
+
+test('every review result retains its full selected diff, commit, reviewer and disposition without a thread', async t => {
+  const { cwd } = repo(t);
+  fs.writeFileSync(path.join(cwd, 'a.txt'), 'durable change\n');
+  const options = { cwd, author: 'agy', availableHarnesses: ['codex'], dispatchFn: async () => ({ ok: true, response: '{"verdict":"APPROVE","summary":"Reviewed"}' }) };
+  const result = await executeCodeReview(options);
+  const saved = readReviews().find(row => row.id === result.reviewId);
+  assert.equal(saved.commit, result.review.snapshotCommit);
+  assert.match(saved.diff, /\+durable change/);
+  assert.equal(saved.reviewer, 'codex');
+  assert.equal(saved.verdict, 'APPROVE');
+  assert.equal(saved.disposition, 'approved');
+  assert.equal(saved.workspace, cwd);
+  // A new process reads the native store, rather than relying on an in-memory cache.
+  const entry = new URL('../src/reviews.mjs', import.meta.url).href;
+  const disk = JSON.parse(execFileSync(process.execPath, ['--input-type=module', '-e', `import {readReviews} from ${JSON.stringify(entry)};console.log(JSON.stringify(readReviews()));`], { env: process.env, encoding: 'utf8' }));
+  assert.ok(disk.some(row => row.id === saved.id));
+
+  for (const [response, disposition] of [['{"verdict":"REQUEST_CHANGES"}', 'changes_requested'], ['unparseable reply', 'needs_discussion']]) {
+    const result = await executeCodeReview({ ...options, dispatchFn: async () => ({ ok: true, response }) });
+    assert.equal(readReviews().find(row => row.id === result.reviewId).disposition, disposition);
+  }
+  const failed = await executeCodeReview({ ...options, dispatchFn: async () => ({ ok: false, error: 'quota', failureKind: 'quota' }) });
+  const failure = readReviews().find(row => row.id === failed.reviewId);
+  assert.equal(failure.disposition, 'failed');
+  assert.equal(failure.result.failureKind, 'quota');
+  assert.ok(failure.commit);
+  assert.equal(failure.reviewer, 'codex');
+  assert.match(failure.diff, /durable change/);
+  await assert.rejects(executeCodeReview({ ...options, availableHarnesses: [], inspect: async () => ({ agents: [] }) }), /No independent reviewer/);
+  assert.match(readReviews().at(-1).result.error, /No independent reviewer/);
+});
+
+test('NO_DIFF and thread reviews persist, and deleting a thread cannot delete its review', async t => {
+  const { cwd } = repo(t);
+  const empty = await executeCodeReview({ cwd });
+  assert.equal(readReviews().find(row => row.id === empty.reviewId).disposition, 'no_diff');
+  fs.writeFileSync(path.join(cwd, 'a.txt'), 'thread review\n');
+  const thread = createThread({ title: 'Durable review fixture' });
+  const options = { cwd, availableHarnesses: ['codex'], dispatchFn: async () => ({ ok: true, response: '{"verdict":"APPROVE"}' }) };
+  const result = await executeCodeReview({ ...options, threadId: thread.id });
+  assert.equal(getThread(thread.id).review.verdict, 'APPROVE');
+  deleteThread(thread.id);
+  assert.ok(readReviews().some(row => row.id === result.reviewId));
+  const missing = await executeCodeReview({ ...options, threadId: 'missing-thread' });
+  assert.match(missing.threadError, /Thread not found/);
+  assert.match(readReviews().find(row => row.id === missing.reviewId).result.threadError, /Thread not found/);
+});
+
+test('a review store failure is explicit and preserves the completed result', async t => {
+  const { cwd } = repo(t);
+  fs.writeFileSync(path.join(cwd, 'a.txt'), 'change\n');
+  const previous = process.env.TR_SECRETS_BRAIN;
+  const brain = fs.mkdtempSync(path.join(os.tmpdir(), 'review-broken-store-'));
+  t.after(() => fs.rmSync(brain, { recursive: true, force: true }));
+  process.env.TR_SECRETS_BRAIN = brain;
+  fs.mkdirSync(path.join(brain, 'config'));
+  fs.writeFileSync(path.join(brain, 'config', '.ssss'), 'not a directory');
+  try {
+    const result = await executeCodeReview({ cwd, availableHarnesses: ['codex'], dispatchFn: async () => ({ ok: true, response: '{"verdict":"APPROVE"}' }) });
+    assert.equal(result.ok, false);
+    assert.equal(result.review.verdict, 'APPROVE');
+    assert.match(result.reviewStoreError, /real directory/);
+    assert.throws(() => recordReview({ review: { verdict: 'INVENTED' } }), /Invalid review verdict/);
+  } finally {
+    if (previous === undefined) delete process.env.TR_SECRETS_BRAIN;
+    else process.env.TR_SECRETS_BRAIN = previous;
+  }
 });

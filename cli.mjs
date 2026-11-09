@@ -5,10 +5,11 @@ import { pathToFileURL } from 'node:url';
 import { configDir } from './src/paths.mjs';
 import { inspectAgents, getActiveAdapters, getCustomAdaptersDirs, loadCustomAdapters, validateCustomAdapter, adapterPath } from './src/worker.mjs';
 import { inspectNode, listTargets, executeCommand, executeOnNode } from './src/executor.mjs';
-import { DOC_SOURCES, documentationStatus, refreshDocumentation, ensureDocumentation, maintainDocumentation, readDocumentation, searchDocumentation } from './src/documentation.mjs';
+import { DOC_SOURCES, documentationStatus, refreshDocumentation, ensureDocumentation, readDocumentation, searchDocumentation } from './src/documentation.mjs';
 import { manageRuntime, validateRuntimeOperation } from './src/runtime.mjs';
 import { validateDispatchRequest } from './src/dispatch-request.mjs';
 import { setupIntegrations } from './src/setup.mjs';
+import { maintainIntegrations } from './src/maintenance.mjs';
 import { inspectUpstreamFleet, getAgentChangelog } from './src/tracker.mjs';
 import { inspectQuotas, getBenchmarks, routeTask } from './src/router.mjs';
 import { coordinateTask } from './src/coordinator.mjs';
@@ -18,7 +19,8 @@ import { resolvePool } from './src/pool.mjs';
 import { checkAlerts, notifyAlert } from './src/alerts.mjs';
 import { learnFromHistory, voidReceipts } from './src/learner.mjs';
 import { decomposeTask } from './capability/index.mjs';
-import { listThreads, getThread, createThread, updateThread, closeThread, deleteThread } from './src/threads.mjs';
+import { listThreads, getThread, createThread, updateThread, closeThread, deleteThread, cleanupFixtureThreads } from './src/threads.mjs';
+import { readReviews } from './src/reviews.mjs';
 import { executeCodeReview } from './src/review.mjs';
 import { stopOnTermination, finishCancellation } from './src/termination.mjs';
 import { cancellationResult } from './src/worker.mjs';
@@ -199,6 +201,8 @@ async function runOperation(argv) {
         status: statusIdx >= 0 ? args[statusIdx + 1] : undefined,
         platform: platformIdx >= 0 ? args[platformIdx + 1] : undefined
       });
+    } else if (sub === 'cleanup-fixtures') {
+      result = cleanupFixtureThreads({ dryRun: has('--dry-run') });
     } else if (sub === 'show' || sub === 'get') {
       const id = args[2];
       if (!id) throw new Error('threads show requires a thread id');
@@ -229,14 +233,16 @@ async function runOperation(argv) {
       throw new Error(`Unsupported threads operation: ${sub}`);
     }
   }
+  else if (operation === 'reviews') result = { ok: true, reviews: readReviews() };
   else if (operation === 'review') {
     result = await executeCodeReview({ target: positional[0] || null, reviewer: value('--reviewer'), author: value('--author'), threadId: value('--thread'), staged: has('--staged'), node: value('--node') || 'local', cwd: value('--cwd'), allowUnknownAuth: has('--allow-unknown-auth'), ...remoteTimeout() });
     if (!result.ok) process.exitCode = 1;
   }
   else if (operation === 'learn') {
+    if (has('--emit')) throw new Error('learn --emit was removed. Routing reads run receipts directly.');
     result = value('--void') !== undefined
       ? await voidReceipts({ ids: String(value('--void')).split(',').map(id => id.trim()).filter(Boolean), reason: value('--reason') })
-      : await learnFromHistory({ emit: has('--emit') });
+      : await learnFromHistory();
     if (!result.ok) process.exitCode = 1;
   }
   else if (operation === 'alerts') {
@@ -304,11 +310,7 @@ async function runOperation(argv) {
         const { syncModelCatalog } = await import('./src/model-catalog.mjs');
         result = await syncModelCatalog();
       } else {
-        const setup=await setupIntegrations();
-        const { installAll } = await import('./src/gate-adapters/index.mjs');
-        const gates=await installAll();
-        const docs=await maintainDocumentation(options);
-        result={...docs,ok:docs.ok!==false&&gates.ok,setup,gates};
+        result=await maintainIntegrations(options);
       }
     } else result = operation==='docs-status' ? documentationStatus(options) : operation==='docs-ensure' ? await ensureDocumentation(options) : await refreshDocumentation(options);
     if(!result.ok)process.exitCode=1;

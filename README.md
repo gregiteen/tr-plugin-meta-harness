@@ -17,10 +17,12 @@ is removed after execution. Setup failure or an unready context stops dispatch.
 `docs-refresh`, `docs-ensure`, `docs-status`, `docs-read` and `docs-search` manage
 downloaded official documentation rather than a list of links. Content is hashed,
 bounded and refreshed after 24 hours. Maintenance uses the existing Total Recall
-daemon's plugin task, refreshing one stale adapter per run. Failed pages remain
+daemon's plugin task, attempting every stale adapter per run. Failed pages remain
 visible as failures and cannot certify complete coverage; successful cached
 content remains readable. `setup --node <recorded-node>` selects maintenance
-placement without creating a second scheduler.
+placement for `maintenance`, `maintenance --models` and `alerts check` without
+creating a second scheduler. Each maintenance step reports its failures. A failed
+setup or gate install does not prevent documentation refresh for other harnesses.
 
 Standalone Total Recall owner for CLI-agent discovery and explicit mesh command execution. Install with `total-recall plugin install <path-or-private-git-url>`. Installation rebuilds the plugin inventory, CLI library and connected instruction surfaces. No model account is created or selected automatically.
 
@@ -125,6 +127,20 @@ All agent dispatch paths, including agent-mediated plugin commands, append nativ
 SSSS execution receipts. Actual process exit and finish metadata are distinct from
 verification results; unavailable model metadata remains null. Thread operations
 include list, show, create, update, close and delete, using native SSSS state.
+
+Every review result is stored in an append-only SSSS ledger beside the thread
+store. It retains the selected diff, commit, reviewer, verdict and disposition,
+including failed reviews and `NO_DIFF`. `reviews --json` reads the ledger.
+Deleting a thread does not remove its reviews. A failed ledger write returns
+`ok: false` with `reviewStoreError` and the completed result.
+
+`learn` reports scorecards, walls and proposals from run receipts. Routing reads
+these receipts directly. The memory emit option has been removed.
+
+`threads cleanup-fixtures --dry-run` previews the one-time cleanup of exact test
+fixture titles. `threads cleanup-fixtures` applies it and stores the removed IDs,
+titles, statuses, source test files and retained IDs in the same SSSS operation.
+Real end-to-end job threads stay in place, including failed attempts.
 
 Custom adapter declarations preserve scoped credentials, optional authentication
 probes and HTTPS documentation URLs. IDs and paths reject traversal and symbolic
