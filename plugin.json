@@ -138,8 +138,65 @@
         "timeout_ms": 65000
       },
       {
+        "name": "reply",
+        "description": "Send a reply to a running job or answer its oldest waiting question",
+        "effect": "write",
+        "output": "json",
+        "args": [
+          { "name": "job", "type": "string", "label": "Job ID prefix or log path", "positional": true, "required": true },
+          { "name": "text", "type": "string", "label": "Reply text", "positional": true, "required": true },
+          { "name": "localDelivery", "flag": "--local-delivery", "type": "boolean", "label": "Deliver on this node" }
+        ],
+        "timeout_ms": 65000
+      },
+      {
+        "name": "approve",
+        "description": "Allow or deny a waiting job approval",
+        "effect": "write",
+        "output": "json",
+        "args": [
+          { "name": "job", "type": "string", "label": "Job ID prefix or log path", "positional": true, "required": true },
+          { "name": "requestId", "type": "string", "label": "Approval request ID", "positional": true, "required": true },
+          { "name": "value", "type": "string", "label": "allow or deny", "positional": true, "required": true },
+          { "name": "localDelivery", "flag": "--local-delivery", "type": "boolean", "label": "Deliver on this node" }
+        ],
+        "timeout_ms": 65000
+      },
+      {
+        "name": "interrupt",
+        "description": "Stop the current job turn and keep its session resumable",
+        "effect": "write",
+        "output": "json",
+        "args": [
+          { "name": "job", "type": "string", "label": "Job ID prefix or log path", "positional": true, "required": true },
+          { "name": "localDelivery", "flag": "--local-delivery", "type": "boolean", "label": "Deliver on this node" }
+        ],
+        "timeout_ms": 65000
+      },
+      {
+        "name": "goal",
+        "description": "Set the goal of a running job",
+        "effect": "write",
+        "output": "json",
+        "args": [
+          { "name": "job", "type": "string", "label": "Job ID prefix or log path", "positional": true, "required": true },
+          { "name": "text", "type": "string", "label": "Goal text", "positional": true, "required": true },
+          { "name": "localDelivery", "flag": "--local-delivery", "type": "boolean", "label": "Deliver on this node" }
+        ],
+        "timeout_ms": 65000
+      },
+      {
+        "name": "mcp",
+        "description": "Serve the Metaharness ask and approve tools over MCP stdio",
+        "effect": "write",
+        "args": [
+          { "name": "approvals", "flag": "--approvals", "type": "string", "label": "Approval policy: auto, operator, or rules" },
+          { "name": "questionTimeoutMs", "flag": "--question-timeout-ms", "type": "number", "label": "Question timeout in milliseconds" }
+        ]
+      },
+      {
         "name": "watch",
-        "description": "Show a dispatched agent's live status and latest events: current step, session, last event time and stall state",
+        "description": "Show job status, recent events, waiting questions and approvals",
         "effect": "read",
         "output": "json",
         "args": [
