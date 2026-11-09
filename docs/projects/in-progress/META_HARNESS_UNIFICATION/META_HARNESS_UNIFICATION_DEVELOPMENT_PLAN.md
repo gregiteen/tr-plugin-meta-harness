@@ -218,3 +218,10 @@ For R43, test background results with existing process state and test Git tree d
 Exercise a Pi stream with large intermediate snapshots and small native results, then repeat the failed Mini background Read through the installed build.
 
 Read the completed peer logs again and confirm the initiating process list reflects the terminal results.
+
+## Running job cancellation (R44)
+
+1. Add shared cancellation state and stop the owned process tree before cleanup. Block further cascade attempts and pipeline stages.
+2. Keep the current changes on their branch, remove worktrees, then record cancelled progress and the final job result.
+3. Record job PIDs and add `cancel` to the CLI and manifest by hand. Resolve job prefixes and reject finished or unknown jobs.
+4. Test real signals against fake harness processes, including a live cancel and a finished job. Run all of `npm test`. Tick A-111 and A-112 only after their specs pass. Do not commit or push.

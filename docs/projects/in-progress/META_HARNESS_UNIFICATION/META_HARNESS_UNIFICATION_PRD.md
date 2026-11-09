@@ -201,3 +201,7 @@ Expose the same bounded tool results through managed background logs. Use public
 Retain Pi's native tool completions and authoritative final reply under the existing output budget during foreground and background runs.
 
 Update the initiating host's process status when a remote log confirms that the same managed job has finished.
+
+### R44 Running job cancellation (A-111, A-112)
+
+Route, coordinate and dispatch must stop on SIGTERM or SIGINT. Stop the agent process tree. Do not start another attempt or stage. Keep changed work in a WIP commit and report its branch. Remove active worktrees. Record `ok: false` and `cancelled: true` in the job log and set progress to `cancelled`. Exit 143 for SIGTERM or 130 for SIGINT. Each background job records its PID on the first log line and in `jobs/<id>.pid`. `meta-harness cancel <job>` resolves a job prefix, sends SIGTERM and waits at most 60 seconds for the cancelled result. Unknown and finished jobs return errors.

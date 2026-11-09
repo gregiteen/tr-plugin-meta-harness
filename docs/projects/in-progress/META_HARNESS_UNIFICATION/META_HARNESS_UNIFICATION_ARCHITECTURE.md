@@ -302,3 +302,7 @@ Include the dispatch tool fields in the background worker's existing owner-only 
 Use the existing bounded line reader for Pi's JSON stream. Retain only native tool completions, final assistant text and errors. Apply a separate transport cap to the full stream.
 
 Reconcile remote process summaries from a matching terminal record when the operator reads the owner log. Store only status and exit metadata in local state.
+
+## Running job cancellation (R44)
+
+The worker owns cancellation state and the active process groups. The signal handler sets this state before it stops any child. Dispatch and coordination check this state before each launch. The operation finishes its WIP commit and worktree cleanup before the CLI records the terminal result. Job logs retain PID identity and results; PID files exist only while jobs run. Cancellation resolves these owner records and waits for the terminal log result. Node signal listeners remove the default exit behavior; use `process.exitCode` so output can drain (Node process and child process documentation, checked 2026-11-09). The cached Claude headless contract remains the source for native streams; this change adds no provider API.
