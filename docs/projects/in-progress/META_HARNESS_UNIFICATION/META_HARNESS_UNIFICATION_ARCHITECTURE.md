@@ -302,3 +302,13 @@ Include the dispatch tool fields in the background worker's existing owner-only 
 Use the existing bounded line reader for Pi's JSON stream. Retain only native tool completions, final assistant text and errors. Apply a separate transport cap to the full stream.
 
 Reconcile remote process summaries from a matching terminal record when the operator reads the owner log. Store only status and exit metadata in local state.
+
+## Route-to-session binding (R44; planned, not implemented)
+
+Metaharness owns selection; core owns the gate and receipt persistence. Replace the pre-execution route timestamp with a versioned receipt written after a successful owner selection. Carry route ID, task and task digest, selected canonical harness, requesting session/run identity, acknowledgement fingerprint, timestamp and scope. Correlate completion with the actual caller rather than trusting a caller-supplied selection. Preserve session identity across permitted repository moves while checking the task and destination scope; concurrent sessions must not share authority. Re-acknowledging or changing the task must not silently renew an old selection.
+
+Core compares the actual adapter's canonical harness with the current receipt. On mismatch, classify a narrow dispatch/read/review allowlist before any blanket plain-CLI, native-agent, UI or managed-run exemption. Shell composition cannot widen the allowlist. A matching binding only clears the routing restriction; receipt freshness, native permissions, repository consult and owning-plugin gates still apply. Keep enforce's owner-health fallback explicit and visible. Missing, malformed, legacy or unverifiable binding data cannot establish a match.
+
+Change owner `cli.mjs`, `src/router.mjs`, `src/cascade.mjs`, `src/dispatch.mjs`, `src/worker.mjs` and `src/dispatch-request.mjs`; change core `src/core/preflight-receipt.mjs`, `src/cli/preflight.mjs` and `src/core/preflight-gate.mjs`. The core receipt writer must accept only a correlated owner result; public dispatch input must not be able to assert a trusted binding. Each managed attempt, including escalation and remote destination execution, binds the actual selected harness before work. Do not rely on `TR_META_HARNESS_RUN=1` alone. Retain the existing guarded-bookkeeping boundary so a log or stamp failure cannot change a decision; failed persistence must not claim that a binding exists.
+
+The exact source evidence and spec matrix are in A-100. Native adapter tests must preserve real denial responses across the supported registry, including the Claude session and pre-tool contract, without claiming native hook coverage for an unsupported harness.
