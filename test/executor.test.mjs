@@ -1,9 +1,10 @@
+import { dispatchAgent } from './probe-session.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { ADAPTERS, agentEnvironment, parseAgentResult, parseResetTime, inspectAgents, dispatchAgent, runProcess } from '../src/worker.mjs';
+import { ADAPTERS, agentEnvironment, parseAgentResult, parseResetTime, inspectAgents, runProcess } from '../src/worker.mjs';
 import { commandPermissions, executeCommand, executeOnNode, workerProgram } from '../src/executor.mjs';
 
 test('all nine requested adapters expose primary documentation and avoid permission bypass', () => {

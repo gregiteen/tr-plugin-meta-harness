@@ -45,7 +45,7 @@ export function waitingRequests(job) {
 function normalizeCommand(command) {
   if (!command || typeof command !== 'object' || Array.isArray(command)) throw new Error('A job command is required.');
   const type = command.type || command.command || command.kind;
-  if (!['reply', 'approve', 'interrupt', 'goal'].includes(type)) throw new Error('Unsupported job command.');
+  if (!['reply', 'approve', 'interrupt', 'goal', 'fork'].includes(type)) throw new Error('Unsupported job command.');
   if (['reply', 'goal'].includes(type) && (typeof command.text !== 'string' || !command.text.trim())) throw new Error(`${type} requires text.`);
   if (type === 'approve' && (typeof command.requestId !== 'string' || !command.requestId || !['allow', 'deny'].includes(command.value))) {
     throw new Error('approve requires a request ID and allow or deny.');
@@ -66,7 +66,8 @@ export async function appendCommand(target, command, { local = false, execFileFn
     if (typeof node !== 'string' || node.startsWith('-') || /[\0\r\n]/.test(node)) throw new Error('Invalid job node.');
     const args = [entry.type, job.record.remoteJob || job.id];
     if (entry.type === 'approve') args.push(entry.requestId, entry.value);
-    else if (entry.type !== 'interrupt') args.push(entry.text);
+    else if (!['interrupt', 'fork'].includes(entry.type)) args.push(entry.text);
+    if (entry.type === 'fork' && entry.atTurn) args.push('--at', entry.atTurn);
     args.push('--local-delivery', '--json');
     const remote = `total-recall meta-harness ${args.map(quote).join(' ')}`;
     const result = await execFileFn(process.env.TOTAL_RECALL_BIN || 'total-recall', ['mesh', 'exec', node, remote],

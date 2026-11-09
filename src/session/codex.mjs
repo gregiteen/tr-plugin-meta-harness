@@ -47,7 +47,7 @@ function answerPayload(request, value) {
   return { decision };
 }
 
-export function createCodexDriver({ harness, binary = 'codex', args = [], cwd, env = process.env, job, options = {}, onEvent = () => {}, spawnFn = spawn }) {
+export function createCodexDriver({ harness, binary = 'codex', args = [], cwd, env = process.env, job, options = {}, onEvent = () => {}, onFrame = () => {}, spawnFn = spawn }) {
   const capabilities = Object.fromEntries(controls.map(key => [key, 'unsupported']));
   const pending = new Map(), requests = new Map(), turnWaiters = new Map(), completedTurns = new Set(), messages = new Map();
   const usage = { inputTokens: 0, outputTokens: 0, costUsd: null };
@@ -55,7 +55,7 @@ export function createCodexDriver({ harness, binary = 'codex', args = [], cwd, e
   let closed = false, exited = false, settled = false, closing, completion = null, finishTimer;
   let queued = 0, controlTail = Promise.resolve(), limitError = null, stderr = '', bytes = 0;
   let resolveDone, resolveExit;
-  const done = new Promise(resolve => { resolveDone = resolve; });
+  let done = new Promise(resolve => { resolveDone = resolve; });
   const exit = new Promise(resolve => { resolveExit = resolve; });
   const emit = (kind, fields = {}) => {
     try { onEvent({ kind, text: '', ...fields }); } catch { /* Observers do not own the session. */ }
@@ -159,7 +159,8 @@ export function createCodexDriver({ harness, binary = 'codex', args = [], cwd, e
   }
   function itemEvent(method, params) {
     const item = params.item;
-    if (item?.type === 'agentMessage') {
+    if (item?.type === 'agentMessage' || item?.type === 'exitedReviewMode') {
+      if (item.type === 'exitedReviewMode') item.text = item.review;
       messages.set(item.id, { ...item });
       if (method === 'item/completed') emit('message', { text: item.text || '', item, itemId: item.id, phase: item.phase });
       return;
@@ -222,6 +223,7 @@ export function createCodexDriver({ harness, binary = 'codex', args = [], cwd, e
     }
   }
   function frame(message) {
+    onFrame(message);
     if (!message || typeof message !== 'object' || Array.isArray(message)) throw new Error('Invalid Codex JSON-RPC frame.');
     if (message.method && Object.hasOwn(message, 'id')) {
       if (approvalMethods.has(message.method) || questionMethods.has(message.method)) {
@@ -284,8 +286,9 @@ export function createCodexDriver({ harness, binary = 'codex', args = [], cwd, e
       // InitializeResponse reports identity/platform, not a per-method feature list. Use the
       // documented app-server surface after this handshake, never a version-string test.
       Object.assign(capabilities, Object.fromEntries(controls.map(key => [key, key === 'limits' ? 'metaharness' : 'native'])));
-      const result = await rpc(options.sessionId ? 'thread/resume' : 'thread/start', {
+      const result = await rpc(options.forkSession ? 'thread/fork' : options.sessionId ? 'thread/resume' : 'thread/start', {
         ...(options.sessionId ? { threadId: options.sessionId, excludeTurns: true } : {}),
+        ...(options.forkSession && options.atTurn ? { lastTurnId: options.atTurn } : {}),
         cwd, sandbox: 'danger-full-access', approvalPolicy: options.approvalPolicy === 'operator' || options.approvalPolicy === 'rules'
           ? 'on-request' : options.approvalPolicy === 'auto' || !options.approvalPolicy ? 'never' : options.approvalPolicy });
       // The resumable handle is thread.id; thread.sessionId can name a fork's ancestor.
@@ -295,7 +298,11 @@ export function createCodexDriver({ harness, binary = 'codex', args = [], cwd, e
       if (options.goal) await rpc('thread/goal/set', { threadId: sessionId, objective: options.goal });
       emit('session', { text: `Codex session ${sessionId}`, sessionId, session: sessionId, rootSessionId: result.thread.sessionId,
         capabilities: { ...capabilities }, server: initialized, harness });
-      await startTurn(brief);
+      if (options.reviewTarget) {
+        const review = await rpc('review/start', { threadId: sessionId, delivery: 'inline', target: options.reviewTarget });
+        if (!review?.turn?.id) throw new Error('Codex review/start returned no turn ID.');
+        if (!completedTurns.has(review.turn.id)) activeTurn = review.turn.id;
+      } else await startTurn(brief);
     })();
     try { await started; }
     catch (error) { fail(error, error.failureKind || 'protocol'); throw error; }
@@ -367,5 +374,14 @@ export function createCodexDriver({ harness, binary = 'codex', args = [], cwd, e
     })();
     return closing;
   }
-  return { capabilities, start, send, interrupt, answer, fork, close, done };
+  return { capabilities, start, send, interrupt, answer, fork, close, get done() { return done; },
+    setGoal: objective => control('goal', () => rpc('thread/goal/set', { threadId: sessionId, objective })),
+    async next(text, { resultSchema } = {}) {
+      if (!settled || closed || exited) throw new Error('The session is not ready for another turn.');
+      settled = false;
+      options.resultSchema = resultSchema;
+      done = new Promise(resolve => { resolveDone = resolve; });
+      await startTurn(text);
+      return done;
+    } };
 }

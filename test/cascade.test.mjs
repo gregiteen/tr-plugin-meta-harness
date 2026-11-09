@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { executeRoutedTask } from '../src/cascade.mjs';
+import { executeRoutedTask as execute } from '../src/cascade.mjs';
 import { readReceipts } from '../src/learner.mjs';
 
 function repo(t) {
@@ -15,6 +15,7 @@ function repo(t) {
   fs.writeFileSync(path.join(cwd, 'a.txt'), 'one\n'); git('add', '.'); git('commit', '-qm', 'init');
   return { cwd, git };
 }
+const executeRoutedTask = (task, options) => execute(task, { reviewFn: async () => ({ ok: true, review: { verdict: 'APPROVE', findings: [] } }), ...options });
 const route = { selected: 'dsh', complexity: { score: 40 } };
 const write = async req => { fs.writeFileSync(path.join(req.cwd, `${req.agent}.txt`), 'x'); return { ok: true, response: 'done' }; };
 
@@ -67,12 +68,15 @@ test('an explicit timeout wins, and an attempt that changed nothing leaves no br
   assert.equal(git('branch', '--list', 'meta-harness/*').trim(), '');
 });
 
-test('an agent that claims success but changes nothing leaves a failed receipt and escalates', async t => {
+test('an operational task can meet its goal without file changes (A-106)', async t => {
   const { cwd } = repo(t);
-  const result = await executeRoutedTask('idle task', { cwd, route, pool: ['dsh', 'codex'], dispatchFn: async req => (req.agent === 'dsh' ? { ok: true, response: 'done' } : write(req)) });
+  const result = await executeRoutedTask('idle task', { cwd, route, pool: ['dsh', 'codex'], dispatchFn: async req => {
+    assert.equal(req.goal, 'idle task');
+    return { ok: true, response: 'done', goalCheck: { met: true, evidence: ['operation verified'], remaining: [] } };
+  } });
   assert.equal(result.ok, true);
-  assert.match(result.attempts[0].error, /changed no files/);
-  assert.ok((await readReceipts()).some(run => run.failureKind === 'no-change' && run.harness === 'dsh' && run.task === 'idle task' && run.success === false));
+  assert.equal(result.attempts.length, 1);
+  assert.equal(result.goalCheck.met, true);
 });
 
 test('a gate that cannot run stops the cascade instead of blaming the agent', async t => {

@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { sessionOptions } from './session/run.mjs';
 
 const DEFAULT_PERMISSIONS = Object.freeze({ read: true, write: false, send: false, destructive: false });
 export { DEFAULT_PERMISSIONS };
@@ -14,6 +15,7 @@ export function commandPermissions(value = DEFAULT_PERMISSIONS) {
 const PUBLIC_FIELDS = [
   'agent', 'cwd', 'prompt', 'permissions', 'node', 'allowUnknownAuth', 'timeoutMs',
   'model', 'tools', 'settingSources', 'allowedTools',
+  'goal', 'maxTurns', 'maxTokens', 'maxBudgetUsd', 'resultSchema', 'approvalPolicy', 'questionTimeoutMs', 'effort', 'fallbackModel', 'name',
 ];
 
 export function validateDispatchRequest(request) {
@@ -28,7 +30,7 @@ export function validateDispatchRequest(request) {
   if (request.allowUnknownAuth !== undefined && typeof request.allowUnknownAuth !== 'boolean') throw new Error('allowUnknownAuth must be a boolean');
   const timeoutMs = request.timeoutMs === undefined ? 300000 : request.timeoutMs;
   if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 540000) throw new Error('Foreground dispatch timeout must be 1..540000 ms');
-  return { ...request, permissions: commandPermissions(request.permissions), timeoutMs };
+  return { ...request, ...sessionOptions(request), permissions: commandPermissions(request.permissions), timeoutMs };
 }
 
 /** The installed destination starts from its own project context and decides containment itself. */

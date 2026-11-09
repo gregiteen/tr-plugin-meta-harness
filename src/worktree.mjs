@@ -20,9 +20,9 @@ export const diffBetween = (cwd, base, head) => must(cwd, ['diff', `${base}...${
 const ACTIVE_WORKTREES = new Map();
 
 /** `branch` creates a new branch from `ref`. Without it, the checkout is detached at `ref` (read-only use). */
-export function createWorktree(cwd, { branch, ref = 'HEAD', prefix = 'meta-harness-' } = {}) {
+export function createWorktree(cwd, { branch, ref = 'HEAD', prefix = 'meta-harness-', existingBranch = false } = {}) {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
-  const args = branch ? ['worktree', 'add', '-b', branch, directory, ref] : ['worktree', 'add', '--detach', directory, ref];
+  const args = branch ? existingBranch ? ['worktree', 'add', directory, branch] : ['worktree', 'add', '-b', branch, directory, ref] : ['worktree', 'add', '--detach', directory, ref];
   const result = git(cwd, args, 120000);
   if (result.status !== 0) {
     fs.rmSync(directory, { recursive: true, force: true });

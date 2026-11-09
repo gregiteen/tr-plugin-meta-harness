@@ -15,6 +15,8 @@ import { queueIncludedJob } from './usage-queue.mjs';
 import { configDir } from './paths.mjs';
 import path from 'node:path';
 import { cancellationResult } from './worker.mjs';
+import { executeCodeReview, reviewBlocksPush } from './review.mjs';
+import { sessionOptions } from './session/run.mjs';
 
 // A routed attempt gets time in proportion to the work the route measured (A-101); --timeout-ms overrides.
 export const ROUTED_TIMEOUT_MS = { local: 15 * 60_000, budget: 30 * 60_000, frontier: 90 * 60_000 };
@@ -25,9 +27,10 @@ export async function executeRoutedTask(task, options = {}) {
   if (remote) return remote;
   if (options.node) localExecutionNode(options);
   const cwd = options.cwd || process.cwd();
+  const controls = sessionOptions({ ...options, cwd });
   if (!isGitRepo(cwd)) throw new Error('Routed execution writes on its own branch, so it must run inside a git repository');
   const route = options.route || await routeTask(task, options);
-  const replay = { kind: 'route', gate: options.gate === true, gateOptions: options.gateOptions };
+  const replay = { kind: 'route', gate: options.gate === true, gateOptions: options.gateOptions, controls };
   if (!route.selected && route.deferred) {
     const blocked = { ok: false, failureKind: 'quota', error: 'The included usage allowance is exhausted.', resetsAt: route.deferred.resetsAt };
     const job = await queueIncludedJob({ agent: route.deferred.harness, cwd, prompt: task }, blocked,
@@ -62,26 +65,28 @@ export async function executeRoutedTask(task, options = {}) {
     try {
       attempt.dependencies = (options.provideDependencies || provideDependencies)(cwd, directory);
       const prompt = `Work only in this checkout. Do not commit; the harness commits your changes.\nTask:\n${task}${diagnostic ? `\n\nA previous attempt by ${previous} failed. Diagnostic:\n${diagnostic}` : ''}`;
-      const result = await dispatchWithReceipt({ agent: harness, node, cwd: directory, contextCwd: cwd, contextTask: task, prompt, permissions: { read: true, write: true }, timeoutMs,
+      const result = await dispatchWithReceipt({ agent: harness, node, branch, cwd: directory, contextCwd: cwd, contextTask: task, prompt, permissions: { read: true, write: true }, timeoutMs,
+        ...controls, goal: controls.goal || task,
         ...(progressFile ? { progressFile } : {}), allowUnknownAuth: options.allowUnknownAuth === true }, { dispatchFn: options.dispatchFn, role: 'Routed', complexityScore: route.complexity?.score, escalatedFrom: previous, replay, retryId: options.retryId });
       attempt.ok = result.ok === true;
       if (result.cancelled) stopped = result;
       attempt.durationMs = result.durationMs;
       attempt.timeoutMs = timeoutMs;
       attempt.output = result.response || result.partialOutput || null;
-      if (result.sessionId) attempt.sessionId = result.sessionId;
+      if (result.sessionId) { attempt.sessionId = result.sessionId; attempt.branch = branch; }
+      attempt.goalCheck = result.goalCheck;
+      attempt.structured = result.structured;
+      attempt.usage = result.usage;
       if (!attempt.ok && result.stderr) attempt.stderr = result.stderr;
       if (result.ok) {
         attempt.commit = commitAll(directory, `meta-harness: ${task.slice(0, 60)}\n\nAgent: ${harness}`);
         if (attempt.commit) attempt.branch = branch;
-        else {
-          attempt.ok = false; attempt.error = 'The agent reported success but changed no files.';
-          await recordRunReceipt({ harness, role: 'Implementer', task, success: false, failureKind: 'no-change', error: attempt.error });
-        }
+        // Keep the session branch even when the goal required no repository edit.
+        else if (result.sessionId) attempt.branch = branch;
       } else {
         attempt.error = result.error;
         attempt.failureKind = result.failureKind;
-        if (result.queued || result.queueError || (result.failureKind === 'quota' && options.retryId) || result.failureKind === 'billing-policy') stopped = result;
+        if (result.queued || result.queueError || (result.failureKind === 'quota' && options.retryId) || ['billing-policy', 'limit', 'interrupted'].includes(result.failureKind)) stopped = result;
       }
       if (attempt.ok && options.gate && !cancellationResult()) {
         linkDependencies(cwd, directory);
@@ -94,6 +99,15 @@ export async function executeRoutedTask(task, options = {}) {
         }
         await recordRunReceipt({ harness, role: 'Gate', task, success: attempt.gate.passed, failureKind: attempt.gate.passed ? null : 'gate', error: attempt.gate.passed ? null : attempt.gate.summary, gate: attempt.gate.status });
         attempt.ok = attempt.gate.passed;
+      }
+      if (attempt.ok && attempt.commit && !cancellationResult()) {
+        attempt.review = await (options.reviewFn || executeCodeReview)({ cwd, author: harness, task,
+          target: `HEAD...${attempt.commit}`, dispatchFn: options.dispatchFn, reviewer: options.reviewer,
+          allowUnknownAuth: options.allowUnknownAuth === true, availableHarnesses: options.availableHarnesses });
+        if (reviewBlocksPush(attempt.review)) {
+          attempt.ok = false; attempt.failureKind = 'review';
+          attempt.error = attempt.review.error || JSON.stringify(attempt.review.review?.findings || []) || 'Review blocked the push.';
+        }
       }
     } catch (error) {
       attempt.ok = false;
@@ -115,14 +129,15 @@ export async function executeRoutedTask(task, options = {}) {
       if (attempt.wipError && isDirty(directory)) { attempt.keptWorktree = directory; attempt.branch = branch; }
       else {
         removeWorktree(cwd, directory);
-        if (!attempt.ok && !attempt.wip && !attempt.commit) { deleteBranch(cwd, branch); attempt.branch = null; }
+        if (!attempt.ok && !attempt.wip && !attempt.commit && !attempt.sessionId) { deleteBranch(cwd, branch); attempt.branch = null; }
       }
     }
 
     if (stopped?.cancelled) return { ...stopped, route, attempts, alerts, branch: attempt.branch, commit: attempt.commit, wip: attempt.wip, harness };
     if (attempt.ok) {
       const push = options.push === false ? { pushed: false, reason: 'push disabled for this run' } : pushBranch(cwd, attempt.branch);
-      return { ok: true, route, gateApplied: Boolean(options.gate), branch: attempt.branch, commit: attempt.commit, push, harness, attempts, alerts };
+      return { ok: true, route, goalCheck: attempt.goalCheck, structured: attempt.structured, review: attempt.review,
+        gateApplied: Boolean(options.gate), branch: attempt.branch, commit: attempt.commit, push, harness, attempts, alerts };
     }
     if (stopped) return { ...stopped, route, attempts, alerts };
 

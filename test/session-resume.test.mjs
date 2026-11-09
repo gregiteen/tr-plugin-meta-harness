@@ -104,7 +104,7 @@ function setup(t, { harness = 'hermes', mode = 'hold', options, job, args, onEve
 
 test('resume driver exposes exactly the shared driver interface and only built-in imports', () => {
   const driver = createResumeDriver({ harness: 'dsh', binary: 'unused' });
-  assert.deepEqual(Object.keys(driver).sort(), ['answer', 'capabilities', 'close', 'done', 'fork', 'interrupt', 'send', 'start']);
+  assert.deepEqual(Object.keys(driver).sort(), ['answer', 'capabilities', 'close', 'done', 'fork', 'interrupt', 'next', 'send', 'start']);
   assert.deepEqual(driver.capabilities, { reply: 'unsupported', answer: 'unsupported', interrupt: 'metaharness', fork: 'unsupported',
     goal: 'unsupported', limits: 'metaharness', schema: 'unsupported', review: 'unsupported' });
   const source = fs.readFileSync(new URL('../src/session/resume.mjs', import.meta.url), 'utf8');

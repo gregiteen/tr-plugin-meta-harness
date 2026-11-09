@@ -88,12 +88,12 @@ test('a failed stage stops the run and closes its thread, including when dispatc
   assert.equal(getThread(result.threadId).status, 'failed');
 });
 
-test('an Implementer that changes nothing fails, and a single family refuses to run', async t => {
+test('an operational implementation proceeds to verification without file changes', async t => {
   const { cwd } = gitFixture(t);
   const idle = await coordinateTask('task four', { execute: true, cwd, availableHarnesses: pool, dispatchFn: async () => ({ ok: true, response: 'done' }) });
   assert.equal(idle.ok, false);
-  assert.match(idle.stages[2].output, /changed no files/);
-  assert.ok((await readReceipts()).some(run => run.failureKind === 'no-change' && run.task === 'task four'));
+  assert.equal(idle.stages[2].status, 'completed');
+  assert.equal(idle.stages[3].verdict, 'UNREADABLE');
   await assert.rejects(coordinateTask('task five', { execute: true, cwd, availableHarnesses: ['codex'], dispatchFn: async () => ({ ok: true, response: 'x' }) }), /only one model family/);
   const plan = await coordinateTask('task six', { availableHarnesses: ['codex'] });
   assert.equal(plan.ok, false);

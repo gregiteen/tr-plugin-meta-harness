@@ -23,8 +23,8 @@ test('remote dispatch uses the installed owner and retains its receipt without r
   const dispatchFn = job => executeOnNode(request.node, { ...job, operation: 'dispatch' }, {
     mesh, access, worker: () => assert.fail('Remote work must not execute locally'),
     processRunner: async (_binary, _args, { input }) => {
-      const statement = input.trim().split('\n').at(-1);
-      calls.push(JSON.parse(statement.slice('runWorker('.length, statement.indexOf(').then(result=>'))));
+      const statement = input.split('\n').find(line => line.includes('console.log(JSON.stringify(await runWorker('));
+      calls.push(JSON.parse(statement.slice(statement.indexOf('runWorker(') + 10, statement.lastIndexOf(')))'))));
       return { exitCode: 0, stdout: JSON.stringify({ ok: true, output: JSON.stringify(native), exitCode: 0 }) };
     },
   });

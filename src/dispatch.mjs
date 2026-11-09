@@ -32,7 +32,7 @@ export async function dispatchWithReceipt(request, { dispatchFn, node = request.
       if (contain || ownWrites) {
         branch = ownWrites ? `meta-harness/dispatch-${randomUUID()}` : null;
         scratch = createWorktree(request.cwd, { ...(branch ? { branch } : {}), prefix: ownWrites ? 'meta-harness-dispatch-' : 'meta-harness-readonly-' });
-        effective = { ...effective, cwd: scratch, contextCwd: request.contextCwd || request.cwd, isolated: true };
+        effective = { ...effective, ...(branch ? { branch } : {}), cwd: scratch, contextCwd: request.contextCwd || request.cwd, isolated: true };
       }
       result = dispatchFn ? await dispatchFn(effective) : await executeOnNode(node, { ...effective, operation: 'dispatch' });
       if (cancellationResult()) result = { ...result, ...cancellationResult() };
@@ -47,6 +47,7 @@ export async function dispatchWithReceipt(request, { dispatchFn, node = request.
         if (branch) {
           const commit = commitAll(scratch, result?.cancelled ? 'meta-harness: unfinished cancelled dispatch' : 'meta-harness: dispatch changes');
           if (commit) result = { ...result, branch, ...(result?.ok ? { commit } : { wip: commit }) };
+          else if (result?.sessionId) result = { ...result, branch };
           else deleteBranch(request.cwd, branch);
         }
       } finally { removeWorktree(request.cwd, scratch); }
