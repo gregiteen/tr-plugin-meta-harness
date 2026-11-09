@@ -242,3 +242,7 @@ Read the completed peer logs again and confirm the initiating process list refle
 ## Plans in every agent checkout (R46, A-116)
 
 1. Link untracked `docs/projects` into each checkout in `createWorktree`; unstage it in `commitAll`. Specs: an ignored plan folder is visible in the checkout and absent from the commit; a tracked one is unchanged.
+
+## A-118 — Durable reviews, scheduled quota alerts, clean thread history
+
+1. Review store. 2. Quota alert task. 3. Remove `learn --emit`. 4. Fixture thread cleanup with record.

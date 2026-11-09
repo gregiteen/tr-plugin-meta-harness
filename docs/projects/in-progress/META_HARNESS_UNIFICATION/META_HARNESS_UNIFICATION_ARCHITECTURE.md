@@ -337,3 +337,7 @@ Public local writing dispatch uses an owned branch and checkout so a cancelled d
 ## Plans in every agent checkout (R46)
 
 `createWorktree` links `<root>/docs/projects` into the checkout when the source exists and `git ls-files docs/projects` is empty (untracked or ignored). `commitAll` unstages the link the same way as `node_modules`. Tracked plans need nothing: the checkout has them.
+
+## A-118 — Durable reviews, scheduled quota alerts, clean thread history
+
+Review store beside threads; `alerts check` as a manifest task; remove the emit path; a one-time cleanup that selects threads by fixture titles from the test sources and records what it removed.

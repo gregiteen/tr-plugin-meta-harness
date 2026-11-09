@@ -512,3 +512,11 @@ Gaps in Metaharness today:
 ### Private plans are missing from agent checkouts (A-116, 2026-11-09)
 
 Finding: repositories keep their five-file plans in `docs/projects/`, which is private and gitignored in public repositories (Total Recall core). A worktree has only tracked files, so an agent in a core job did not find TOTAL_RECALL_LAUNCH_PLAN and started to create a duplicate plan (job mw9mwg4b, stopped). Briefs now carry the absolute plan path by hand; that is a workaround.
+
+### Documentation and model maintenance never run (A-117, 2026-11-09)
+
+Finding: `docs-status` lists 19 harnesses. Only Claude (240 pages) and Codex (198 pages) are cached; the other 17 have never had a refresh attempt (`lastAttempt: null`). The unused-features audit (job mw9nim9m) found the cause: setup assigns the `maintenance` task to a node, but the daily `maintenance --models` task needs its own assignment, so the model catalog behind `benchmarks` has never synced, and the documentation refresh for other harnesses never ran. This breaks the rule that every supported agent's official documentation stays complete and current. A manual refresh of all 17 started 2026-11-09 20:55Z; the fix is the task placement.
+
+## A-118 — Durable reviews, scheduled quota alerts, clean thread history (2026-11-09)
+
+From the unused-features audit: F10 `review` results are not stored when no thread is given, and no job has run a review; F11 quota alerts run only by hand, and `learn --emit` writes routing advice to memory that the router never reads (the router reads receipts directly); F13 most of the 15 stored threads are test fixtures written before the test-store guard. F12 is A-117.

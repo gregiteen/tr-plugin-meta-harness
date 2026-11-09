@@ -225,3 +225,7 @@ Metaharness owns each job's session. Every control below works through `total-re
 ### R46 Plans in every agent checkout (A-116)
 
 When `docs/projects` exists in the operator's checkout and is not tracked, each agent checkout gets a link to it at the same path, so the agent reads and updates the one real plan. The link is never committed. A brief never needs an absolute plan path.
+
+## A-118 — Durable reviews, scheduled quota alerts, clean thread history
+
+Every review result is stored with commit, diff, reviewer, verdict and disposition. Quota alerts run as a scheduled Metaharness task. `learn --emit` is removed. Fixture threads are deleted; the one real end-to-end verification thread is kept.

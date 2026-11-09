@@ -122,6 +122,7 @@
   - [ ] S9 Dispatch on drivers; remote shipping of `src/session/`
   - [ ] S10 Live check with real Claude and Codex jobs; skill updated
 - [x] A-116 / R46 Untracked `docs/projects` linked into every agent checkout, never committed
+- [ ] A-117 Documentation and model maintenance run on their schedule for every harness: assign both maintenance tasks at setup, refresh docs for all 19 harnesses, report failures (cause in audit A-117)
 - [x] A-113: a job whose gate passes pushes its `meta-harness/...` branch to origin; no other branch is ever pushed (spec in test/cancellation.test.mjs).
 - [ ] A-108: stream remote dispatch progress back to the dispatching node (progress file on the destination plus `watch --node`).
 - [ ] A-106: route --execute judges success by changed repository files, so operational tasks (memory, mesh, config) are reported failed; give such tasks a completion check of their own.
@@ -283,6 +284,12 @@ At the 0.3.5 rollout, the Mini, MacBook and cloud reported included usage enforc
 - [x] Keep Pi progress snapshots within the managed output budget and repeat the Mini background Read.
 - [x] Reconcile the initiating process summaries after reading the completed peer logs.
 
+## A-118 — Durable reviews, scheduled quota alerts, clean thread history
+- [ ] Review results stored durably
+- [ ] Quota alerts scheduled
+- [ ] `learn --emit` removed
+- [ ] Fixture threads removed, real thread kept
+
 ## Action Log
 
 | Timestamp (UTC) | Agent | Action / files or commands | Result | Evidence |
@@ -394,3 +401,5 @@ At the 0.3.5 rollout, the Mini, MacBook and cloud reported included usage enforc
 - `2026-11-09T19:55Z` — Claude Code (Opus 5.5), Mac mini. A-113: `pushBranch` in `src/worktree.mjs`, called by the cascade on success. `npm test` 252/252. Installed on the Mac mini.
 - `2026-11-09T20:20Z` — Claude Code (Opus 5.5), Mac mini. A-115 (Greg: use all useful features of Claude Code and Codex, built into Metaharness for every harness). Read the cached official docs: Codex app-server and SDK; Claude CLI reference, headless, Agent SDK streaming. Wrote audit A-115, PRD R45, architecture, plan S1–S10 and tracker items. No code yet.
 - `2026-11-09T20:35Z` — Claude Code (Opus 5.5), Mac mini. A-116: `linkPrivatePlans` in `src/worktree.mjs`; the link is unstaged in `commitAll` and removed in `removeWorktree`. Spec in test/cancellation.test.mjs. `npm test` 253/253. Installed on the Mac mini.
+- `2026-11-09T20:55Z` — Claude Code (Opus 5.5), Mac mini. A-117 found: 17 of 19 harness doc caches never refreshed; maintenance tasks not placed. Started a manual `docs-refresh` for all 17.
+- `2026-11-09T21:50Z` — Claude Code (Opus 5.5), Mac mini. A-118 added from the Total Recall unused-features audit (core TOTAL_RECALL_LAUNCH_PLAN/evidence/unused-features-2026-11-09.md) and Greg's review. Audit, PRD, architecture, plan and tracker written. No code yet.
