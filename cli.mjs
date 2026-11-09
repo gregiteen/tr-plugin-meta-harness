@@ -22,9 +22,10 @@ import { listThreads, getThread, createThread, updateThread, closeThread, delete
 import { executeCodeReview } from './src/review.mjs';
 import { stopOnTermination, finishCancellation } from './src/termination.mjs';
 import { cancellationResult } from './src/worker.mjs';
-import { startJob, newJobId, cancelJob } from './src/jobs.mjs';
+import { startJob, newJobId, cancelJob, resolveJob } from './src/jobs.mjs';
+import { appendCommand, waitingRequests } from './src/control.mjs';
 
-const VALUE_FLAGS = ['--node', '--mode', '--orchestrator', '--branch', '--reviewer', '--thread', '--status', '--platform', '--agent', '--url', '--query', '--tier', '--threshold', '--author', '--explorer', '--architect', '--implementer', '--verifier', '--title', '--summary', '--cwd', '--tools', '--setting-sources', '--model', '--name', '--tail', '--timeout-ms', '--void', '--reason'];
+const VALUE_FLAGS = ['--node', '--mode', '--orchestrator', '--branch', '--reviewer', '--thread', '--status', '--platform', '--agent', '--url', '--query', '--tier', '--threshold', '--author', '--explorer', '--architect', '--implementer', '--verifier', '--title', '--summary', '--cwd', '--tools', '--setting-sources', '--model', '--name', '--tail', '--timeout-ms', '--void', '--reason', '--approvals', '--question-timeout-ms'];
 export function parseArguments(args) {
   const positional = [];
   for (let index = 1; index < args.length; index += 1) {
@@ -41,6 +42,12 @@ export function parseArguments(args) {
 }
 
 export async function run(argv = [], { backgroundJobId } = {}) {
+  // MCP owns stdin/stdout for its whole lifetime. The CLI result wrapper must stay out of that stream.
+  if (argv[3] === 'mcp' && !argv.includes('--help') && !argv.includes('-h')) {
+    try { await runOperation(argv); }
+    catch (error) { console.error(`Metaharness MCP: ${error.message}`); process.exitCode = 1; }
+    return;
+  }
   stopOnTermination();
   let job, result;
   try {
@@ -325,11 +332,35 @@ async function runOperation(argv) {
   else if (operation === 'cancel') {
     result = await cancelJob(positional[0]);
   }
+  else if (['reply', 'approve', 'interrupt', 'goal'].includes(operation)) {
+    if (!positional[0]) throw new Error(`${operation} requires a job ID.`);
+    if (positional.length !== (operation === 'approve' ? 3 : operation === 'interrupt' ? 1 : 2)) {
+      throw new Error(`${operation}: supply a job${operation === 'approve' ? ', request ID, and allow or deny' : operation === 'interrupt' ? '' : ' and quoted text'}.`);
+    }
+    result = await appendCommand(positional[0], { type: operation,
+      ...(operation === 'approve' ? { requestId: positional[1], value: positional[2] } : operation === 'interrupt' ? {} : { text: positional[1] }) },
+    { local: has('--local-delivery') });
+  }
+  else if (operation === 'mcp') {
+    const { runMcpServer, QUESTION_TIMEOUT_MS } = await import('./src/mcp-server.mjs');
+    await runMcpServer({ approvalPolicy: value('--approvals') || 'auto',
+      questionTimeoutMs: value('--question-timeout-ms') === undefined ? QUESTION_TIMEOUT_MS : Number(value('--question-timeout-ms')) });
+    return;
+  }
   else if (operation === 'watch') {
     // A-107: a dispatched agent's live status and latest events, by log path or job prefix.
     const target = positional[0];
     const jobs = path.join(configDir(), 'jobs');
     let file = target && target.endsWith('.events.jsonl') ? path.resolve(target) : null;
+    if (target && !file) {
+      try {
+        const job = resolveJob(target);
+        const canonical = path.join(jobs, `${job.id}.events.jsonl`);
+        if (fs.existsSync(canonical)) file = canonical;
+      } catch (error) {
+        if (!error.message.startsWith('No job log matches')) throw error;
+      }
+    }
     if (!file) {
       const names = fs.existsSync(jobs) ? fs.readdirSync(jobs).filter(name => name.endsWith('.events.jsonl') && (!target || name.startsWith(target))) : [];
       const newest = names.map(name => ({ name, at: fs.statSync(path.join(jobs, name)).mtimeMs })).sort((a, b) => b.at - a.at)[0];
@@ -337,7 +368,7 @@ async function runOperation(argv) {
       file = path.join(jobs, newest.name);
     }
     const { readProgress } = await import('./src/worker.mjs');
-    result = { ok: true, file, ...readProgress(file, Number(value('--tail') || 20)) };
+    result = { ok: true, file, ...readProgress(file, Number(value('--tail') || 20)), waiting: waitingRequests(file) };
   }
   else if(operation==='dispatch') {
     if(!args.includes('--stdin'))throw new Error('Task requests must arrive through stdin: pass --stdin with JSON {agent, cwd, prompt}');
