@@ -9,16 +9,18 @@ import { recordRunReceipt } from './learner.mjs';
 import { resolvePool, localExecutionNode } from './pool.mjs';
 import { routeTask } from './router.mjs';
 import { runQualityGate } from './gate.mjs';
-import { isGitRepo, createWorktree, removeWorktree, commitAll, linkDependencies, deleteBranch, provideDependencies } from './worktree.mjs';
+import { isGitRepo, isDirty, createWorktree, removeWorktree, commitAll, linkDependencies, deleteBranch, provideDependencies } from './worktree.mjs';
 import { forwardRemoteOperation } from './remote-operation.mjs';
 import { queueIncludedJob } from './usage-queue.mjs';
 import { configDir } from './paths.mjs';
 import path from 'node:path';
+import { cancellationResult } from './worker.mjs';
 
 // A routed attempt gets time in proportion to the work the route measured (A-101); --timeout-ms overrides.
 export const ROUTED_TIMEOUT_MS = { local: 15 * 60_000, budget: 30 * 60_000, frontier: 90 * 60_000 };
 
 export async function executeRoutedTask(task, options = {}) {
+  if (cancellationResult()) return cancellationResult();
   const remote = await forwardRemoteOperation('route', task, { ...options, execute: true });
   if (remote) return remote;
   if (options.node) localExecutionNode(options);
@@ -44,6 +46,7 @@ export async function executeRoutedTask(task, options = {}) {
   const timeoutMs = options.timeoutMs || ROUTED_TIMEOUT_MS[route.tier] || ROUTED_TIMEOUT_MS.budget;
 
   for (let index = 1; index <= maxAttempts && harness; index += 1) {
+    if (cancellationResult()) return { route, attempts, alerts, ...cancellationResult() };
     tried.add(harness);
     const branch = `meta-harness/${id}-${index}-${harness}`;
     // An escalation continues from the previous attempt's unfinished work instead of starting over (A-102).
@@ -55,13 +58,14 @@ export async function executeRoutedTask(task, options = {}) {
     attempts.push(attempt);
     if (progressFile) console.error(JSON.stringify({ progress: progressFile, attempt: index, harness }));
     // A-109: the agent gets the repository's dependencies in its own checkout, so its tests run.
-    attempt.dependencies = (options.provideDependencies || provideDependencies)(cwd, directory);
     let stopped;
     try {
+      attempt.dependencies = (options.provideDependencies || provideDependencies)(cwd, directory);
       const prompt = `Work only in this checkout. Do not commit; the harness commits your changes.\nTask:\n${task}${diagnostic ? `\n\nA previous attempt by ${previous} failed. Diagnostic:\n${diagnostic}` : ''}`;
       const result = await dispatchWithReceipt({ agent: harness, node, cwd: directory, contextCwd: cwd, contextTask: task, prompt, permissions: { read: true, write: true }, timeoutMs,
         ...(progressFile ? { progressFile } : {}), allowUnknownAuth: options.allowUnknownAuth === true }, { dispatchFn: options.dispatchFn, role: 'Routed', complexityScore: route.complexity?.score, escalatedFrom: previous, replay, retryId: options.retryId });
       attempt.ok = result.ok === true;
+      if (result.cancelled) stopped = result;
       attempt.durationMs = result.durationMs;
       attempt.timeoutMs = timeoutMs;
       attempt.output = result.response || result.partialOutput || null;
@@ -79,7 +83,7 @@ export async function executeRoutedTask(task, options = {}) {
         attempt.failureKind = result.failureKind;
         if (result.queued || result.queueError || (result.failureKind === 'quota' && options.retryId) || result.failureKind === 'billing-policy') stopped = result;
       }
-      if (attempt.ok && options.gate) {
+      if (attempt.ok && options.gate && !cancellationResult()) {
         linkDependencies(cwd, directory);
         attempt.gate = await (options.gateFn || runQualityGate)(directory, options.gateOptions);
         // A gate that could not run says nothing about this agent's work, so it does not escalate.
@@ -95,17 +99,27 @@ export async function executeRoutedTask(task, options = {}) {
       attempt.ok = false;
       attempt.error = String(error.message);
     } finally {
+      if (cancellationResult()) {
+        Object.assign(attempt, cancellationResult());
+        stopped = cancellationResult();
+      }
       // A failed attempt's edits are kept as an unfinished commit on its branch for review and for the
       // next attempt to continue from; only an attempt that changed nothing loses its branch (A-102).
       if (!attempt.ok && !attempt.commit) {
         let wip = null;
-        try { wip = commitAll(directory, `meta-harness: unfinished attempt by ${harness}\n\n${String(attempt.error || '').slice(0, 300)}`); } catch { /* reported below */ }
+        try { wip = commitAll(directory, `meta-harness: unfinished attempt by ${harness}\n\n${String(attempt.error || '').slice(0, 300)}`); }
+        catch (error) { attempt.wipError = String(error.message); }
         if (wip) { attempt.wip = wip; attempt.branch = branch; carried = wip; }
       } else if (!attempt.ok && attempt.commit) carried = attempt.commit;
-      removeWorktree(cwd, directory);
-      if (!attempt.ok && !attempt.wip && !attempt.commit) { deleteBranch(cwd, branch); attempt.branch = null; }
+      // Edits that could not be committed are never deleted (A-114): the checkout and branch stay for recovery.
+      if (attempt.wipError && isDirty(directory)) { attempt.keptWorktree = directory; attempt.branch = branch; }
+      else {
+        removeWorktree(cwd, directory);
+        if (!attempt.ok && !attempt.wip && !attempt.commit) { deleteBranch(cwd, branch); attempt.branch = null; }
+      }
     }
 
+    if (stopped?.cancelled) return { ...stopped, route, attempts, alerts, branch: attempt.branch, commit: attempt.commit, wip: attempt.wip, harness };
     if (attempt.ok) return { ok: true, route, gateApplied: Boolean(options.gate), branch: attempt.branch, commit: attempt.commit, harness, attempts, alerts };
     if (stopped) return { ...stopped, route, attempts, alerts };
 

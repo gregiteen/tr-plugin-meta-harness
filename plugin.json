@@ -124,8 +124,18 @@
         "description": "Run a task from stdin after automatic Total Recall bootstrap",
         "effect": "write",
         "output": "json",
-        "args": [],
+        "args": [{ "name": "background", "flag": "--background", "type": "boolean", "label": "Return the job ID and log" }],
         "timeout_ms": 600000
+      },
+      {
+        "name": "cancel",
+        "description": "Stop a running job and wait up to 60 seconds for its cancelled result",
+        "effect": "write",
+        "output": "json",
+        "args": [
+          { "name": "job", "type": "string", "label": "Job ID prefix or log path", "positional": true, "required": true }
+        ],
+        "timeout_ms": 65000
       },
       {
         "name": "watch",

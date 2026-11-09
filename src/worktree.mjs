@@ -28,7 +28,7 @@ export function createWorktree(cwd, { branch, ref = 'HEAD', prefix = 'meta-harne
     fs.rmSync(directory, { recursive: true, force: true });
     throw new Error(`Creating a worktree failed: ${String(result.stderr).trim().slice(0, 300)}`);
   }
-  ACTIVE_WORKTREES.set(directory, { cwd, branch: branch || null });
+  ACTIVE_WORKTREES.set(directory, { cwd, branch: branch || null, base: headCommit(directory) });
   seedMandatorySkills(cwd, directory);
   return directory;
 }
@@ -90,7 +90,10 @@ export function removeWorktree(cwd, directory) {
 }
 /** Commit whatever the agent left. Returns the commit, or null when it changed nothing. */
 export function commitAll(directory, message) {
-  must(directory, ['add', '-A', '--', '.', ':!node_modules'], 'Staging agent changes');
+  // Stage everything git does not ignore. Naming node_modules in the pathspec fails when it is
+  // ignored (A-114), so it is unstaged afterwards instead, for repositories that do not ignore it.
+  must(directory, ['add', '-A'], 'Staging agent changes');
+  git(directory, ['rm', '-r', '--cached', '-q', '--ignore-unmatch', '--', 'node_modules']);
   // Seeded skills are scaffolding, not the agent's work. A repository that tracks them keeps normal history.
   for (const file of MANDATORY_SKILLS) if (git(directory, ['cat-file', '-e', `HEAD:${file}`]).status !== 0) git(directory, ['rm', '--cached', '-q', '--ignore-unmatch', '--', file]);
   if (git(directory, ['diff', '--cached', '--quiet']).status === 0) return null;
@@ -100,10 +103,22 @@ export function commitAll(directory, message) {
   must(directory, ['commit', '-m', message], 'Committing agent changes');
   return headCommit(directory);
 }
-/** A stopped run's checkouts and unfinished branches go with it. A branch already handed back has no active checkout. */
-export function removeActiveWorktrees() {
-  for (const [directory, { cwd, branch }] of [...ACTIVE_WORKTREES]) {
+/** Remove owned checkouts. Cancellation keeps branches that contain work. */
+export function removeActiveWorktrees({ preserveChanges = false } = {}) {
+  const saved = [];
+  for (const [directory, { cwd, branch, base }] of [...ACTIVE_WORKTREES]) {
+    let wip = null;
+    if (preserveChanges && branch) {
+      try { wip = commitAll(directory, 'meta-harness: unfinished work from a cancelled job'); }
+      catch (error) {
+        // Do not destroy edits if the WIP commit fails (for example, a credential file).
+        saved.push({ branch, directory, error: error.message });
+        continue;
+      }
+      if (wip || headCommit(directory) !== base) saved.push({ branch, wip, commit: headCommit(directory) });
+    }
     removeWorktree(cwd, directory);
-    if (branch) deleteBranch(cwd, branch);
+    if (branch && (!preserveChanges || !saved.some(item => item.branch === branch))) deleteBranch(cwd, branch);
   }
+  return saved;
 }

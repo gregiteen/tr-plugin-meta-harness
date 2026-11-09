@@ -172,9 +172,18 @@ export function findBinary(name, env = process.env) {
 }
 
 /** Process groups this process started and has not finished, so termination can stop them. */
-const ACTIVE_GROUPS = new Set();
+const ACTIVE_GROUPS = new Map();
+let cancellation = null;
+export const cancellationResult = () => cancellation && { ...cancellation };
+/** Set the stop state before signalling a child, so its exit cannot start another attempt. */
+export function cancelExecution(signal = 'SIGTERM', graceMs = 500) {
+  cancellation ||= { ok: false, cancelled: true, failureKind: 'cancelled', signal,
+    exitCode: signal === 'SIGINT' ? 130 : signal === 'SIGHUP' ? 129 : 143, error: `Cancelled by ${signal}.` };
+  for (const stop of ACTIVE_GROUPS.values()) stop('cancelled', graceMs);
+  return cancellationResult();
+}
 export function stopActiveProcesses(signal = 'SIGTERM') {
-  for (const pid of ACTIVE_GROUPS) { try { process.kill(process.platform === 'win32' ? pid : -pid, signal); } catch { /* already gone */ } }
+  for (const pid of ACTIVE_GROUPS.keys()) { try { process.kill(process.platform === 'win32' ? pid : -pid, signal); } catch { /* already gone */ } }
   return ACTIVE_GROUPS.size;
 }
 
@@ -264,24 +273,28 @@ function toolEvidence(toolResults) {
 }
 
 export function runProcess(binary, args, { cwd, input = '', timeoutMs = 300000, env = agentEnvironment(), maxBytes = 2 * 1024 * 1024, codexJsonl = false, claudeJsonl = false, piJsonl = false, onFrame } = {}) {
+  if (cancellation) return Promise.resolve({ ...cancellationResult(), stdout: '', stderr: '', reason: 'cancelled' });
   return new Promise(resolve => {
     let stdout = '', stderr = '', bytes = 0, reason = null, child, timer, escalation, settled = false;
     const kill = signal => { try { if (process.platform !== 'win32') process.kill(-child.pid, signal); else child.kill(signal); } catch {} };
     const finish = (exitCode, signal) => {
       if (settled) return;
       settled = true; clearTimeout(timer);
-      if (child?.pid) ACTIVE_GROUPS.delete(child.pid);
+      const complete = () => {
+        if (child?.pid) ACTIVE_GROUPS.delete(child.pid);
+        resolve({ exitCode, signal, stdout, stderr, reason, ...(reason === 'cancelled' ? cancellationResult() : {}) });
+      };
       // A parent can exit on TERM while a descendant still holds the process group.
       // Finish the owned group cleanup before releasing an aborted operation.
       if (reason && escalation) {
         clearTimeout(escalation);
-        escalation = setTimeout(() => { kill('SIGKILL'); resolve({ exitCode, signal, stdout, stderr, reason }); }, 500);
-      } else resolve({ exitCode, signal, stdout, stderr, reason });
+        escalation = setTimeout(() => { kill('SIGKILL'); complete(); }, 500);
+      } else complete();
     };
-    const stop = cause => { if (reason) return; reason = cause; kill('SIGTERM'); escalation = setTimeout(() => kill('SIGKILL'), 500); };
+    const stop = (cause, graceMs = 500) => { if (reason) return; reason = cause; kill('SIGTERM'); escalation = setTimeout(() => kill('SIGKILL'), graceMs); };
     try { child = spawn(binary, args, { cwd, env, shell: false, detached: process.platform !== 'win32', stdio: ['pipe', 'pipe', 'pipe'] }); }
     catch { finish(null); return; }
-    if (child.pid) ACTIVE_GROUPS.add(child.pid);
+    if (child.pid) ACTIVE_GROUPS.set(child.pid, stop);
     timer = setTimeout(() => stop('timeout'), timeoutMs);
     child.on('error', () => { reason = 'spawn-error'; finish(null); });
     child.stdin.on('error', () => {});
@@ -379,6 +392,7 @@ function agentFailure(message, stderr = '') {
 }
 const PLAIN_TEXT_ADAPTERS = ['ollama', 'openclaw', 'aider', 'goose', 'openhands', 'cline'];
 export function parseAgentResult(id, result) {
+  if (result.cancelled || result.reason === 'cancelled') return { ...result, ok: false, cancelled: true, failureKind: 'cancelled', error: result.error || 'Cancelled.' };
   const stderr = String(result.stderr || '').trim().slice(-2000);
   // A killed run (timeout, output limit) keeps the tail of what the agent printed, so the failure can be diagnosed (A-103).
   const processFailure = result.reason ? { ok: false, error: result.reason, failureKind: 'process',
@@ -826,7 +840,7 @@ export function normalizeFrame(harness, frame) {
 export function createProgress({ file, harness, stallMs = STALL_MS, longStepMs = LONG_STEP_MS, onStall, now = () => Date.now(), checkMs = CHECK_MS } = {}) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const statusFile = file.replace(/\.events\.jsonl$/, '') + '.status.json';
-  const status = { state: 'running', harness, session_id: null, started_at: new Date(now()).toISOString(), last_event_at: null,
+  const status = { state: 'running', harness, pid: process.pid, session_id: null, started_at: new Date(now()).toISOString(), last_event_at: null,
     events: 0, current: null, in_progress: 0, step_started_at: null, events_file: file, result: null };
   const saveStatus = () => {
     const temp = `${statusFile}.${process.pid}.tmp`;
@@ -871,9 +885,11 @@ export function createProgress({ file, harness, stallMs = STALL_MS, longStepMs =
     },
     close(result = {}) {
       clearInterval(timer);
-      status.state = result.ok ? 'finished' : 'failed';
-      status.result = { ok: result.ok === true, error: result.error || null, failureKind: result.failureKind || null };
-      write(result.ok ? 'finish' : 'fail', result.ok ? 'Finished' : `Failed: ${clip(result.error || 'unknown')}`);
+      status.state = result.cancelled ? 'cancelled' : result.ok ? 'finished' : 'failed';
+      status.in_progress = 0;
+      status.step_started_at = null;
+      status.result = { ok: result.ok === true, ...(result.cancelled ? { cancelled: true } : {}), error: result.error || null, failureKind: result.failureKind || null };
+      write(result.cancelled ? 'cancel' : result.ok ? 'finish' : 'fail', result.cancelled ? 'Cancelled' : result.ok ? 'Finished' : `Failed: ${clip(result.error || 'unknown')}`);
       saveStatus();
     },
   };

@@ -20,7 +20,9 @@ import { learnFromHistory, voidReceipts } from './src/learner.mjs';
 import { decomposeTask } from './capability/index.mjs';
 import { listThreads, getThread, createThread, updateThread, closeThread, deleteThread } from './src/threads.mjs';
 import { executeCodeReview } from './src/review.mjs';
-import { stopOnTermination } from './src/termination.mjs';
+import { stopOnTermination, finishCancellation } from './src/termination.mjs';
+import { cancellationResult } from './src/worker.mjs';
+import { startJob, newJobId, cancelJob } from './src/jobs.mjs';
 
 const VALUE_FLAGS = ['--node', '--mode', '--orchestrator', '--branch', '--reviewer', '--thread', '--status', '--platform', '--agent', '--url', '--query', '--tier', '--threshold', '--author', '--explorer', '--architect', '--implementer', '--verifier', '--title', '--summary', '--cwd', '--tools', '--setting-sources', '--model', '--name', '--tail', '--timeout-ms', '--void', '--reason'];
 export function parseArguments(args) {
@@ -38,14 +40,27 @@ export function parseArguments(args) {
   return { positional, value, has: name => args.includes(name) };
 }
 
-export async function run(argv = []) {
+export async function run(argv = [], { backgroundJobId } = {}) {
   stopOnTermination();
-  try { await runOperation(argv); }
+  let job, result;
+  try {
+    const args = argv.slice(3), operation = args[0];
+    if (!args.includes('--help') && !args.includes('-h') && !args.includes('--background') &&
+        (operation === 'dispatch' || (['route', 'coordinate', 'orchestrate'].includes(operation) && args.includes('--execute')))) {
+      job = startJob(operation, backgroundJobId ? { id: backgroundJobId } : {});
+    }
+    result = await runOperation(argv);
+  }
   catch (error) {
     const message = String(error?.message || error);
-    if (argv.includes('--json')) console.log(JSON.stringify({ ok: false, error: message }));
-    else console.error(`meta-harness: ${message}`);
+    result = { ok: false, error: message };
+    if (!argv.includes('--json')) console.error(`meta-harness: ${message}`);
     process.exitCode = 1;
+  }
+  result = finishCancellation(result);
+  if (result !== undefined) {
+    job?.finish(result);
+    if (!backgroundJobId) console.log(JSON.stringify(result));
   }
 }
 
@@ -53,15 +68,26 @@ export async function run(argv = []) {
 async function detachRun(argv) {
   const directory = path.join(configDir(), 'jobs');
   fs.mkdirSync(directory, { recursive: true, mode: 0o700 });
-  const log = path.join(directory, `${Date.now().toString(36)}.log`);
+  const id = newJobId();
+  const log = path.join(directory, `${id}.log`);
   const output = fs.openSync(log, 'a', 0o600);
   const entry = new URL('./cli.mjs', import.meta.url).href;
-  const child = spawn(process.execPath, ['--input-type=module', '-e', `import(${JSON.stringify(entry)}).then(m=>m.run(${JSON.stringify(argv.filter(arg => arg !== '--background'))}))`], { cwd: process.cwd(), detached: true, stdio: ['ignore', output, output], env: process.env });
+  const input = argv[3] === 'dispatch' ? fs.readFileSync(0, 'utf8') : null;
+  const child = spawn(process.execPath, ['--input-type=module', '-e', `import(${JSON.stringify(entry)}).then(m=>m.run(${JSON.stringify(argv.filter(arg => arg !== '--background'))}, {backgroundJobId:${JSON.stringify(id)}}))`], { cwd: process.cwd(), detached: true, stdio: [input === null ? 'ignore' : 'pipe', output, output], env: process.env });
+  if (input !== null) { child.stdin.on('error', () => {}); child.stdin.end(input); }
   try {
     await new Promise((resolve, reject) => { child.once('spawn', resolve); child.once('error', reject); });
+    const deadline = Date.now() + 10_000;
+    while (!fs.statSync(log).size) {
+      if (child.exitCode !== null || Date.now() > deadline) {
+        child.kill('SIGTERM');
+        throw new Error(`The background job did not record its PID. Log: ${log}`);
+      }
+      await new Promise(resolve => setTimeout(resolve, 20));
+    }
     child.unref();
   } finally { fs.closeSync(output); }
-  return { ok: true, background: true, pid: child.pid, log, follow: `The final JSON result is written to ${log}; a pipeline also records a thread.` };
+  return { ok: true, background: true, job: id, pid: child.pid, log, follow: `The final JSON result is written to ${log}; a pipeline also records a thread.` };
 }
 
 async function runOperation(argv) {
@@ -81,7 +107,7 @@ async function runOperation(argv) {
     for(const command of manifest.cli.subcommands)console.log(`  ${command.name} ${(command.args || []).map(arg=>arg.flag?`${arg.flag} <${arg.name}>`:`<${arg.name}>`).join(' ')} — ${command.description}`);
     return;
   }
-  if (has('--background') && ['route', 'coordinate', 'orchestrate'].includes(operation) && has('--execute')) { console.log(JSON.stringify(await detachRun(argv))); return; }
+  if (has('--background') && (operation === 'dispatch' || (['route', 'coordinate', 'orchestrate'].includes(operation) && has('--execute')))) return detachRun(argv);
   let result;
   if (operation === 'status') result = {...await inspectNode(value('--node') || 'local'),documentation:documentationStatus()};
   else if (operation === 'catalog') result = { adapters: getActiveAdapters(), permissions: ['read', 'write', 'send', 'destructive'] };
@@ -296,6 +322,9 @@ async function runOperation(argv) {
       result = { ok: true, logs: await processes.getAgentLogs(target, Number(value('--tail') || 50)) };
     } else throw new Error(`Unsupported process operation: ${action}`);
   }
+  else if (operation === 'cancel') {
+    result = await cancelJob(positional[0]);
+  }
   else if (operation === 'watch') {
     // A-107: a dispatched agent's live status and latest events, by log path or job prefix.
     const target = positional[0];
@@ -317,7 +346,7 @@ async function runOperation(argv) {
     // A-107: a local dispatch streams its agent's events to a live log, announced before it starts.
     const progressFile=(request.node||'local')==='local'?path.join(configDir(),'jobs',`dispatch-${Date.now().toString(36)}-${request.agent}.events.jsonl`):undefined;
     if(progressFile)console.error(JSON.stringify({progress:progressFile,agent:request.agent}));
-    result=await dispatchWithReceipt(progressFile?{...request,progressFile}:request,{node:request.node || 'local',role:'Dispatch'});
+    result=await dispatchWithReceipt(progressFile?{...request,progressFile}:request,{node:request.node || 'local',role:'Dispatch',manageWrites:true});
     if(!result.ok)process.exitCode=1;
   }
   else if (operation === 'inspect') {
@@ -338,6 +367,7 @@ async function runOperation(argv) {
     result = await executeCommand({ ...request, plugin });
     if (!result.ok) process.exitCode = 1;
   } else throw new Error(`Unknown operation: ${operation}`);
-  console.log(JSON.stringify(result));
+  if (cancellationResult()) process.exitCode = cancellationResult().exitCode;
+  return result;
 }
 export default run;

@@ -110,7 +110,11 @@ test('a credential file is never committed, and the failure is reported', async 
   const result = await executeRoutedTask('task', { cwd, route, pool: ['dsh'], dispatchFn: async req => { fs.writeFileSync(path.join(req.cwd, '.env'), 'K=V'); return { ok: true, response: 'done' }; } });
   assert.equal(result.ok, false);
   assert.match(result.attempts[0].error, /credentials/);
-  assert.equal(git('branch', '--list', 'meta-harness/*').trim(), '');
+  // Nothing is committed, and the uncommitted edits are kept for recovery, never deleted (A-114).
+  const kept = result.attempts[0].keptWorktree;
+  assert.ok(kept && fs.existsSync(path.join(kept, '.env')));
+  assert.equal(git('log', '--oneline', result.attempts[0].branch).trim().split('\n').length, 1);
+  git('worktree', 'remove', '--force', kept);
 });
 
 test('the gate reads an unconfigured repository as unconfigured, and text like "initial" as a real failure', async () => {
