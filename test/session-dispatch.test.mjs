@@ -353,6 +353,39 @@ test('a harness without native resume gets a goal check with its prior result an
   assert.equal(readProgress(file).status.capabilities.reply, 'unsupported');
 });
 
+test('a deferred question holds the session with no model call until the reply, then continues (A-125)', { timeout: 15000 }, async t => {
+  const { appendCommand } = await import('../src/control.mjs');
+  const { createMcpTools } = await import('../src/mcp-server.mjs');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'r45-deferred-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const job = startJob('dispatch', { id: `deferred-${path.basename(root).toLowerCase()}` }).job;
+  const launches = path.join(root, 'launches.log');
+  const file = path.join(root, 'deferred.events.jsonl');
+  const progress = createProgress({ file, harness: 'custom' });
+  // The deferred ask returns at once and records the question for the operator.
+  const tools = createMcpTools({ job, alertFn: () => {} });
+  t.after(() => tools.close());
+  const control = new URL('../src/control.mjs', import.meta.url).href;
+  const script = `const fs=await import('node:fs');let text='';for await(const c of process.stdin)text+=c;
+    fs.appendFileSync(${JSON.stringify(launches)}, JSON.stringify(text.slice(-200))+'\\n');
+    if (text.includes('Check the goal against')) console.log(JSON.stringify({met:true,evidence:['answer used'],remaining:[]}));
+    else if (text.includes('The operator answered')) console.log('used ' + (text.includes('teal') ? 'teal' : 'nothing'));
+    else { const m=await import(${JSON.stringify(control)}); m.appendEvent(process.env.TR_METAHARNESS_JOB,{kind:'question',source:'deferred',requestId:'q-1',text:'["Which color?"]',questions:['Which color?']}); console.log('asked'); }`;
+  const running = runSession({ request: { agent: 'custom', cwd: root, prompt: 'task', timeoutMs: 10000, jobId: job },
+    adapter: { id: 'custom', input: 'stdin' }, binary: process.execPath, args: ['--input-type=module', '-e', script], env: process.env, prompt: 'task', progress });
+  await until(() => readProgress(file).events.some(e => e.kind === 'waiting'));
+  const before = fs.readFileSync(launches, 'utf8').trim().split('\n').length;
+  await new Promise(resolve => setTimeout(resolve, 300));
+  assert.equal(fs.readFileSync(launches, 'utf8').trim().split('\n').length, before, 'no model call while waiting');
+  await appendCommand(job, { type: 'reply', text: 'teal' }, { local: true });
+  const result = await running;
+  progress.close(result);
+  assert.equal(result.ok, true, result.error);
+  assert.ok(fs.readFileSync(launches, 'utf8').includes('teal'));
+  const answer = await tools.call('ask', { questions: ['Deferred?'] });
+  assert.match(answer.content[0].text, /End your turn now/);
+});
+
 test('finished remote session continuations go to the recorded owner and remote job ID', async () => {
   const job = startJob('route');
   job.finish({ ok: true, execution: { remote: true, node: 'fixture-peer', remoteJob: 'remote-fixture-job' } });

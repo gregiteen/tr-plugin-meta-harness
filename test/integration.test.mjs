@@ -140,18 +140,18 @@ test('Grok indexes the full official Build catalog without unrelated API pages',
  const result=await refreshDocumentation({directory:fixture(t),agent:'grok',fetchImpl:async url=>{calls.push(String(url));return new Response(String(url).endsWith('llms.txt')?'# Official index\nhttps://docs.x.ai/build/cli/reference.md\nhttps://docs.x.ai/build/settings.md\nhttps://docs.x.ai/developers/api.md\n':'# Actual official reference\nContent for this Build documentation page.');}});
  assert.equal(result.ok,true);assert.equal(calls.length,3);assert.ok(calls.every(url=>!url.includes('/developers/')));
 });
-test('dispatch bootstrap executes Total Recall context and complete inventories before returning task text',async t=>{
+test('dispatch bootstrap executes Total Recall context and semantic command search before returning task text',async t=>{
  const root=fixture(t);fs.writeFileSync(path.join(root,'total-recall'),'#!/bin/sh\nexit 0\n',{mode:0o700});
  const calls=[];
  const probe=async(_binary,args)=>{
   calls.push(args);
-  const output=args[0]==='context'?{ready:true,context:'REQUIRED RULE'}:args[0]==='preflight'?{ok:true,receipt:path.join(root,'receipt.json')}:args[0]==='plugin'?{commands:['every-plugin-command']}:args[0]==='composable-cli'?{commands:['every-composed-command']}:{ok:true,directory:root};
-  return {exitCode:0,stdout:args[0]==='--help'?'FULL CLI HELP':JSON.stringify(output)};
+  const output=args[0]==='context'?{ready:true,context:'REQUIRED RULE'}:args[0]==='preflight'?{ok:true,receipt:path.join(root,'receipt.json')}:args[0]==='help'?{topic:args[1],matches:[{verb:'total-recall matched-command',description:'Matched.'}]}:{ok:true,directory:root};
+  return {exitCode:0,stdout:JSON.stringify(output,null,2)};
  };
  const prompt=await totalRecallBootstrap({agent:'codex',cwd:root,prompt:'TASK',permissions:{write:true}},{probe,env:{PATH:root,HOME:root}});
- for(const value of ['REQUIRED RULE','FULL CLI HELP','every-plugin-command','every-composed-command','TASK'])assert.ok(prompt.includes(value));
+ for(const value of ['REQUIRED RULE','total-recall matched-command','TASK'])assert.ok(prompt.includes(value));
  // Dispatch never runs setup: a read-only task must not rewrite instruction files across repositories.
- assert.deepEqual(calls.map(args=>args[0]),['context','preflight','--help','plugin','composable-cli','meta-harness']);
+ assert.deepEqual(calls.map(args=>args[0]),['context','preflight','meta-harness','help']);
  assert.ok(!calls.some(args=>args.includes('setup')),'dispatch does not run setup');
  await assert.rejects(totalRecallBootstrap({agent:'codex',cwd:root,prompt:'TASK'},{probe:async()=>({exitCode:0,stdout:'{"ready":false}'}),env:{PATH:root,HOME:root}}),/not ready/);
 });

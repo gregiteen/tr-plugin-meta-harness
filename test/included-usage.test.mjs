@@ -193,3 +193,21 @@ test('a deferred route retains its goal, limits and result schema on retry', asy
   } });
   assert.equal(result.ok, true);
 });
+
+test('a launch refused for quota records a quota wall, so routing sees the harness as exhausted (A-124)', async () => {
+  const { activeQuotaWalls } = await import('../src/learner.mjs');
+  const reset = new Date(Date.now() + 3 * 24 * 3600_000).toISOString();
+  const records = [];
+  const result = await dispatchWithReceipt({ agent: 'codex', cwd, prompt: 'build the plugin', permissions: { read: true } }, {
+    role: 'Dispatch', record: async receipt => { records.push(receipt); return receipt; },
+    admit: async () => ({ ok: false, failureKind: 'quota', error: 'Codex has reached an included usage limit.', resetsAt: reset }),
+    dispatchFn: () => assert.fail('quota-blocked request launched'),
+  });
+  assert.equal(result.launchPrevented, true);
+  const wall = records.find(r => r.failureKind === 'quota');
+  assert.ok(wall, 'a quota receipt is written for a prevented launch');
+  assert.equal(wall.harness, 'codex');
+  assert.equal(wall.resetsAt, reset);
+  const walls = activeQuotaWalls([{ ...wall, timestamp: new Date().toISOString() }]);
+  assert.equal(walls.codex.until, reset);
+});

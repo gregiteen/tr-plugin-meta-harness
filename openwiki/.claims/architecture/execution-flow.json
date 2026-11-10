@@ -8,7 +8,7 @@
       "evidence": [
         {
           "resource": "repo://src/dispatch-request.mjs",
-          "version": "repo-file-v1:sha256:be9e000d8fcf6575f31fe9a9a0a92e760ec65e7572cbbab0b62fea2e894ad073"
+          "version": "repo-file-v1:sha256:397145b0bdbca4b954f769fa36dfebaafc4773ab4735d68c67491d9c46d81888"
         }
       ]
     }

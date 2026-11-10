@@ -49,6 +49,8 @@ process.on('SIGTERM', () => {
   setTimeout(() => { result(true); log({ kind: 'exit' }); process.exitCode = 0; clearInterval(hold); }, 40);
 });
 const hold = setInterval(() => {}, 1000);
+// Only now can a stop be handled; the test waits for this, not for 'start', before stopping the run.
+log({ kind: 'armed' });
 if (id === 'hermes' && mode !== 'no-header') write({ type: 'system', subtype: 'init', model: 'fixture', session_id: session });
 if (id === 'pi') write({ type: 'session', version: 3, id: session, cwd: process.cwd() });
 if (mode === 'pi-usage' || mode === 'pi-cap' || mode === 'pi-turns') {
@@ -97,9 +99,10 @@ function setup(t, { harness = 'hermes', mode = 'hold', options, job, args, onEve
       const child = spawn(process.execPath, [script, ...argv], opts); children.push(child); return child;
     },
   });
-  const records = () => fs.existsSync(logFile) ? fs.readFileSync(logFile, 'utf8').trim().split('\n').filter(Boolean).map(line => JSON.parse(line)) : [];
+  const allRecords = () => fs.existsSync(logFile) ? fs.readFileSync(logFile, 'utf8').trim().split('\n').filter(Boolean).map(line => JSON.parse(line)) : [];
+  const records = () => allRecords().filter(r => r.kind !== 'armed');
   t.after(async () => { await driver.close(); fs.rmSync(root, { recursive: true, force: true }); });
-  return { driver, events, launches, children, root, records, ready: () => waitFor(() => records().find(r => r.kind === 'start')) };
+  return { driver, events, launches, children, root, records, ready: async () => { await waitFor(() => allRecords().find(r => r.kind === 'armed')); return records().find(r => r.kind === 'start'); } };
 }
 
 test('resume driver exposes exactly the shared driver interface and only built-in imports', () => {

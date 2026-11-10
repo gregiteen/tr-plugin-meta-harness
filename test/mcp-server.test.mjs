@@ -29,7 +29,8 @@ function fixture(t) {
 function client(t, job, args = [], env = {}) {
   const child = spawn(process.execPath, ['--input-type=module', '-e',
     'import("./cli.mjs").then(m=>m.run(["node","total-recall","meta-harness","mcp",...process.argv.slice(1)]))', '--', ...args],
-  { env: { ...process.env, TR_METAHARNESS_JOB: job, ...env } });
+  // These cases cover the blocking ask; the deferred default is covered in session-dispatch.test.mjs.
+  { env: { ...process.env, TR_METAHARNESS_JOB: job, TR_METAHARNESS_DEFER_QUESTIONS: '0', ...env } });
   let next = 0, stderr = '';
   const messages = [], pending = new Map();
   child.stderr.on('data', chunk => { stderr += chunk; });

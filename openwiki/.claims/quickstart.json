@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:4e55156115aada7c972a2059591ea67aaee8fe5ec66463432c76cf1ecfcf1d94",
+  "pageVersion": "sha256:50472650c271e7fc1dad555c13b64eb97c5e1067857c3b3f4783bf77866158db",
   "claims": [
     {
       "id": "claim_dbc7f0f332ea4414b75e41cd1bf68490",
       "statement": "OpenWiki manages nine native instruction surfaces through Metaharness: Claude Code, Codex, Antigravity, Cursor, DSH, Grok, Muse, Pi, and Hermes.",
       "evidence": [
         {
-          "resource": "repo://README.md#L106-L115",
+          "resource": "repo://README.md#L108-L117",
           "version": "repo-lines-v1:sha256:88dd4ee6b12dbf0d07fdae3f603c6d26640bc94f49af7bb9ae3fe1c1d04229c4:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRjNDNmYjg5ZGQ3MTM5MTcwNmJiNjU1MzM3MTM5YWU2NmFjMTBmYWNjNDI2MmJjZDI0OGMyMjljZjBlMjVkMDUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI4NGZjNWI3YjI4ZDY1YTk2NjdjNjJjMWUzN2UxMDA0MWVkOTRlMDU5ZjhmNGVjZjlkYWIxOTEzYzkzMjAyMTQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQ4OTJiN2YwZGQxYTBmYjU2NzFhNmRjNGExMjdkYjYzZTMzNjE0YWFlZGM2ODE4NjYwYzc1ZTllZTQ4MmY4NDEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImE2ZDdiNzQ1MmI5NjM0OTBkZTA0ZTk4YTcwNWYzZDBiZTE0MGE3NjZhNjc1MmE1YmJlNmViN2EwMzMzMzM5YTQifQ"
         }
       ]
@@ -17,7 +17,7 @@
       "statement": "The Total Recall CLI provides a unified interface for agent discovery and execution, with commands for cataloging agents, inspecting nodes, and running operations.",
       "evidence": [
         {
-          "resource": "repo://README.md#L27-L33",
+          "resource": "repo://README.md#L29-L35",
           "version": "repo-lines-v1:sha256:95e2a2d532e9f8cf5d06d085ef522780b3121fd58195e2d57dec3c56610ca0ea:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZGM0M2ZiODlkZDcxMzkxNzA2YmI2NTUzMzcxMzlhZTY2YWMxMGZhY2M0MjYyYmNkMjQ4YzIyOWNmMGUyNWQwNSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDFiYTQ3MTljODBiNmZlOTExYjA5MWE3YzA1MTI0YjY0ZWVlY2U5NjRlMDljMDU4ZWY4Zjk4MDVkYWNhNTQ2YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTZlZjk1ZGQ1NjdjNTczODBlZGNhZTgxNjVjYzkwMDBkN2Q0OWIyYmRiOTcxMDIyMTU3OWI0MmMxMTVmYmFiMiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZWQxMzY3MjE0YTE5N2QyMGEyMWI2ZTdiZmUyNThjOWEzZmQ5ZDI4MThmNTY3MGYzZDE1NTU1ZGVjMTlhNjM2OCJ9"
         }
       ]
@@ -27,8 +27,8 @@
       "statement": "OpenWiki's documentation system automatically refreshes content every 24 hours, hashes content for verification, and maintains failed pages for debugging.",
       "evidence": [
         {
-          "resource": "repo://README.md#L19-L23",
-          "version": "repo-lines-v1:sha256:a1ba9128140d45133d9e2dee42bc70502f8688e3264cc20616b2a4543ab5f028:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYzQyN2MwODE2MTc5OTZkNjBmN2Q1ZTRiMDc0YjlhYjY3ZGJmZmE2OTJhMjdiZWY5OTJkYzExMDQxYjRjODEyMiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYzkxYmRiNDlhNjg2NWE0MzRkZTUyZWUyYmYwOGY4NWY4N2ZlMjk3ZmEwZmU0NTM0MWQ2YzJiNDYyZGNkMzhhOSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMzkwYmZjOWMyYzZlOTk0NzNlYjU1ZDY5ODA4N2MxZDQ1NGU1MmYxZTE4MjRjOWM3MWM3YWVlN2NmNzVlZjRjMiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTZlZjk1ZGQ1NjdjNTczODBlZGNhZTgxNjVjYzkwMDBkN2Q0OWIyYmRiOTcxMDIyMTU3OWI0MmMxMTVmYmFiMiJ9"
+          "resource": "repo://README.md#L19-L25",
+          "version": "repo-lines-v1:sha256:99b3535421873f727a6e14ffb3eceb917d5cd8d34f8ebf5b4bd7f7bc7bec19bd:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYzQyN2MwODE2MTc5OTZkNjBmN2Q1ZTRiMDc0YjlhYjY3ZGJmZmE2OTJhMjdiZWY5OTJkYzExMDQxYjRjODEyMiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNWEwMzFjMDc1MjhlZjEzZmRlNmJlYTVlM2JlZDZmM2VkMzRkMzFiNjY2OTFlYzU5YWRjY2JhNGMzMDQ0OTc1ZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMzkwYmZjOWMyYzZlOTk0NzNlYjU1ZDY5ODA4N2MxZDQ1NGU1MmYxZTE4MjRjOWM3MWM3YWVlN2NmNzVlZjRjMiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTZlZjk1ZGQ1NjdjNTczODBlZGNhZTgxNjVjYzkwMDBkN2Q0OWIyYmRiOTcxMDIyMTU3OWI0MmMxMTVmYmFiMiJ9"
         }
       ]
     },
@@ -37,7 +37,7 @@
       "statement": "Command execution is controlled by four strict permissions (read, write, send, destructive) that act as command-effect admission controls before dispatch.",
       "evidence": [
         {
-          "resource": "repo://README.md#L90-L96",
+          "resource": "repo://README.md#L92-L98",
           "version": "repo-lines-v1:sha256:ad02413644d0acbc38a4ff9341c479a78142826c7ae064d820193b141cd31e5a:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOTIzZmFkYWI4N2MyYWY4ZmE2ZGRmMGM1NjdkYjkwNTgxMDBjN2QxYzNjZGU4ZGNlNTBlN2RhOWViMDA0ZDI4NyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMTI5NGIwMmMwODVjNDk4MzliODk2MjI2MWQxMmM5YTI5NDNkOWIyYmQxZWVmMTljNDZjODIzNzJiMjYyZTczYiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiODRiMjFkZWEwODM1NDA5ZjA4NmNkNDU2N2VkM2NkOWNlZWI4NWU2NTJlM2Q3NDdkNDBjN2FmZDE3MDJhYmIyYyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMTg0MGEzZmUwNjI3NmFkYzlmNjUxYzI5YzgxNDIzYjcyMzBjOGEzNjliNjU5NTRmYTc3NzVjNDJhN2UwNmQ1OSJ9"
         }
       ]
@@ -45,6 +45,6 @@
   ],
   "verification": {
     "by": "openwiki/0.7.3",
-    "at": "2026-11-07T22:01:05.461Z"
+    "at": "2026-11-09T19:31:33.998Z"
   }
 }
