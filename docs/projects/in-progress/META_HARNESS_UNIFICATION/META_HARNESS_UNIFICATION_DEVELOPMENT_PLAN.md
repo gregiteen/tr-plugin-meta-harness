@@ -232,3 +232,7 @@ Read the completed peer logs again and confirm the initiating process list refle
 2. Replace the card and card-only checks with a useful native Chat settings Home and complete the root design. Keep the owner CLI contracts and the Auth declaration.
 3. Hand-author the 11 workflow blocks and verify all 40 manifest operations are covered. Verify safe field bindings using local owner commands, an isolated setting and existing route preview evidence.
 4. Run the owner's test and SSSS state gates, the candidate creator and SSSS validators, package inspection and an isolated browser bridge check on the Mini. Verify Home load, explicit Save and invalid URL handling without launching Chat or a managed run.
+
+## Focused operator blocks — 2026-11-08
+
+Author distinct blocks for harness routing, inclusion, quota, documentation and run evidence. Validate them through the installed owner and run the package's existing tests. Exercise safe installed workflows and record separate evidence for any unavailable provider path.

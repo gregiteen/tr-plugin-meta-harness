@@ -314,3 +314,7 @@ Use `ui/chunks/chat-handoff.md` for the static, owner-designed explanation. The 
 Declare a native `home` panel and bind it from the Chat handoff block. It uses the authenticated command bridge to read `chat-target` and submits `chat-default` through a dedicated Save button. The selector uses actual adapter choices from the owner. The panel projects only adapter identity and handoff mode. A previously saved explicit destination appears in its edit field, and the bottom drawer owns selected brain scope and launching the resulting draft.
 
 Organize the remaining commands into inventory, managed execution, routing, reviews, included access, quota recovery, documentation, fleet maintenance, run ledger, and routing evidence blocks. A block can bind safe fields from the owner JSON. Agent inputs, outputs, credentials, and account data stay outside metadata. Bundled Auth and the native SSSS setting provide the existing authority boundaries.
+
+## Focused operator blocks — 2026-11-08
+
+Store focused SSSS blocks in `ui/chunks` and reuse the owner commands, selected-brain access policy and existing design. Bind only verified output pointers. Keep privileged and sensitive controls behind existing safeguards.

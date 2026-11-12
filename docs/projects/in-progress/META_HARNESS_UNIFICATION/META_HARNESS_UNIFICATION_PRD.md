@@ -214,3 +214,7 @@ Ship an owner-authored Chat handoff HTML chunk whose searchable frontmatter and 
 - Retire the card and expose independent owner blocks covering all 40 operations grouped by workflow.
 - Use actual scalar or public metadata bindings where a safe read or disposable receipt proves them. Keep managed execution and quota decisions behind their owner commands.
 - Loading the Home must only read the local Chat setting and adapter choices. Dashboard authentication continues through Auth.
+
+## Focused operator blocks — 2026-11-08
+
+Cover routine operator workflows with owner-authored blocks, including harness routing, inclusion, quota, documentation and run evidence. Each block must identify actual operations or output fields and explain the operator's next step.

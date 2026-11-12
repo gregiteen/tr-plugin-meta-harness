@@ -364,3 +364,14 @@ At the 0.3.5 rollout, the Mini, MacBook and cloud reported included usage enforc
 - `2026-11-07T22:13Z` — Codex, Mac mini. Metaharness 0.3.11 passed all 233 tests, five SSSS events and four rejection checks, with zero full quality findings. The package SHA-256 was `7042024713bcc41ba153408dc926e141a54b2e06353ad459e4924429e86d33d5`. Read back the manifest and 15 binaries on the Mini, MacBook and cloud. The Mini background retry `agent-pi-bf96779b-1ee2-413a-8e51-d88139c88e06` returned Read output containing `/bin/bash` and exit zero. Re-read MacBook job `agent-pi-05644808-7ce9-44da-b2de-87f99d5eebd2` and cloud job `agent-pi-4379704c-69a1-4aeb-9a7d-0f69520ef151`. Both native outputs were visible and the initiating process list showed all three completed. The cloud Hermes and OpenClaw gateways stayed healthy. Cloud Claude still needs native Max sign-in. Additional installed adapters have separate provider and native gate gaps.
 | 2026-11-08T09:31:08Z | Codex | Audited the dedicated candidate-linked owner and added the native Home and 40-operation coverage plan. | Ready preflight and Codex route. Existing Chat handoff and Auth were verified in the owner manifest. | [Audit](META_HARNESS_UNIFICATION_AUDIT.md) |
 | 2026-11-08T09:38:23Z | Codex | Completed R44 and R45 in the candidate-linked owner. Ran the owner suite and state gate with the explicit candidate host, then validated the design, manifest, package and the eleven SSSS blocks. | 230 tests and 18 candidate checks passed. Native SSSS verified five persisted events and four rejected inputs. Coverage is 40 of 40 operations and 15 verified safe pointers. Chrome showed the real Home at 360 px and verified read-only load, explicit default save, a draft for three brain IDs, URL rejection and saved destination reload against disposable state. | [Development plan](META_HARNESS_UNIFICATION_DEVELOPMENT_PLAN.md) |
+
+## Focused operator blocks — 2026-11-08
+
+- [x] Author and validate focused operator blocks and verify installed safe workflows.
+
+| Timestamp (UTC) | Agent | Action | Outcome |
+| --- | --- | --- | --- |
+| 2026-11-08T23:05Z | Codex | Audited authenticated dashboard read and installed chunk catalog | 11 blocks, no missing operations or catalog diagnostics. The local read returned exit 0. |
+| 2026-11-08T23:16Z | Codex | Validated 14 blocks, verified package contents and exercised the installed dashboard runner | Installed Chat target returned exit 0. Documentation status reported 19 adapters, of which one was complete and fresh. The owner returned exit 1 for incomplete cache coverage. Every declared operation remains covered with zero catalog diagnostics. |
+
+Open acceptance: refresh the official documentation caches and verify freshness for the remaining adapters.
