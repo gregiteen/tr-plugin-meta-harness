@@ -9,9 +9,6 @@ sources:
   - id: openwiki-source-998414ea6e514dc9e3993b7e
     resource: repo://test/release-hardening.test.mjs
 generated: { by: "openwiki/0.7.3", at: "2026-11-05T08:30:17.822Z" }
-verified:
-  - by: openwiki/0.7.3
-    at: 2026-11-12T20:58:37.365Z
 ---
 
 ## Test Coverage Overview
