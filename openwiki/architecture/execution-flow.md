@@ -3,9 +3,6 @@ type: runtime
 title: Execution Flow
 description: Explains the control and dispatching mechanisms that drive the system's execution flow.
 tags: [runtime, control, dispatch]
-verified:
-  - by: openwiki/0.7.3
-    at: 2026-11-10T04:01:13.978Z
 sources:
   - id: openwiki-source-cc40a5cf9f4dd4e6edd64fa3
     resource: repo://src/dispatch-request.mjs

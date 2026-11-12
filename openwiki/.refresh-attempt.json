@@ -1,12 +1,12 @@
 {
-  "startedAt": "2026-11-10T18:31:58.108Z",
-  "completedAt": "2026-11-10T18:35:31.801Z",
-  "sourceCommit": "b53a8df7c30d961fd0641b7053d9a3643dc30965",
-  "action": "refreshed",
+  "startedAt": "2026-11-12T21:31:41.341Z",
+  "completedAt": "2026-11-12T21:35:47.758Z",
+  "sourceCommit": "525b96ec7998a693bf658c89df75759c7b3f23d4",
+  "action": "partial",
   "mode": "update",
   "exitCode": 0,
   "signal": null,
   "error": "",
-  "stdout": "Ingesting from LangSmith…\nLangSmith is not configured for this repository.\nResuming repository wiki planning\nDocumenting page 1 of 5 · /openwiki/architecture/core-runtime.md\nDocumenting page 2 of 5 · /openwiki/architecture/execution-flow.md\nDocumenting page 3 of 5 · /openwiki/testing/test-coverage.md\nDocumenting page 4 of 5 · /openwiki/testing/test-strategy.md\nDocumenting page 5 of 5 · /openwiki/quickstart.md\nFinalizing repository wiki\n1 OpenWiki page(s) still carry code-derived frontmatter (openwiki_generated: true) and await enrichment on a later run: testing/test-strategy.md\n1 OpenWiki page(s) have no description yet, so their index link shows none: testing/test-strategy.md\n",
+  "stdout": "Ingesting from LangSmith…\nLangSmith is not configured for this repository.\nResuming repository wiki planning\nDocumenting page 1 of 5 · /openwiki/architecture/core-runtime.md\nDocumenting page 2 of 5 · /openwiki/architecture/execution-flow.md\n/openwiki/architecture/execution-flow.md was restored after its worker exited without submitting. It was skipped for this update and will be reconsidered on the next update.\nDocumenting page 3 of 5 · /openwiki/testing/test-coverage.md\nDocumenting page 4 of 5 · /openwiki/testing/test-strategy.md\nDocumenting page 5 of 5 · /openwiki/quickstart.md\nFinalizing repository wiki\n",
   "stderr": ""
 }

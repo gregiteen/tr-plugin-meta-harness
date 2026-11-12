@@ -9,7 +9,7 @@ sources:
 generated: { by: "openwiki/0.7.3", at: "2026-11-04T21:31:25.685Z" }
 verified:
   - by: openwiki/0.7.3
-    at: 2026-11-10T04:01:13.978Z
+    at: 2026-11-12T20:58:37.365Z
 ---
 # Quickstart
 
