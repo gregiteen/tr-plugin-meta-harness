@@ -294,6 +294,19 @@ At the 0.3.5 rollout, the Mini, MacBook and cloud reported included usage enforc
 - [x] Keep Pi progress snapshots within the managed output budget and repeat the Mini background Read.
 - [x] Reconcile the initiating process summaries after reading the completed peer logs.
 
+### R44 Default Chat handoff
+
+- [x] Declare the owner CLI read and write contracts and persist the default with SSSS.
+- [x] Ship the root design and one owner-authored Chat handoff chunk.
+- [x] Verify the Mac mini checkout, the SSSS state gate, and the packaged design and chunk.
+
+### R45 Native Home and complete workflow catalog
+
+- [x] Audit the candidate-linked owner, Chat contract and 40-operation CLI inventory.
+- [x] Replace the legacy card with native Chat settings and bind the Home chunk.
+- [x] Author the remaining workflow blocks and verify coverage and safe fields.
+- [x] Verify owner suite, SSSS state, candidate contract, package and browser on the Mini.
+
 ## A-118 — Durable reviews, scheduled quota alerts, clean thread history
 - [x] Review results stored durably; independent SSSS ledger and read CLI verified in fixtures
 - [x] Quota alert manifest task and setup placement verified in fixtures; live activation pending
@@ -399,6 +412,20 @@ At the 0.3.5 rollout, the Mini, MacBook and cloud reported included usage enforc
 - `2026-11-07T21:56Z` — Codex, Mac mini. 0.3.9 active and manifest-valid across the three CLI hosts. The Mini passed 230 tests, SSSS validation and the full quality gate after clearing temporary files and the npm cache. Both Macs retained native subscription-backed Codex and Claude receipts. DSH, Pi, Hermes and OpenClaw returned native Read output on all three hosts. Cloud tool receipts include `run-mw6xurgw-vgs4a2` (DSH), `run-mw6xu5tk-okx7ez` (Pi), `run-mw6xvw2r-2dcuak` (Hermes), and `run-mw6xvtm6-3ppzyk` (OpenClaw). The MacBook's Hermes owner probe timed out under parallel load and passed on retry in `run-mw6xxqcf-8mrkfc`. Its DSH hook bridge was installed for the matching native version and managed read `run-mw6y1bqb-fu6r62` passed. All 15 binaries are detected on each CLI host. The cloud Claude account is signed out, Cursor authorization is unverified, and additional adapters lack managed billing or native hook support. The Chromebook and duplicate Mini registration are offline. The iPhone lacks a CLI transport. R43 records the remaining background-output and upstream refresh gaps.
 - `2026-11-07T22:08Z` — Codex, Mac mini. 0.3.10 installed and manifest-valid on all three CLI hosts after 231 tests and SSSS validation. Read actual background tool output through the normal logs command on MacBook and cloud. The Mini recorded an output-limit failure. The cloud DSH refresh used the real Git tree and downloaded all 679 official pages under a forced HTTP 429, with hashes verified. The MacBook's vendor-published Ollama 0.12.4 runs as a loopback LaunchAgent on macOS 13 and returned `MH_OLLAMA_OK` from its downloaded local model.
 - `2026-11-07T22:13Z` — Codex, Mac mini. Metaharness 0.3.11 passed all 233 tests, five SSSS events and four rejection checks, with zero full quality findings. The package SHA-256 was `7042024713bcc41ba153408dc926e141a54b2e06353ad459e4924429e86d33d5`. Read back the manifest and 15 binaries on the Mini, MacBook and cloud. The Mini background retry `agent-pi-bf96779b-1ee2-413a-8e51-d88139c88e06` returned Read output containing `/bin/bash` and exit zero. Re-read MacBook job `agent-pi-05644808-7ce9-44da-b2de-87f99d5eebd2` and cloud job `agent-pi-4379704c-69a1-4aeb-9a7d-0f69520ef151`. Both native outputs were visible and the initiating process list showed all three completed. The cloud Hermes and OpenClaw gateways stayed healthy. Cloud Claude still needs native Max sign-in. Additional installed adapters have separate provider and native gate gaps.
+| 2026-11-08T09:31:08Z | Codex | Audited the dedicated candidate-linked owner and added the native Home and 40-operation coverage plan. | Ready preflight and Codex route. Existing Chat handoff and Auth were verified in the owner manifest. | [Audit](META_HARNESS_UNIFICATION_AUDIT.md) |
+| 2026-11-08T09:38:23Z | Codex | Completed R44 and R45 in the candidate-linked owner. Ran the owner suite and state gate with the explicit candidate host, then validated the design, manifest, package and the eleven SSSS blocks. | 230 tests and 18 candidate checks passed. Native SSSS verified five persisted events and four rejected inputs. Coverage is 40 of 40 operations and 15 verified safe pointers. Chrome showed the real Home at 360 px and verified read-only load, explicit default save, a draft for three brain IDs, URL rejection and saved destination reload against disposable state. | [Development plan](META_HARNESS_UNIFICATION_DEVELOPMENT_PLAN.md) |
+
+## Focused operator blocks — 2026-11-08
+
+- [x] Author and validate focused operator blocks and verify installed safe workflows.
+
+| Timestamp (UTC) | Agent | Action | Outcome |
+| --- | --- | --- | --- |
+| 2026-11-08T23:05Z | Codex | Audited authenticated dashboard read and installed chunk catalog | 11 blocks, no missing operations or catalog diagnostics. The local read returned exit 0. |
+| 2026-11-08T23:16Z | Codex | Validated 14 blocks, verified package contents and exercised the installed dashboard runner | Installed Chat target returned exit 0. Documentation status reported 19 adapters, of which one was complete and fresh. The owner returned exit 1 for incomplete cache coverage. Every declared operation remains covered with zero catalog diagnostics. |
+
+Open acceptance: refresh the official documentation caches and verify freshness for the remaining adapters.
+
 - `2026-11-09T19:05Z` — Claude Code (Opus 5.5), Mac mini. A-098: easy-edit words no longer cancel risk or breadth signals; added breadth, production/core and multi-part signals in `capability/index.mjs`; spec in `test/capability.test.mjs`. Installed `node_modules` (absent after the idle cleanup) so the SSSS gate test could load SSSS. `npm test` 234/234. Reinstalled with `plugin install --replace`. Re-routed the GIT_PLUGIN task: frontier, score 100 (was budget, 50), Codex selected. A-099 open.
 - `2026-11-09T19:50Z` — Claude Code (Opus 5.5), Mac mini. A-101..A-104 (repaired at the owner because Metaharness dispatch itself was the failing path): tier-based routed timeouts (local 15, budget 30, frontier 90 minutes; `--timeout-ms` wins) passed through `src/cascade.mjs`, remote transport timeout follows the attempt (`src/executor.mjs`); failed and gate-failed attempts keep their work on their branch and the escalation continues from it; process failures keep the last 8 KB of output and stderr (`src/worker.mjs`); writing Claude attempts get scoped `--allowedTools` for the Total Recall CLI and test commands. Specs in `test/cascade.test.mjs`; two older assertions that encoded work deletion were updated. `npm test` 237/237. A-105 opened.
 - `2026-11-09T23:10Z` — Claude Code (Opus 5.5), Mac mini. A-104/A-106: writing launches run Claude with `bypassPermissions` and Codex with `--sandbox danger-full-access` (Greg, 2026-11-09; docs: code.claude.com/docs/en/permissions, learn.chatgpt.com/docs/developer-commands). A-107 (Greg: 100% visibility; researched code.claude.com/docs/en/headless and learn.chatgpt.com/docs/non-interactive-mode): progress code inside `src/worker.mjs` (shipped whole to remote nodes), `runProcess` `onFrame`, per-attempt and per-dispatch event logs announced on stderr, status record with session id, stall watchdog with operator alert, `meta-harness watch`. Specs `test/progress.test.mjs` 4/4; launch arguments spec in `test/executor.test.mjs`. Full suite running.

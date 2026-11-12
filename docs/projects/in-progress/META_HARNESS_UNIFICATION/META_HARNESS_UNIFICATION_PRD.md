@@ -202,6 +202,23 @@ Retain Pi's native tool completions and authoritative final reply under the exis
 
 Update the initiating host's process status when a remote log confirms that the same managed job has finished.
 
+### R44 Default Chat handoff (A-098)
+
+Let the operator choose one registered harness as the default for Chat. The choice applies to every brain selection. Return the current selection as copyable context, with a prefilled native draft when the adapter supports it. Opening a draft requires the operator to select the link.
+
+Ship an owner-authored Chat handoff HTML chunk whose searchable frontmatter and root design can be discovered by Total Recall.
+
+### R45 Native Home and complete workflow catalog (A-099)
+
+- Give Metaharness a native Home showing the saved Chat default and a control to select or update it. Preserve the bottom drawer's native launch and copy controls.
+- Retire the card and expose independent owner blocks covering all 40 operations grouped by workflow.
+- Use actual scalar or public metadata bindings where a safe read or disposable receipt proves them. Keep managed execution and quota decisions behind their owner commands.
+- Loading the Home must only read the local Chat setting and adapter choices. Dashboard authentication continues through Auth.
+
+## Focused operator blocks — 2026-11-08
+
+Cover routine operator workflows with owner-authored blocks, including harness routing, inclusion, quota, documentation and run evidence. Each block must identify actual operations or output fields and explain the operator's next step.
+
 ### R44 Running job cancellation (A-111, A-112)
 
 Route, coordinate and dispatch must stop on SIGTERM or SIGINT. Stop the agent process tree. Do not start another attempt or stage. Keep changed work in a WIP commit and report its branch. Remove active worktrees. Record `ok: false` and `cancelled: true` in the job log and set progress to `cancelled`. Exit 143 for SIGTERM or 130 for SIGINT. Each background job records its PID on the first log line and in `jobs/<id>.pid`. `meta-harness cancel <job>` resolves a job prefix, sends SIGTERM and waits at most 60 seconds for the cancelled result. Unknown and finished jobs return errors.

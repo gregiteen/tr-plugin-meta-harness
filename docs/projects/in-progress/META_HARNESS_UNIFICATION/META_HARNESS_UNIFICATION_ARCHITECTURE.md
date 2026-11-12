@@ -303,6 +303,22 @@ Use the existing bounded line reader for Pi's JSON stream. Retain only native to
 
 Reconcile remote process summaries from a matching terminal record when the operator reads the owner log. Store only status and exit metadata in local state.
 
+## Default Chat handoff (R44)
+
+Use the owner CLI for both operations. `chat-default` validates a registered adapter and stores its ID and optional launch URL through the native SSSS plugin state store. `chat-target` resolves that setting against the current adapter catalog and returns minimal display fields, a draft context containing the selected IDs, and an eligible launch URL. The owner allowlists documented Codex Chat links and explicit HTTPS destinations without credentials or query parameters. An external HTTPS launch leaves the context separate for the operator to copy. There is no session or provider operation in target resolution.
+
+Use `ui/chunks/chat-handoff.md` for the static, owner-designed explanation. The host continues to own the authenticated launch and settings controls. The plugin's root `DESIGN.md` defines the colors, typography and spacing.
+
+## Native Home and complete workflow catalog (R45)
+
+Declare a native `home` panel and bind it from the Chat handoff block. It uses the authenticated command bridge to read `chat-target` and submits `chat-default` through a dedicated Save button. The selector uses actual adapter choices from the owner. The panel projects only adapter identity and handoff mode. A previously saved explicit destination appears in its edit field, and the bottom drawer owns selected brain scope and launching the resulting draft.
+
+Organize the remaining commands into inventory, managed execution, routing, reviews, included access, quota recovery, documentation, fleet maintenance, run ledger, and routing evidence blocks. A block can bind safe fields from the owner JSON. Agent inputs, outputs, credentials, and account data stay outside metadata. Bundled Auth and the native SSSS setting provide the existing authority boundaries.
+
+## Focused operator blocks — 2026-11-08
+
+Store focused SSSS blocks in `ui/chunks` and reuse the owner commands, selected-brain access policy and existing design. Bind only verified output pointers. Keep privileged and sensitive controls behind existing safeguards.
+
 ## Running job cancellation (R44)
 
 The worker owns cancellation state and the active process groups. The signal handler sets this state before it stops any child. Dispatch and coordination check this state before each launch. The operation finishes its WIP commit and worktree cleanup before the CLI records the terminal result. Job logs retain PID identity and results; PID files exist only while jobs run. Cancellation resolves these owner records and waits for the terminal log result. Node signal listeners remove the default exit behavior; use `process.exitCode` so output can drain (Node process and child process documentation, checked 2026-11-09). The cached Claude headless contract remains the source for native streams; this change adds no provider API.

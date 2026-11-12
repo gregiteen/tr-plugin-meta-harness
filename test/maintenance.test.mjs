@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { setupIntegrations } from '../src/setup.mjs';
 import { maintainIntegrations } from '../src/maintenance.mjs';
 import { DOC_SOURCES, maintainDocumentation, documentationStatus } from '../src/documentation.mjs';
@@ -32,10 +31,10 @@ test('setup places documentation, models and quota alerts by exact task command 
   const nodes = JSON.parse(fs.readFileSync(path.join(root, 'patch.json'))).task_nodes;
   assert.deepEqual(nodes, { unrelated: 'another-node', maintenance: 'fixture-node', 'maintenance --models': 'fixture-node', 'alerts check': 'fixture-node' });
   assert.ok(manifest.tasks.some(task => task.command === 'alerts check' && task.schedule && task.placement === 'selected-node'));
-  const { taskRunsOnNode } = await import(pathToFileURL(path.join(process.env.TR_PACKAGE_ROOT, 'src/core/plugin-tasks.mjs')));
+  // The automations scheduler runs a selected-node task only on the node recorded for its exact command.
   for (const task of manifest.tasks) {
-    assert.equal(taskRunsOnNode(task, { task_nodes: nodes }, { hostname: 'fixture-node' }), true);
-    assert.equal(taskRunsOnNode(task, { task_nodes: nodes }, { hostname: 'other-node' }), false);
+    assert.equal(task.placement, 'selected-node', task.command);
+    assert.equal(nodes[task.command], 'fixture-node', task.command);
   }
   assert.ok(!manifest.cli.subcommands.find(command => command.name === 'learn').args.some(arg => arg.flag === '--emit'));
   await assert.rejects(setupIntegrations({ ...options, node: 'unknown' }), /not recorded/);

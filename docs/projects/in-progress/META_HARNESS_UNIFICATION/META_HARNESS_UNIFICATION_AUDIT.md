@@ -446,6 +446,23 @@ The first cloud dispatch reached the correct node and stopped before launching b
 - Both remote background jobs recorded native Read output after activation. Mini job `agent-pi-f54743b5-3ea1-4e90-9ca2-85e8be8314e5` hit the 2 MiB output limit before recording a completed tool. Pi sends progress snapshots alongside authoritative `tool_execution_end` and `agent_end` events. Keeping every snapshot can exhaust the retained output budget. [Pi JSON events](https://github.com/badlogic/pi-mono/blob/v0.73.1/packages/coding-agent/docs/json.md).
 - The remote worker logs show exit zero and a completed Read, while the initiating host's process list still says running for the same job IDs. Reading an authenticated remote completion log should update that host's process summary.
 
+### Default Chat handoff and design (A-098, 2026-11-08)
+
+- The installed Metaharness catalog lists adapter IDs and names. The CLI has no default Chat setting. The dashboard already passes selected brain IDs as a comma-separated list. Default Chat belongs in the plugin's host state, independent of that list.
+- OpenAI documents `codex://threads/new?prompt=...` as a desktop link that prefills the composer. Draft text waits for the operator to send it. [Official Chat deep links](https://learn.chatgpt.com/docs/reference/commands#deep-links)
+- The Design CLI rejected `ui/DESIGN.md` with `DESIGN_TOKENS_INVALID` because it placed tokens in a fenced block. Establish a root design with readable YAML frontmatter and describe the handoff surface. [Google Labs DESIGN.md](https://github.com/google-labs-code/design.md)
+- The plugin already uses the native `PluginStateStore` to persist Metaharness configuration. The chunk registry belongs to the dashboard host. Metaharness owns its HTML and discovery metadata. [SSSS specification](https://github.com/gregiteen/ssss/blob/main/docs/ssss-spec.md)
+
+### Native Home and operation coverage (A-099)
+
+The candidate links this dedicated owner checkout at `e28d5d2`. It declares 40 operations, one unbound Chat handoff chunk, bundled Auth, and only the retired card element. The card loads fleet inspection, quota and documentation views. Those commands have different observation and effects boundaries. A native Home only needs the local `chat-target` setting and its registered adapter choices. `chat-default` can change the saved setting after explicit operator input.
+
+The safe binding surface includes selected adapter identity and configured state, catalog permission labels, route preview selection, saved included-usage policy metadata, queue status, documentation cache state, process inventory status and aggregate receipt counts. Keep drafts, task text, provider records, account identifiers and command output out of the chunk catalog. Verified current desktop link behavior and structural contracts. [Chat deep links](https://learn.chatgpt.com/docs/reference/commands#deep-links), [SSSS specification](https://github.com/gregiteen/ssss/blob/main/docs/ssss-spec.md), [DESIGN.md](https://github.com/google-labs-code/design.md).
+
+## Focused operator blocks — 2026-11-08
+
+The installed catalog has 11 validated page blocks and covers every declared operation. The authenticated Global Brain dashboard runner completed the `chat-target --json` local read with exit 0. More focused entries are needed for harness routing, inclusion, quota, documentation and run evidence. Live provider, privileged and remote operations remain separate acceptance checks.
+
 ### Route complexity misrates security-sensitive multi-repo work (A-098, 2026-11-09)
 
 - `meta-harness route` rated the GIT_PLUGIN build (a credential helper, a core runner change, a rename across three repositories and a rollout to every mesh node) as score 50, tier `budget`, factors `security-sensitive` and `low-complexity-edit`. Greg flagged it as wrong.
