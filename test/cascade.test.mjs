@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { executeRoutedTask } from '../src/cascade.mjs';
+import { executeRoutedTask as execute } from '../src/cascade.mjs';
 import { readReceipts } from '../src/learner.mjs';
 
 function repo(t) {
@@ -15,6 +15,7 @@ function repo(t) {
   fs.writeFileSync(path.join(cwd, 'a.txt'), 'one\n'); git('add', '.'); git('commit', '-qm', 'init');
   return { cwd, git };
 }
+const executeRoutedTask = (task, options) => execute(task, { reviewFn: async () => ({ ok: true, review: { verdict: 'APPROVE', findings: [] } }), ...options });
 const route = { selected: 'dsh', complexity: { score: 40 } };
 const write = async req => { fs.writeFileSync(path.join(req.cwd, `${req.agent}.txt`), 'x'); return { ok: true, response: 'done' }; };
 
@@ -31,15 +32,51 @@ test('a gate failure escalates with the diagnostic, and the passing branch is re
   assert.equal(git('show', `${result.branch}:${result.harness}.txt`), 'x');
   assert.ok(!fs.existsSync(path.join(cwd, 'dsh.txt')));
   assert.ok((await readReceipts()).some(run => run.failureKind === 'gate' && run.harness === 'dsh'));
-  assert.equal(git('branch', '--list', 'meta-harness/*').trim().split('\n').length, 1, 'only the returned branch survives');
+  // The gate-failed attempt keeps its branch for review, and the escalation continued from it (A-102).
+  assert.equal(git('branch', '--list', 'meta-harness/*').trim().split('\n').length, 2);
+  assert.equal(git('show', `${result.attempts[0].branch}:dsh.txt`), 'x');
+  assert.equal(git('show', `${result.branch}:dsh.txt`), 'x', 'the escalation started from the failed attempt');
 });
 
-test('an agent that claims success but changes nothing leaves a failed receipt and escalates', async t => {
-  const { cwd } = repo(t);
-  const result = await executeRoutedTask('idle task', { cwd, route, pool: ['dsh', 'codex'], dispatchFn: async req => (req.agent === 'dsh' ? { ok: true, response: 'done' } : write(req)) });
+test('a timed-out attempt keeps its unfinished work and output, and the next attempt continues it (A-101..A-103)', async t => {
+  const { cwd, git } = repo(t);
+  const seen = [];
+  const result = await executeRoutedTask('long task', { cwd, route: { ...route, tier: 'frontier' }, pool: ['dsh', 'codex'], dispatchFn: async req => {
+    seen.push(req);
+    fs.writeFileSync(path.join(req.cwd, `${req.agent}.txt`), 'partial');
+    return req.agent === 'dsh' ? { ok: false, error: 'timeout', failureKind: 'process', partialOutput: 'wrote dsh.txt, running tests', stderr: 'still running' } : { ok: true, response: 'done' };
+  } });
+  assert.equal(seen[0].timeoutMs, 90 * 60_000, 'a frontier route gets the frontier time limit');
+  const [first] = result.attempts;
+  assert.equal(first.ok, false);
+  assert.ok(first.wip, 'the unfinished work is committed');
+  assert.equal(git('show', `${first.branch}:dsh.txt`), 'partial');
+  assert.equal(first.output, 'wrote dsh.txt, running tests');
+  assert.equal(first.stderr, 'still running');
   assert.equal(result.ok, true);
-  assert.match(result.attempts[0].error, /changed no files/);
-  assert.ok((await readReceipts()).some(run => run.failureKind === 'no-change' && run.harness === 'dsh' && run.task === 'idle task' && run.success === false));
+  assert.equal(git('show', `${result.branch}:dsh.txt`), 'partial', 'the escalation continued the unfinished work');
+});
+
+test('an explicit timeout wins, and an attempt that changed nothing leaves no branch', async t => {
+  const { cwd, git } = repo(t);
+  const seen = [];
+  const result = await executeRoutedTask('task', { cwd, route, timeoutMs: 1234, pool: ['dsh'], maxAttempts: 1,
+    dispatchFn: async req => { seen.push(req); return { ok: false, error: 'boom', failureKind: 'agent' }; } });
+  assert.equal(seen[0].timeoutMs, 1234);
+  assert.equal(result.ok, false);
+  assert.equal(result.attempts[0].branch, null);
+  assert.equal(git('branch', '--list', 'meta-harness/*').trim(), '');
+});
+
+test('an operational task can meet its goal without file changes (A-106)', async t => {
+  const { cwd } = repo(t);
+  const result = await executeRoutedTask('idle task', { cwd, route, pool: ['dsh', 'codex'], dispatchFn: async req => {
+    assert.equal(req.goal, 'idle task');
+    return { ok: true, response: 'done', goalCheck: { met: true, evidence: ['operation verified'], remaining: [] } };
+  } });
+  assert.equal(result.ok, true);
+  assert.equal(result.attempts.length, 1);
+  assert.equal(result.goalCheck.met, true);
 });
 
 test('a gate that cannot run stops the cascade instead of blaming the agent', async t => {
@@ -50,8 +87,9 @@ test('a gate that cannot run stops the cascade instead of blaming the agent', as
   assert.equal(dispatches, 1);
   assert.match(result.error, /unconfigured/);
   assert.equal(result.attempts[0].ok, false);
-  assert.equal(result.attempts[0].branch, null);
-  assert.equal(git('branch', '--list', 'meta-harness/*').trim(), '');
+  // The agent's committed work is kept for review; only the gate could not judge it (A-102).
+  assert.ok(result.attempts[0].commit);
+  assert.equal(git('show', `${result.attempts[0].branch}:dsh.txt`), 'x');
   assert.equal(git('worktree', 'list').trim().split('\n').length, 1);
 });
 
@@ -76,7 +114,11 @@ test('a credential file is never committed, and the failure is reported', async 
   const result = await executeRoutedTask('task', { cwd, route, pool: ['dsh'], dispatchFn: async req => { fs.writeFileSync(path.join(req.cwd, '.env'), 'K=V'); return { ok: true, response: 'done' }; } });
   assert.equal(result.ok, false);
   assert.match(result.attempts[0].error, /credentials/);
-  assert.equal(git('branch', '--list', 'meta-harness/*').trim(), '');
+  // Nothing is committed, and the uncommitted edits are kept for recovery, never deleted (A-114).
+  const kept = result.attempts[0].keptWorktree;
+  assert.ok(kept && fs.existsSync(path.join(kept, '.env')));
+  assert.equal(git('log', '--oneline', result.attempts[0].branch).trim().split('\n').length, 1);
+  git('worktree', 'remove', '--force', kept);
 });
 
 test('the gate reads an unconfigured repository as unconfigured, and text like "initial" as a real failure', async () => {

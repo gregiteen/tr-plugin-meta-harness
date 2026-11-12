@@ -1,4 +1,4 @@
-# Meta-Harness Systems: 2026 Research Report & Architectural Recommendations
+# Metaharness Systems: 2026 Research Report & Architectural Recommendations
 
 > **Project Prefix**: `META_HARNESS_UNIFICATION`
 > **Author**: Antigravity
@@ -11,7 +11,7 @@
 
 In 2026, software engineering benchmarks demonstrate a decisive shift: **the harness surrounding a foundation model now accounts for as much variance in task success and up to a 17x variance in cost-per-completed-task as the underlying model weights**.
 
-Recent academic and industry research—including *"Code as Agent Harness: Scaling Post-Training with Execution Feedback"* (arXiv:2605.18747), the Stanford/MIT *Meta-Harness* framework, and the *Artificial Analysis Coding Agent Index*—proves three fundamental truths:
+Recent academic and industry research—including *"Code as Agent Harness: Scaling Post-Training with Execution Feedback"* (arXiv:2605.18747), the Stanford/MIT *Metaharness* framework, and the *Artificial Analysis Coding Agent Index*—proves three fundamental truths:
 1. **Context Hygiene Beats Raw Model Scale**: Identical frontier models vary by up to 22 percentage points on *SWE-bench Pro* and *Terminal-Bench 2.0* depending on how the harness curates repository context, enforces preflight instructions, bounds shell outputs, and recovers from tool errors.
 2. **Naive Cheap-Model Routing Fails on Software Engineering ("The Correction Penalty")**: Routing multi-file engineering tasks to cheap models without deterministic verification triggers retry loops that burn 2x–4x more tokens than a single pass by a frontier model. Cost optimization requires **Up-Front Task Complexity Classification (`total-recall decision`) paired with Deterministic Gate Cascading (`total-recall code-quality`)**.
 3. **Single-Harness Lock-In Creates Quota Walls and Blind Spots**: Subscription harnesses enforce rolling 5-hour and 7-day quota ceilings, while metered harnesses vary wildly in tool-calling efficiency. No standalone CLI harness (`claude`, `codex`, `agy`, `dsh`, `hermes`, `grok`, `ollama`) can inspect another harness's quota, route around rate limits across a multi-machine mesh, enforce cross-harness memory invariants, or run heterogeneous adversarial verification.
@@ -23,7 +23,7 @@ By unifying `meta-harness` with **Total Recall** and **SSSS**, Total Recall prov
 - **Verification-Gated Escalation Cascade**: Runs lower-cost or mid-tier agents inside isolated git worktrees, executes `total-recall code-quality` gates automatically, and escalates to a frontier model with the structured failure diagnostic only when verification fails.
 - **Role-Specialized Multi-Agent Pipelines & Adversarial Councils (`meta-harness coordinate`)**: Orchestrates heterogeneous `Architect -> Implementer -> Verifier` pipelines across distinct model families so no model grades its own homework.
 - **Zero-Cost Local Agent Offloading**: Routes continuous background sweeps, documentation audits, commit triage, and test-failure classification to local `ollama`, `hermes`, or `dsh` instances on whichever mesh node has free memory.
-- **Self-Learning Outer Loop (`meta-harness learn`)**: Implements the Stanford *Meta-Harness* outer-loop paradigm by inspecting execution transcripts, exit reasons (`finished_reason`), and gate failures to update empirical harness scorecards and emit SSSS memory proposals (`total-recall proposals`).
+- **Self-Learning Outer Loop (`meta-harness learn`)**: Implements the Stanford *Metaharness* outer-loop paradigm by inspecting execution transcripts, exit reasons (`finished_reason`), and gate failures to update empirical harness scorecards and emit SSSS memory proposals (`total-recall proposals`).
 - **Proactive Operator Notifications (`total-recall alerts`)**: Dispatches real-time alerts via OS notifications, `phone-companion`, or SMS when quotas cross 85%, when a cascade escalates, or when an autonomous pipeline reaches a human approval gate.
 - **Vendorable Capability Brick (`capability/index.mjs` + `BRICK.md`) & Bundled Skill (`skills/meta-harness/SKILL.md`)**: Ships a zero-dependency, host-free orchestration brick that new projects can vendor via `total-recall plugin vendor meta-harness`, alongside a dedicated operational skill.
 
@@ -129,8 +129,8 @@ A user's mesh may span any heterogeneous topology: mobile endpoints (e.g. Androi
 
 ---
 
-### 2.6 Self-Learning Outer Loop (Stanford Meta-Harness Paradigm)
-In the Stanford *Meta-Harness* architecture, an outer loop treats the harness itself—its prompt templates, tool flags, context budgets, and routing weights—as mutable code optimized by execution feedback.
+### 2.6 Self-Learning Outer Loop (Stanford Metaharness Paradigm)
+In the Stanford *Metaharness* architecture, an outer loop treats the harness itself—its prompt templates, tool flags, context budgets, and routing weights—as mutable code optimized by execution feedback.
 In Total Recall, we have the ideal persistence layer for this outer loop: **the SSSS Memory Vault and Optimizer Proposals (`total-recall proposals`)**.
 
 After every dispatched task or coordinated pipeline, `meta-harness` records a compact, secret-free SSSS execution receipt:

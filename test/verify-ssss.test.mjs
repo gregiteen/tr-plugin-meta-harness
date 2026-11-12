@@ -16,5 +16,5 @@ test('the SSSS gate rejects a foreign target even when invoked from the valid ow
   assert.equal(result.status, 1, result.stderr);
   const report = JSON.parse(result.stdout);
   assert.equal(report.ok, false);
-  assert.match(report.error, /Select a Meta Harness checkout/);
+  assert.match(report.error, /Select a Metaharness checkout/);
 });

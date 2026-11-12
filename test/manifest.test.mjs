@@ -31,3 +31,11 @@ test('route, coordinate and review declare --timeout-ms, which the CLI accepts',
 test('the gate adapter module stays declared, because the preflight gate loads it on every tool call', () => {
   assert.equal(manifest.runtime.modules['gate-adapters'], 'src/gate-adapters/index.mjs');
 });
+
+test('cancel declares its job and allows time for the cancellation result', () => {
+  const cancel = subcommands.find(command => command.name === 'cancel');
+  assert.equal(cancel.effect, 'write');
+  assert.equal(cancel.args[0].name, 'job');
+  assert.equal(cancel.args[0].required, true);
+  assert.ok(cancel.timeout_ms > 60_000);
+});

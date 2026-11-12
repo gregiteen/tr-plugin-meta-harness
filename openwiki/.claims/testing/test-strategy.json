@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:732b04d5a6568e39db3a5750d88715740ab0684c7fa13bd2c9089115483a37d7",
+  "pageVersion": "sha256:769d5af3c335befe401597b519423e69652b59826318ef972ebda2acc7f98616",
   "claims": [
     {
       "id": "claim_8eac24a562374385b9acde42ceca1684",
-      "statement": "Integration tests verify that multiple components work together correctly.",
+      "statement": "Integration tests verify that multiple components work correctly together by exercising real dependencies and communication paths.",
       "evidence": [
         {
           "resource": "repo://test/integration.test.mjs",
-          "version": "repo-file-v1:sha256:c6846e89f0ac748efec5386d22804a45b2e893422758d6859125fcd2556c5de8"
+          "version": "repo-file-v1:sha256:c423503a04187dbf2053b3c72dfbbf2ea6bb73d117304c23c5d607ea117173a2"
         }
       ]
     },
@@ -35,6 +35,6 @@
   ],
   "verification": {
     "by": "openwiki/0.7.3",
-    "at": "2026-11-07T22:01:05.461Z"
+    "at": "2026-11-10T04:01:13.978Z"
   }
 }

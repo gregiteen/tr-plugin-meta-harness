@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:b99441bf93500ac75bf1b839dd683d80c7be35e2808e9f6e61d5c487eafdfd34",
+  "pageVersion": "sha256:d783ca880ef823856519f18e6f1decaa8a3d2af65273c513cd5691d28bdea604",
   "claims": [
     {
       "id": "claim_de025691b294466a8c4eeba5e3215e65",
@@ -14,37 +14,37 @@
     },
     {
       "id": "claim_ead2a405db2c44c7bd0664293213d29a",
-      "statement": "Release hardening tests verify system behavior under various hardening scenarios.",
+      "statement": "Release hardening tests verify system behavior under various hardening scenarios, including CLI validation, error handling, and resource boundaries.",
       "evidence": [
         {
-          "resource": "repo://test/release-hardening.test.mjs#L1-L136",
-          "version": "repo-lines-v1:sha256:4805a8cbdb0491765acec504258904ade009440df70d57773f7620c18415cae3:eyJzZWxlY3RlZExpbmVDb3VudCI6MTM2LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiIzM2I2MWUxN2UwMTI1NTVjOTg0NTYzOGRjOTAzMzU1YTRjMzJiODFkNThmZjUzM2VmNmRkMjAxMjU5YTdjNjRlIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiJmNmY1YjQwYjE1ODQ1N2QxNzg2NGYyMTc5MDc4NmRkNWEyZWNkYjY0YjY2YTY1MWY3ODhkNGUyNWNkMzMwM2QyIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MCwicHJlY2VkaW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MCwiZm9sbG93aW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1In0"
+          "resource": "repo://test/release-hardening.test.mjs#L1-L138",
+          "version": "repo-lines-v1:sha256:6eea41071cc0c51f22b4fbc46d6349b67c2c4aef076d5c99ecdfb99034ca5d0c:eyJzZWxlY3RlZExpbmVDb3VudCI6MTM4LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiIzM2I2MWUxN2UwMTI1NTVjOTg0NTYzOGRjOTAzMzU1YTRjMzJiODFkNThmZjUzM2VmNmRkMjAxMjU5YTdjNjRlIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiJmNmY1YjQwYjE1ODQ1N2QxNzg2NGYyMTc5MDc4NmRkNWEyZWNkYjY0YjY2YTY1MWY3ODhkNGUyNWNkMzMwM2QyIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MCwicHJlY2VkaW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MCwiZm9sbG93aW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1In0"
         }
       ]
     },
     {
       "id": "claim_cb483f9c2c8143639e15650bc7ee4b07",
-      "statement": "Task routing and execution tests validate correct task routing and budget handling.",
+      "statement": "Task routing and execution tests validate correct task routing, prompt processing, and error handling for unavailable agents.",
       "evidence": [
         {
-          "resource": "repo://test/release-hardening.test.mjs#L1-L136",
-          "version": "repo-lines-v1:sha256:4805a8cbdb0491765acec504258904ade009440df70d57773f7620c18415cae3:eyJzZWxlY3RlZExpbmVDb3VudCI6MTM2LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiIzM2I2MWUxN2UwMTI1NTVjOTg0NTYzOGRjOTAzMzU1YTRjMzJiODFkNThmZjUzM2VmNmRkMjAxMjU5YTdjNjRlIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiJmNmY1YjQwYjE1ODQ1N2QxNzg2NGYyMTc5MDc4NmRkNWEyZWNkYjY0YjY2YTY1MWY3ODhkNGUyNWNkMzMwM2QyIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MCwicHJlY2VkaW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MCwiZm9sbG93aW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1In0"
+          "resource": "repo://test/release-hardening.test.mjs#L1-L138",
+          "version": "repo-lines-v1:sha256:6eea41071cc0c51f22b4fbc46d6349b67c2c4aef076d5c99ecdfb99034ca5d0c:eyJzZWxlY3RlZExpbmVDb3VudCI6MTM4LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiIzM2I2MWUxN2UwMTI1NTVjOTg0NTYzOGRjOTAzMzU1YTRjMzJiODFkNThmZjUzM2VmNmRkMjAxMjU5YTdjNjRlIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiJmNmY1YjQwYjE1ODQ1N2QxNzg2NGYyMTc5MDc4NmRkNWEyZWNkYjY0YjY2YTY1MWY3ODhkNGUyNWNkMzMwM2QyIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MCwicHJlY2VkaW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MCwiZm9sbG93aW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1In0"
         }
       ]
     },
     {
       "id": "claim_95a022531b364a49809d780d48d4854a",
-      "statement": "Termination handling tests ensure proper cleanup of resources.",
+      "statement": "Termination handling tests ensure proper resource cleanup and graceful handling of failed operations.",
       "evidence": [
         {
-          "resource": "repo://test/release-hardening.test.mjs#L1-L136",
-          "version": "repo-lines-v1:sha256:4805a8cbdb0491765acec504258904ade009440df70d57773f7620c18415cae3:eyJzZWxlY3RlZExpbmVDb3VudCI6MTM2LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiIzM2I2MWUxN2UwMTI1NTVjOTg0NTYzOGRjOTAzMzU1YTRjMzJiODFkNThmZjUzM2VmNmRkMjAxMjU5YTdjNjRlIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiJmNmY1YjQwYjE1ODQ1N2QxNzg2NGYyMTc5MDc4NmRkNWEyZWNkYjY0YjY2YTY1MWY3ODhkNGUyNWNkMzMwM2QyIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MCwicHJlY2VkaW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MCwiZm9sbG93aW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1In0"
+          "resource": "repo://test/release-hardening.test.mjs#L1-L138",
+          "version": "repo-lines-v1:sha256:6eea41071cc0c51f22b4fbc46d6349b67c2c4aef076d5c99ecdfb99034ca5d0c:eyJzZWxlY3RlZExpbmVDb3VudCI6MTM4LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiIzM2I2MWUxN2UwMTI1NTVjOTg0NTYzOGRjOTAzMzU1YTRjMzJiODFkNThmZjUzM2VmNmRkMjAxMjU5YTdjNjRlIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiJmNmY1YjQwYjE1ODQ1N2QxNzg2NGYyMTc5MDc4NmRkNWEyZWNkYjY0YjY2YTY1MWY3ODhkNGUyNWNkMzMwM2QyIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MCwicHJlY2VkaW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MCwiZm9sbG93aW5nQ29udGV4dEhhc2giOiJlM2IwYzQ0Mjk4ZmMxYzE0OWFmYmY0Yzg5OTZmYjkyNDI3YWU0MWU0NjQ5YjkzNGNhNDk1OTkxYjc4NTJiODU1In0"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.7.3",
-    "at": "2026-11-07T22:01:05.461Z"
+    "at": "2026-11-10T04:01:13.978Z"
   }
 }

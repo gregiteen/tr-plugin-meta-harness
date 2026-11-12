@@ -28,7 +28,7 @@ The outcome of this project is a single, authoritative `meta-harness` plugin tha
 | R3 Dynamic version and runtime resolution | A-003 | Replace hardcoded version strings and fragile path assumptions with dynamic binary execution and changelog parsing. `total-recall brief` and `meta-harness status` report actual installed and latest upstream versions without false downgrade notices. |
 | R4 Universal Total Recall + SSSS bootstrap & preflight enforcement | A-004 | Every dispatched or coordinated agent run—across all built-in and custom harnesses—must inject a verified Total Recall context capsule (`ready:true`), issue a `tr-preflight --ack` receipt, include plugin and composable-cli catalogs, hydrate secrets exclusively via `total-recall auth secret`, and emit a validated SSSS event receipt after execution. |
 | R5 Automated upstream harness tracking | A-005 | Implement automated tracking for upstream harness versions, official documentation updates, and CLI contract flags via periodic daemon checks. Track changelogs (such as `agy changelog`) and official documentation origins. |
-| R6 Clean card interface and data binding | A-006 | Author a compliant bespoke card face under the descriptive brand name "Meta Harness". Fix the data binding defect in card initialization so `this.agents` populates from `status` instead of empty `catalog` data, and expose Fleet/Quotas, Smart Router/Benchmarks, Coordination, and Docs/Changelogs screens. |
+| R6 Clean card interface and data binding | A-006 | Author a compliant bespoke card face under the descriptive brand name "Metaharness". Fix the data binding defect in card initialization so `this.agents` populates from `status` instead of empty `catalog` data, and expose Fleet/Quotas, Smart Router/Benchmarks, Coordination, and Docs/Changelogs screens. |
 | R7 Archive superseded tracker and preserve work | A-007 | Transfer all unfinished Phase 5 inspection tasks and baseline verification records from `CLI_AGENTS_CARD_PROJECT_TRACKER.md` into this project tracker before archiving the legacy project folder with an explicit successor pointer. |
 | R8 Clean retirement of sticker-generator | A-008 | Remove `sticker-generator` from Total Recall project and global plugin directories, clean scaffold and surface references, and ensure all surface rebuilds verify cleanly without orphan entries. |
 | R9 All-inclusive harnesses & easy user extensibility | A-001, A-005 | Provide built-in adapters for all 15 major coding agent harnesses (`agy`, `claude`, `codex`, `grok`, `ollama`, `hermes`, `dsh`, `openclaw`, `muse`, `pi`, `aider`, `goose`, `openhands`, `cline`, plus IDE CLI runners). Provide declarative custom adapter loading via `config/harnesses/*.json` and `total-recall meta-harness adapter list\|add\|remove`. |
@@ -39,7 +39,7 @@ The outcome of this project is a single, authoritative `meta-harness` plugin tha
 | R14 Vendorable Capability Brick & Bundled Skill | A-011 | Ship a zero-dependency, host-free `capability/index.mjs` and `capability/BRICK.md` so `total-recall plugin vendor meta-harness` scaffolds the routing, benchmark, and coordination engine into any project (`record.mjs --scaffold` passes with 0 warnings). Ship `skills/meta-harness/SKILL.md` synced to `.agent/skills/meta-harness/SKILL.md`. |
 
 ## User journeys
-1. **Fleet, Quotas & Upstream Tracking**: An engineer runs `total-recall meta-harness status` or `quota`, or opens the Meta Harness card face on the dashboard. The system displays all 15+ supported harnesses across local and remote mesh nodes, exact installed versus upstream versions, changelog highlights (such as `agy` v1.4.12), 5-hour/7-day subscription windows, metered OpenRouter credits, and free unified memory across the mesh.
+1. **Fleet, Quotas & Upstream Tracking**: An engineer runs `total-recall meta-harness status` or `quota`, or opens the Metaharness card face on the dashboard. The system displays all 15+ supported harnesses across local and remote mesh nodes, exact installed versus upstream versions, changelog highlights (such as `agy` v1.4.12), 5-hour/7-day subscription windows, metered OpenRouter credits, and free unified memory across the mesh.
 2. **Smart Cost-vs-Frontier Routing with Gate Cascade**: Before starting a task, the engineer or parent agent runs `total-recall meta-harness route "<task>" --execute --gate`. The router classifies complexity via Jev (`decision`), checks live quotas and empirical SWE-bench/Terminal-Bench scores, and selects the most cost-effective capable `(harness, model, node)` tuple. If the post-run `code-quality` gate fails, the router automatically escalates to a frontier harness with the structured failure diagnostic.
 3. **Heterogeneous Multi-Agent Coordination**: For a critical feature, the engineer runs `total-recall meta-harness coordinate "<task>" --pattern pipeline`. A frontier Architect synthesizes the plan in read-only mode, a fast Implementer writes the code inside an isolated git worktree, and an independent Verifier from a different model family audits the diff alongside `code-quality` before merge.
 4. **Self-Learning & Scaffolding**: After execution, `meta-harness learn` records the SSSS execution receipt, updates empirical pass rates, and proposes new SSSS rules when recurring friction is detected. When starting a new application, `total-recall plugin vendor meta-harness` copies the self-contained `capability/` brick directly into the target project.
@@ -100,7 +100,7 @@ All seventeen requirements (R1–R17) must be implemented and verified against a
 - **R27 Task context economy:** Verify the actual per-task assembly pipeline: semantic retrieval, relevant vicinity expansion and compaction, preserving required instructions and useful provenance within a measured budget. Distinguish availability from being enabled and exercised. Agent bootstrap uses that pipeline without overriding it with a 24,000-token request; full command references remain discoverable.
 - **R28 Complete acceptance surfaces:** Real selected-node fleet, thread-bound review, Coordination and Docs/Changelogs controls; browser checks at three required widths; actual owner test/gate configuration; truthful remaining limitations. Cloudroom remains the next implementation after this foundation, with a source-based plan first.
 
-Repair work uses direct tooling and authorized native parallel agents. Meta Harness is not used to perform tasks until completion verification; no push, publication, deployment or provider spending is authorized by this project.
+Repair work uses direct tooling and authorized native parallel agents. Metaharness is not used to perform tasks until completion verification; no push, publication, deployment or provider spending is authorized by this project.
 
 ### R29 Whole-job remote execution (A-048)
 
@@ -116,7 +116,7 @@ The gate and adapters ship with this plugin. Every harness routes every task thr
 
 ### R32 Native state gate (A-070, A-071)
 
-The named SSSS validation gate receives the actual Meta Harness checkout and exercises its native thread and run receipt operations in disposable state. It verifies persisted record types and canonical mutation event evidence. A malformed document, invalid operation and incorrect target must fail explicitly. An aged guard with a live owner must remain untouched. Production data and provider execution are outside this gate.
+The named SSSS validation gate receives the actual Metaharness checkout and exercises its native thread and run receipt operations in disposable state. It verifies persisted record types and canonical mutation event evidence. A malformed document, invalid operation and incorrect target must fail explicitly. An aged guard with a live owner must remain untouched. Production data and provider execution are outside this gate.
 
 ### R32 Routing is fast (A-070)
 
@@ -126,7 +126,7 @@ Planning a route on the local machine takes under 1s when no metered harness is 
 
 Each adapter delivers a warned allow through its documented field and declares whether it can. `install` writes what the harness loads, and `verify` does not count a written file as proof. Routing is a warning by default (core ENFORCE-G8) and native subagents are never gated.
 
-## Meta Harness CLI and runtime acceptance — 2026-11-05
+## Metaharness CLI and runtime acceptance — 2026-11-05
 
 **MH-R1 (MH-B01/MH-B02).** Prove the selected installed package handles planning, actual dispatch and an isolated multi-step run with a real final gate receipt. Show distinct failure for unavailable auth, unsupported placement, timeout and failed gates. A successful planning response or launch receipt leaves execution status pending.
 
@@ -138,7 +138,7 @@ Each adapter delivers a warned allow through its documented field and declares w
 
 ### R34 Live thread status in Total Recall (A-075, A-076)
 
-- Meta Harness owns orchestration and reports the state of its main threads and agents. Total Recall displays that state in the Meta Harness plugin page.
+- Metaharness owns orchestration and reports the state of its main threads and agents. Total Recall displays that state in the Metaharness plugin page.
 - Show the main thread and its live status. Expand it to see each agent, its current task and active status. Keep finished agents beneath the same thread with their outcome and finish time. The main thread has its own status through final verification.
 - Each plugin card offers an **Open plugin** action that opens a full page in Total Recall. The page displays that plugin's details and its own workspace when supplied.
 - Show a verified status across supported nodes. If the current status cannot be checked, show the last verified update and the reason it could not be refreshed.
@@ -218,3 +218,31 @@ Ship an owner-authored Chat handoff HTML chunk whose searchable frontmatter and 
 ## Focused operator blocks — 2026-11-08
 
 Cover routine operator workflows with owner-authored blocks, including harness routing, inclusion, quota, documentation and run evidence. Each block must identify actual operations or output fields and explain the operator's next step.
+
+### R44 Running job cancellation (A-111, A-112)
+
+Route, coordinate and dispatch must stop on SIGTERM or SIGINT. Stop the agent process tree. Do not start another attempt or stage. Keep changed work in a WIP commit and report its branch. Remove active worktrees. Record `ok: false` and `cancelled: true` in the job log and set progress to `cancelled`. Exit 143 for SIGTERM or 130 for SIGINT. Each background job records its PID on the first log line and in `jobs/<id>.pid`. `meta-harness cancel <job>` resolves a job prefix, sends SIGTERM and waits at most 60 seconds for the cancelled result. Unknown and finished jobs return errors.
+
+### R45 Job session control, the same for every harness (A-115)
+
+Metaharness owns each job's session. Every control below works through `total-recall meta-harness` for any harness. Metaharness uses the harness's own mechanism when the harness has one and supplies the control itself when it does not. `capabilities` on each job says which path each control takes.
+
+1. **Reply and steer.** `reply <job> "<text>"` delivers a message to the running agent. Native: Codex `turn/steer`; Claude a stream-json user message. Otherwise: stop the turn and resume the session with the message. The message is acknowledged in the job events.
+2. **Agent questions.** Every agent gets the Metaharness `ask` tool (MCP). Native questions (Codex `tool/requestUserInput`) map to the same path. A question appears as a `question` event in `watch` and as an operator alert. `reply` answers it.
+3. **Approvals.** Approval requests (Codex `requestApproval`; Claude `--permission-prompt-tool`) go to the job's approval policy: `auto` (default, keeps full access per A-110), `operator` (wait for `approve <job> <id> allow|deny`), or `rules` (a Total Recall decision). Each request and answer is in the job events.
+4. **Goal.** `--goal "<text>"` on route, coordinate and dispatch. Metaharness gives the goal to the agent (Codex `thread/goal/set`; otherwise in the brief) and checks it at the end against the result; a job is done only when its goal check passes (closes A-106).
+5. **Limits.** `--max-turns`, `--max-budget-usd`, `--max-tokens` per job. Native where offered (Claude `--max-turns`, `--max-budget-usd`); otherwise Metaharness reads token usage live (Codex `thread/tokenUsage/updated`, Claude `result.usage`) and interrupts at the cap. Usage is in the job status.
+6. **Interrupt, fork and resume.** `interrupt <job>` stops the current turn and keeps the session. `fork <job> [--at <turn>]` starts a new job from the session history (Codex `thread/fork`; Claude `--resume --fork-session`). `resume <job> "<text>"` continues a finished job's session on its branch.
+7. **Structured result.** `--result-schema <file>` makes the job return validated JSON (Claude `--json-schema`; otherwise Metaharness validates the final message and asks the agent to correct it once).
+8. **Review.** After a gate passes, Metaharness runs a review by another model family (`review`, or Codex `review/start` when Codex is the reviewer) before the push. Findings go to the job result; blocking findings stop the push.
+9. **Live view.** `watch` shows plan updates, diff summaries, subagent text, hook events, model reroutes, rate-limit and token usage, questions and approvals, besides the current events.
+10. **Capabilities.** At start, Metaharness reads what the harness supports (Claude `system/init` `capabilities`; Codex `initialize`) and records it on the job. No feature is assumed from a version string.
+11. **Names and effort.** Each session is named after its job (`--name`, `thread/name/set`). The routed tier sets the effort (Claude `--effort`; Codex reasoning effort).
+
+### R46 Plans in every agent checkout (A-116)
+
+When `docs/projects` exists in the operator's checkout and is not tracked, each agent checkout gets a link to it at the same path, so the agent reads and updates the one real plan. The link is never committed. A brief never needs an absolute plan path.
+
+## A-118 — Durable reviews, scheduled quota alerts, clean thread history
+
+Every review result is stored with commit, diff, reviewer, verdict and disposition. Quota alerts run as a scheduled Metaharness task. `learn --emit` is removed. Fixture threads are deleted; the one real end-to-end verification thread is kept.

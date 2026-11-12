@@ -4,7 +4,6 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawn } from 'node:child_process';
-import { learnFromHistory, recordRunReceipt } from '../src/learner.mjs';
 import { classifyWithDecision, routeTask } from '../src/router.mjs';
 import { dispatchWithReceipt } from '../src/dispatch.mjs';
 import { dispatchAgent } from '../src/worker.mjs';
@@ -22,14 +21,17 @@ const repo = () => {
 };
 const alive = pid => { try { process.kill(pid, 0); return true; } catch { return false; } };
 
-test('learn --emit uses the category the memory owner accepts, with a stable identity, and an existing proposal is not a failure', async () => {
-  for (let index = 0; index < 4; index += 1) await recordRunReceipt({ harness: 'emit-probe', task: 't', success: false, failureKind: 'agent' });
-  const calls = [];
-  const learned = await learnFromHistory({ emit: true, runner: (bin, args) => { calls.push(args); return { status: 1, stderr: `Memory ${args[args.indexOf('--slug') + 1]} already exists` }; } });
-  const call = calls.find(args => args.includes('meta-harness-low-pass-emit-probe'));
-  assert.equal(call[1], 'fact');
-  assert.equal(learned.ok, true);
-  assert.equal(learned.emitted.find(row => row.id === 'meta-harness-low-pass-emit-probe').existing, true);
+test('learn rejects the removed emit flag through the CLI without calling the memory owner', async () => {
+  const entry = new URL('../cli.mjs', import.meta.url).href;
+  const result = await new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, ['--input-type=module', '-e', `import {run} from ${JSON.stringify(entry)};await run(['node','tr','meta-harness','learn','--emit','--json']);`], { env: process.env, stdio: ['ignore', 'pipe', 'pipe'] });
+    let output = '';
+    child.stdout.on('data', chunk => { output += chunk; });
+    child.on('error', reject);
+    child.on('close', code => resolve({ code, result: JSON.parse(output) }));
+  });
+  assert.equal(result.code, 1);
+  assert.match(result.result.error, /learn --emit was removed/);
 });
 
 test('--jev sends real question text with per-option criteria and surfaces the owner failure', () => {

@@ -469,3 +469,27 @@ test('claude install resets the delivered capsule on compaction and clear, and l
     fs.rmSync(home, { recursive: true, force: true });
   }
 });
+
+test('hermes gate is removed after another tool re-serialized config.yaml', async () => {
+  const { withoutGate } = await import('../src/gate-adapters/hermes.mjs');
+  const reformatted = [
+    'model: x',
+    'hooks:',
+    '  pre_tool_call:',
+    '    - matcher: .*',
+    '      command: "PATH=/usr/bin total-recall preflight gate --harness hermes"',
+    '      timeout: 10',
+    '      fail_closed: true',
+    '    - command: /x/gate.py',
+    '  post_llm_call:',
+    '    - command: total-recall lessons tick --harness hermes --global',
+    '      timeout: 10',
+    'hooks_auto_accept: true',
+    '',
+  ].join('\n');
+  const out = withoutGate(reformatted);
+  assert.ok(!out.includes('preflight gate --harness hermes'));
+  assert.ok(out.includes('    - command: /x/gate.py') && out.includes('post_llm_call') && out.includes('hooks_auto_accept: true'));
+  const flow = 'hooks:\n  pre_tool_call:\n  - {matcher: .*, command: total-recall preflight gate --harness hermes, timeout: 10}\n  - command: /x/other\n';
+  assert.equal(withoutGate(flow), 'hooks:\n  pre_tool_call:\n  - command: /x/other\n');
+});

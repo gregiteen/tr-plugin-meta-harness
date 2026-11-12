@@ -36,6 +36,23 @@ test('classifyTaskComplexity ranks doc typo as local/budget', () => {
   assert.ok(result.isLocalRecommended);
 });
 
+test('classifyTaskComplexity: an easy word never cancels risk or breadth (A-098)', () => {
+  const gitPlugin = classifyTaskComplexity("Build the Total Recall git plugin per docs/projects/in-progress/GIT_PLUGIN: rename git-sentinel to git, passthrough of every git command, sign-in through the auth store as git's credential helper, git CLI metadata and updates on every mesh node, then phase 2 and 3 features; plus a generic core plugin-runner option for long-running streaming commands");
+  assert.equal(gitPlugin.tier, 'frontier');
+  assert.ok(!gitPlugin.factors.includes('low-complexity-edit'));
+  assert.ok(gitPlugin.factors.includes('security-sensitive'));
+  assert.ok(gitPlugin.factors.includes('broad-blast-radius'));
+
+  const rollout = classifyTaskComplexity('Rename the deploy target and roll it out to every node in the fleet');
+  assert.notEqual(rollout.tier, 'local');
+  assert.ok(!rollout.factors.includes('low-complexity-edit'));
+
+  // A genuinely small rename with nothing else stays cheap.
+  const rename = classifyTaskComplexity('Rename the variable count to total in utils.js');
+  assert.ok(rename.factors.includes('low-complexity-edit'));
+  assert.notEqual(rename.tier, 'frontier');
+});
+
 test('selectOptimalHarness selects frontier model for high complexity', () => {
   const result = selectOptimalHarness('Architect new multi-agent security framework');
   assert.ok(['agy', 'claude', 'codex', 'openhands'].includes(result.selected));

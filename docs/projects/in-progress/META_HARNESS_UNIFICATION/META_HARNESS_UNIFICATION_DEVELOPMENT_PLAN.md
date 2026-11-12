@@ -47,7 +47,7 @@ Exit: `record.mjs --scaffold` passes with zero errors and zero warnings; every h
 Exit: Unit tests for `capability`, `router`, `coordinator`, and `learner` pass 100%; CLI subcommands verified end-to-end.
 
 ## Phase 5 — Bespoke card interface and branding (R6)
-1. Author card presentation under the clean descriptive name "Meta Harness" (eradicating legacy `[FLEET//COMMAND]` styling).
+1. Author card presentation under the clean descriptive name "Metaharness" (eradicating legacy `[FLEET//COMMAND]` styling).
 2. Fix card lifecycle data binding in `ui/card.js` by calling `status` instead of empty `catalog` data so `this.agents` populates immediately.
 3. Add interactive views for Fleet/Quotas, Smart Router/Benchmarks, and Changelogs/Docs, plus the dynamic mesh node switcher.
 Exit: Card renders real agent, quota, benchmark, and node data without placeholders.
@@ -89,7 +89,7 @@ Exit: no fabricated data; every operation verified live or explicitly reported a
 4. Validate custom adapter paths/contracts and documentation; complete typed thread CLI.
 5. Audit actual per-task semantic/vicinity/compaction assembly and enabled configuration. Repair evidenced gaps, bound worker bootstrap and measure useful context retained versus tokens delivered.
 6. Unify executor receipts and metadata, finish real card controls/targeting, and configure actual owner quality gates.
-7. Run focused regressions then the full owner/core suites and required quality gates in background on the Mini; validate scaffold/contracts and inspect the real UI. Do not use Meta Harness for task work until acceptance passes. Cloudroom follows with its own audit/plan.
+7. Run focused regressions then the full owner/core suites and required quality gates in background on the Mini; validate scaffold/contracts and inspect the real UI. Do not use Metaharness for task work until acceptance passes. Cloudroom follows with its own audit/plan.
 
 Parallel ownership: execution agent owns coordinator/cascade/pool/review/threads and tests; core ownership agent owns core harness/runtime/process migration plus new plugin compatibility modules and tests; root owns this plan, CLI/worker/executor/receipt/card integration and verification. Context assembly audit is independent read-only until its findings enter the owning core launch plan.
 
@@ -98,7 +98,7 @@ Parallel ownership: execution agent owns coordinator/cascade/pool/review/threads
 1. Record A-048 and the explicit workspace/transport contract before implementation.
 2. Add the shared remote-operation helper and call it before any local repository/pool inspection in route, coordination and review. Root forwards CLI cwd and supplies the direct worker's bounded timeout.
 3. Preserve node, workspace, remote branch/commit and failure identity; reject missing/relative cwd and unmapped automatic remote execution without local fallback.
-4. Add injected transport regressions for all three operation families, option/JSON integrity, nested local selection, timeouts, failed/malformed responses and absence of local dispatch. Run focused tests in background on the Mini and report exact limits; no live Meta Harness job is authorized during repair.
+4. Add injected transport regressions for all three operation families, option/JSON integrity, nested local selection, timeouts, failed/malformed responses and absence of local dispatch. Run focused tests in background on the Mini and report exact limits; no live Metaharness job is authorized during repair.
 
 ## Release hardening (R30)
 
@@ -129,7 +129,7 @@ Parallel ownership: execution agent owns coordinator/cascade/pool/review/threads
 
 Add `warnings` and warned `emit` to all eleven adapters with tests, then correct the six install targets, one harness at a time from its documentation. Accept only a hook seen firing, or report it as not proved.
 
-## Meta Harness CLI and runtime acceptance — 2026-11-05
+## Metaharness CLI and runtime acceptance — 2026-11-05
 
 1. Reconcile the capability declaration with the importable surface, then pack and verify exactly what the host will install.
 2. Run direct, coordinator and remote failure cases in disposable checkouts. Collect final thread/exit/gate receipts with target and source identity. Recheck installed adapter warnings and upkeep receipts independently.
@@ -141,9 +141,9 @@ For MH-R3a, capture the native expiry response and a fresh login status. Extend 
 
 ## R34 live thread view
 
-1. Reuse Meta Harness thread identity at the execution entry points. Link agent attempts at start and record outcomes and finish times for success, failure, cancellation and interruption. Carry the owner identity through background and remote execution. Check compatibility with older records.
+1. Reuse Metaharness thread identity at the execution entry points. Link agent attempts at start and record outcomes and finish times for success, failure, cancellation and interruption. Carry the owner identity through background and remote execution. Check compatibility with older records.
 2. Expose bounded read-only thread status through the existing authenticated plugin command path. Verify the read operation with read access and verify that mutation commands still require write access.
-3. Connect **Open plugin** to a full page inside Total Recall using existing plugin detail and workspace rendering. Add the owner-defined Meta Harness view with an expandable thread list and live agent status.
+3. Connect **Open plugin** to a full page inside Total Recall using existing plugin detail and workspace rendering. Add the owner-defined Metaharness view with an expandable thread list and live agent status.
 4. Run a real managed thread in an isolated project. Observe the parent and child as active, then confirm that the same child row reports the outcome and finish time after completion and reopening. Exercise a failed or cancelled child, a remote node with unavailable status, and the card link for a second plugin. Record the CLI and browser evidence separately.
 
 ## R35 OpenClaw gate
@@ -236,3 +236,39 @@ Read the completed peer logs again and confirm the initiating process list refle
 ## Focused operator blocks — 2026-11-08
 
 Author distinct blocks for harness routing, inclusion, quota, documentation and run evidence. Validate them through the installed owner and run the package's existing tests. Exercise safe installed workflows and record separate evidence for any unavailable provider path.
+
+## Running job cancellation (R44)
+
+1. Add shared cancellation state and stop the owned process tree before cleanup. Block further cascade attempts and pipeline stages.
+2. Keep the current changes on their branch, remove worktrees, then record cancelled progress and the final job result.
+3. Record job PIDs and add `cancel` to the CLI and manifest by hand. Resolve job prefixes and reject finished or unknown jobs.
+4. Test real signals against fake harness processes, including a live cancel and a finished job. Run all of `npm test`. Tick A-111 and A-112 only after their specs pass. Do not commit or push.
+
+## Job session control (R45, A-115)
+
+1. **S1 Control channel and events.** Job inbox (`jobs/<job>.inbox.jsonl`), inbox tailing in the worker, `ack` events, new event kinds in `normalizeFrame` and `watch`. CLI: `reply`, `approve`, `interrupt`, `goal`, by hand in plugin.json. Remote delivery through `mesh exec`. Specs: a fake driver receives each command in order and acknowledges it; a remote command is routed to `mesh exec`.
+2. **S2 Claude stream driver.** `src/session/claude.mjs`: stream-json in and out, session id and name, limits, effort, fallback model, schema, hook and subagent events, capability read from `system/init`, interrupt by control message or SIGTERM. Specs with a fake `claude` that speaks stream-json, including a reply mid-turn and an interrupt.
+3. **S3 Codex app-server driver.** `src/session/codex.mjs`: JSON-RPC client over stdio, thread and turn lifecycle, `turn/steer`, `turn/interrupt`, `thread/fork`, `thread/goal/set`, `thread/name/set`, server requests to `approval`/`question`, usage, plan, diff and reroute notifications. Specs with a fake app server.
+4. **S4 Resume driver.** `src/session/resume.mjs` for all other adapters: send = stop and resume with the message; capabilities report the path. Specs with a fake one-shot harness.
+5. **S5 Metaharness MCP server.** `meta-harness mcp` with `ask` and `approve`; wiring for Claude (`--mcp-config`, `--permission-prompt-tool`) and Codex (`-c mcp_servers…`). Approval policies `auto|operator|rules`. Question timeout. Specs drive the server over stdio.
+6. **S6 Goal, limits, structured result.** `--goal`, `--max-turns`, `--max-budget-usd`, `--max-tokens`, `--result-schema` on route, coordinate and dispatch; goal-check turn; limit interrupt with `failureKind: 'limit'`. Specs: unmet goal fails with `remaining`; a limit stops the turn without escalation.
+7. **S7 Fork and resume.** `fork <job> [--at <turn>]`, `resume <job> "<text>"`, on the job's branch. Specs with both fake drivers.
+8. **S8 Review before push.** Cascade runs a cross-family review after the gate and before A-113's push; blocking findings fail the attempt. Specs with a fake reviewer.
+9. **S9 Dispatch switch and shipping.** `dispatchAgent` uses the drivers; the executor ships `src/session/` with the worker to remote nodes. Specs: a remote dispatch bundle imports only Node built-ins; existing 252 specs still pass.
+10. **S10 Live check.** On the Mac mini, one real Claude job and one real Codex job: send a reply mid-turn, answer a question, interrupt, fork; record evidence. Update the skill (`skills/meta-harness/SKILL.md`) with every new command.
+
+## Plans in every agent checkout (R46, A-116)
+
+1. Link untracked `docs/projects` into each checkout in `createWorktree`; unstage it in `commitAll`. Specs: an ignored plan folder is visible in the checkout and absent from the commit; a tracked one is unchanged.
+
+## A-118 — Durable reviews, scheduled quota alerts, clean thread history
+
+1. Review store. 2. Quota alert task. 3. Remove `learn --emit`. 4. Fixture thread cleanup with record.
+
+Source implementation uses an append-only native SSSS review ledger, the existing daemon task scheduler and a one-time atomic thread cleanup. Fixture specs cover independent review retention, failed review writes, exact task placement, all 19 documentation sources, owner failures, emit rejection and cleanup records. Live placement and live cleanup require a separate operation outside this checkout-only job.
+
+## A-117 — Maintenance placement and documentation coverage
+
+1. Assign every selected-node manifest task at setup, including `maintenance --models` and `alerts check`. Preserve unrelated placements.
+2. Attempt all stale documentation sources and report failures. Continue documentation after setup or gate errors.
+3. Verify with isolated fixtures and the full repository test command. Do not install or change live node state in this job.
