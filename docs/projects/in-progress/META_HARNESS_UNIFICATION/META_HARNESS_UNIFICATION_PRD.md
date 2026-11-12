@@ -246,3 +246,11 @@ When `docs/projects` exists in the operator's checkout and is not tracked, each 
 ## A-118 — Durable reviews, scheduled quota alerts, clean thread history
 
 Every review result is stored with commit, diff, reviewer, verdict and disposition. Quota alerts run as a scheduled Metaharness task. `learn --emit` is removed. Fixture threads are deleted; the one real end-to-end verification thread is kept.
+
+### R44 Enforced ownership and route-to-session binding (A-100)
+
+Greg's 2026-11-09 directive sets routing and owning-plugin gates to enforce on every node, falling back to a warning only while the owner fails its health check. A gate warning requires action and immediate reporting to Greg.
+
+The successful route receipt must record the selected canonical harness and task and bind them to the requesting session/run. Deny working tools to a session whose harness differs from the selection; allow only dispatch, read and review operations so that session can dispatch the selected harness. A matching session may work after all other checks pass. A route invocation, failed selection, timestamp-only stamp or unverified managed-run marker cannot establish that binding. Preserve plugin ownership enforcement, including git-sentinel's denial of raw commits. Apply the same contract across supported harnesses and destination-owned mesh execution.
+
+This task produces the plan and operational evidence only. Implement and verify A-100 in the next routed task; do not treat the plan as an installed fix.
