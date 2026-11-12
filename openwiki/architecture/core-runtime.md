@@ -5,7 +5,7 @@ description: Provides the foundational runtime environment for executing tasks a
 tags: [runtime, architecture, execution]
 verified:
   - by: openwiki/0.7.3
-    at: 2026-11-09T19:31:33.998Z
+    at: 2026-11-10T04:01:13.978Z
 sources:
   - id: openwiki-source-3ce6cb399dbe6bef7e264466
     resource: repo://src/runtime.mjs

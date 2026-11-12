@@ -1,61 +1,73 @@
 ---
-type: flow
+type: runtime
 title: Execution Flow
-description: Documents the end-to-end flow of request handling in the system, from initial dispatch to final response.
-tags: [execution, flow, dispatch]
+description: Explains the control and dispatching mechanisms that drive the system's execution flow.
+tags: [runtime, control, dispatch]
+verified:
+  - by: openwiki/0.7.3
+    at: 2026-11-10T04:01:13.978Z
 sources:
   - id: openwiki-source-cc40a5cf9f4dd4e6edd64fa3
     resource: repo://src/dispatch-request.mjs
-generated: { by: "openwiki/0.7.3", at: "2026-11-05T08:30:17.822Z" }
-verified:
-  - by: openwiki/0.7.3
-    at: 2026-11-09T19:31:33.998Z
+generated: { by: "openwiki/0.7.3", at: "2026-11-10T04:01:13.978Z" }
 ---
 
-## Execution Flow
+# Execution Flow
 
-The execution flow in OpenWiki defines the sequence of steps from request initiation to response completion. This flow is critical for understanding how different components interact to process requests.
+The execution flow in the system is managed by the interaction between the `control` and `dispatch` modules. These modules handle the routing of requests, command processing, and job management.
 
-### Request Dispatch
+## Control Module
 
-The initial handling of requests begins in the dispatch module. This module is responsible for routing incoming requests to the appropriate handlers based on the request parameters and path.
+The `control` module (`src/control.mjs`) is responsible for managing job commands and events. It provides functions to:
+- Append events to job logs (`appendEvent`).
+- Read waiting requests (`waitingRequests`).
+- Normalize and validate job commands (`normalizeCommand`).
+- Append commands to job inboxes (`appendCommand`).
+- Tail and process commands from inboxes (`tailInbox`).
 
-```javascript
-// Example dispatch logic
-app.get('/endpoint', (req, res) => {
-  // Handle request
-});
+Key features of the `control` module include:
+- **Job Command Processing**: Commands are validated and normalized before being appended to the job inbox.
+- **Event Logging**: Events are logged with timestamps and can be acknowledged (`ack` events).
+- **Remote Execution Support**: Commands can be executed on remote nodes if configured.
+
+## Dispatch Module
+
+The `dispatch` module (`src/dispatch.mjs`) handles the execution of agent runs. It provides functions to:
+- Dispatch requests with receipt tracking (`dispatchWithReceipt`).
+- Manage worktrees for isolated execution (`createWorktree`, `removeWorktree`).
+- Classify failures (`classifyFailure`).
+- Record run receipts (`recordRunReceipt`).
+
+Key features of the `dispatch` module include:
+- **Isolated Execution**: Requests can be executed in isolated worktrees to prevent side effects.
+- **Usage Policy Enforcement**: The module enforces usage policies for billing and quotas.
+- **Failure Classification**: Failures are classified to provide meaningful feedback.
+
+## Interaction Between Modules
+
+The `control` and `dispatch` modules interact as follows:
+1. **Request Routing**: The `control` module routes incoming requests to the appropriate handlers.
+2. **Command Processing**: The `dispatch` module processes the commands and executes the requests.
+3. **Result Handling**: Results are recorded and receipts are generated for tracking.
+
+### Mermaid Diagram
+
+```mermaid
+flowchart TD
+    A[Incoming Request] --> B[Control Module]
+    B --> C[Validate & Normalize Command]
+    C --> D[Append to Job Inbox]
+    D --> E[Dispatch Module]
+    E --> F[Execute Request]
+    F --> G[Record Result]
+    G --> H[Generate Receipt]
+    H --> I[Return Result]
 ```
 
-### Routing
+## Key Functions
 
-Once dispatched, requests are routed to specialized modules that contain the logic for handling specific types of requests. These modules interpret the request, perform necessary operations, and prepare a response.
+- **`appendCommand` (Control)**: Validates and appends a command to the job inbox.
+- **`tailInbox` (Control)**: Tails the job inbox and processes commands.
+- **`dispatchWithReceipt` (Dispatch)**: Dispatches a request and records the result.
 
-```javascript
-// Example routing logic
-router.route('/api/data').get((req, res) => {
-  // Fetch and return data
-});
-```
-
-### Response Handling
-
-After processing, the response is formatted and returned to the client. This step involves setting appropriate headers, status codes, and any necessary data transformations.
-
-```javascript
-// Example response handling
-res.status(200).json({ data: processedData });
-```
-
-### Error Handling
-
-Throughout the execution flow, errors are intercepted and handled appropriately to ensure that the system remains robust and reliable.
-
-```javascript
-// Example error handling
-app.use((err, req, res, next) => {
-  res.status(500).send('Internal Server Error');
-});
-```
-
-The execution flow encompasses these critical stages, ensuring that requests are processed efficiently and that responses are delivered reliably.
+This flow ensures that requests are processed efficiently, with proper isolation and tracking.
