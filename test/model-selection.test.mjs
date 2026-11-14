@@ -110,6 +110,21 @@ test('queryAiModels reads a verdict from the owner CLI and treats a missing comm
   assert.equal(queryAiModels('codex', 'good', { bin: path.join(root, 'missing') }), null);
 });
 
+test('queryAiModels treats an error reply from an older ai-models as no verdict, not a refusal', t => {
+  const root = scratch(t);
+  const errorObject = path.join(root, 'error-object');
+  fs.writeFileSync(errorObject, `#!/bin/sh\necho '{"ok":false,"error":{"code":"invalid_arguments","message":"\\"validate\\" is not an ai-models subcommand."}}'\nexit 2\n`, { mode: 0o700 });
+  const errorCode = path.join(root, 'error-code');
+  fs.writeFileSync(errorCode, `#!/bin/sh\necho '{"ok":false,"code":"invalid_arguments","message":"unknown subcommand"}'\nexit 2\n`, { mode: 0o700 });
+  assert.equal(queryAiModels('codex', 'gpt-6.1-sol', { bin: errorObject }), null);
+  assert.equal(queryAiModels('codex', 'gpt-6.1-sol', { bin: errorCode }), null);
+
+  // The validator then falls back to this machine's lists instead of refusing every model.
+  const validate = createModelValidator({ aiModels: (harness, model) => queryAiModels(harness, model, { bin: errorObject }), catalog: () => ({ harnessModels: { codex: [{ id: 'gpt-6.1-sol' }] } }) });
+  assert.deepEqual(validate('codex', 'gpt-6.1-sol'), { ok: true, harness: 'codex', model: 'gpt-6.1-sol', source: 'catalog' });
+  assert.equal(validate('claude', 'claude-opus-5-5').source, 'unverified');
+});
+
 test('filterPoolByModel excludes harnesses that cannot run the model and says why', () => {
   const pool = { ready: [{ id: 'claude' }, { id: 'agy' }], excluded: [{ harness: 'cursor', reason: 'not signed in' }] };
   const { pool: narrowed, selection } = filterPoolByModel(pool, 'claude-opus-5-5', createModelValidator({ aiModels: noOwner, catalog: noCatalog }));
