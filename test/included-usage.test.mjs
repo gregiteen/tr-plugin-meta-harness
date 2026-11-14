@@ -208,6 +208,7 @@ test('a launch refused for quota records a quota wall, so routing sees the harne
   assert.ok(wall, 'a quota receipt is written for a prevented launch');
   assert.equal(wall.harness, 'codex');
   assert.equal(wall.resetsAt, reset);
+  assert.equal(wall.billingMode, 'included');
   const walls = activeQuotaWalls([{ ...wall, timestamp: new Date().toISOString() }]);
   assert.equal(walls.codex.until, reset);
 });
