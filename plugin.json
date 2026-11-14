@@ -167,7 +167,8 @@
           { "name": "maxTokens", "flag": "--max-tokens", "type": "number", "label": "Job token limit" },
           { "name": "resultSchema", "flag": "--result-schema", "type": "string", "label": "JSON Schema file" },
           { "name": "approvals", "flag": "--approvals", "type": "string", "label": "auto, operator, or rules" },
-          { "name": "questionTimeoutMs", "flag": "--question-timeout-ms", "type": "number", "label": "Question timeout in milliseconds" }
+          { "name": "questionTimeoutMs", "flag": "--question-timeout-ms", "type": "number", "label": "Question timeout in milliseconds" },
+          { "name": "model", "flag": "--model", "type": "string", "label": "Model for this run, validated before launch (agy never runs Opus)" }
         ],
         "timeout_ms": 600000
       },
@@ -570,6 +571,7 @@
           { "name": "node", "flag": "--node", "type": "string", "label": "Selected mesh node" },
           { "name": "allowUnknownAuth", "flag": "--allow-unknown-auth", "type": "boolean", "label": "Explicitly allow a runner without a login probe" },
           { "name": "background", "flag": "--background", "type": "boolean", "label": "Return the owned job and log for a long run" },
+          { "name": "model", "flag": "--model", "type": "string", "label": "Model to run; only harnesses that can run it are chosen (agy never runs Opus)" },
           { "name": "timeoutMs", "flag": "--timeout-ms", "type": "number", "label": "Remote wall-clock limit in milliseconds" }
         ]
       },
@@ -627,6 +629,7 @@
           { "name": "node", "flag": "--node", "type": "string", "label": "Selected mesh node" },
           { "name": "allowUnknownAuth", "flag": "--allow-unknown-auth", "type": "boolean", "label": "Explicitly allow a runner without a login probe" },
           { "name": "background", "flag": "--background", "type": "boolean", "label": "Return the owned job and log for a long run" },
+          { "name": "model", "flag": "--model", "type": "string", "label": "Model for the Implementer, or every council and race seat (agy never runs Opus)" },
           { "name": "timeoutMs", "flag": "--timeout-ms", "type": "number", "label": "Remote wall-clock limit in milliseconds" }
         ],
         "timeout_ms": 600000

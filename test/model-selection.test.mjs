@@ -1,0 +1,182 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { ADAPTERS, EXTENDED_ADAPTERS, MODEL_SELECTION, modelRefusal, applyModel, dispatchAgent } from '../src/worker.mjs';
+import { createModelValidator, filterPoolByModel, queryAiModels } from '../src/model-selection.mjs';
+import { dispatchWithReceipt } from '../src/dispatch.mjs';
+import { coordinateTask } from '../src/coordinator.mjs';
+import { executeRoutedTask } from '../src/cascade.mjs';
+import { forwardRemoteOperation } from '../src/remote-operation.mjs';
+import { parseArguments } from '../cli.mjs';
+
+function scratch(t, prefix = 'model-selection-') {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  return root;
+}
+const noOwner = () => null;
+const noCatalog = () => ({ harnessModels: {} });
+
+test('agy refuses every Opus model by policy and accepts its other models', () => {
+  for (const model of ['claude-opus-5-5-high', 'Claude-OPUS-5-5', 'anthropic/opus']) assert.match(modelRefusal('agy', model), /must not run Opus/);
+  for (const model of ['gemini-4-argon-high', 'claude-sonnet-5-5-medium']) assert.equal(modelRefusal('agy', model), null);
+  assert.equal(modelRefusal('claude', 'claude-opus-5-5'), null);
+});
+
+test('model shape, unsupported harnesses and DSH are refused before launch', () => {
+  for (const model of ['', ' ', '--dangerously-skip-permissions', 'two words', 'line\nbreak', 'x'.repeat(201), 42]) assert.equal(modelRefusal('claude', model), 'Invalid requested model');
+  assert.match(modelRefusal('dsh', 'deepseek-v4'), /dsh model/);
+  assert.match(modelRefusal('custom-tool', 'm'), /does not declare/);
+});
+
+test('every built-in harness except DSH declares how it takes a model', () => {
+  const ids = [...ADAPTERS, ...EXTENDED_ADAPTERS].map(adapter => adapter.id).filter(id => id !== 'dsh');
+  assert.deepEqual(ids.filter(id => !Object.hasOwn(MODEL_SELECTION, id)), []);
+});
+
+test('each harness gets the model where its official CLI reads it, before the prompt flag', () => {
+  const launch = id => {
+    const args = [...[...ADAPTERS, ...EXTENDED_ADAPTERS].find(adapter => adapter.id === id).args];
+    return { env: applyModel(id, 'm-1', args), args };
+  };
+  assert.deepEqual(launch('claude').args.slice(0, 3), ['--model', 'm-1', '--output-format']);
+  assert.deepEqual(launch('codex').args.slice(0, 3), ['exec', '--model', 'm-1']);
+  assert.deepEqual(launch('agy').args.slice(0, 2), ['--model', 'm-1']);
+  assert.deepEqual(launch('cursor').args.slice(0, 2), ['--model', 'm-1']);
+  assert.deepEqual(launch('grok').args, ['--model', 'm-1', '--output-format', 'json', '-p']);
+  assert.deepEqual(launch('muse').args, ['exec', '--model', 'm-1', '--json']);
+  assert.deepEqual(launch('pi').args.slice(0, 2), ['--model', 'm-1']);
+  assert.deepEqual(launch('hermes').args.slice(0, 3), ['chat', '--model', 'm-1']);
+  assert.deepEqual(launch('openclaw').args, ['agent', '--model', 'm-1', '--message']);
+  assert.deepEqual(launch('aider').args, ['--model', 'm-1', '--yes', '--message']);
+  assert.deepEqual(launch('cline').args, ['task', '--model', 'm-1', '--json']);
+  assert.deepEqual(launch('goose'), { env: { GOOSE_MODEL: 'm-1' }, args: ['run', '--text'] });
+  assert.deepEqual(launch('openhands'), { env: { LLM_MODEL: 'm-1' }, args: ['run', '--override-with-envs'] });
+  assert.deepEqual(launch('ollama'), { env: {}, args: ['run'] });
+});
+
+test('the worker launches the harness with its model flag or variable and refuses agy Opus', async t => {
+  const cwd = scratch(t);
+  for (const name of ['agy', 'aider', 'goose', 'openhands']) fs.writeFileSync(path.join(cwd, name), '', { mode: 0o700 });
+  const probe = async () => ({ exitCode: 0, stdout: '1.2.3' });
+  const launches = [];
+  const sessionRunner = async ({ args, env }) => { launches.push({ args, env }); return { ok: true, response: 'done' }; };
+  const run = (agent, model) => dispatchAgent({ agent, cwd, prompt: 'Inspect', model, permissions: { write: true }, allowUnknownAuth: true },
+    { env: { HOME: cwd, PATH: cwd }, bootstrap: async () => 'Context', probe, sessionRunner });
+
+  await assert.rejects(run('agy', 'claude-opus-5-5-high'), error => error.code === 'NOT_READY' && /must not run Opus/.test(error.message));
+  assert.equal(launches.length, 0);
+  assert.equal((await run('agy', 'gemini-4-argon-high')).ok, true);
+  assert.deepEqual(launches.at(-1).args.slice(0, 2), ['--model', 'gemini-4-argon-high']);
+  await run('aider', 'sonnet');
+  assert.deepEqual(launches.at(-1).args.slice(0, 4), ['--model', 'sonnet', '--yes', '--message']);
+  await run('goose', 'glm-5.3');
+  assert.equal(launches.at(-1).env.GOOSE_MODEL, 'glm-5.3');
+  await run('openhands', 'openhands/claude-sonnet');
+  assert.equal(launches.at(-1).env.LLM_MODEL, 'openhands/claude-sonnet');
+  assert.ok(launches.at(-1).args.includes('--override-with-envs'));
+});
+
+test('the AI Models owner decides when it answers, and is asked once when it cannot', () => {
+  let asked = 0;
+  const owner = (harness, model) => { asked += 1; return harness === 'codex' ? { ok: false, reason: `${model} is not a Codex model` } : { ok: true }; };
+  const validate = createModelValidator({ aiModels: owner, catalog: noCatalog });
+  assert.deepEqual(validate('codex', 'claude-opus-5-5'), { ok: false, harness: 'codex', model: 'claude-opus-5-5', source: 'ai-models', reason: 'claude-opus-5-5 is not a Codex model' });
+  assert.equal(validate('claude', 'claude-opus-5-5').source, 'ai-models');
+  // Policy wins over any owner answer.
+  assert.equal(validate('agy', 'claude-opus-5-5-high').source, 'policy');
+  assert.equal(asked, 2);
+
+  let silent = 0;
+  const fallback = createModelValidator({ aiModels: () => { silent += 1; return null; }, catalog: () => ({ harnessModels: { codex: [{ id: 'gpt-6.1-sol' }] } }) });
+  assert.equal(fallback('codex', 'gpt-6.1-sol').source, 'catalog');
+  const unlisted = fallback('codex', 'gpt-0');
+  assert.equal(unlisted.ok, false);
+  assert.match(unlisted.reason, /does not list gpt-0\. Listed: gpt-6\.1-sol/);
+  assert.equal(fallback('claude', 'claude-opus-5-5').source, 'unverified');
+  assert.equal(silent, 1);
+  assert.equal(createModelValidator({ aiModels: noOwner, local: false })('codex', 'gpt-0').source, 'unverified');
+});
+
+test('queryAiModels reads a verdict from the owner CLI and treats a missing command as no verdict', t => {
+  const root = scratch(t);
+  const bin = path.join(root, 'total-recall');
+  fs.writeFileSync(bin, `#!/bin/sh\necho '{"level":"info"}'\nif [ "$6" = "bad" ]; then echo '{"ok":false,"reason":"unknown model"}'; exit 1; fi\necho '{"ok":true}'\n`, { mode: 0o700 });
+  assert.deepEqual(queryAiModels('codex', 'good', { bin }), { ok: true });
+  assert.deepEqual(queryAiModels('codex', 'bad', { bin }), { ok: false, reason: 'unknown model' });
+  assert.equal(queryAiModels('codex', 'good', { bin: path.join(root, 'missing') }), null);
+});
+
+test('filterPoolByModel excludes harnesses that cannot run the model and says why', () => {
+  const pool = { ready: [{ id: 'claude' }, { id: 'agy' }], excluded: [{ harness: 'cursor', reason: 'not signed in' }] };
+  const { pool: narrowed, selection } = filterPoolByModel(pool, 'claude-opus-5-5', createModelValidator({ aiModels: noOwner, catalog: noCatalog }));
+  assert.deepEqual(narrowed.ready, [{ id: 'claude' }]);
+  assert.deepEqual(selection.compatible, ['claude']);
+  assert.equal(narrowed.excluded.at(-1).harness, 'agy');
+  assert.equal(narrowed.excluded.at(-1).failureKind, 'model');
+});
+
+test('dispatch refuses agy Opus before launch and writes no receipt', async () => {
+  const result = await dispatchWithReceipt({ agent: 'agy', cwd: os.tmpdir(), prompt: 'x', model: 'claude-opus-5-5-high', permissions: { write: true } }, {
+    dispatchFn: () => assert.fail('must not launch'), record: () => assert.fail('must not record'), usagePolicy: () => assert.fail('must not admit'),
+  });
+  assert.equal(result.ok, false);
+  assert.equal(result.failureKind, 'model');
+  assert.equal(result.launchPrevented, true);
+  assert.match(result.error, /must not run Opus/);
+
+  const seen = [];
+  const accepted = await dispatchWithReceipt({ agent: 'claude', cwd: os.tmpdir(), prompt: 'x', model: 'claude-opus-5-5', permissions: { write: true } }, {
+    validateModel: createModelValidator({ aiModels: noOwner, catalog: noCatalog }), usagePolicy: async () => ({ enabled: false }),
+    dispatchFn: async req => { seen.push(req.model); return { ok: true, response: 'done' }; }, record: async () => ({ id: 'r' }),
+  });
+  assert.equal(accepted.ok, true);
+  assert.deepEqual(seen, ['claude-opus-5-5']);
+});
+
+test('coordinate gives the model to an Implementer that can run it, and narrows council seats', async () => {
+  const validator = createModelValidator({ aiModels: noOwner, catalog: noCatalog });
+  const plan = await coordinateTask('Plan with Opus', { availableHarnesses: ['agy', 'claude', 'codex'], implementer: undefined, model: 'claude-opus-5-5', modelValidator: validator });
+  const implementer = plan.stages.find(stage => stage.role === 'Implementer');
+  assert.notEqual(implementer.harness, 'agy');
+  assert.equal(implementer.model, 'claude-opus-5-5');
+  assert.equal(plan.model, 'claude-opus-5-5');
+  assert.ok(!plan.modelSelection.compatible.includes('agy'));
+  await assert.rejects(coordinateTask('Opus on agy', { availableHarnesses: ['agy', 'claude', 'codex'], implementer: 'agy', model: 'claude-opus-5-5', modelValidator: validator }), /cannot run model/);
+
+  const council = await coordinateTask('Opus council', { mode: 'council', availableHarnesses: ['agy', 'claude'], model: 'claude-opus-5-5', modelValidator: validator });
+  assert.deepEqual(council.votes.map(vote => vote.harness), ['claude']);
+  const seen = [];
+  const executed = await coordinateTask('Opus council', { mode: 'council', execute: true, cwd: process.cwd(), availableHarnesses: ['agy', 'claude'], model: 'claude-opus-5-5', modelValidator: validator,
+    dispatchFn: async req => { seen.push([req.agent, req.model]); return { ok: true, response: '{"vote":"APPROVE","reason":"ok"}' }; } });
+  assert.equal(executed.ok, true);
+  assert.deepEqual(seen, [['claude', 'claude-opus-5-5']]);
+});
+
+test('routed execution runs the model and escalates only to harnesses that can run it', async t => {
+  const cwd = scratch(t, 'model-route-');
+  const git = (...args) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+  git('init', '-q', '-b', 'main'); git('config', 'user.email', 'test@example.invalid'); git('config', 'user.name', 'Test');
+  fs.writeFileSync(path.join(cwd, 'a.txt'), 'one\n'); git('add', '.'); git('commit', '-qm', 'init');
+  const seen = [];
+  const result = await executeRoutedTask('task', { cwd, model: 'claude-opus-5-5', push: false, progressDir: false,
+    route: { selected: 'claude', complexity: { score: 40 }, modelSelection: { model: 'claude-opus-5-5', compatible: ['claude', 'cursor'] } },
+    pool: ['claude', 'agy', 'cursor'], reviewFn: async () => ({ ok: true, review: { verdict: 'APPROVE', findings: [] } }),
+    dispatchFn: async req => { seen.push([req.agent, req.model]); return seen.length === 1 ? { ok: false, error: 'boom' } : { ok: true, response: 'done' }; } });
+  assert.equal(result.ok, true);
+  assert.deepEqual(seen, [['claude', 'claude-opus-5-5'], ['cursor', 'claude-opus-5-5']]);
+});
+
+test('a remote route or coordination forwards --model, and the CLI parses it as a value', async () => {
+  let argv;
+  await forwardRemoteOperation('route', 'task', { node: 'another-mesh-node', cwd: '/srv/work', model: 'gpt-6.1-sol', executeOnNodeFn: async (_node, request) => { argv = request.argv; return { ok: true, output: '{"ok":true}' }; } });
+  assert.deepEqual(argv.slice(argv.indexOf('--model'), argv.indexOf('--model') + 2), ['--model', 'gpt-6.1-sol']);
+  await forwardRemoteOperation('coordinate', 'task', { node: 'another-mesh-node', cwd: '/srv/work', model: 'gpt-6.1-sol', executeOnNodeFn: async (_node, request) => { argv = request.argv; return { ok: true, output: '{"ok":true}' }; } });
+  assert.ok(argv.includes('--model'));
+  const parsed = parseArguments(['route', 'fix', 'the', 'bug', '--model', 'gpt-6.1-sol']);
+  assert.deepEqual(parsed.positional, ['fix', 'the', 'bug']);
+  assert.equal(parsed.value('--model'), 'gpt-6.1-sol');
+});
