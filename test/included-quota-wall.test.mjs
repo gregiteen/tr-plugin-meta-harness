@@ -12,6 +12,8 @@ import { inspectQuotas, routeTask } from '../src/router.mjs';
 const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'meta-harness-quota-wall-'));
 test.after(() => fs.rmSync(cwd, { recursive: true, force: true }));
 const TASK = 'Refactor the encryption and authentication layer across every module';
+// A task the router gives codex when both included harnesses are ready, so the route-time probe runs.
+const CODEX_TASK = 'Rename the config loader helper';
 const fleet = () => ({ ok: true, nodes: [] });
 const inspect = async () => ({ agents: ['codex', 'claude'].map(id => ({ id, installed: true, authenticated: true, version: '1', versionVerified: true })) });
 const reset = () => new Date(Date.now() + 6 * 3600_000).toISOString();
@@ -81,6 +83,33 @@ test('an OpenRouter-billed quota refusal does not wall an included harness', asy
   assert.deepEqual(pool.ready.map(agent => agent.id).sort(), ['claude', 'codex']);
   const admission = await includedAdmission('codex', cwd, policy, { receipts, codex: async () => ({ ok: true }) });
   assert.equal(admission.ok, true);
+});
+
+test('a route about to choose codex asks for its allowance, and a quota answer walls it for later routes', async () => {
+  await enabledPolicy();
+  const recorded = [];
+  const receipts = async () => recorded.map(row => ({ id: `run-${recorded.indexOf(row)}`, timestamp: new Date().toISOString(), ...row }));
+  const resetsAt = reset();
+  const answer = { ok: false, failureKind: 'quota', error: 'Codex has reached an included usage limit.', resetsAt };
+  const route = await routeTask(CODEX_TASK, { inspect, fleet, receipts, codexAllowance: async () => answer,
+    recordReceipt: async row => { recorded.push(row); return row; } });
+  assert.equal(route.selected, 'claude');
+  assert.deepEqual(route.excluded.find(row => row.harness === 'codex'),
+    { harness: 'codex', reason: `out of quota until ${resetsAt}`, failureKind: 'quota', resetsAt });
+  assert.equal(recorded.length, 1);
+  assert.equal(recorded[0].billingMode, 'included');
+  assert.equal(recorded[0].resetsAt, resetsAt);
+  const next = await routeTask(CODEX_TASK, { inspect, fleet, receipts, codexAllowance: () => assert.fail('a walled harness was asked again') });
+  assert.equal(next.selected, 'claude');
+});
+
+test('a route keeps codex when it has allowance or its probe cannot tell', async () => {
+  await enabledPolicy();
+  for (const answer of [{ ok: true }, { ok: false, failureKind: 'billing-policy', error: 'The Codex account could not be read.' }]) {
+    const route = await routeTask(CODEX_TASK, { inspect, fleet, receipts: async () => [], codexAllowance: async () => answer,
+      recordReceipt: () => assert.fail('a wall was recorded without a quota answer') });
+    assert.equal(route.selected, 'codex');
+  }
 });
 
 test('a later successful included run clears a legacy wall', async () => {
