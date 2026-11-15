@@ -375,3 +375,7 @@ Core compares the actual adapter's canonical harness with the current receipt. O
 Change owner `cli.mjs`, `src/router.mjs`, `src/cascade.mjs`, `src/dispatch.mjs`, `src/worker.mjs` and `src/dispatch-request.mjs`; change core `src/core/preflight-receipt.mjs`, `src/cli/preflight.mjs` and `src/core/preflight-gate.mjs`. The core receipt writer must accept only a correlated owner result; public dispatch input must not be able to assert a trusted binding. Each managed attempt, including escalation and remote destination execution, binds the actual selected harness before work. Do not rely on `TR_META_HARNESS_RUN=1` alone. Retain the existing guarded-bookkeeping boundary so a log or stamp failure cannot change a decision; failed persistence must not claim that a binding exists.
 
 The exact source evidence and spec matrix are in A-100. Native adapter tests must preserve real denial responses across the supported registry, including the Claude session and pre-tool contract, without claiming native hook coverage for an unsupported harness.
+
+## MH-DEPS architecture (2026-11-15)
+
+Keep bootstrap Node-builtins-only and delegate dependency work through its existing native preflight ack. Test its real preflight command with a generically bound host CLI and disposable skills/manifest/local package tarball; context/docs/help may be fixture responses while dependency restoration is a real subprocess. Separate ordering/failure probes cover both roots and no downstream calls on failure. Preserve existing production source if those tests pass.

@@ -254,3 +254,7 @@ Greg's 2026-11-09 directive sets routing and owning-plugin gates to enforce on e
 The successful route receipt must record the selected canonical harness and task and bind them to the requesting session/run. Deny working tools to a session whose harness differs from the selection; allow only dispatch, read and review operations so that session can dispatch the selected harness. A matching session may work after all other checks pass. A route invocation, failed selection, timestamp-only stamp or unverified managed-run marker cannot establish that binding. Preserve plugin ownership enforcement, including git-sentinel's denial of raw commits. Apply the same contract across supported harnesses and destination-owned mesh execution.
 
 This task produces the plan and operational evidence only. Implement and verify A-100 in the next routed task; do not treat the plan as an installed fix.
+
+## MH-DEPS requirements (2026-11-15)
+
+Prove bootstrap awaits existing preflight dependency readiness before returning task text, acknowledges context and execution roots in order, and refuses continuation on dependency failure before docs/help. Use a real disposable npm fixture with missing node_modules and run its installed dependency after the actual core preflight path. No bootstrap source change unless this trace reveals a gap; no new project, subagents, full gates or publication.

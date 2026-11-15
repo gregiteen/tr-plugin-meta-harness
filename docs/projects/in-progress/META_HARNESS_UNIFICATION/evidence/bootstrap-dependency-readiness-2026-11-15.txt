@@ -1,0 +1,17 @@
+✔ bootstrap awaits readiness in both context and execution checkouts before docs and task handoff (3.133083ms)
+✔ dependency readiness failure in either checkout refuses docs, help and task handoff (1.867583ms)
+✔ existing real core preflight restores a missing disposable npm tree, runs installed code and preserves authored files (2378.118709ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2478.263208
+
+Host: Gregorys-Mac-mini.local; 2026-11-15 23:19 UTC.
+Command: TR_PACKAGE_ROOT=<installed Total Recall host> node --import ./test/isolate.mjs --test test/bootstrap-dependencies.test.mjs
+Observed background process completion: exit_code 0 (session 45753).
+Real preflight/npm test uses disposable skills, a local package tarball and an initially absent node_modules; installed code executes successfully. Task context/docs/help responses are fixture seams.
+Scope: bounded source/testing only. Parent owns integration, full gates and release.
