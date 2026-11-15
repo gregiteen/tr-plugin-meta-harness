@@ -258,3 +258,7 @@ This task produces the plan and operational evidence only. Implement and verify 
 ## MH-DEPS requirements (2026-11-15)
 
 Prove bootstrap awaits existing preflight dependency readiness before returning task text, acknowledges context and execution roots in order, and refuses continuation on dependency failure before docs/help. Use a real disposable npm fixture with missing node_modules and run its installed dependency after the actual core preflight path. No bootstrap source change unless this trace reveals a gap; no new project, subagents, full gates or publication.
+
+### MH-DEPS integration acceptance — 2026-11-15
+
+Land c506a65 on actual main, run declared npm test in place/background on the Mini, record actual results and push through the guarded Git owner. Keep runtime 0.4.5 and unrelated dirty work. No core checker/source, deployment or publication.

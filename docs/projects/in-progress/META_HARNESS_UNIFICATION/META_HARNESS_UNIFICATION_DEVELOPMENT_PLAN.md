@@ -286,3 +286,9 @@ Source implementation uses an append-only native SSSS review ledger, the existin
 1. Complete source audit and baseline, append all existing owner five files before spec edits.
 2. Add focused bootstrap ordering, dependency failure and actual disposable preflight npm install/run regressions; bind the host through TR_PACKAGE_ROOT/public installed package resolution, never a developer path.
 3. Run focused background tests on the sanctioned Mini, inspect actual results and fixture cleanup; commit only specs and these owner docs if no source gap exists. Parent owns integration/full gates/release.
+
+### MH-DEPS owner integration steps — 2026-11-15
+
+1. Preserve dirty baseline and fast-forward c506a65 onto actual main (done).
+2. Run declared npm test in background on the Mini, inspect actual exit and complete output; clean owned fixture effects.
+3. Commit only owner integration documentation/evidence, push main through Total Recall Git and verify remote HEAD. Keep 0.4.5 and unrelated dirty files; parent owns final core checker/bundling/publication.

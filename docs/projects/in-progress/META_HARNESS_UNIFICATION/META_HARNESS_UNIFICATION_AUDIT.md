@@ -574,3 +574,7 @@ Greg's Codex plan ran out on 2026-11-09 (reset 2026-11-15). Measured on the S10 
 ## MH-DEPS — Bootstrap reuse audit (2026-11-15)
 
 Audit Status: Complete. `src/worker.mjs` totalRecallBootstrap invokes context then preflight ack for contextCwd and, if distinct, cwd, then docs and semantic help. Core `src/cli/preflight.mjs` ack already awaits shared ensureDependencies for edit/test and exits nonzero on failure. No redundant direct dependency import is warranted. Mini background baseline for the dispatch-bootstrap test passed 1/1, exit 0 (`/tmp/mh-readiness-baseline.log`); current probe tests do not prove real npm recovery or both-root ordering. Cached official sandbox reference read through docs-read (https://learn.chatgpt.com/docs/sandboxing.md, checked 2026-11-15), and npm install documentation checked online. Unrelated owner dirty package/OpenWiki work is preserved. No core source changes authorized here.
+
+### MH-DEPS owner integration audit — 2026-11-15
+
+Parent reviewed c506a65 and authorized actual owner-main integration and declared npm test. Main fast-forwarded b73a5f8 to c506a65 preserving unrelated package/OpenWiki/session-controls dirt. Changes are tests/docs only: retain runtime 0.4.5. No repository push skill or pre-push hook is present; the discovered shared push skill explicitly routes ordinary feature commits to normal guarded Git workflow. Core release procedures do not apply to this owner test/doc push.

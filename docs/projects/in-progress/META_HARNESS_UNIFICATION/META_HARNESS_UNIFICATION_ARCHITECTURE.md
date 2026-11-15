@@ -379,3 +379,7 @@ The exact source evidence and spec matrix are in A-100. Native adapter tests mus
 ## MH-DEPS architecture (2026-11-15)
 
 Keep bootstrap Node-builtins-only and delegate dependency work through its existing native preflight ack. Test its real preflight command with a generically bound host CLI and disposable skills/manifest/local package tarball; context/docs/help may be fixture responses while dependency restoration is a real subprocess. Separate ordering/failure probes cover both roots and no downstream calls on failure. Preserve existing production source if those tests pass.
+
+### MH-DEPS integration boundary — 2026-11-15
+
+Existing owner main receives the reviewed spec/docs commit by fast-forward. The declared test isolation module protects live stores; tests run against integrated source, never a clone. No runtime bump for tests/docs alone. Guarded Total Recall Git owns commit/push, and remote HEAD is verified after transport.
