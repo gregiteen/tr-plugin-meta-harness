@@ -1,5 +1,7 @@
 # ROUTER_EFFICIENCY — Product Requirements
 
+Final acceptance: reproducible source-bound catalog and actionable metrics, independently labeled corpus, explicit live surface gaps, real regression failure, honest missing provider/Jev metrics, native SSSS saved-report events and command-wide write effect are verified. This feature batch publishes source through the ordinary Git workflow; it does not assert a package or production deployment.
+
 > **Project Prefix**: `ROUTER_EFFICIENCY`
 > **Kanban State**: In Progress
 > **Author**: Codex
