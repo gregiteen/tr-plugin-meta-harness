@@ -1,0 +1,13 @@
+# ROUTER_EFFICIENCY — Development Plan
+
+> **Project Prefix**: `ROUTER_EFFICIENCY`
+> **Kanban State**: In Progress
+> **Author**: Codex
+> **Date**: 2026-11-15
+> **Based on audit**: ROUTER_EFFICIENCY_AUDIT.md (Complete, 4e9534a)
+
+1. Audit actual owner and host contracts; record live retrieval baseline and inventory identity.
+2. Add corpus, evaluator, verified host adapter, metric aggregation and threshold validation. Keep production routing behavior unchanged.
+3. Expose explicit flags through owner CLI and composable manifest; document contracts and missing metrics.
+4. Add meaningful tests for independent labels, ranking failures, unavailable inventory, missing labels, thresholds, real retrieval and SSSS persistence/events.
+5. Run live before/after reports against unchanged router; run full isolated suite and native SSSS gate in background on Mini, inspect configured quality gate, clean fixtures and record evidence. Hand changes to parent without committing.

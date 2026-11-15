@@ -32,6 +32,24 @@
     "handler": "cli.mjs",
     "subcommands": [
       {
+        "name": "router-benchmark",
+        "description": "Evaluate real capability retrieval and harness routing with versioned labels, efficiency metrics and regression thresholds; read-only unless --save",
+        "effect": "read", "output": "json", "timeout_ms": 480000,
+        "args": [
+          { "name": "k", "flag": "--k", "type": "number", "label": "Shortlist size (default 20)" },
+          { "name": "repeats", "flag": "--repeats", "type": "number", "label": "Corpus passes (default 3)" },
+          { "name": "catalogSamples", "flag": "--catalog-samples", "type": "number", "label": "Description probes (default 24)" },
+          { "name": "corpus", "flag": "--corpus", "type": "string", "label": "Versioned corpus JSON" },
+          { "name": "baseline", "flag": "--baseline", "type": "string", "label": "Comparable baseline JSON" },
+          { "name": "minRecall", "flag": "--min-recall", "type": "number", "label": "Minimum recall at k" },
+          { "name": "minMrr", "flag": "--min-mrr", "type": "number", "label": "Minimum MRR" },
+          { "name": "maxP95Ms", "flag": "--max-p95-ms", "type": "number", "label": "Maximum p95 milliseconds" },
+          { "name": "maxRecallDrop", "flag": "--max-recall-drop", "type": "number", "label": "Allowed baseline recall loss" },
+          { "name": "cwd", "flag": "--cwd", "type": "string", "label": "Project catalog scope" },
+          { "name": "save", "flag": "--save", "type": "boolean", "label": "Persist owner SSSS report and events" }
+        ]
+      },
+      {
         "name": "status",
         "description": "Inspect local agent binaries and authentication metadata",
         "effect": "read",
