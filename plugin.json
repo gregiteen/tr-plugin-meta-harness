@@ -307,7 +307,7 @@
         "effect": "write",
         "output": "json",
         "args": [
-          { "name": "key", "type": "string", "label": "Auth key name (default CLAUDE_CODE_OAUTH_TOKEN)", "required": false }
+          { "name": "key", "type": "string", "label": "Auth key name (default CLAUDE_CODE_OAUTH_TOKEN)", "required": false, "flag": "--key" }
         ]
       },
       {
