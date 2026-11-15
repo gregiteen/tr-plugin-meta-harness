@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { runRouterBenchmark, scoreRetrieval, checkThresholds, validateCorpus, loadCapabilityRouter, readInstalledCatalog } from '../src/router-benchmark.mjs';
+import { runRouterBenchmark, scoreRetrieval, checkThresholds, validateCorpus, loadCapabilityRouter, readInstalledCatalog, catalogCases, resolveLabels } from '../src/router-benchmark.mjs';
 import { configDir } from '../src/paths.mjs';
 import { PluginStateStore } from '../src/ssss-store.mjs';
 
@@ -38,6 +38,7 @@ test('regression thresholds fail on low recall and incompatible baseline; null c
   const report = await runRouterBenchmark({ catalog, corpus, adapter, catalogSamples: 0, repeats: 2 });
   assert.equal(report.capability.recallAtK, 1);
   assert.equal(report.calls.capabilityRouter, 2);
+  assert.equal(report.calls.actionableRouter, 2);
   assert.equal(report.calls.dispatch, 0);
   const failed = await runRouterBenchmark({ catalog, corpus, adapter: { ...adapter, shortlist: async () => [] }, catalogSamples: 0, minRecall: .9 });
   assert.equal(failed.ok, false);
@@ -74,4 +75,66 @@ test('CLI rejects execution flags and exposes command in composable manifest', (
   assert.match(result.stdout, /Unsupported router-benchmark flag/);
   const manifest = JSON.parse(fs.readFileSync(new URL('../plugin.json', import.meta.url)));
   assert.equal(manifest.cli.subcommands.find(c => c.name === 'router-benchmark').effect, 'read');
+});
+
+
+test('new and legacy schema labels resolve only from declared capability records', () => {
+  const modern = [{ id: 'plugin:auth:cli:status', plugin: 'auth', kind: 'cli', name: 'status', description: 'Status' }];
+  assert.deepEqual(resolveLabels(corpus.cases[0], modern).groups, [['plugin:auth:cli:status']]);
+  assert.deepEqual(resolveLabels({ groups: [['plugin:auth:cli:status']] }, verbs).groups, [['plugin:auth:status']]);
+  assert.equal(catalogCases({ ...catalog, capabilities: modern }, 1)[0].groups[0][0], modern[0].id);
+  assert.equal(catalogCases(catalog, 1)[0].groups[0][0], verbs[0].id);
+  assert.equal(scoreRetrieval({ groups: [['unavailable']] }, [{ id: 'unavailable' }], new Set()).topOneCorrect, 0);
+});
+
+test('selected source is strict and mismatched injected host is refused', async () => {
+  await assert.rejects(loadCapabilityRouter({ coreRoot: '/nonexistent-selected-core' }), /invalid selected/);
+  await assert.rejects(runRouterBenchmark({ coreRoot: process.cwd(), catalog, corpus, adapter }), /Host-source identity mismatch/);
+});
+
+test('nonCLI declarations use actual core retrieval, actionable unsupported labels are misses', async () => {
+  const real = await loadCapabilityRouter();
+  const { pathToFileURL } = await import('node:url');
+  const root = real.source.root;
+  const { buildPluginCatalog } = await import(pathToFileURL(path.join(root, 'src/core/plugin-catalog.mjs')));
+  const { queryCliSemanticIndex, hashVerb } = await import(pathToFileURL(path.join(root, 'src/core/cli-semantic-index.mjs')));
+  const scratch = fs.mkdtempSync(path.join(configDir(), 'declaration-fixture-'));
+  try {
+    fs.writeFileSync(path.join(scratch, 'router.mjs'), "throw new Error('Must not execute fixture module');");
+    const manifest = { id: 'benchmark-fixture', version: '1.0.0', description: 'Fixture declarations',
+      api: { endpoints: [{ id: 'weather', method: 'GET', path: '/weather', description: 'Read atmospheric weather measurements' }] },
+      mcp: { servers: { science: { tools: [{ name: 'telescope', description: 'Inspect distant telescope observations', inputSchema: { type: 'object' } }] } } },
+      runtime: { routers: [{ module: 'router.mjs', description: 'Route geological earthquake records' }] } };
+    const declared = buildPluginCatalog(scratch, { discover: () => [{ id: manifest.id, dir: scratch, scope: 'global', valid: true, manifest }] });
+    assert.ok(declared.capabilities, 'Selected core must expose unified declarations');
+    const cases = [
+      ['api', 'Show weather measurements', 'plugin:benchmark-fixture:api:weather'],
+      ['mcp', 'Inspect telescope observations', 'plugin:benchmark-fixture:mcp-tool:science%2Ftelescope'],
+      ['router', 'Route earthquake records', 'plugin:benchmark-fixture:api-router:router.mjs'],
+    ].map(([surface, intent, id]) => ({ id: surface, layer: 'capability', surface, intent, groups: [[id]], kind: 'semantic', provenance: 'independent:fixture-contract' }));
+    const harvested = declared.capabilities.map(c => ({ ...c, verb: c.usage || c.id, category: 'plugin', hash: hashVerb(c) }));
+    const fixtureAdapter = { ...real, source: { ...real.source, mode: 'fixture-correctness:real-core-query' }, harvest: () => harvested,
+      query: (intent, options) => queryCliSemanticIndex(intent, { ...options, minScore: 0, harvest: () => harvested }),
+      shortlist: (intent, options) => queryCliSemanticIndex(intent, { ...options, minScore: 0, actionableOnly: true, harvest: () => harvested }) };
+    const report = await runRouterBenchmark({ catalog: declared, adapter: fixtureAdapter, corpus: { ...corpus, id: 'nonCLI-fixture', cases }, catalogSamples: 0, repeats: 1 });
+    assert.equal(report.capability.labelCoverage, 1);
+    assert.equal(report.capability.topOneAccuracy, 1);
+    assert.equal(report.capability.recallAtK, 1);
+    assert.equal(report.actionable.labelCoverage, 0);
+    assert.equal(report.actionable.recallAtK, 0);
+    assert.equal(report.calls.dispatch, 0);
+    assert.equal(report.unsupported.length, 0);
+    assert.equal(report.capability.surfaces.api.samples, 1);
+    assert.equal(checkThresholds({ ...report, capability: { ...report.capability, recallAtK: NaN } }, { minRecall: 0 }).length, 1);
+  } finally { fs.rmSync(scratch, { recursive: true, force: true }); }
+});
+
+
+test('catalog and harvest identity mismatch fails and changed-catalog comparisons require fixed mappings', async () => {
+  await assert.rejects(runRouterBenchmark({ catalog: { ...catalog, capabilities: [{ id: 'other-source' }] }, corpus, adapter }), /Host-source identity mismatch/);
+  const report = await runRouterBenchmark({ catalog, corpus, adapter, repeats: 1, catalogSamples: 0 });
+  const baseline = { ...report, catalog: { ...report.catalog, hash: 'changed' } };
+  assert.throws(() => checkThresholds(report, { baseline }), /Incompatible/);
+  assert.deepEqual(checkThresholds(report, { baseline, allowCatalogChange: true }), []);
+  assert.throws(() => checkThresholds(report, { baseline: { ...baseline, corpus: { ...baseline.corpus, resolvedLabelsHash: 'different' } }, allowCatalogChange: true }), /label mappings/);
 });

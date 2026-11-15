@@ -36,6 +36,8 @@
         "description": "Evaluate real capability retrieval and harness routing with versioned labels, efficiency metrics and regression thresholds; read-only unless --save",
         "effect": "read", "output": "json", "timeout_ms": 480000,
         "args": [
+          { "name": "coreRoot", "flag": "--core-root", "type": "string", "label": "Verified core source for catalog and retrieval" },
+          { "name": "allowCatalogChange", "flag": "--allow-catalog-change", "type": "boolean", "label": "Compare changed catalogs with compatible fixed labels" },
           { "name": "k", "flag": "--k", "type": "number", "label": "Shortlist size (default 20)" },
           { "name": "repeats", "flag": "--repeats", "type": "number", "label": "Corpus passes (default 3)" },
           { "name": "catalogSamples", "flag": "--catalog-samples", "type": "number", "label": "Description probes (default 24)" },

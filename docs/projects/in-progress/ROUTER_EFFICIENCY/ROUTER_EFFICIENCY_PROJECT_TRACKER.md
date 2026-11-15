@@ -17,7 +17,7 @@
 - [x] Unit/integration tests including missing/unavailable catalogs and regression failure.
 - [x] Live baseline/after with complete metadata and exit status.
 - [x] Full owner suite and native persistence on Mini.
-- [ ] Configured quality gates: unavailable; no config.json in this checkout. Parent must restore owner configuration or confirm absence is intentional; do not invent gates.
+- [x] Owner code-quality detect --apply recorded discovered npm test and ssss:validate configuration; config validate passed. Combined full gate is reserved for the parent, per operator direction.
 - [x] Clean owned fixtures/processes; hand off source branch without commit.
 
 ## Verification Log
@@ -37,3 +37,18 @@
 | --- | --- | --- | --- | --- |
 | 2026-11-15T08:45:00Z | Codex | Audit and sequential five-file planning | Complete before source edits | Audit and current checkout contracts |
 | 2026-11-15T08:51:00Z | Codex | Implemented evaluator, manifest/CLI, documentation and tests; live comparisons and native SSSS save | 406 tests pass; configured quality gate missing; no production router changes | evidence/before.json, after.json, regression.json and full-suite.log |
+
+## Integration completion — 2026-11-15
+- Corrected CLI identity mapping for legacy/new declarations without using router outputs as truth; removed placeholder nonCLI labels and blanket skips.
+- Added strict --core-root; catalog loads via absolute selected node CLI, imports use that root, catalog/harvest mismatch fails. Independent semantic corpus stays fixed; dynamic probes remain separate. Changed-catalog comparisons require explicit permission plus compatible fixed labels.
+- Real-module API/MCP/router fixture retrieval: coverage/recall/top-one 1; actionable unsupported coverage/recall 0. Fixtures inject declarations into actual core queryCliSemanticIndex, never a replacement ranking heuristic. Live measurements use actual shortlistActions separately. No provider or Decision execution.
+- Final focused benchmark suite: 11/11 passed (481.392ms). Full owner npm test: 410/410 passed, zero skips/failures (35.253s), exit 0. Final small surface-reporting refinement rechecked by focused suite. Earlier in-progress full run failed one fixture missing its hash; corrected before passing full/focused runs.
+- Native ssss:validate exit 0: state 3 events, ledger 2 events, all four malformed/foreign operation checks rejected. SSSS save succeeded in this checkout's owner ledger.
+- Quality detect/config validate exit 0. It discovered npm run ssss:validate (fast) and npm run test (full). No full gate run while parent owns core gate. git diff --check exit 0.
+- Selected core /Users/gregoryiteen/github/total-recall, version 3.48.0. Observed HEAD 3b2c60c553022d43ac9695fc645de22ea4a09416 (parent additive work advanced from supplied 7f06f798); benchmark before/after source hashes, corpus and catalog match exactly. Source fingerprints are in both reports.
+- Live before c91f3734-bc8a-400e-adaa-86092996eab9 / after ac92b3c1-b332-4c5b-ba03-7858aa09d44f: 34 cases, 93 catalog-query + 93 actionable + 9 harness calls. Both catalog-query recall@20 .965517, MRR .917898, top-one .928571, label coverage 1. Independent positives: recall .8, MRR .523810, top-one .5; description probes: all 1. Actionable recall/coverage .931034, MRR .855829, top-one .857143. Readiness scenario correctness/refusal 1.
+- Installed coverage: 581 CLI declarations and 5 nested routers; API and MCP absent and explicitly unscored. Router probes: 6 samples, recall/MRR/top-one 1. API/MCP fixture correctness does not fill live coverage.
+- Before/after catalog-query p50/p95 57.412/81.990ms and 48.121/62.792ms. Concurrent owner verification load; repeatability observations only, no production speedup claim. Mean question payload 3748.806 bytes vs full declared catalog 99609; no token/cost/prompt-saving claim.
+- Reports: evidence/integrated-before.json, integrated-after.json, integrated-regression.json; final full/focused logs alongside them. Parent retains combined gated review. No commit, push, publish, recursive delegation, UI work, or unrelated package/wiki/session-controls edits.
+
+- Final report audit: every numeric value in integrated-before/after/regression is finite. Regression report exit 1, actual MRR .9178981937602628 versus threshold 1. Source/corpus/catalog equality checked before handoff; final diff whitespace check passed.

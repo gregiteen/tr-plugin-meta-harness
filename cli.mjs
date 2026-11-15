@@ -32,7 +32,7 @@ import { continueJob } from './src/session-jobs.mjs';
 import { chatTarget, setChatDefault } from './src/chat.mjs';
 
 const VALUE_FLAGS = ['--result-schema-json', '--goal', '--max-turns', '--max-budget-usd', '--max-tokens', '--result-schema', '--at', '--node', '--mode', '--orchestrator', '--branch', '--reviewer', '--thread', '--status', '--platform', '--agent', '--url', '--query', '--tier', '--threshold', '--author', '--explorer', '--architect', '--implementer', '--verifier', '--title', '--summary', '--cwd', '--tools', '--setting-sources', '--model', '--name', '--tail', '--timeout-ms', '--void', '--reason', '--approvals', '--question-timeout-ms', '--brains'];
-VALUE_FLAGS.push('--k', '--repeats', '--catalog-samples', '--corpus', '--baseline', '--min-recall', '--min-mrr', '--max-p95-ms', '--max-recall-drop');
+VALUE_FLAGS.push('--k', '--repeats', '--catalog-samples', '--corpus', '--baseline', '--min-recall', '--min-mrr', '--max-p95-ms', '--max-recall-drop', '--core-root');
 export function parseArguments(args) {
   const positional = [];
   for (let index = 1; index < args.length; index += 1) {
@@ -138,13 +138,13 @@ async function runOperation(argv) {
   const modelOption = () => (value('--model') === undefined ? {} : { model: value('--model') });
   let result;
   if (operation === 'router-benchmark') {
-    const allowed = new Set(['--json', '--save', ...['--k', '--repeats', '--catalog-samples', '--corpus', '--baseline', '--min-recall', '--min-mrr', '--max-p95-ms', '--max-recall-drop', '--cwd']]);
+    const allowed = new Set(['--json', '--save', '--allow-catalog-change', '--core-root', ...['--k', '--repeats', '--catalog-samples', '--corpus', '--baseline', '--min-recall', '--min-mrr', '--max-p95-ms', '--max-recall-drop', '--cwd']]);
     for (const arg of args.slice(1)) if (arg.startsWith('--') && !allowed.has(arg)) throw new Error(`Unsupported router-benchmark flag: ${arg}`);
     if (positional.length) throw new Error('router-benchmark takes flags only');
     const { runRouterBenchmark } = await import('./src/router-benchmark.mjs');
     const numeric = Object.fromEntries([['k', '--k'], ['repeats', '--repeats'], ['catalogSamples', '--catalog-samples'], ['minRecall', '--min-recall'], ['minMrr', '--min-mrr'], ['maxP95Ms', '--max-p95-ms'], ['maxRecallDrop', '--max-recall-drop']].filter(([, flag]) => value(flag) !== undefined).map(([key, flag]) => [key, Number(value(flag))]));
     const json = flag => value(flag) === undefined ? undefined : JSON.parse(fs.readFileSync(value(flag), 'utf8'));
-    result = await runRouterBenchmark({ ...numeric, corpus: json('--corpus'), baseline: json('--baseline'), projectRoot: value('--cwd') || process.cwd(), save: has('--save') });
+    result = await runRouterBenchmark({ ...numeric, coreRoot: value('--core-root'), allowCatalogChange: has('--allow-catalog-change'), corpus: json('--corpus'), baseline: json('--baseline'), projectRoot: value('--cwd') || process.cwd(), save: has('--save') });
     if (!result.ok) process.exitCode = 1;
   }
   else if (operation === 'status') result = {...await inspectNode(value('--node') || 'local'),documentation:documentationStatus()};

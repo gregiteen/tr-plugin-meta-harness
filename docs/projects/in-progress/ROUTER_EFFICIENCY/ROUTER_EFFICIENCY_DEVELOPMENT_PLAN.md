@@ -11,3 +11,6 @@
 3. Expose explicit flags through owner CLI and composable manifest; document contracts and missing metrics.
 4. Add meaningful tests for independent labels, ranking failures, unavailable inventory, missing labels, thresholds, real retrieval and SSSS persistence/events.
 5. Run live before/after reports against unchanged router; run full isolated suite and native SSSS gate in background on Mini, inspect configured quality gate, clean fixtures and record evidence. Hand changes to parent without committing.
+
+## Integration follow-up — 2026-11-15
+Integration work complete: label/source/coverage fixes and regression cases implemented; focused 11/11, full owner 410/410, native SSSS validation/save and threshold failure verified. Owner quality configuration restored by detection; combined full gate remains parent-owned.

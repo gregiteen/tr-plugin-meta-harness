@@ -18,3 +18,6 @@ Live baseline on the sanctioned Mini: real shortlist, lexical mode, k=5, query â
 Existing tests use `npm test` with isolated brains and Node test runner. `npm run ssss:validate` exercises native persistence/events. No local quality overlay exists in this checkout. Official Node timing documentation reviewed at https://nodejs.org/api/perf_hooks.html on 2026-11-15; elapsed monotonic timings use performance.now(). Cached harness references live under the shared brain's memory-derived/meta-harness/docs; no harness integration changes planned.
 
 P1: Missing benchmark, reproducible corpus, and regression thresholds. P1: retrieval refusal, inactive filtering and API/MCP coverage are unsupported; report limits without inventing success. Parent dirty package files and unrelated UI/wiki work are excluded. Work only in this clean managed checkout; no commits, publishing, core edits or recursive agents.
+
+## Integration follow-up â€” 2026-11-15
+Integration finding: final core uses plugin:ID:cli:OP; nonCLI declarations are catalog-discoverable but unsupported/inactive declarations are excluded by actionableOnly. Verified actual source and recorded separate retrieval measurements.
