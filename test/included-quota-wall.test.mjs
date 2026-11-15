@@ -112,6 +112,29 @@ test('a route keeps codex when it has allowance or its probe cannot tell', async
   }
 });
 
+test('with no included harness ready, a route selects none and defers to the quota reset, never the catalog', async () => {
+  await enabledPolicy();
+  // Claude is not signed in; Codex is the only ready harness, and it is out of quota.
+  const codexOnly = async () => ({ agents: [
+    { id: 'codex', installed: true, authenticated: true, version: '1', versionVerified: true },
+    { id: 'claude', installed: true, authenticated: false, version: '1', versionVerified: true },
+    { id: 'pi', installed: true, authenticated: true, version: '1', versionVerified: true },
+  ] });
+  const resetsAt = reset();
+  const probed = await routeTask(CODEX_TASK, { inspect: codexOnly, fleet, receipts: async () => [],
+    codexAllowance: async () => ({ ok: false, failureKind: 'quota', error: 'Codex has reached an included usage limit.', resetsAt }),
+    recordReceipt: async row => row });
+  const walled = await routeTask(TASK, { inspect: codexOnly, fleet, receipts: async () => [quotaRefusal({ billingMode: 'included', resetsAt })],
+    codexAllowance: () => assert.fail('a walled harness was asked again') });
+  for (const route of [probed, walled]) {
+    assert.equal(route.ok, false);
+    assert.equal(route.selected, null);
+    assert.deepEqual(route.candidates, []);
+    assert.equal(route.deferred?.harness, 'codex');
+    assert.equal(route.deferred?.failureKind, 'quota');
+  }
+});
+
 test('a later successful included run clears a legacy wall', async () => {
   const policy = await enabledPolicy();
   const receipts = async () => [quotaRefusal(), { harness: 'codex', timestamp: new Date().toISOString(), success: true, billingMode: 'included' }];
