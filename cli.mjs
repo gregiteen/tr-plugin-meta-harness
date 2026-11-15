@@ -153,10 +153,11 @@ async function runOperation(argv) {
     const { bindOpenRouter } = await import('./src/included-usage.mjs');
     result = await bindOpenRouter(positional[0], positional[1], value('--model'));
   }
-  else if (['included-status', 'included-enforce', 'included-bind-claude', 'included-bind-claude-plan'].includes(operation)) {
+  else if (['included-status', 'included-enforce', 'included-bind-claude', 'included-bind-claude-plan', 'included-bind-claude-token'].includes(operation)) {
     const usage = await import('./src/included-usage.mjs');
     if (operation === 'included-status') result = await usage.includedUsageStatus({ probe: has('--probe') });
     else if (operation === 'included-enforce') result = await usage.enforceIncludedUsage();
+    else if (operation === 'included-bind-claude-token') result = await usage.bindClaudeToken({ keyName: value('--key') || 'CLAUDE_CODE_OAUTH_TOKEN' });
     else {
       if (!has('--stdin')) throw new Error('Pass verified Claude billing evidence as JSON on stdin.');
       const input = fs.readFileSync(0, 'utf8');
