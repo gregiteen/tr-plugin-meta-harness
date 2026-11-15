@@ -14,3 +14,5 @@
 
 ## Integration follow-up — 2026-11-15
 Integration work complete: label/source/coverage fixes and regression cases implemented; focused 11/11, full owner 410/410, native SSSS validation/save and threshold failure verified. Owner quality configuration restored by detection; combined full gate remains parent-owned.
+
+Final bounded contract fix: set the save-capable command effect to `write`, preserve provider-free evaluation description, and regress native SSSS saving plus host catalog effect propagation. Run only the focused benchmark suite in background on the Mini with `TR_PACKAGE_ROOT=/Users/gregoryiteen/github/total-recall`; commit this fix without pushing. Full gates remain parent-owned.

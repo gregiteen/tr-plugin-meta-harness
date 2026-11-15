@@ -33,8 +33,8 @@
     "subcommands": [
       {
         "name": "router-benchmark",
-        "description": "Evaluate real capability retrieval and harness routing with versioned labels, efficiency metrics and regression thresholds; read-only unless --save",
-        "effect": "read", "output": "json", "timeout_ms": 480000,
+        "description": "Evaluate real capability retrieval and harness routing with versioned labels, efficiency metrics and regression thresholds; no provider calls or task dispatch; --save persists owner SSSS reports/events",
+        "effect": "write", "output": "json", "timeout_ms": 480000,
         "args": [
           { "name": "coreRoot", "flag": "--core-root", "type": "string", "label": "Verified core source for catalog and retrieval" },
           { "name": "allowCatalogChange", "flag": "--allow-catalog-change", "type": "boolean", "label": "Compare changed catalogs with compatible fixed labels" },

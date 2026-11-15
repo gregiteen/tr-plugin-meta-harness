@@ -12,3 +12,5 @@ Report recall@k, MRR, top-one correctness, label coverage, candidate reduction, 
 
 ## Integration follow-up — 2026-11-15
 Integration acceptance: strict shared core source, declaration-based legacy aliases, live nonCLI coverage gaps, real-core fixture correctness, distinct catalog/actionable metrics, finite scores and compatible explicit changed-catalog comparisons.
+
+Final contract acceptance: declare the save-capable command as `write` for generic bridges, while describing provider behavior separately. A regression must pair native SSSS persistence with the effect exposed by the host catalog; provider and dispatch calls remain zero. The default evaluation still does not persist a report.

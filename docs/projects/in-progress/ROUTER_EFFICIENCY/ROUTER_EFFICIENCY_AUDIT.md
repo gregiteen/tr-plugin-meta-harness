@@ -21,3 +21,5 @@ P1: Missing benchmark, reproducible corpus, and regression thresholds. P1: retri
 
 ## Integration follow-up — 2026-11-15
 Integration finding: final core uses plugin:ID:cli:OP; nonCLI declarations are catalog-discoverable but unsupported/inactive declarations are excluded by actionableOnly. Verified actual source and recorded separate retrieval measurements.
+
+Final contract audit: `--save` appends a canonical owner SSSS ledger/event, but the command declares `effect: read`. Generic host/UI/auth consumers receive one effect for the whole command, so the declaration must be `write`; provider-free evaluation remains unchanged.

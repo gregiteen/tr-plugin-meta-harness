@@ -60,12 +60,26 @@ test('real host retrieval integration, missing-label coverage and environment re
   assert.match(report.source.capability.retrievalHash, /^[a-f0-9]{64}$/);
 });
 
-test('explicit persistence round-trips through validated owner SSSS with native events', async () => {
+test('save-capable benchmark persists native SSSS and is exposed to host bridges as write', async () => {
+  const manifest = JSON.parse(fs.readFileSync(new URL('../plugin.json', import.meta.url)));
+  const command = manifest.cli.subcommands.find(c => c.name === 'router-benchmark');
+  assert.equal(command.args.find(arg => arg.name === 'save')?.flag, '--save');
+  assert.equal(command.effect, 'write', 'Canonical report saving must not be admitted as read');
+  const real = await loadCapabilityRouter();
+  const { pathToFileURL } = await import('node:url');
+  const { buildPluginCatalog } = await import(pathToFileURL(path.join(real.source.root, 'src/core/plugin-catalog.mjs')));
+  const exposed = buildPluginCatalog(process.cwd(), { discover: () => [{ id: manifest.id, dir: process.cwd(), scope: 'global', valid: true, manifest }] });
+  const hostCommand = exposed.commands.find(c => c.plugin === manifest.id && c.name === command.name);
+  const hostCapability = exposed.capabilities.find(c => c.plugin === manifest.id && c.kind === 'cli' && c.name === command.name);
+  assert.equal(hostCommand?.effect, 'write', 'Generic host command consumers must see the write effect');
+  assert.equal(hostCapability?.effect, 'write', 'Generic capability/UI/auth consumers must see the write effect');
   const report = await runRouterBenchmark({ catalog, corpus, adapter, catalogSamples: 0, repeats: 1, save: true });
   const store = new PluginStateStore(path.join(configDir(), 'router-benchmarks.jsonl'), 'meta-harness');
   assert.equal(store.read([])[0].id, report.id);
   assert.match(fs.readFileSync(store.documentPath, 'utf8'), /plugin-store:ledger/);
   assert.ok(fs.existsSync(path.join(store.location.root, '.events')));
+  assert.equal(report.calls.provider, 0);
+  assert.equal(report.calls.dispatch, 0);
 });
 
 test('CLI rejects execution flags and exposes command in composable manifest', () => {
@@ -74,7 +88,7 @@ test('CLI rejects execution flags and exposes command in composable manifest', (
   assert.equal(result.status, 1);
   assert.match(result.stdout, /Unsupported router-benchmark flag/);
   const manifest = JSON.parse(fs.readFileSync(new URL('../plugin.json', import.meta.url)));
-  assert.equal(manifest.cli.subcommands.find(c => c.name === 'router-benchmark').effect, 'read');
+  assert.equal(manifest.cli.subcommands.find(c => c.name === 'router-benchmark').effect, 'write');
 });
 
 
