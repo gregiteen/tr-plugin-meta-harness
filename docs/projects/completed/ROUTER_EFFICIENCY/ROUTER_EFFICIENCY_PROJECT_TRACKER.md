@@ -32,6 +32,9 @@
 - Before retrieval p50/p95: 4.623/6.603ms; after: 5.793/10.162ms, with concurrent verification load. No production router behavior changed; these are repeatability observations, not a speedup claim. Per-call/warm/first-call measurements and all output are in evidence/*.json. Logs are exported evidence, not canonical replacement; saved owner report remains SSSS.
 - Source branch `meta-harness/route-mwhl7hxs-1-codex`; base 4e9534a428fc830f4e43e8b8a202b6f97f75ae4b. Worker made no commit. Parent integration must preserve dirty package files and unrelated wiki/UI work. No UI authored; contextual UI reminder requires no screen changes.
 
+Readiness Status: Verified (local evaluator and native persistence; no provider/Jev accuracy claim)
+Readiness Evidence: evidence/final-local.json; fresh owner full gate report, two checks, zero findings, Mac mini, source ee0653c.
+
 ## Action Log
 | Timestamp (UTC) | Agent | Action / files or commands | Result | Evidence |
 | --- | --- | --- | --- | --- |
@@ -59,8 +62,5 @@
 | 2026-11-15T09:16:50Z | Codex | Bootstrap ready context; same-harness route --json; audit manifest, CLI save forwarding, native SSSS append and host catalog effect projection; save task directive in Total Recall | Route selected Codex; local host is sanctioned Mac Mini. `--save` writes canonical reports/events but manifest says read. Plan command-wide write effect and persistence/catalog regression; preserve metrics, corpus, core and unrelated owner changes. Initial docs patch missed architecture context; corrected before source. | plugin.json; cli.mjs; src/router-benchmark.mjs; selected host src/core/plugin-catalog.mjs; facts-28baa2fe |
 | 2026-11-15T09:18:05Z | Codex | Changed only command effect/description and benchmark regressions after planning; ran `TR_PACKAGE_ROOT=/Users/gregoryiteen/github/total-recall node --import ./test/isolate.mjs --test test/router-benchmark.test.mjs` in background on Gregorys-Mac-mini.local, session 54560 | Completed exit 0, 11/11 pass, 0 failures/skips, 717.692583ms. Native SSSS save and host command/capability write projection pass; provider/dispatch stay zero. Isolation removes owned fixtures at process exit; no running owned test job. No full suite/gates run. | Actual terminal test result; test/router-benchmark.test.mjs |
 | 2026-11-15T09:18:05Z | Codex | Reviewed complete seven-file diff, `total-recall git diff --check`, status and saved completion evidence through Total Recall; prepare bounded source commit on managed branch | Whitespace check exit 0; only manifest, benchmark test and five project docs changed. Routing metrics/corpus/core and unrelated owner package/wiki/UI work untouched. No push/publication. | Reviewed source diff; managed branch based on fbc3aa4; source commit returned in handoff |
-
-Readiness Status: Verified (local evaluator and native persistence; no provider/Jev accuracy claim)
-Readiness Evidence: evidence/final-local.json; fresh owner full gate report, two checks, zero findings, Mac mini, source ee0653c.
 
 | 2026-11-15T09:44Z | Codex | Parent final verification and local installed-plugin run; preserved unrelated dirty files | Owner full gates pass (npm suite and SSSS validation); report 92669b5e-4290-448a-afd3-f234fdb70f07 saved through native SSSS. 38 plugins, 749 harvested records, 34 cases, 93 catalog + 93 actionable + 9 controlled harness calls. Catalog p50/p95 47.523/60.515ms. Independent recall@20 .8, MRR .523810, top-one .5; overall catalog recall .965517. Live API/MCP absent; five routers present. No speedup, provider cost or final Jev correctness claim. Installed replacement retains prior copy. Source landing and cleanup are parent-owned. | evidence/final-local.json; total-recall code-quality-report --json clean/fresh |
