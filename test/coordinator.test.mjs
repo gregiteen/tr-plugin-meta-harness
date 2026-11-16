@@ -181,3 +181,28 @@ test('coordinateTask council plans and executes consensus across models', async 
   assert.equal(result.consensus, 'planned');
   assert.ok(result.votes.length === 3);
 });
+
+test('a pipeline caps task-derived goals and keeps the complete task in each prompt', async t => {
+  const { cwd } = gitFixture(t);
+  const calls = [];
+  const task = 'x'.repeat(5000);
+  const result = await coordinateTask(task, { execute: true, cwd, availableHarnesses: pool, dispatchFn: scripted('PASS', calls) });
+  assert.equal(result.ok, true);
+  assert.equal(calls.length, 4);
+  assert.equal(calls[2].goal, task.slice(0, 4000));
+  assert.ok(calls.every(req => req.goal.length <= 4000));
+  assert.ok(calls.every(req => req.prompt.includes(task)));
+});
+
+test('a race caps the task-derived goal for every candidate', async t => {
+  const { cwd } = gitFixture(t);
+  const calls = [];
+  const task = 'x'.repeat(5000);
+  const result = await coordinateTask(task, { mode: 'race', execute: true, gate: true,
+    gateFn: () => ({ passed: true, status: 'passed' }), cwd, availableHarnesses: ['claude', 'codex'],
+    dispatchFn: async req => { calls.push(req); return { ok: true, response: 'done' }; } });
+  assert.equal(result.ok, true);
+  assert.equal(calls.length, 2);
+  assert.ok(calls.every(req => req.goal === task.slice(0, 4000)));
+  assert.ok(calls.every(req => req.prompt.includes(task)));
+});

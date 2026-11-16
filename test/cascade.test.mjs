@@ -152,3 +152,31 @@ test('the gate configuration reaches the checkout only for the gate, not the age
   assert.equal(duringAgent, false);
   assert.equal(duringGate, true);
 });
+
+test('a task over 4,000 characters with no goal dispatches with a goal capped at 4,000', async t => {
+  const { cwd } = repo(t);
+  const seen = [];
+  const task = 'x'.repeat(5000);
+  const result = await executeRoutedTask(task, { cwd, route, pool: ['dsh'], dispatchFn: async req => { seen.push(req); return write(req); } });
+  assert.equal(result.ok, true);
+  assert.equal(seen.length, 1);
+  assert.equal(seen[0].goal.length, 4000);
+  assert.equal(seen[0].goal, task.slice(0, 4000));
+  assert.ok(seen[0].prompt.includes(task), 'the complete task stays in the prompt');
+});
+
+test('an explicit goal over 4,000 characters is still refused', async t => {
+  const { cwd } = repo(t);
+  let dispatches = 0;
+  await assert.rejects(executeRoutedTask('task', { cwd, route, pool: ['dsh'], goal: 'g'.repeat(4001),
+    dispatchFn: async req => { dispatches += 1; return write(req); } }), { message: 'goal must have 1..4000 characters.' });
+  assert.equal(dispatches, 0);
+});
+
+test('an explicit valid goal is preserved for a long routed task', async t => {
+  const { cwd } = repo(t);
+  const goal = 'g'.repeat(4000);
+  const result = await executeRoutedTask('x'.repeat(5000), { cwd, route, pool: ['dsh'], goal,
+    dispatchFn: async req => { assert.equal(req.goal, goal); return { ok: true, response: 'done' }; } });
+  assert.equal(result.ok, true);
+});

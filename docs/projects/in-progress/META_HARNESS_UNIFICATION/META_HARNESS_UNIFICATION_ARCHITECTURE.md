@@ -1,5 +1,9 @@
 # META_HARNESS_UNIFICATION — Architecture
 
+## Derived goal length boundary — 0.4.8, 2026-11-16
+
+Cap only fallback goals at their construction sites: cascade, pipeline Implementer and race candidates. Preserve explicit goals and the shared `sessionOptions` validation. Other pipeline stages already cap prompt-derived goals; `runSession` already caps its default goal. Tests inspect dispatched goals and full prompts with isolated dispatch functions; no external harness contract changes.
+
 ## Ancestor ACL preservation — 0.4.7, 2026-11-16
 
 `grantAgentAccess` receives the resolved account uid/gid and an injected ancestor stat defaulting to `fs.statSync`. Only ancestors without mode-based traversal need ACL inspection. Forward the same injected exec to `getfacl`; recognize access `user:<name>:` and `user:<uid>:` entries while excluding default and other-user entries. Inspection errors stop the operation with an acl-package diagnostic. Existing ancestor entries remain untouched regardless of their permissions. Explicit grants and final git protection retain their established ordering.

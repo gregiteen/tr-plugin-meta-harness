@@ -1,5 +1,11 @@
 # META_HARNESS_UNIFICATION — Project Tracker
 
+## Derived goal length repair — 0.4.8, 2026-11-16
+
+- [x] Audit inherited fallback caps, unchanged explicit-goal validator and version-only manifest diff.
+- [x] Cover coordinator fallback goals and strengthen routed regressions.
+- [x] Run full npm test, report counts and verify final diff. No commit, push or publication.
+
 ## Ancestor ACL regression — 0.4.7, 2026-11-16
 
 - [x] Inspect inherited mode/gid checks and four 0.4.7 version fields; baseline full npm test 443/443, exit 0.
@@ -544,3 +550,5 @@ Completed in this checkout: nested git protection, stronger pointer snapshots, s
 Action log: 2026-11-16 — Codex inspected the current checkout through Total Recall Git; verified a6fbf19/ba0c722 and d7ca36a/e1273e0 have identical trees, and OpenWiki execution-flow matches 12ec47c. Read the owning test/quality skills, cached Claude headless contract (checked 2026-11-15), and current official Git/setfacl references. Existing preflight receipt retained as requested. Work remains scoped to this checkout, without commits or remote changes.
 
 Action log: 2026-11-16 — Codex completed protection discovery and final ACL ordering for existing nested/linked/bare metadata, owner/symlink rejection, exact-byte/device/inode snapshots and root Git checks. Direct/cascade refusals preserve recovery paths without unsafe status or escalation; portable workers carry the guard. The initial focused run had two fixture-cleanup errors: trusted-parent `git worktree remove` correctly rejected the intentionally malformed pointers. Fixed test cleanup to use the owning removal helper; removed all four owned leftover fixtures. Focused rerun passed 59/59; integrated full suites passed 440/440 and 441/441. Final review added filesystem-only refusal of newly created nested metadata and corrected README's inherited writable-common-dir claim. Focused suite passed 61/61. Final declared npm test after all source/docs edits: 442 passed, 0 failed/cancelled/skipped/todo, exit 0. No real Linux uid/setfacl or provider execution is claimed. Version 0.4.6 and generated OpenWiki baseline verified; detailed evidence is in evidence/agent-user-0.4.6-verification.md. No checkout commit, push, publication or cross-repository modification. Parent harness owns committing this completed patch.
+
+Action log: 2026-11-16 — Codex continued inherited attempt 30a6630 for the derived-goal repair. Verified cascade and pipeline/race fallback goals use `task.slice(0, 4000)` and explicit goals retain the shared existing refusal. Strengthened routed specs to prove one dispatch, full task preservation, refusal before dispatch and preservation of a valid 4,000-character explicit goal; added pipeline and race long-task regressions. Full plain `npm test` in this checkout passed 451/451, exit 0, 34593.522125 ms; zero failures, cancellations, skips or todos. Suite session 78758 is terminal. Total Recall quality config is null; `total-recall git diff --check` passed. Manifest diff against 60e6b3a contains exactly the package/plugin version lines and both root lockfile version lines, 0.4.7 to 0.4.8, with no reformatting. No provider execution, commit, push, publication or external checkout modification; parent harness owns committing the completed patch.

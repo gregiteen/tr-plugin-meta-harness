@@ -1,5 +1,11 @@
 # META_HARNESS_UNIFICATION — Development Plan
 
+## Derived goal length steps — 0.4.8, 2026-11-16
+
+1. Audit inherited fallback caps, explicit validation, regression specs and the four version-only edits.
+2. Add pipeline/race long-task coverage and strengthen routed assertions for complete task preservation and explicit goal handling.
+3. Run the full declared `npm test` in place; inspect terminal status and exact counts. Record final diff/version checks and leave changes uncommitted for the harness.
+
 ## Ancestor ACL regression steps — 0.4.7, 2026-11-16
 
 1. Audit inherited mode checks, named-entry inspection, stat regressions and four version fields; run the baseline full suite.

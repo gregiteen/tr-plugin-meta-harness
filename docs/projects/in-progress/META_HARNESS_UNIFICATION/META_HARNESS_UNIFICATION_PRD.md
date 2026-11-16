@@ -1,5 +1,9 @@
 # META_HARNESS_UNIFICATION — Product Requirements
 
+## Derived goal length acceptance — 0.4.8, 2026-11-16
+
+A 5,000-character task without an explicit goal dispatches with exactly `task.slice(0, 4000)` in routed and coordinator implementation paths. Keep the complete task in the prompt. Explicit goals longer than 4,000 characters retain the existing refusal. Preserve 0.4.8 with only the requested four version-line edits; full `npm test` must pass with counts reported. Work only here; no commit, push or publication.
+
 ## Ancestor ACL regression acceptance — 0.4.7, 2026-11-16
 
 Skip execute-only ancestor entries when other execute, matching account gid/group execute, or account ownership/owner execute already permits traversal. Preserve every existing named entry for this user, including numeric uid output and entries without execute; failed ACL inspection must not authorize overwriting it. Add execute only for otherwise closed ancestors such as 700 `/root`. Verify injected-stat coverage in `test/agent-user.test.mjs`, preserve 0.4.7 in package/plugin and both root lockfile fields without reformatting, and report the full plain `npm test` counts. Work only here; no commit, push or publication.
