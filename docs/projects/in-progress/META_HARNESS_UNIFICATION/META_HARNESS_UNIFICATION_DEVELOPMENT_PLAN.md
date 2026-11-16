@@ -1,5 +1,12 @@
 # META_HARNESS_UNIFICATION — Development Plan
 
+## MH-AGENT-USER steps — 2026-11-16
+
+1. Repair inherited account/ACL integration gaps and worker bundling without widening brain access.
+2. Add regressions for direct job grants, root environment isolation, account parsing, runAs forwarding/continuations, CLI/manifest and per-job MCP access.
+3. Pin a published host supporting benchmark capabilities, fix independent scratch setup, run targeted tests and full npm test in place/background on the Mini.
+4. Record exact results, unresolved root-Linux/Decision limits and changed files. Leave commits and release to the parent harness.
+
 > **Project Prefix**: `META_HARNESS_UNIFICATION`
 > **Kanban State**: 🏗️ In Progress
 > **Author**: Antigravity
@@ -292,3 +299,10 @@ Source implementation uses an append-only native SSSS review ledger, the existin
 1. Preserve dirty baseline and fast-forward c506a65 onto actual main (done).
 2. Run declared npm test in background on the Mini, inspect actual exit and complete output; clean owned fixture effects.
 3. Commit only owner integration documentation/evidence, push main through Total Recall Git and verify remote HEAD. Keep 0.4.5 and unrelated dirty files; parent owns final core checker/bundling/publication.
+
+## Agent-user security completion — 2026-11-16
+
+1. Preserve inherited cherry-picks and the existing OpenWiki removal; inspect baseline suite and cached official references.
+2. Discover/protect nested git metadata and strengthen pointer identity/byte checks; include the guard in portable bundles.
+3. Preserve and report refused direct/cascade checkouts without subsequent root git calls; cover tampering, ordering, inside/outside common directories, newly created nested metadata and unchanged default behavior. Correct README's inherited writable-common-dir description.
+4. Run focused tests and final full npm test in place/background; record actual counts and diff checks. Retain 0.4.6; no commit/push/publish.

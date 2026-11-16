@@ -112,6 +112,7 @@ test('nonCLI declarations use actual core retrieval, actionable unsupported labe
   const root = real.source.root;
   const { buildPluginCatalog } = await import(pathToFileURL(path.join(root, 'src/core/plugin-catalog.mjs')));
   const { queryCliSemanticIndex, hashVerb } = await import(pathToFileURL(path.join(root, 'src/core/cli-semantic-index.mjs')));
+  fs.mkdirSync(configDir(), { recursive: true });
   const scratch = fs.mkdtempSync(path.join(configDir(), 'declaration-fixture-'));
   try {
     fs.writeFileSync(path.join(scratch, 'router.mjs'), "throw new Error('Must not execute fixture module');");

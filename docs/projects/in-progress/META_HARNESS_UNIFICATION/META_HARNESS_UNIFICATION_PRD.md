@@ -1,5 +1,9 @@
 # META_HARNESS_UNIFICATION — Product Requirements
 
+## MH-AGENT-USER acceptance — 2026-11-16
+
+On Linux root, launch Claude with bypassPermissions as the operator-configured non-root account, retaining its Auth subscription token. Refuse unset/invalid/root accounts before launch. Grant checkout/common-git write access, bootstrap/code read access and ancestor traversal with setfacl, never chown. Grant only the current MCP job inbox/events under the brain. Keep rules approvals fail-closed when Decision cannot read root's brain. Support direct generated job IDs, session continuations and forks. Provide agent-user show/set/clear with operator-only mutation and valid composable manifest arguments. Deliver 0.4.6 and a green declared npm test with exact counts; no commit, push, publication or external checkout changes.
+
 > **Project Prefix**: `META_HARNESS_UNIFICATION`
 > **Kanban State**: 🏗️ In Progress
 > **Author**: Antigravity
@@ -262,3 +266,9 @@ Prove bootstrap awaits existing preflight dependency readiness before returning 
 ### MH-DEPS integration acceptance — 2026-11-15
 
 Land c506a65 on actual main, run declared npm test in place/background on the Mini, record actual results and push through the guarded Git owner. Keep runtime 0.4.5 and unrelated dirty work. No core checker/source, deployment or publication.
+
+## Agent-user security completion — 2026-11-16
+
+All existing git metadata reachable through a writable checkout, including nested repositories and submodule pointers/targets, receives final read-only protect ACLs. Record root and discovered metadata identity and exact pointer bytes before launch; refuse root git on tampering, preserve the checkout and report the refusal. Keep runs without an agent user unchanged. No generated OpenWiki edits, version bump, checkout commit, push or publication. The declared full npm test must pass with exact counts recorded.
+
+Refuse newly created nested metadata before root git can inspect it, including metadata introduced into an initially uninitialized submodule directory. Inventory through filesystem reads alone.

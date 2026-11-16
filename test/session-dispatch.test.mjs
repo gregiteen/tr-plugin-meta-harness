@@ -81,6 +81,7 @@ lines.on('line', line => {
   const progressFile = path.join(configDir(), 'jobs', `${jobId}.events.jsonl`);
   const request = { agent, cwd: root, prompt: 'verify operation', permissions: { write: true }, jobId, progressFile, timeoutMs: 5000 };
   return { root, transcript, request, run: extra => dispatchAgent({ ...request, ...extra }, {
+    agentUser: { euid: 1000 }, // Protocol fixtures need no real Unix account on a root Linux test host.
     env: { ...process.env, HOME: root, PATH: `${root}${path.delimiter}${process.env.PATH}` }, bootstrap: async () => 'fixture brief',
   }), calls: () => fs.readFileSync(transcript, 'utf8').trim().split('\n').map(JSON.parse) };
 }

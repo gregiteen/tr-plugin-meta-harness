@@ -1,5 +1,11 @@
 # META_HARNESS_UNIFICATION — Audit
 
+## MH-AGENT-USER audit — 2026-11-16
+
+Claude refuses bypassPermissions under Linux root. The inherited 0.4.6 attempt already adds account configuration, ACLs and uid/gid forwarding. Review found missing worker bundle modules, missing per-job grants when direct sessions generate their ID later, root Claude configuration environment inherited after HOME changes, and MCP code grants broader than needed. MCP operator approvals use only inbox/events; rules approvals call Decision with root's brain and cannot safely receive brain/secret access. Account provisioning remains an operator prerequisite.
+
+Focused baseline: 17/19 tests pass; benchmark tests require unified capabilities absent from pinned Total Recall 3.47.3, and a fixture uses mkdtemp before creating its parent. Registry reports 3.49.0. Verify and pin a compatible published test host, keeping production version 0.4.6. Official Claude headless reference was read via docs-read (checked 2026-11-15, sha256 0cc0e5123cdbb554c09d3b4e182e01ee352d763900d7a858b8b2852e5b55e3a4); Node child_process and Linux setfacl manuals confirm spawn uid/gid and ACL traversal/inheritance contracts.
+
 > **Project Prefix**: `META_HARNESS_UNIFICATION`
 > **Kanban State**: 🏗️ In Progress
 > **Author**: Antigravity
@@ -578,3 +584,9 @@ Audit Status: Complete. `src/worker.mjs` totalRecallBootstrap invokes context th
 ### MH-DEPS owner integration audit — 2026-11-15
 
 Parent reviewed c506a65 and authorized actual owner-main integration and declared npm test. Main fast-forwarded b73a5f8 to c506a65 preserving unrelated package/OpenWiki/session-controls dirt. Changes are tests/docs only: retain runtime 0.4.5. No repository push skill or pre-push hook is present; the discovered shared push skill explicitly routes ordinary feature commits to normal guarded Git workflow. Core release procedures do not apply to this owner test/doc push.
+
+## Agent-user security completion — 2026-11-16
+
+The assigned checkout already contains exact cherry-picked trees of a6fbf19 and d7ca36a, plus the previous security follow-up. Baseline declared `npm test` passes 432/432 here, exit 0; the two reported benchmark failures do not reproduce with this checkout's installed 3.49.0 host. Remaining source gaps: recursive workspace grants cover nested git metadata; file snapshots compare decoded text without identity; cascade calls git status after a refused commit; direct dispatch deletes a refused checkout; the portable worker omits worktree.mjs. Complete these within this checkout, retain 0.4.6, and leave all commits/publication to the parent harness.
+
+Final audit also identified newly created nested metadata (including a previously uninitialized submodule) as untrusted before root git inspects it. The filesystem inventory must reject additions after an agent-user run without invoking git to discover them. README's inherited claim that common metadata is writable must be corrected in its owning source.

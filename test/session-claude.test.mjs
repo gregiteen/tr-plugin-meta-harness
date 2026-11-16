@@ -93,7 +93,7 @@ if (process.env.MODE === 'early-exit') {
 }
 `;
 
-async function fixture(t, { mode, capabilities = [], options = {}, args = [] } = {}) {
+async function fixture(t, { mode, capabilities = [], options = {}, args = [], runAs } = {}) {
   const directory = await mkdtemp(path.join(tmpdir(), 'claude-session-spec-'));
   const script = path.join(directory, 'claude.mjs');
   const transcript = path.join(directory, 'stdin.jsonl');
@@ -102,10 +102,11 @@ async function fixture(t, { mode, capabilities = [], options = {}, args = [] } =
   const events = [], launches = [], children = [];
   const driver = createClaudeDriver({ binary: process.execPath, args: [script, ...args], cwd: directory,
     env: { ...process.env, TRANSCRIPT: transcript, MODE: mode, CAPABILITIES: JSON.stringify(capabilities) },
-    job: { id: 'job-1' }, options, onEvent: event => events.push(event),
+    job: { id: 'job-1' }, options, runAs, onEvent: event => events.push(event),
     spawnFn(binary, argv, settings) {
       launches.push({ binary, args: argv, settings });
-      const child = spawn(binary, argv, settings); children.push(child); return child;
+      // Capture the requested identity without requiring a real Unix account in protocol tests.
+      const child = spawn(binary, argv, { ...settings, uid: undefined, gid: undefined }); children.push(child); return child;
     } });
   t.after(async () => {
     await driver.close();
@@ -161,6 +162,24 @@ test('send waits for the main-thread replay, not a tool result or subagent promp
   await f.driver.send('release');
   assert.deepEqual(await reply, { ack: true, via: 'native' });
   assert.equal(f.events.filter(e => e.kind === 'ack' && e.command === 'reply').length, 2);
+});
+
+test('runAs reaches Claude spawn options, native forks and continuations', { timeout: 5000 }, async t => {
+  const runAs = { uid: 1234, gid: 5678 };
+  const f = await fixture(t, { runAs });
+  await f.driver.start('finish');
+  await f.driver.done;
+  await f.driver.fork();
+  await f.driver.next('finish', { resultSchema: { type: 'object' } });
+  assert.equal(f.launches.length, 3);
+  for (const launch of f.launches) {
+    assert.equal(launch.settings.uid, runAs.uid);
+    assert.equal(launch.settings.gid, runAs.gid);
+  }
+  const unchanged = await fixture(t);
+  await unchanged.driver.start('finish');
+  assert.equal(Object.hasOwn(unchanged.launches[0].settings, 'uid'), false);
+  assert.equal(Object.hasOwn(unchanged.launches[0].settings, 'gid'), false);
 });
 
 test('identical concurrent messages are acknowledged by UUID, in replay order', { timeout: 5000 }, async t => {
