@@ -1,5 +1,9 @@
 # META_HARNESS_UNIFICATION — Architecture
 
+## Ancestor ACL preservation — 0.4.7, 2026-11-16
+
+`grantAgentAccess` receives the resolved account uid/gid and an injected ancestor stat defaulting to `fs.statSync`. Only ancestors without mode-based traversal need ACL inspection. Forward the same injected exec to `getfacl`; recognize access `user:<name>:` and `user:<uid>:` entries while excluding default and other-user entries. Inspection errors stop the operation with an acl-package diagnostic. Existing ancestor entries remain untouched regardless of their permissions. Explicit grants and final git protection retain their established ordering.
+
 ## MH-AGENT-USER design — 2026-11-16
 
 agent-user owns validated operator configuration and getent/setfacl calls. Worker resolves account before bootstrap and establishes a stable job identity before per-job grants; runSession forwards runAs into the Claude driver's spawn and child drivers. HOME/USER/LOGNAME select the account, with root-specific Claude/XDG paths removed only for switched launches. A subprocess under the target uid/gid verifies home access after Node is granted; provisioning remains the operator's responsibility. The child environment grants Git safe.directory only for the selected checkout, since ACLs preserve root ownership (Git official git-config safe.directory/command-scope contract verified 2026-11-16). MCP receives explicit root-brain addressing but ACLs only for its own inbox/events and plugin source/Node. Operator replies need no Decision subprocess; rules approval failures deny. Auth-backed MCP alert subprocesses may fail while job events remain visible. Tests inject OS/uid/exec; real uid switching is separate from mocked ACL evidence. The declared test host must expose the real unified catalog used by benchmark integration tests.

@@ -1,5 +1,9 @@
 # META_HARNESS_UNIFICATION — Product Requirements
 
+## Ancestor ACL regression acceptance — 0.4.7, 2026-11-16
+
+Skip execute-only ancestor entries when other execute, matching account gid/group execute, or account ownership/owner execute already permits traversal. Preserve every existing named entry for this user, including numeric uid output and entries without execute; failed ACL inspection must not authorize overwriting it. Add execute only for otherwise closed ancestors such as 700 `/root`. Verify injected-stat coverage in `test/agent-user.test.mjs`, preserve 0.4.7 in package/plugin and both root lockfile fields without reformatting, and report the full plain `npm test` counts. Work only here; no commit, push or publication.
+
 ## MH-AGENT-USER acceptance — 2026-11-16
 
 On Linux root, launch Claude with bypassPermissions as the operator-configured non-root account, retaining its Auth subscription token. Refuse unset/invalid/root accounts before launch. Grant checkout/common-git write access, bootstrap/code read access and ancestor traversal with setfacl, never chown. Grant only the current MCP job inbox/events under the brain. Keep rules approvals fail-closed when Decision cannot read root's brain. Support direct generated job IDs, session continuations and forks. Provide agent-user show/set/clear with operator-only mutation and valid composable manifest arguments. Deliver 0.4.6 and a green declared npm test with exact counts; no commit, push, publication or external checkout changes.

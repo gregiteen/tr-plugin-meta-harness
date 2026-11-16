@@ -18,6 +18,8 @@ const asUid = uid => file => new Proxy(fs.lstatSync(file), { get: (target, key) 
 const TOKEN = 'sk-ant-oat01-fixture_token-not-real';
 const PASSWD = 'agent:x:1234:5678:Agent:/home/agent:/bin/bash\n';
 const account = { user: 'agent', uid: 1234, gid: 5678, home: '/home/agent' };
+/** A stat that reports a closed 0700 directory owned by root, so every ancestor needs an entry. */
+const closed = () => ({ mode: 0o40700, uid: 0, gid: 0 });
 const scratch = t => {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'agent-user-')));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
@@ -70,7 +72,7 @@ test('grants use setfacl only: execute on ancestors, rwX with a default on writa
   const work = path.join(root, 'work'); const prompts = path.join(root, 'prompts'); const log = path.join(root, 'logs', 'job.events.jsonl');
   fs.mkdirSync(work); fs.mkdirSync(prompts); fs.mkdirSync(path.dirname(log)); fs.writeFileSync(log, '');
   const calls = [];
-  grantAgentAccess(account, { writable: [work, log], readOnly: [prompts] }, { exec: (file, args) => { calls.push([file, ...args]); return ''; } });
+  grantAgentAccess(account, { writable: [work, log], readOnly: [prompts] }, { exec: (file, args) => { calls.push([file, ...args]); return ''; }, stat: closed, namedEntry: () => false });
   const ancestors = [];
   for (let dir = root; ; dir = path.dirname(dir)) { ancestors.unshift(dir); if (dir === '/') break; }
   ancestors.push(path.dirname(log));
@@ -82,6 +84,85 @@ test('grants use setfacl only: execute on ancestors, rwX with a default on writa
     ['setfacl', '-R', '-m', 'u:agent:rwX,d:u:agent:rwX', work],
     ['setfacl', '-m', 'u:agent:rwX', log],
   ]);
+});
+
+test('ancestors the agent can already traverse get no execute-only entry that would narrow its access', t => {
+  const root = scratch(t);
+  const work = path.join(root, 'work');
+  const middle = path.join(root, 'middle');
+  const deep = path.join(middle, 'deep');
+  fs.mkdirSync(deep, { recursive: true }); fs.mkdirSync(work);
+  const parent = path.dirname(root);
+  const stat = modes => dir => ({ mode: modes.get(dir) ?? 0o40755, uid: 0, gid: modes.groups?.get(dir) ?? 0 });
+  const entries = (items, modes, namedEntry = () => false) => {
+    const calls = [];
+    grantAgentAccess(account, { writable: items }, { exec: (file, args) => { calls.push([file, ...args]); return ''; }, stat: stat(modes), namedEntry });
+    return calls.filter(call => call[2] === 'u:agent:x').map(call => call[3]);
+  };
+  const open = new Map([['/', 0o40755], [parent, 0o41777], [root, 0o40755]]);
+  assert.deepEqual(entries([work], open), [], 'a 1777 /tmp-like directory and a 755 / get no entry');
+  const closedRoot = new Map([['/', 0o40755], [parent, 0o40700], [root, 0o40755]]);
+  assert.deepEqual(entries([work], closedRoot), [parent], 'a 700 /root-like directory needs an entry');
+  assert.deepEqual(entries([work], closedRoot, dir => dir === parent), [], 'an existing named entry is left as it is');
+  const grouped = new Map([['/', 0o40755], [parent, 0o40710], [root, 0o40755]]);
+  grouped.groups = new Map([[parent, account.gid]]);
+  assert.deepEqual(entries([work], grouped), [], 'the agent group already has execute');
+  grouped.groups = new Map([[parent, 1]]);
+  assert.deepEqual(entries([work], grouped), [parent], 'another group does not count');
+  assert.deepEqual(entries([deep], open), [], 'deeper ancestors follow the same rule');
+});
+
+test('ancestor ACL inspection preserves named entries returned by getfacl', t => {
+  const root = scratch(t);
+  const work = path.join(root, 'work');
+  fs.mkdirSync(work);
+  for (const qualifier of [account.user, String(account.uid)]) {
+    for (const permissions of ['rwx', 'r--', '---']) {
+      const calls = [];
+      grantAgentAccess(account, { writable: [work] }, {
+        stat: closed,
+        exec: (file, args) => {
+          calls.push([file, ...args]);
+          if (file === 'getfacl') return `user::rwx\nuser:${qualifier}:${permissions}\ngroup::---\nmask::rwx\nother::---\n`;
+          return '';
+        },
+      });
+      assert.ok(calls.some(call => call[0] === 'getfacl' && call.at(-1) === root));
+      assert.deepEqual(calls.filter(call => call[0] === 'setfacl'), [
+        ['setfacl', '-R', '-m', 'u:agent:rwX,d:u:agent:rwX', work],
+      ], `preserve ${qualifier}:${permissions}, even when it does not allow traversal`);
+    }
+  }
+});
+
+test('an ACL for another user or a default entry does not suppress a needed ancestor grant', t => {
+  const root = scratch(t);
+  const work = path.join(root, 'work');
+  fs.mkdirSync(work);
+  const calls = [];
+  grantAgentAccess(account, { writable: [work] }, {
+    stat: dir => dir === root ? closed() : { mode: 0o40755, uid: 0, gid: 0 },
+    exec: (file, args) => {
+      calls.push([file, ...args]);
+      return file === 'getfacl' ? 'user::rwx\nuser:another:rwx\ndefault:user:agent:rwx\nother::---\n' : '';
+    },
+  });
+  assert.deepEqual(calls.filter(call => call[0] === 'setfacl' && call[2] === 'u:agent:x'), [
+    ['setfacl', '-m', 'u:agent:x', root],
+  ]);
+});
+
+test('failed ancestor ACL inspection stops before it can overwrite an existing entry', t => {
+  const root = scratch(t);
+  const work = path.join(root, 'work');
+  fs.mkdirSync(work);
+  assert.throws(() => grantAgentAccess(account, { writable: [work] }, {
+    stat: closed,
+    exec: file => {
+      assert.equal(file, 'getfacl', 'no setfacl after an unverified ACL');
+      throw new Error('Permission denied');
+    },
+  }), /getfacl failed.*cannot preserve existing ACLs/);
 });
 
 test('read grants preserve executable bits and cannot downgrade writable checkout contents', t => {
@@ -313,8 +394,13 @@ test('cascade preserves a tampered checkout without status, review, gate, push o
 
 test('a missing setfacl or a failed grant names the acl package', t => {
   const root = scratch(t);
-  assert.throws(() => grantAgentAccess(account, { writable: [root] }, { exec: () => { throw Object.assign(new Error('spawn setfacl ENOENT'), { code: 'ENOENT' }); } }), /acl package/);
-  assert.throws(() => grantAgentAccess(account, { writable: [root] }, { exec: () => { throw Object.assign(new Error('failed'), { stderr: 'Operation not supported' }); } }), /acl package/);
+  const failingExec = error => file => {
+    if (file === 'getfacl') return 'user::rwx\ngroup::---\nother::---\n';
+    assert.equal(file, 'setfacl');
+    throw error;
+  };
+  assert.throws(() => grantAgentAccess(account, { writable: [root] }, { exec: failingExec(Object.assign(new Error('spawn setfacl ENOENT'), { code: 'ENOENT' })) }), /setfacl is not installed.*acl package/);
+  assert.throws(() => grantAgentAccess(account, { writable: [root] }, { exec: failingExec(Object.assign(new Error('failed'), { stderr: 'Operation not supported' })) }), /setfacl failed.*acl package.*Operation not supported/);
 });
 
 function claudeFixture(t) {

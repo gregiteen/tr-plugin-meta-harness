@@ -1,5 +1,9 @@
 # META_HARNESS_UNIFICATION — Audit
 
+## Ancestor ACL regression audit — 0.4.7, 2026-11-16
+
+The real Linux report identifies unconditional ancestor `u:agent:x` entries as narrowing `/tmp` (1777) and `/` (755). The inherited checkout already checks injected `stat` mode/uid/gid and has all four root version fields at 0.4.7. Its baseline full `npm test` passes 443/443. Review found that the existing named-entry helper ignores the injected command runner, swallows inspection failures and checks only a textual username. The test replaces that helper, so it cannot expose those gaps. Linux [getfacl](https://man7.org/linux/man-pages/man1/getfacl.1.html) and [ACL](https://man7.org/linux/man-pages/man5/acl.5.html) references confirm named entries and numeric qualifiers. Cached official Claude permissions reference was inspected through the owner CLI (checked 2026-11-15; sha256 3f504ff0e98e70ae6711065d3644ab30b0469664bf2a6b69c7bd4f81875f138e). No account, provider, installation or external checkout change is required.
+
 ## MH-AGENT-USER audit — 2026-11-16
 
 Claude refuses bypassPermissions under Linux root. The inherited 0.4.6 attempt already adds account configuration, ACLs and uid/gid forwarding. Review found missing worker bundle modules, missing per-job grants when direct sessions generate their ID later, root Claude configuration environment inherited after HOME changes, and MCP code grants broader than needed. MCP operator approvals use only inbox/events; rules approvals call Decision with root's brain and cannot safely receive brain/secret access. Account provisioning remains an operator prerequisite.

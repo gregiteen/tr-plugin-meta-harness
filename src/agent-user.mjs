@@ -91,13 +91,28 @@ export function gitProtectionPaths(directory, { exec = defaultExec } = {}) {
   return [...protectedPaths];
 }
 
+function canTraverse(stat, account) {
+  const mode = stat.mode;
+  return Boolean(mode & 0o001) || (stat.gid === account.gid && Boolean(mode & 0o010)) || (stat.uid === account.uid && Boolean(mode & 0o100));
+}
+
+/** True when the directory already carries a named ACL entry for the user, which is then left as it is. */
+function hasNamedAclEntry(dir, user, { exec = defaultExec, uid } = {}) {
+  try {
+    return String(exec('getfacl', ['-p', '-c', dir])).split('\n').some(line =>
+      line.startsWith(`user:${user}:`) || (uid !== undefined && line.startsWith(`user:${uid}:`)));
+  } catch (error) {
+    throw new Error(`getfacl failed for ${dir}; cannot preserve existing ACLs. Ensure the acl package is installed: ${String(error.stderr || error.message).trim()}`);
+  }
+}
+
 /**
- * Give the agent user access with POSIX ACLs and never chown. Every ancestor gets execute only, so the
- * user can traverse /root to a granted path without listing it. A directory grant is recursive and also
+ * Give the agent user access with POSIX ACLs and never chown. An ancestor the user cannot already traverse gets
+ * execute only, so the user can reach a granted path under /root without listing it. A directory grant is recursive and also
  * a default ACL, so files created later stay reachable; a file grant covers that file alone. `protect`
  * (git directories) is applied after every other grant and leaves the agent read access only.
  */
-export function grantAgentAccess(account, { writable = [], readOnly = [], protect = [] } = {}, { exec = defaultExec, lstat = fs.lstatSync } = {}) {
+export function grantAgentAccess(account, { writable = [], readOnly = [], protect = [] } = {}, { exec = defaultExec, lstat = fs.lstatSync, stat = fs.statSync, namedEntry = hasNamedAclEntry } = {}) {
   const user = account.user;
   if (!validAgentUser(user)) throw new Error('Invalid agent user for ACL grants.');
   const setfacl = args => {
@@ -145,7 +160,12 @@ export function grantAgentAccess(account, { writable = [], readOnly = [], protec
     }
   }
   // Ancestors first: a granted directory that is also an ancestor must keep its wider grant.
-  for (const dir of ancestors) setfacl(['-m', `u:${user}:x`, dir]);
+  // A named-user entry replaces the "other" permissions for that user, so it must never narrow access
+  // the user already has (/tmp at 1777, / at 755). Add it only where traversal is otherwise impossible.
+  for (const dir of ancestors) {
+    if (canTraverse(stat(dir), account) || namedEntry(dir, user, { exec, uid: account.uid })) continue;
+    setfacl(['-m', `u:${user}:x`, dir]);
+  }
   for (const { item, write } of grants) {
     const directory = fs.statSync(item).isDirectory();
     if (directory) setfacl(write ? ['-R', '-m', `u:${user}:rwX,d:u:${user}:rwX`, item] : ['-R', '-m', `u:${user}:rX`, item]);

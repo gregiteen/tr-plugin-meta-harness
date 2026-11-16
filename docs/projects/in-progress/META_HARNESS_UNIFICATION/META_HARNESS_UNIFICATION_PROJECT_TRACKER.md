@@ -1,5 +1,16 @@
 # META_HARNESS_UNIFICATION — Project Tracker
 
+## Ancestor ACL regression — 0.4.7, 2026-11-16
+
+- [x] Inspect inherited mode/gid checks and four 0.4.7 version fields; baseline full npm test 443/443, exit 0.
+- [x] Repair injected exec propagation and preserve named/numeric entries; stop on inspection failure.
+- [x] Add production-helper regressions; initial focused agent-user suite 32/32, exit 0.
+- [x] Verify final focused/full suites, exact counts, whitespace, version-file preservation and cleanup.
+
+Action log: 2026-11-16T06:31Z onward — Codex continued in the assigned checkout with supplied preflight acknowledgement. Total Recall context returned ready:true. Source search via rg was denied by the existing hook; explicit source reads and owning Total Recall git/meta-harness/code-quality CLIs succeeded. Quality configuration is null. Existing code checks 1777/755 traversal, 700 closure and matching/nonmatching gid; the missing named-entry execution path is the remaining source repair. Tests use injected ACL responses on macOS; no real Linux ACL/provider claim is made. No commit/push/publication.
+
+Action log: 2026-11-16 — Codex completed the named-entry repair and reviewed the final source/test diff. Focused agent-user tests: 32/32, exit 0. Final full plain `npm test`: 446/446 passed, zero failed/cancelled/skipped/todo, exit 0, 34.77910625 s. Missing/failed setfacl regressions still execute the setfacl branch. All four version fields read 0.4.7; `total-recall git diff --exit-code -- package.json plugin.json package-lock.json` exits 0, proving no formatting or dependency changes in this continuation. `total-recall git diff --check` passes. Both full-suite handles and the focused handle are terminal; temporary logs removed. Scope audit: mode/group traversal checks, existing named/numeric-entry preservation, closed-ancestor grants, injected-stat tests and green full npm test are verified. No commit, push, publication or external checkout modification.
+
 ## MH-AGENT-USER — implementation verified, 2026-11-16
 
 - [x] Repair and verify Linux-root Claude runAs and scoped MCP access through injected identity/ACL tests and real session protocol pipes.

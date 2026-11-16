@@ -1,5 +1,12 @@
 # META_HARNESS_UNIFICATION — Development Plan
 
+## Ancestor ACL regression steps — 0.4.7, 2026-11-16
+
+1. Audit inherited mode checks, named-entry inspection, stat regressions and four version fields; run the baseline full suite.
+2. Forward injected exec into ACL inspection, preserve numeric uid entries, refuse inspection failures, and exercise the production helper with injected stat/exec.
+3. Keep the missing/failed setfacl regressions exercising setfacl, then run focused and full plain npm test in place/background.
+4. Record counts, final diff/version audit and terminal handles. Remove temporary logs; leave all changes uncommitted for the harness.
+
 ## MH-AGENT-USER steps — 2026-11-16
 
 1. Repair inherited account/ACL integration gaps and worker bundling without widening brain access.
