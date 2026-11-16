@@ -1,3 +1,12 @@
+## Gate launcher and harness update steps — 0.5.0, 2026-11-16
+
+1. Launcher for Hermes; move existing entries; tests against a real spawned stand-in command (present, missing, crashing, returning mid-wait).
+2. Share the launcher and apply it to Cursor's `failClosed` hook.
+3. `harness-updates.mjs` for claude, codex, agy, grok, cursor and hermes; then pi, cline, openclaw and DSH through npm, the in-use check and the pinned-runtime rule.
+4. Daily task, manifest arguments, README and skill.
+5. Full `npm test`; a real dry run and real updates on the Mac mini; verify gates afterwards.
+6. After release: the cloud node receives the plugin, maintenance moves its Hermes entry onto the launcher, and the gateway picks it up at its next restart.
+
 # META_HARNESS_UNIFICATION — Development Plan
 
 ## Derived goal length steps — 0.4.8, 2026-11-16

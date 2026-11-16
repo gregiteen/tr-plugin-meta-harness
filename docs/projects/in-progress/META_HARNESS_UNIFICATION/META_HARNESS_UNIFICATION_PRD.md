@@ -1,3 +1,7 @@
+## Gate launcher and harness updates acceptance — 0.5.0, 2026-11-16
+
+A fail-closed harness hook must never leave an agent with "command not found". While the Total Recall command is missing or exits without a decision, the Hermes and Cursor hooks wait for it and otherwise answer in the harness's own denial shape, saying that an update is the usual cause and to repeat the call. A real decision (exit 0 or 2) passes through unchanged. Existing direct entries move on the next install; other hooks are kept; removal leaves no launcher behind. Every installed harness is kept on its own latest release by a daily task, with that harness's own update command. Hermes is updated only when its own check reports a release waiting. A harness whose update rewrites loaded files waits while a copy runs. DSH never moves backward. A pinned runtime is left to its installer. A changed harness has its gate reinstalled, and a missing gate is a failure. Each row reports before, after and status.
+
 # META_HARNESS_UNIFICATION — Product Requirements
 
 ## Derived goal length acceptance — 0.4.8, 2026-11-16

@@ -29,7 +29,7 @@ test('setup places documentation, models and quota alerts by exact task command 
   const options = { node: 'selected', cwd: root, env: { HOME: root, PATH: root, TR_PACKAGE_ROOT: root }, probe: async () => ({ exitCode: 0 }) };
   assert.equal((await setupIntegrations(options)).maintenanceNode, 'fixture-node');
   const nodes = JSON.parse(fs.readFileSync(path.join(root, 'patch.json'))).task_nodes;
-  assert.deepEqual(nodes, { unrelated: 'another-node', maintenance: 'fixture-node', 'maintenance --models': 'fixture-node', 'alerts check': 'fixture-node' });
+  assert.deepEqual(nodes, { unrelated: 'another-node', maintenance: 'fixture-node', 'maintenance --models': 'fixture-node', 'maintenance --harnesses': 'fixture-node', 'alerts check': 'fixture-node' });
   assert.ok(manifest.tasks.some(task => task.command === 'alerts check' && task.schedule && task.placement === 'selected-node'));
   // The automations scheduler runs a selected-node task only on the node recorded for its exact command.
   for (const task of manifest.tasks) {

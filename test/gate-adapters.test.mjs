@@ -3,6 +3,7 @@ import assert from 'node:assert';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { spawn, spawnSync } from 'node:child_process';
 import { get, list, install, verify } from '../src/gate-adapters/index.mjs';
 
 /** A dsh command with its hook bridge inside, the way the command-line install lays it out. */
@@ -172,6 +173,131 @@ test('install repairs an entry in the form the harness skips and leaves other ho
     assert.deepStrictEqual(groups[0], other);
     assert.strictEqual(groups.length, 2);
     assert.strictEqual(groups[1].hooks[0].command, 'total-recall preflight gate --harness codex');
+  } finally {
+    fs.rmSync(home, { recursive: true, force: true });
+  }
+});
+
+/** Run the Hermes launcher the way Hermes does: payload on stdin, the gate arguments after it. */
+function runLauncher(file, { wait = '0' } = {}) {
+  return spawnSync(file, ['preflight', 'gate', '--harness', 'hermes'], {
+    input: '{"tool_name":"terminal"}', encoding: 'utf8', env: { PATH: process.env.PATH, TR_GATE_WAIT_SECONDS: wait },
+  });
+}
+
+test('hermes runs the gate through a launcher that outlives the command an update replaces', async () => {
+  const { launcherPath } = await import('../src/gate-adapters/hermes.mjs');
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'hermes-launcher-'));
+  try {
+    const bin = path.join(home, 'bin');
+    const cli = path.join(bin, 'total-recall');
+    fs.mkdirSync(bin);
+    // Stands in for the gate: echoes its arguments and payload, and denies with exit 2.
+    const deny = '#!/bin/sh\nprintf \'%s|%s\\n\' "$*" "$(cat)"\nexit 2\n';
+    fs.writeFileSync(cli, deny, { mode: 0o755 });
+    const res = install('hermes', { home, env: { PATH: bin } });
+    assert.deepStrictEqual(res.added, ['gate launcher', 'managed pre_tool_call gate']);
+    const launcher = launcherPath(home);
+    const config = fs.readFileSync(path.join(home, '.hermes', 'config.yaml'), 'utf8');
+    assert.ok(config.includes(`command: "${launcher} preflight gate --harness hermes"`), 'the hook names the launcher, not the command');
+    assert.ok(!launcher.startsWith(bin), 'the launcher is outside the directory the command lives in');
+    assert.ok(fs.statSync(launcher).mode & 0o100, 'executable');
+    assert.strictEqual(verify('hermes', { home }).installed, true);
+
+    // Present: the gate's own decision, payload and exit status pass through untouched.
+    let out = runLauncher(launcher);
+    assert.strictEqual(out.status, 2);
+    assert.strictEqual(out.stdout, 'preflight gate --harness hermes|{"tool_name":"terminal"}\n');
+
+    // Missing, as during an update: a decision Hermes can show, saying what to do. Never "command not found".
+    fs.rmSync(cli);
+    out = runLauncher(launcher);
+    assert.strictEqual(out.status, 2);
+    const blocked = JSON.parse(out.stdout);
+    assert.strictEqual(blocked.action, 'block');
+    assert.match(blocked.message, /command is missing.*Wait 30 seconds and repeat the same call/);
+
+    // Present but unfinished: a crash with no decision is reported the same way, with its status.
+    fs.writeFileSync(cli, '#!/bin/sh\nexit 1\n', { mode: 0o755 });
+    out = runLauncher(launcher);
+    assert.strictEqual(out.status, 2);
+    assert.match(JSON.parse(out.stdout).message, /exited with status 1 and gave no decision/);
+
+    // It comes back while the launcher waits: the call is judged, not blocked.
+    fs.rmSync(cli);
+    setTimeout(() => fs.writeFileSync(cli, '#!/bin/sh\ncat >/dev/null\nprintf \'{"action":"allow"}\\n\'\n', { mode: 0o755 }), 300);
+    const late = await new Promise((resolve) => {
+      const child = spawn(launcher, ['preflight', 'gate', '--harness', 'hermes'], { env: { PATH: process.env.PATH, TR_GATE_WAIT_SECONDS: '5' } });
+      let stdout = '';
+      child.stdout.on('data', (chunk) => { stdout += chunk; });
+      child.on('close', (status) => resolve({ status, stdout }));
+      child.stdin.end('{}');
+    });
+    assert.strictEqual(late.status, 0);
+    assert.strictEqual(JSON.parse(late.stdout).action, 'allow');
+
+    // A second install changes nothing; removal takes the hook line and then the launcher.
+    assert.deepStrictEqual(install('hermes', { home, env: { PATH: bin } }).added, []);
+    assert.deepStrictEqual(install('hermes', { home, remove: true }).removed, ['managed pre_tool_call gate', 'gate launcher']);
+    assert.ok(!fs.existsSync(launcher));
+    assert.strictEqual(verify('hermes', { home }).installed, false);
+  } finally {
+    fs.rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test('cursor runs its fail-closed gate through the launcher, and denies in its own shape when the command is missing', async () => {
+  const { launcherPath } = await import('../src/gate-adapters/cursor.mjs');
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'cursor-launcher-'));
+  try {
+    const file = path.join(home, '.cursor', 'hooks.json');
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    const other = { command: 'node other.mjs', matcher: 'Shell' };
+    fs.writeFileSync(file, JSON.stringify({ version: 1, hooks: { preToolUse: [other, { command: 'total-recall preflight gate --harness cursor', matcher: '*', timeout: 10, failClosed: true }] } }));
+    const res = install('cursor', { home, env: { PATH: '' } });
+    assert.deepStrictEqual(res.added, ['gate launcher', 'managed gate (now runs through the launcher)']);
+    const hooks = JSON.parse(fs.readFileSync(file, 'utf8')).hooks.preToolUse;
+    const launcher = launcherPath(home);
+    assert.deepStrictEqual(hooks, [other, { command: `${launcher} preflight gate --harness cursor`, matcher: '*', timeout: 30, failClosed: true }]);
+    assert.strictEqual(verify('cursor', { home }).installed, true);
+    // No command on PATH, as during an update: Cursor gets a denial it can show, in the shape it reads.
+    const out = spawnSync(launcher, ['preflight', 'gate', '--harness', 'cursor'], { input: '{}', encoding: 'utf8', env: { PATH: '/usr/bin:/bin', TR_GATE_WAIT_SECONDS: '0' } });
+    assert.strictEqual(out.status, 2);
+    const denied = JSON.parse(out.stdout);
+    assert.strictEqual(denied.permission, 'deny');
+    assert.strictEqual(denied.user_message, denied.agent_message);
+    assert.match(denied.agent_message, /command is missing.*Wait 30 seconds and repeat the same call/);
+    assert.deepStrictEqual(install('cursor', { home, env: { PATH: '' } }).added, [], 'a second install changes nothing');
+    assert.deepStrictEqual(install('cursor', { home, remove: true }).removed, ['managed gate', 'gate launcher']);
+    assert.ok(!fs.existsSync(launcher));
+    assert.deepStrictEqual(JSON.parse(fs.readFileSync(file, 'utf8')).hooks.preToolUse, [other]);
+  } finally {
+    fs.rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test('hermes moves an existing direct gate entry onto the launcher and keeps the other hooks', async () => {
+  const { launcherPath } = await import('../src/gate-adapters/hermes.mjs');
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'hermes-migrate-'));
+  try {
+    const file = path.join(home, '.hermes', 'config.yaml');
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, [
+      'model: x', 'hooks:', '  pre_tool_call:',
+      '    - matcher: ".*"', '      command: "/usr/bin/total-recall preflight gate --harness hermes"', '      timeout: 10', '      fail_closed: true',
+      '    - matcher: "^terminal$"', '      command: "/x/other-gate.py"', '      fail_closed: true',
+      'hooks_auto_accept: true', '',
+    ].join('\n'));
+    const res = install('hermes', { home, env: { PATH: '' } });
+    assert.ok(res.added.includes('managed pre_tool_call gate (now runs through the launcher)'));
+    const text = fs.readFileSync(file, 'utf8');
+    assert.ok(!text.includes('/usr/bin/total-recall'), 'the entry an update breaks is gone');
+    assert.strictEqual(text.split('preflight gate --harness hermes').length, 2, 'exactly one gate entry');
+    assert.ok(text.includes(`command: "${launcherPath(home)} preflight gate --harness hermes"\n      timeout: 30\n      fail_closed: true`));
+    assert.ok(text.includes('/x/other-gate.py') && text.includes('hooks_auto_accept: true'));
+    // A hook line whose launcher was deleted would block every call, so verify does not call it installed.
+    fs.rmSync(launcherPath(home));
+    assert.strictEqual(verify('hermes', { home }).installed, false);
   } finally {
     fs.rmSync(home, { recursive: true, force: true });
   }
