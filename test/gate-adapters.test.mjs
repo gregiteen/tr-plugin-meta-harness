@@ -303,6 +303,30 @@ test('hermes moves an existing direct gate entry onto the launcher and keeps the
   }
 });
 
+test('hermes still knows its entry after another tool wraps the long hook line', async () => {
+  const { launcherPath, withoutGate } = await import('../src/gate-adapters/hermes.mjs');
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'hermes-wrapped-'));
+  try {
+    const file = path.join(home, '.hermes', 'config.yaml');
+    install('hermes', { home, env: { PATH: '' } });
+    // What a YAML writer with an 80-column limit makes of the entry: the string continues on the next line.
+    const command = `${launcherPath(home)} preflight gate --harness hermes`;
+    const wrapped = fs.readFileSync(file, 'utf8').replace(`"${command}"`, `"${launcherPath(home)} preflight gate\n        --harness hermes"`)
+      + '  post_llm_call:\n    - command: total-recall lessons tick --harness hermes --global\n      timeout: 10\n';
+    assert.ok(!wrapped.includes(command), 'the fixture really is wrapped');
+    fs.writeFileSync(file, wrapped);
+    assert.deepStrictEqual(install('hermes', { home, env: { PATH: '' } }).added, [], 'no second entry is added');
+    assert.strictEqual(fs.readFileSync(file, 'utf8'), wrapped);
+    assert.strictEqual(verify('hermes', { home }).installed, true);
+    const removed = withoutGate(wrapped);
+    assert.ok(!/preflight gate/.test(removed) && !removed.includes('--harness hermes"'), 'both lines of the wrapped entry are removed');
+    assert.ok(removed.includes('lessons tick --harness hermes'), 'the lesson hook is kept');
+    assert.deepStrictEqual(install('hermes', { home, remove: true }).removed, ['managed pre_tool_call gate', 'gate launcher']);
+  } finally {
+    fs.rmSync(home, { recursive: true, force: true });
+  }
+});
+
 test('hermes keeps the hooks already in config.yaml', () => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'hermes-test-'));
   try {
