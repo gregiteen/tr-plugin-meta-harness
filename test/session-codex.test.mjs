@@ -74,7 +74,8 @@ rl.on('line', line => {
       assert.equal(params.sandbox, 'danger-full-access');
       assert.equal(params.cwd, process.cwd());
       if (method === 'thread/resume') { assert.equal(params.threadId, 'old-thread'); assert.equal(params.excludeTurns, true); }
-      reply(id, { thread: { id: 'thread-main', sessionId: 'root-session' } }); return;
+      // A server that honors the flag reports it on the thread; ignore-ephemeral models one that drops it.
+      reply(id, { thread: { id: 'thread-main', sessionId: 'root-session', ...(params.ephemeral && mode !== 'ignore-ephemeral' ? { ephemeral: true } : {}) } }); return;
     }
     if (method === 'thread/name/set' || method === 'thread/goal/set') { reply(id, {}); return; }
     if (method === 'thread/fork') {
@@ -378,4 +379,28 @@ test('Codex validates inputs and can close without starting a process', async ()
   await idle.close();
   assert.equal((await idle.done).failureKind, 'cancelled');
   await assert.rejects(idle.start('late'), /closed/);
+});
+
+test('an ephemeral Codex thread starts with ephemeral: true and skips thread naming and goals', { timeout: 8000 }, async t => {
+  const { driver, wire } = fixture(t, 'success', { ephemeral: true, name: 'ignored', goal: 'ignored' });
+  await driver.start('Reason once.');
+  const result = await driver.done;
+  assert.equal(result.ok, true);
+  const messages = wire();
+  assert.deepEqual(messages.map(message => message.method), ['initialize', 'initialized', 'thread/start', 'turn/start']);
+  assert.deepEqual(messages[2].params, { ephemeral: true, cwd: messages[2].params.cwd, sandbox: 'danger-full-access', approvalPolicy: 'never' });
+});
+
+test('a Codex server that ignores ephemeral is refused before any turn starts', { timeout: 8000 }, async t => {
+  const { driver, wire } = fixture(t, 'ignore-ephemeral', { ephemeral: true });
+  await assert.rejects(driver.start('Reason once.'), /ignored ephemeral/);
+  const result = await driver.done;
+  assert.equal(result.ok, false);
+  assert.deepEqual(wire().map(message => message.method), ['initialize', 'initialized', 'thread/start']);
+});
+
+test('an ephemeral Codex thread cannot resume or fork', { timeout: 8000 }, async t => {
+  const { driver, wire } = fixture(t, 'success', { ephemeral: true, sessionId: 'old-thread' });
+  await assert.rejects(driver.start('Reason once.'), /cannot resume or fork/);
+  assert.equal(wire().some(message => message.method === 'thread/resume' || message.method === 'turn/start'), false);
 });

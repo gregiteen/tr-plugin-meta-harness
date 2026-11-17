@@ -4,6 +4,10 @@ import path from 'node:path';
 import { brainDir } from './paths.mjs';
 import { getActiveAdapters, inspectAgents } from './worker.mjs';
 import { dispatchTask } from './compat-harness.mjs';
+import { INTERNAL_JOB_MARKER } from './session/run.mjs';
+
+// One reasoning generation is bounded; the reasoning config may lower or raise it.
+const DEFAULT_REASONING_MAX_TOKENS = 400000;
 
 function readConfig(file) {
   if (!fs.existsSync(file)) return {};
@@ -46,9 +50,11 @@ export function loadRuntimeConfig(_legacyPath, options = {}) {
     agents.sort((a, b) => a.priority - b.priority);
   }
   if (env.TR_CLI_MODEL && agents.length) agents[0].model = env.TR_CLI_MODEL;
+  const maxTokens = config.maxTokens ?? DEFAULT_REASONING_MAX_TOKENS;
+  if (!Number.isSafeInteger(maxTokens) || maxTokens < 1) throw new Error('Reasoning maxTokens must be a positive integer');
   const timeout = Number(env.TR_CLI_TIMEOUT || config.timeout || 300);
   if (!Number.isFinite(timeout) || timeout <= 0) throw new Error('Reasoning timeout must be positive');
-  return { agents, timeout, maxRetries: config.maxRetries ?? 0, embedding: config.embedding || options.embedding,
+  return { agents, timeout, maxTokens, maxRetries: config.maxRetries ?? 0, embedding: config.embedding || options.embedding,
     allowUnknownAuth: config.allowUnknownAuth === true, preferredAgent: preferred || null };
 }
 
@@ -67,7 +73,7 @@ export async function checkRuntimeHealth(config, { inspect = inspectAgents } = {
 export async function callLocalRuntime(prompt, system, config, dependencies = {}) {
   if (typeof prompt !== 'string' || !prompt.trim()) throw new Error('A nonempty reasoning task is required');
   config ||= loadRuntimeConfig();
-  const text = system ? `${system}\n\n---\n\n${prompt}` : prompt;
+  const text = `${INTERNAL_JOB_MARKER}\n${system ? `${system}\n\n---\n\n${prompt}` : prompt}`;
   const agents = (config.agents || []).filter(agent => agent.enabled !== false).sort((a, b) => a.priority - b.priority);
   if (!agents.length) throw new Error('No CLI agents are configured');
   const { resolvePool } = await import('./pool.mjs');
@@ -79,6 +85,7 @@ export async function callLocalRuntime(prompt, system, config, dependencies = {}
     const result = await (dependencies.dispatch || dispatchTask)(agent.name, text, {
       cwd: config.cwd || process.cwd(), node: config.node || 'local', timeoutMs: (config.timeout || 300) * 1000,
       model: agent.model || undefined, write: false, role: 'Reasoning', allowUnknownAuth: config.allowUnknownAuth === true,
+      internalReasoning: true, maxTurns: 1, maxTokens: config.maxTokens ?? DEFAULT_REASONING_MAX_TOKENS,
     });
     if (result.ok === true || result.success === true) return result.response || '';
     if (result.queued || result.queueError || result.failureKind === 'billing-policy') {

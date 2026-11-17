@@ -44,7 +44,11 @@ test('reasoning filters the readiness pool and uses common receipt dispatch for 
   assert.equal(attempts[0].options.write, false);
   assert.equal(attempts[0].options.timeoutMs, 5000);
   assert.equal(attempts[0].options.role, 'Reasoning');
-  assert.equal(attempts[0].prompt, 'context\n\n---\n\ntask');
+  assert.equal(attempts[0].prompt, '[total-recall:internal-job]\ncontext\n\n---\n\ntask');
+  // Internal reasoning: one bounded, unsaved generation with no goal check.
+  assert.equal(attempts[0].options.internalReasoning, true);
+  assert.equal(attempts[0].options.maxTurns, 1);
+  assert.equal(attempts[0].options.maxTokens, 400000);
   assert.deepEqual(await callLocalRuntimeRaw([{ role: 'system', content: 'context' }, { role: 'user', content: 'task' }], config, undefined, dependencies), { role: 'assistant', content: 'fixture answer' });
 });
 
