@@ -101,6 +101,44 @@
         ]
       },
       {
+        "name": "reasoning-config",
+        "description": "Show or set the harness, model and usage threshold for background reasoning such as lesson reviews",
+        "effect": "write",
+        "output": "json",
+        "args": [
+          {
+            "name": "agent",
+            "flag": "--agent",
+            "type": "string",
+            "label": "Primary background reasoning harness"
+          },
+          {
+            "name": "model",
+            "flag": "--model",
+            "type": "string",
+            "label": "Model for that harness, checked with the model owner"
+          },
+          {
+            "name": "maxUsagePercent",
+            "flag": "--max-usage-percent",
+            "type": "number",
+            "label": "Hold Codex reasoning at or above this usage percent"
+          },
+          {
+            "name": "enable",
+            "flag": "--enable",
+            "type": "string",
+            "label": "Enable a listed harness"
+          },
+          {
+            "name": "disable",
+            "flag": "--disable",
+            "type": "string",
+            "label": "Keep a harness listed but unused"
+          }
+        ]
+      },
+      {
         "name": "nodes",
         "description": "List recorded mesh targets without probing or changing them",
         "effect": "read",
