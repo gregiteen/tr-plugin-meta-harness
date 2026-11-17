@@ -20,10 +20,11 @@ function scratch(t, prefix = 'model-selection-') {
 const noOwner = () => null;
 const noCatalog = () => ({ harnessModels: {} });
 
-test('agy refuses every Opus model by policy and accepts its other models', () => {
-  for (const model of ['claude-opus-5-5-high', 'Claude-OPUS-5-5', 'anthropic/opus']) assert.match(modelRefusal('agy', model), /must not run Opus/);
-  for (const model of ['gemini-4-argon-high', 'claude-sonnet-5-5-medium']) assert.equal(modelRefusal('agy', model), null);
-  assert.equal(modelRefusal('claude', 'claude-opus-5-5'), null);
+test('agy refuses models matching configured TR_AGY_EXCLUDED_PATTERN by policy and accepts all models by default', () => {
+  const env = { TR_AGY_EXCLUDED_PATTERN: 'tier-x' };
+  for (const model of ['model-tier-x-high', 'Model-TIER-X-5', 'vendor/tier-x']) assert.match(modelRefusal('agy', model, { env }), /excludes .* by configuration/);
+  for (const model of ['model-a-high', 'model-b-medium', 'model-tier-x-high']) assert.equal(modelRefusal('agy', model, { env: {} }), null);
+  assert.equal(modelRefusal('claude', 'model-tier-x', { env }), null);
 });
 
 test('model shape, unsupported harnesses and DSH are refused before launch', () => {
@@ -58,16 +59,16 @@ test('each harness gets the model where its official CLI reads it, before the pr
   assert.deepEqual(launch('ollama'), { env: {}, args: ['run'] });
 });
 
-test('the worker launches the harness with its model flag or variable and refuses agy Opus', async t => {
+test('the worker launches the harness with its model flag or variable and refuses configured agy exclusions', async t => {
   const cwd = scratch(t);
   for (const name of ['agy', 'aider', 'goose', 'openhands']) fs.writeFileSync(path.join(cwd, name), '', { mode: 0o700 });
   const probe = async () => ({ exitCode: 0, stdout: '1.2.3' });
   const launches = [];
   const sessionRunner = async ({ args, env }) => { launches.push({ args, env }); return { ok: true, response: 'done' }; };
-  const run = (agent, model) => dispatchAgent({ agent, cwd, prompt: 'Inspect', model, permissions: { write: true }, allowUnknownAuth: true },
-    { env: { HOME: cwd, PATH: cwd }, bootstrap: async () => 'Context', probe, sessionRunner });
+  const run = (agent, model, extraEnv = {}) => dispatchAgent({ agent, cwd, prompt: 'Inspect', model, permissions: { write: true }, allowUnknownAuth: true },
+    { env: { HOME: cwd, PATH: cwd, ...extraEnv }, bootstrap: async () => 'Context', probe, sessionRunner });
 
-  await assert.rejects(run('agy', 'claude-opus-5-5-high'), error => error.code === 'NOT_READY' && /must not run Opus/.test(error.message));
+  await assert.rejects(run('agy', 'model-tier-x-high', { TR_AGY_EXCLUDED_PATTERN: 'tier-x' }), error => error.code === 'NOT_READY' && /excludes .* by configuration/.test(error.message));
   assert.equal(launches.length, 0);
   assert.equal((await run('agy', 'gemini-4-argon-high')).ok, true);
   assert.deepEqual(launches.at(-1).args.slice(0, 2), ['--model', 'gemini-4-argon-high']);
@@ -86,8 +87,15 @@ test('the AI Models owner decides when it answers, and is asked once when it can
   const validate = createModelValidator({ aiModels: owner, catalog: noCatalog });
   assert.deepEqual(validate('codex', 'claude-opus-5-5'), { ok: false, harness: 'codex', model: 'claude-opus-5-5', source: 'ai-models', reason: 'claude-opus-5-5 is not a Codex model' });
   assert.equal(validate('claude', 'claude-opus-5-5').source, 'ai-models');
-  // Policy wins over any owner answer.
-  assert.equal(validate('agy', 'claude-opus-5-5-high').source, 'policy');
+  // Configured policy wins over any owner answer.
+  const prev = process.env.TR_AGY_EXCLUDED_PATTERN;
+  process.env.TR_AGY_EXCLUDED_PATTERN = 'tier-x';
+  try {
+    assert.equal(validate('agy', 'model-tier-x-high').source, 'policy');
+  } finally {
+    if (prev === undefined) delete process.env.TR_AGY_EXCLUDED_PATTERN;
+    else process.env.TR_AGY_EXCLUDED_PATTERN = prev;
+  }
   assert.equal(asked, 2);
 
   let silent = 0;
@@ -127,21 +135,24 @@ test('queryAiModels treats an error reply from an older ai-models as no verdict,
 
 test('filterPoolByModel excludes harnesses that cannot run the model and says why', () => {
   const pool = { ready: [{ id: 'claude' }, { id: 'agy' }], excluded: [{ harness: 'cursor', reason: 'not signed in' }] };
-  const { pool: narrowed, selection } = filterPoolByModel(pool, 'claude-opus-5-5', createModelValidator({ aiModels: noOwner, catalog: noCatalog }));
+  const validator = createModelValidator({ aiModels: (h) => ({ ok: h === 'claude', reason: 'excluded' }), catalog: noCatalog });
+  const { pool: narrowed, selection } = filterPoolByModel(pool, 'model-a', validator);
   assert.deepEqual(narrowed.ready, [{ id: 'claude' }]);
   assert.deepEqual(selection.compatible, ['claude']);
   assert.equal(narrowed.excluded.at(-1).harness, 'agy');
   assert.equal(narrowed.excluded.at(-1).failureKind, 'model');
 });
 
-test('dispatch refuses agy Opus before launch and writes no receipt', async () => {
-  const result = await dispatchWithReceipt({ agent: 'agy', cwd: os.tmpdir(), prompt: 'x', model: 'claude-opus-5-5-high', permissions: { write: true } }, {
+test('dispatch refuses excluded models before launch and writes no receipt', async () => {
+  const validator = createModelValidator({ aiModels: () => ({ ok: false, reason: 'excluded by ai-models' }), catalog: noCatalog });
+  const result = await dispatchWithReceipt({ agent: 'agy', cwd: os.tmpdir(), prompt: 'x', model: 'model-tier-x', permissions: { write: true } }, {
+    validateModel: validator,
     dispatchFn: () => assert.fail('must not launch'), record: () => assert.fail('must not record'), usagePolicy: () => assert.fail('must not admit'),
   });
   assert.equal(result.ok, false);
   assert.equal(result.failureKind, 'model');
   assert.equal(result.launchPrevented, true);
-  assert.match(result.error, /must not run Opus/);
+  assert.match(result.error, /excluded by ai-models/);
 
   const seen = [];
   const accepted = await dispatchWithReceipt({ agent: 'claude', cwd: os.tmpdir(), prompt: 'x', model: 'claude-opus-5-5', permissions: { write: true } }, {
@@ -153,7 +164,7 @@ test('dispatch refuses agy Opus before launch and writes no receipt', async () =
 });
 
 test('coordinate gives the model to an Implementer that can run it, and narrows council seats', async () => {
-  const validator = createModelValidator({ aiModels: noOwner, catalog: noCatalog });
+  const validator = createModelValidator({ aiModels: (h) => ({ ok: h !== 'agy', reason: 'not listed on agy' }), catalog: noCatalog });
   const plan = await coordinateTask('Plan with Opus', { availableHarnesses: ['agy', 'claude', 'codex'], implementer: undefined, model: 'claude-opus-5-5', modelValidator: validator });
   const implementer = plan.stages.find(stage => stage.role === 'Implementer');
   assert.notEqual(implementer.harness, 'agy');
@@ -172,17 +183,20 @@ test('coordinate gives the model to an Implementer that can run it, and narrows 
 });
 
 test('routed execution runs the model and escalates only to harnesses that can run it', async t => {
+  const prev = process.env.TR_AGY_EXCLUDED_PATTERN;
+  process.env.TR_AGY_EXCLUDED_PATTERN = 'tier-x';
+  t.after(() => { if (prev === undefined) delete process.env.TR_AGY_EXCLUDED_PATTERN; else process.env.TR_AGY_EXCLUDED_PATTERN = prev; });
   const cwd = scratch(t, 'model-route-');
   const git = (...args) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
   git('init', '-q', '-b', 'main'); git('config', 'user.email', 'test@example.invalid'); git('config', 'user.name', 'Test');
   fs.writeFileSync(path.join(cwd, 'a.txt'), 'one\n'); git('add', '.'); git('commit', '-qm', 'init');
   const seen = [];
-  const result = await executeRoutedTask('task', { cwd, model: 'claude-opus-5-5', push: false, progressDir: false,
-    route: { selected: 'claude', complexity: { score: 40 }, modelSelection: { model: 'claude-opus-5-5', compatible: ['claude', 'cursor'] } },
+  const result = await executeRoutedTask('task', { cwd, model: 'model-tier-x-5', push: false, progressDir: false,
+    route: { selected: 'claude', complexity: { score: 40 }, modelSelection: { model: 'model-tier-x-5', compatible: ['claude', 'cursor'] } },
     pool: ['claude', 'agy', 'cursor'], reviewFn: async () => ({ ok: true, review: { verdict: 'APPROVE', findings: [] } }),
     dispatchFn: async req => { seen.push([req.agent, req.model]); return seen.length === 1 ? { ok: false, error: 'boom' } : { ok: true, response: 'done' }; } });
   assert.equal(result.ok, true);
-  assert.deepEqual(seen, [['claude', 'claude-opus-5-5'], ['cursor', 'claude-opus-5-5']]);
+  assert.deepEqual(seen, [['claude', 'model-tier-x-5'], ['cursor', 'model-tier-x-5']]);
 });
 
 test('a remote route or coordination forwards --model, and the CLI parses it as a value', async () => {
