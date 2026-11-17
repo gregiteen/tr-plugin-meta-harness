@@ -48,7 +48,7 @@ test('reasoning filters the readiness pool and uses common receipt dispatch for 
   // Internal reasoning: one bounded, unsaved generation with no goal check.
   assert.equal(attempts[0].options.internalReasoning, true);
   assert.equal(attempts[0].options.maxTurns, 1);
-  assert.equal(attempts[0].options.maxTokens, 400000);
+  assert.equal(attempts[0].options.maxTokens, 64000);
   assert.deepEqual(await callLocalRuntimeRaw([{ role: 'system', content: 'context' }, { role: 'user', content: 'task' }], config, undefined, dependencies), { role: 'assistant', content: 'fixture answer' });
 });
 
@@ -56,4 +56,24 @@ test('no ready harness and failed attempts are explicit failures, not provider t
   const config = { agents: [{ name: 'codex' }] };
   await assert.rejects(callLocalRuntime('task', '', config, { resolvePool: async () => ({ ready: [], excluded: [{ harness: 'codex', reason: 'not signed in' }] }) }), /not signed in/);
   await assert.rejects(callLocalRuntime('task', '', config, { resolvePool: async () => ({ ready: [{ id: 'codex' }] }), dispatch: async () => ({ ok: false, error: 'bootstrap unavailable' }) }), /bootstrap unavailable/);
+});
+
+test('reasoning token bound defaults to 64000 and keeps an explicit positive override', async t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'mh-reasoning-tokens-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const options = { brainDir: root, env: {}, argv: [] };
+  assert.equal(loadRuntimeConfig(undefined, options).maxTokens, 64000);
+  fs.mkdirSync(path.join(root, 'config', 'meta-harness'), { recursive: true });
+  const file = path.join(root, 'config', 'meta-harness', 'reasoning.json');
+  fs.writeFileSync(file, JSON.stringify({ maxTokens: 120000 }));
+  assert.equal(loadRuntimeConfig(undefined, options).maxTokens, 120000);
+  for (const bad of [0, -1, 1.5, '64000']) {
+    fs.writeFileSync(file, JSON.stringify({ maxTokens: bad }));
+    assert.throws(() => loadRuntimeConfig(undefined, options), /maxTokens must be a positive integer/);
+  }
+  const sent = [];
+  const dependencies = { resolvePool: async () => ({ ready: [{ id: 'codex' }] }), dispatch: async (id, prompt, opts) => { sent.push(opts.maxTokens); return { ok: true, response: 'ok' }; } };
+  await callLocalRuntime('task', null, { agents: [{ name: 'codex', priority: 0 }] }, dependencies);
+  await callLocalRuntime('task', null, { agents: [{ name: 'codex', priority: 0 }], maxTokens: 9000 }, dependencies);
+  assert.deepEqual(sent, [64000, 9000]);
 });

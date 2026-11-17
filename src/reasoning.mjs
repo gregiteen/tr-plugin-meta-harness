@@ -7,7 +7,7 @@ import { dispatchTask } from './compat-harness.mjs';
 import { INTERNAL_JOB_MARKER } from './session/run.mjs';
 
 // One reasoning generation is bounded; the reasoning config may lower or raise it.
-const DEFAULT_REASONING_MAX_TOKENS = 400000;
+const DEFAULT_REASONING_MAX_TOKENS = 64000;
 
 function readConfig(file) {
   if (!fs.existsSync(file)) return {};
