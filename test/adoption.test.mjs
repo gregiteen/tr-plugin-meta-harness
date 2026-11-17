@@ -18,7 +18,7 @@ test('adoption distinguishes local completed runs, native hook activity and curr
       run('auth-failed', 'codex', '15', { success: false, exitCode: 1, failureKind: 'auth', error: 'private failure text' }),
       run('older', 'codex', '10'),
     ],
-    preflight: async ([op]) => op === 'mode' ? { router: { mode: 'warn' } } : {
+    preflight: async ([op]) => op !== 'report' ? assert.fail(`unexpected preflight ${op}`) : {
       adapters: [
         { id: 'codex', verification: { installed: true, exercised: true, level: 'enforced' } },
         { id: 'claude', verification: { installed: true, exercised: true, level: 'enforced' } },
@@ -28,7 +28,7 @@ test('adoption distinguishes local completed runs, native hook activity and curr
     },
   });
   assert.equal(report.ok, true);
-  assert.equal(report.routerMode, 'warn');
+  assert.equal('routerMode' in report, false);
   const [codex, claude, cline] = report.agents;
   assert.equal(codex.authenticated, false);
   assert.equal(codex.managedRun.lastAttempt.id, 'auth-failed');

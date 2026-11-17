@@ -12,5 +12,7 @@ delete process.env.TR_META_HARNESS_RUN;
 // Isolated checkouts do not have the sibling Total Recall source tree. Use the declared test host.
 process.env.TR_PACKAGE_ROOT ||= fileURLToPath(new URL('../node_modules/total-recall-brain/', import.meta.url));
 process.env.CODEX_HOME = path.join(root, '.codex');
+// Usage telemetry and the circuit breaker read Claude's session logs. Tests never read the real ones.
+process.env.CLAUDE_HOME = path.join(root, '.claude', 'projects');
 process.env.TOTAL_RECALL_BIN = path.join(root, 'no-total-recall');
 process.on('exit', () => fs.rmSync(root, { recursive: true, force: true }));
