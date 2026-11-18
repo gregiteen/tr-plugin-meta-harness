@@ -8,6 +8,7 @@ import { runSession, sessionOptions, INTERNAL_JOB_MARKER } from '../src/session/
 import { validateDispatchRequest, destinationDispatchRequest } from '../src/dispatch-request.mjs';
 import { dispatchTask } from '../src/compat-harness.mjs';
 import { createClaudeDriver } from '../src/session/claude.mjs';
+import { callLocalRuntime, REASONING_HOLD_MS } from '../src/reasoning.mjs';
 
 // A driver that records what runSession asks of it; no harness or model runs.
 function recordingDriver(record) {
@@ -98,4 +99,12 @@ test('runSession itself refuses internal reasoning without its bounds or with wr
   await assert.rejects(run(t, { internalReasoning: true }), /maxTurns 1/);
   await assert.rejects(run(t, { internalReasoning: true, maxTurns: 1 }), /token bound/);
   await assert.rejects(run(t, { internalReasoning: true, maxTurns: 1, maxTokens: 10, permissions: { write: true } }), /read-only/);
+});
+
+test('a genuine velocity breach holds background reasoning without starting a provider', async () => {
+  const breaker = Object.assign(new Error('token limit exceeded'), { code: 'CIRCUIT_BREAKER_TRIPPED' });
+  await assert.rejects(callLocalRuntime('Review this.', '', {}, {
+    enforceBreaker: async () => { throw breaker; },
+    resolvePool: async () => assert.fail('a held run must not start a provider'),
+  }), { code: 'REASONING_DEFERRED', retryAfterMs: REASONING_HOLD_MS, cause: breaker });
 });

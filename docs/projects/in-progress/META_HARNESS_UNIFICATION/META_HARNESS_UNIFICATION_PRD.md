@@ -284,3 +284,11 @@ Land c506a65 on actual main, run declared npm test in place/background on the Mi
 All existing git metadata reachable through a writable checkout, including nested repositories and submodule pointers/targets, receives final read-only protect ACLs. Record root and discovered metadata identity and exact pointer bytes before launch; refuse root git on tampering, preserve the checkout and report the refusal. Keep runs without an agent user unchanged. No generated OpenWiki edits, version bump, checkout commit, push or publication. The declared full npm test must pass with exact counts recorded.
 
 Refuse newly created nested metadata before root git can inspect it, including metadata introduced into an initially uninitialized submodule directory. Inventory through filesystem reads alone.
+
+### Nov. 17 automation incident
+
+The scheduled check or alert path must represent the configured runtime and avoid duplicate notices. Existing failure detection must still surface genuine failures.
+
+### Scoped interactive cache priority
+
+The operator can prioritize a checkout by exempting its interactive cache reads from the token-velocity threshold. Preserve all token reporting, session-count limits, fresh-token enforcement, and budgets.

@@ -405,3 +405,11 @@ Existing owner main receives the reviewed spec/docs commit by fast-forward. The 
 Discover git metadata before any ACL grants; do not follow symlink directories while walking the workspace. Resolve each existing checkout's common directory, including external submodule/worktree targets, and protect those plus each .git entry after writable grants. Refuse agent-owned metadata (owner permissions override named ACLs) and metadata symlinks before grants. The trusted in-process worktree module owns snapshots (device/inode/type and byte-exact file data) and checks them before its root git helper. Commit refusal must also prevent cleanup/status from re-entering git in that checkout. Bundle this module with portable workers. No trusted snapshot travels through public dispatch input or agent output.
 
 The shared filesystem inventory records existing `.git` entries and bare repositories before launch. Every later worktree-module git call refuses newly appearing metadata before spawning git; discovery never follows workspace directory symlinks or enters metadata contents. Unrecorded checkouts retain the old behavior.
+
+### Nov. 17 automation incident
+
+Use the existing monitor, runtime and Operator Alerts paths. Keep credentials and alert deliveries with their current owners.
+
+### Scoped interactive cache priority
+
+Use Metaharness native plugin state for explicit canonical checkout roots. Attribute breaker tokens to usage-event time. Count all background and unrelated work in full.

@@ -328,3 +328,11 @@ Source implementation uses an append-only native SSSS review ledger, the existin
 2. Discover/protect nested git metadata and strengthen pointer identity/byte checks; include the guard in portable bundles.
 3. Preserve and report refused direct/cascade checkouts without subsequent root git calls; cover tampering, ordering, inside/outside common directories, newly created nested metadata and unchanged default behavior. Correct README's inherited writable-common-dir description.
 4. Run focused tests and final full npm test in place/background; record actual counts and diff checks. Retain 0.4.6; no commit/push/publish.
+
+### Nov. 17 automation incident
+
+Update the existing owner entry points, run the owner checks, and verify the active install on supported mesh hosts.
+
+### Scoped interactive cache priority
+
+Add the policy CLI and rolling telemetry, cover the active session and unprivileged paths with fixtures, then configure and verify the priority checkout on its host.

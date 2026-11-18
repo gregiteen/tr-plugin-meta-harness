@@ -602,3 +602,11 @@ Parent reviewed c506a65 and authorized actual owner-main integration and declare
 The assigned checkout already contains exact cherry-picked trees of a6fbf19 and d7ca36a, plus the previous security follow-up. Baseline declared `npm test` passes 432/432 here, exit 0; the two reported benchmark failures do not reproduce with this checkout's installed 3.49.0 host. Remaining source gaps: recursive workspace grants cover nested git metadata; file snapshots compare decoded text without identity; cascade calls git status after a refused commit; direct dispatch deletes a refused checkout; the portable worker omits worktree.mjs. Complete these within this checkout, retain 0.4.6, and leave all commits/publication to the parent harness.
 
 Final audit also identified newly created nested metadata (including a previously uninitialized submodule) as untrusted before root git inspects it. The filesystem inventory must reject additions after an agent-user run without invoking git to discover them. README's inherited claim that common metadata is writable must be corrected in its owning source.
+
+### Nov. 17 automation incident
+
+The immediate breaker and scheduled usage scanner use different delivery identities for the same incident. Share one event ID per 15-minute window, expose it in the breaker result for AI Models, and preserve enforcement and independent quota notices.
+
+### Scoped interactive cache priority
+
+One interactive project session crossed 49.85M tokens, including 49.34M cache reads. The original breaker attributed usage to session start and therefore stopped tracking a still-active session after its first hour.

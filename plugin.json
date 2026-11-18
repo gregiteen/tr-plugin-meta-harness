@@ -1217,6 +1217,26 @@
         ]
       },
       {
+        "name": "priority-cache",
+        "description": "Show, add or remove checkouts whose interactive cache reads do not count toward the token-velocity limit",
+        "effect": "write",
+        "output": "json",
+        "args": [
+          {
+            "name": "add",
+            "flag": "--add",
+            "type": "string",
+            "label": "Absolute checkout path to prioritize"
+          },
+          {
+            "name": "remove",
+            "flag": "--remove",
+            "type": "string",
+            "label": "Absolute checkout path to remove"
+          }
+        ]
+      },
+      {
         "name": "alerts",
         "description": "Send operator alerts for quota walls and usage over the threshold",
         "effect": "send",
