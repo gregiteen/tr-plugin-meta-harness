@@ -343,3 +343,7 @@ Test generated prompts and session matchers, repeat installs, preservation of us
 ### Job truth and limits (R-60 to R-65)
 
 One test per requirement, seen to fail first; then the skill, manifest and version 0.5.7; full suite; live proof with one DSH job that commits to its branch.
+
+### Truthful DSH results (R-66 to R-69)
+
+One test per requirement, seen to fail first, using DSH's real frame shapes; then skill, manifest and version 0.5.8; full suite; live proof with one DSH job that reads ok and reports its summed tokens.

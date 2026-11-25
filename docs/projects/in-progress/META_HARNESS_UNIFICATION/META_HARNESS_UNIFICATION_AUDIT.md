@@ -622,3 +622,12 @@ Owner base b37254d. The gate adapter fixture suite passed 32/32 on the Mac. The 
 - **A-133.** A dispatch without write permission runs in a disposable checkout and says so only at the end.
 - **A-134.** Codex runs its configured default model unchecked. The model check reads the API catalog, so a model the ChatGPT account does not have passes.
 - **A-135.** No routed, branch-writing run can be given to a chosen harness. Included-usage routing excludes DSH by policy (no fallback to paid use), and that stays.
+
+### Truthful DSH results (2026-11-25)
+
+Evidence: job `mwvtag2e-91a49ac3`, event log `route-mwvtag4u-1-dsh.events.jsonl`, and DSH's own `dsh-headless` JSON stream source.
+
+- **A-136.** The goal check takes only bare JSON. DSH answered `"met": true` in a fenced JSON block after one sentence, so finished, tested work read `failed: The final message must be JSON.` A result schema gets one correction turn; the goal check gets none.
+- **A-137.** DSH reports usage per step (`status`, `phase: step_end`). The driver keeps the last report. The job's 61 reports total 241,293 input and 30,306 output tokens; it recorded 2,067 and 2,303. Token caps and breakers therefore undercount DSH.
+- **A-138.** DSH ends a turn with `status`, `phase: turn_end` and starts tools with `tool_call`. The driver knows neither, so `--max-turns` is not enforced for DSH and its step starts are missing.
+- **A-139.** A goal check with `met: true` and any `remaining` entry fails, so a note about work outside the task fails the task.

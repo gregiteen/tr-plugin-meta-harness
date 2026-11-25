@@ -299,3 +299,7 @@ Install Codex prompt and session lifecycle hooks so the existing Core gate inval
 ### R-60 to R-65 (A-130 to A-135)
 
 R-60 The breaker counts background work only, as 0.5.6 already does; released, not rebuilt. The limits are unchanged. R-61 A job with a dead process reads as failed. R-62 Executing route and coordinate detach by default; `--wait` keeps them inline. R-63 A dispatch states before it starts whether edits are kept. R-64 Codex models are checked against the signed-in account's own list, and a default it lacks excludes Codex with the reason. R-65 `route --execute --agent <id>` runs one chosen harness on its branch, never escalates to another, and keeps every billing admission check.
+
+### R-66 to R-69 (A-136 to A-139)
+
+R-66 A reply whose only JSON value is in one fenced block, with or without prose, is read as that value; prose without JSON, or more than one JSON block, stays invalid. The goal check gets one correction turn, as a result schema does. R-67 DSH usage is summed across steps and checked against the caps after every step. Cached input is not counted, as DSH reports it separately. R-68 DSH turn ends count as turns and `tool_call` starts a step. R-69 The goal check asks for unfinished work of this goal in `remaining`, and for anything else in an optional `notes` list, which never fails a job. A non-empty `remaining` still fails it.

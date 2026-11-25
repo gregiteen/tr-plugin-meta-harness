@@ -420,3 +420,7 @@ Keep lifecycle configuration in the native Codex adapter. Use the existing Core 
 ### Job truth and limits (R-60 to R-65)
 
 `readProgress` reports a dead owner as failed. `codex-models.mjs` reads the list Codex caches for the signed-in account.
+
+### Truthful DSH results (R-66 to R-69)
+
+`session/result.mjs` owns reading JSON out of a reply. `session/run.mjs` owns the correction turn. `session/resume.mjs` sums DSH step usage and maps its turn and tool frames; other harnesses keep their current handling.
