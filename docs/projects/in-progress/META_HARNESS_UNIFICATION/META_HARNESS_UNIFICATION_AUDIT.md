@@ -614,3 +614,11 @@ One interactive project session crossed 49.85M tokens, including 49.34M cache re
 ## Codex lifecycle gate parity
 
 Owner base b37254d. The gate adapter fixture suite passed 32/32 on the Mac. The Codex owner only installs PreToolUse. Current Codex documents UserPromptSubmit context on stdout and SessionStart sources compact and clear. Core already provides advisory prompt delivery and receipt/capsule invalidation, but current Codex installation does not call them. Local installed-hook trust remains an operator action. [Codex lifecycle contract](https://learn.chatgpt.com/docs/hooks)
+### Job truth and limits (2026-11-25)
+
+- **A-130.** The hourly token breaker counts cache reads of sessions the operator is using. One desktop conversation (41M cache reads, 0.7M fresh tokens in an hour) blocked every dispatch. 0.5.6 exempts only hand-listed projects and was not released.
+- **A-131.** A job whose process was killed keeps the status `running`.
+- **A-132.** `route --execute` and `coordinate --execute` run inside the host's 10-minute command limit unless `--background` is remembered; a killed run loses its result.
+- **A-133.** A dispatch without write permission runs in a disposable checkout and says so only at the end.
+- **A-134.** Codex runs its configured default model unchecked. The model check reads the API catalog, so a model the ChatGPT account does not have passes.
+- **A-135.** No routed, branch-writing run can be given to a chosen harness. Included-usage routing excludes DSH by policy (no fallback to paid use), and that stays.

@@ -340,3 +340,6 @@ Add the policy CLI and rolling telemetry, cover the active session and unprivile
 ## Codex lifecycle gate parity
 
 Test generated prompts and session matchers, repeat installs, preservation of user hooks and full removal in an isolated home.
+### Job truth and limits (R-60 to R-65)
+
+One test per requirement, seen to fail first; then the skill, manifest and version 0.5.7; full suite; live proof with one DSH job that commits to its branch.

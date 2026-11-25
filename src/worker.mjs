@@ -1055,10 +1055,20 @@ export function createProgress({ file, harness, stallMs = STALL_MS, longStepMs =
 }
 
 /** Status and the last `tail` events of a job, for `meta-harness watch`. */
+/** EPERM means the process exists and belongs to another user. */
+function processAlive(pid) {
+  if (!Number.isSafeInteger(pid) || pid <= 1) return true;
+  try { process.kill(pid, 0); return true; } catch (error) { return error.code !== 'ESRCH'; }
+}
+
 export function readProgress(file, tail = 20) {
   const statusFile = file.replace(/\.events\.jsonl$/, '') + '.status.json';
   let status = null;
   try { status = JSON.parse(fs.readFileSync(statusFile, 'utf8')); } catch { /* not started or not a job */ }
+  // A killed process cannot write its own ending, so its last status would read as running for ever.
+  if (status && ['running', 'stalled'].includes(status.state) && !processAlive(status.pid)) {
+    status = { ...status, state: 'failed', in_progress: 0, result: { ok: false, error: 'The job process ended without a result.', failureKind: 'lost' } };
+  }
   let events = [];
   try { events = fs.readFileSync(file, 'utf8').trim().split('\n').filter(Boolean).slice(-tail).map(line => JSON.parse(line)); } catch { /* none yet */ }
   return { status, events };

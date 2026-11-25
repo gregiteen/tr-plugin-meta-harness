@@ -1,0 +1,71 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { readProgress } from '../src/worker.mjs';
+import { codexModelRefusal } from '../src/codex-models.mjs';
+import { createModelValidator } from '../src/model-selection.mjs';
+import { resolvePool } from '../src/pool.mjs';
+import { executeRoutedTask } from '../src/cascade.mjs';
+
+const tmp = t => { const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mh-truth-')); t.after(() => fs.rmSync(dir, { recursive: true, force: true })); return dir; };
+
+test('a job whose process is gone reads as failed, and a live one as running', t => {
+  const file = path.join(tmp(t), 'job.events.jsonl');
+  const dead = spawnSync(process.execPath, ['-e', '']).pid;
+  const write = (pid, state = 'running') => fs.writeFileSync(file.replace('.events.jsonl', '.status.json'), JSON.stringify({ state, pid, result: null }));
+  fs.writeFileSync(file, '');
+  write(dead);
+  assert.equal(readProgress(file).status.state, 'failed');
+  assert.equal(readProgress(file).status.result.failureKind, 'lost');
+  write(process.pid);
+  assert.equal(readProgress(file).status.state, 'running');
+  write(dead, 'finished');
+  assert.equal(readProgress(file).status.state, 'finished');
+});
+
+test('Codex models come from the account list; no list is no verdict', async t => {
+  const home = tmp(t), env = { CODEX_HOME: home }, now = Date.now();
+  const list = at => fs.writeFileSync(path.join(home, 'models_cache.json'), JSON.stringify({ fetched_at: new Date(at).toISOString(), models: [{ slug: 'model-a' }, { slug: 'model-b' }] }));
+  fs.writeFileSync(path.join(home, 'config.toml'), 'model = "model-x"\n[profiles.p]\nmodel = "model-a"\n');
+  assert.equal(codexModelRefusal(undefined, { env, now }), null);
+  list(now);
+  assert.match(codexModelRefusal(undefined, { env, now }), /default model model-x is not available/);
+  assert.equal(codexModelRefusal('model-a', { env, now }), null);
+  list(now - 30 * 86400_000);
+  assert.equal(codexModelRefusal(undefined, { env, now }), null);
+  const validate = createModelValidator({ aiModels: () => ({ ok: true }), codexRefusal: () => 'not available' });
+  assert.equal(validate('codex', 'model-x').source, 'codex-account');
+  assert.notEqual(validate('claude', 'model-x').source, 'codex-account');
+  const inspect = async () => ({ agents: [{ id: 'codex', installed: true, authenticated: true, versionVerified: true }] });
+  const pool = extra => resolvePool({ inspect, receipts: async () => [], policy: { enabled: false }, codexRefusal: () => 'no such model', ...extra });
+  assert.deepEqual((await pool()).excluded, [{ harness: 'codex', reason: 'no such model' }]);
+  assert.equal((await pool({ model: 'model-a' })).ready.length, 1);
+});
+
+test('a chosen harness runs alone on a branch and never escalates', async t => {
+  const cwd = tmp(t), git = (...args) => spawnSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...args], { cwd });
+  git('init', '-q'); fs.writeFileSync(path.join(cwd, 'a.txt'), 'a'); git('add', '-A'); git('commit', '-qm', 'a');
+  const asked = [];
+  const run = (agent, ok) => executeRoutedTask('do it', { cwd, agent, progressDir: false, provideDependencies: () => ({}),
+    dispatchFn: async request => { asked.push(request.agent); if (ok) fs.writeFileSync(path.join(request.cwd, 'b.txt'), 'b'); return ok ? { ok: true, response: 'done' } : { ok: false, error: 'no', failureKind: 'agent' }; },
+    reviewFn: async () => ({ ok: true, review: { findings: [] } }) });
+  const failed = await run('dsh', false);
+  assert.equal(failed.ok, false);
+  assert.deepEqual(asked, ['dsh']);
+  await assert.rejects(run('not-a-harness', true), /Unknown harness/);
+});
+
+test('an executing route detaches unless it waits, and a dispatch says whether edits are kept', t => {
+  const dir = tmp(t), env = { ...process.env, AGENT_DIR: path.join(dir, '.agent'), HOME: dir };
+  const cli = (args, input) => spawnSync(process.execPath, ['--input-type=module', '-e', `import(${JSON.stringify(new URL('../cli.mjs', import.meta.url).href)}).then(m=>m.run(${JSON.stringify(['node', 'total-recall', 'meta-harness', ...args])}))`], { cwd: dir, env, input, encoding: 'utf8', timeout: 60_000 });
+  const detached = JSON.parse(cli(['route', 'do it', '--execute', '--json']).stdout.trim().split('\n').at(-1));
+  assert.equal(detached.background, true);
+  const waited = JSON.parse(cli(['route', 'do it', '--execute', '--wait', '--json']).stdout.trim().split('\n').at(-1));
+  assert.match(waited.error, /inside a git repository/);
+  const notice = permissions => cli(['dispatch', '--stdin'], JSON.stringify({ agent: 'dsh', cwd: dir, prompt: 'x', ...(permissions ? { permissions } : {}) })).stderr;
+  assert.match(notice(), /"edits":"discarded/);
+  assert.match(notice({ read: true, write: true }), /"edits":"kept on a branch"/);
+});

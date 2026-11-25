@@ -417,3 +417,6 @@ Use Metaharness native plugin state for explicit canonical checkout roots. Attri
 ## Codex lifecycle gate parity
 
 Keep lifecycle configuration in the native Codex adapter. Use the existing Core advisory prompt and receipt reset handlers. Preserve other hooks even when they share a group.
+### Job truth and limits (R-60 to R-65)
+
+`readProgress` reports a dead owner as failed. `codex-models.mjs` reads the list Codex caches for the signed-in account.

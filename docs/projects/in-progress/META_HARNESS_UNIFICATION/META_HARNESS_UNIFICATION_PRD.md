@@ -296,3 +296,6 @@ The operator can prioritize a checkout by exempting its interactive cache reads 
 ## Codex lifecycle gate parity
 
 Install Codex prompt and session lifecycle hooks so the existing Core gate invalidates the right acknowledgement on new work and compaction or clear.
+### R-60 to R-65 (A-130 to A-135)
+
+R-60 The breaker counts background work only, as 0.5.6 already does; released, not rebuilt. The limits are unchanged. R-61 A job with a dead process reads as failed. R-62 Executing route and coordinate detach by default; `--wait` keeps them inline. R-63 A dispatch states before it starts whether edits are kept. R-64 Codex models are checked against the signed-in account's own list, and a default it lacks excludes Codex with the reason. R-65 `route --execute --agent <id>` runs one chosen harness on its branch, never escalates to another, and keeps every billing admission check.

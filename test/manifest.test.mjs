@@ -39,3 +39,15 @@ test('cancel declares its job and allows time for the cancellation result', () =
   assert.equal(cancel.args[0].required, true);
   assert.ok(cancel.timeout_ms > 60_000);
 });
+
+test('the skill names every command and option, at the plugin version', () => {
+  const manifest = JSON.parse(fs.readFileSync(new URL('../plugin.json', import.meta.url), 'utf8'));
+  const skill = fs.readFileSync(new URL('../skills/meta-harness/SKILL.md', import.meta.url), 'utf8');
+  const missing = [];
+  for (const command of manifest.cli.subcommands) {
+    if (!new RegExp(`(?<![\\w-])${command.name}(?![\\w-])`).test(skill)) missing.push(command.name);
+    for (const arg of command.args || []) if (arg.flag && arg.flag !== '--json' && !skill.includes(arg.flag)) missing.push(`${command.name} ${arg.flag}`);
+  }
+  assert.deepEqual(missing, []);
+  assert.match(skill, new RegExp(`^version: ${manifest.version.replaceAll('.', '\\.')}$`, 'm'));
+});
