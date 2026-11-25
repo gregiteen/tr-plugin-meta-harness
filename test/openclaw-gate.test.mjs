@@ -477,6 +477,28 @@ test('removing the DSH gate leaves alone a home it only sees in the process list
   assert.strictEqual(fs.readFileSync(hooksFile, 'utf8'), hooks);
 });
 
+test('a sandboxed HOME never adopts a home it sees in the process list, and removal leaves no empty patch', (t) => {
+  const home = tempDir(t, 'sandbox-dsh-');
+  const running = tempDir(t, 'dsh-live-');
+  fs.mkdirSync(path.join(running, 'profiles'));
+  const child = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 30000)'], { env: { ...process.env, DSH_HOME: running }, stdio: 'ignore' });
+  const before = process.env.HOME;
+  t.after(() => { child.kill(); process.env.HOME = before; });
+  process.env.HOME = home;
+  // A dsh install with the hook bridge inside, so the mount is written.
+  const entry = path.join(home, 'dsh', 'node_modules', '@deepseek-ai', 'dsh-hooks-claude-code', 'lib', 'index.js');
+  fs.mkdirSync(path.dirname(entry), { recursive: true }); fs.writeFileSync(entry, '');
+  fs.mkdirSync(path.join(home, 'dsh', 'lib')); fs.writeFileSync(path.join(home, 'dsh', 'lib', 'bin.js'), '');
+  fs.mkdirSync(path.join(home, 'bin')); fs.symlinkSync(path.join(home, 'dsh', 'lib', 'bin.js'), path.join(home, 'bin', 'dsh'));
+  const env = { PATH: path.join(home, 'bin') };
+  get('dsh').install({ home, env });
+  assert.deepStrictEqual(fs.readdirSync(running), ['profiles']);
+  const patch = path.join(home, '.dsh', 'cordis.patch.yml');
+  assert.ok(fs.existsSync(patch));
+  get('dsh').install({ home, env, remove: true });
+  assert.strictEqual(fs.existsSync(patch), false);
+});
+
 test('removeAll reports a harness it could not clean, and still cleans the rest', (t) => {
   const home = tempDir(t, 'remove-all-bad-');
   fs.mkdirSync(path.join(home, '.cursor'));
