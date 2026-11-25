@@ -305,3 +305,5 @@ R-60 The breaker counts background work only, as 0.5.6 already does; released, n
 R-66 A reply whose only JSON value is in one fenced block, with or without prose, is read as that value; prose without JSON, or more than one JSON block, stays invalid. The goal check gets one correction turn, as a result schema does. R-67 DSH usage is summed across steps and checked against the caps after every step. Cached input is not counted, as DSH reports it separately. R-68 DSH turn ends count as turns and `tool_call` starts a step. R-69 The goal check asks for unfinished work of this goal in `remaining`, and for anything else in an optional `notes` list, which never fails a job. A non-empty `remaining` still fails it.
 
 R-70 (A-140) Reasoning checks the model it will run. The account list counts only when the installed Codex CLI version wrote it; otherwise there is no verdict. The refusal names the CLI version, since updating the CLI may be the fix.
+
+R-71 (A-141) A refused bootstrap shows the report's reason and figures, or the last error text, never log lines. Core owns the budget itself (it grows to fit the rules).

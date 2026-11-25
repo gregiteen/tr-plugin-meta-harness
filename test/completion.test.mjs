@@ -246,6 +246,15 @@ test('dispatch refuses an in-range evidence offset that would split a mandatory 
   assert.deepEqual(calls, ['context']);
 });
 
+test('a refused bootstrap names the reason, not the log lines', async t => {
+  const root = fixture(t);
+  fs.writeFileSync(path.join(root, 'total-recall'), '#!/bin/sh\nexit 0\n', { mode: 0o700 });
+  const log = `${JSON.stringify({ timestamp: 't' })}\n`.repeat(30);
+  const run = reply => totalRecallBootstrap({ agent: 'codex', cwd: root, prompt: 'task' }, { probe: async () => ({ stderr: log, stdout: '', ...reply }), env: { PATH: root } });
+  await assert.rejects(run({ exitCode: 2, stdout: '{"ready":false,"reason":"budget-overflow","stats":{"budget":7000,"required_budget":7068}}' }), /budget-overflow \(needs 7068 of 7000 tokens\)$/);
+  await assert.rejects(run({ exitCode: 1, stderr: `${log}Error: vault is locked` }), /refused: Error: vault is locked$/);
+});
+
 test('bootstrap stops on a missing acknowledgement even when the CLI exits zero', async t => {
   const root = fixture(t);
   fs.writeFileSync(path.join(root, 'total-recall'), '#!/bin/sh\nexit 0\n', { mode: 0o700 });

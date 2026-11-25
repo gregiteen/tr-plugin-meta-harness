@@ -556,10 +556,12 @@ export async function totalRecallBootstrap(request, { probe = runProcess, env = 
   const invoke = async (args, at = cwd) => {
     const result = await probe(binary, args, { cwd: at, timeoutMs: 120000, maxBytes: 4 * 1024 * 1024, env: agentEnvironment(env) });
     if (result.reason || result.exitCode !== 0) {
-      let detail = result.reason || String(result.stderr || '').trim();
+      // Structured log lines share stderr and would push the reason out of view.
+      let detail = result.reason || String(result.stderr || '').split('\n').filter(line => !line.startsWith('{"timestamp"')).join('\n').trim();
       try {
         const report = JSON.parse(result.stdout);
-        detail = report.problems?.join('; ') || report.agents?.find(agent => agent.error)?.error || report.error || detail;
+        detail = report.problems?.join('; ') || report.agents?.find(agent => agent.error)?.error || report.error ||
+          (report.reason && `${report.reason}${report.stats?.required_budget ? ` (needs ${report.stats.required_budget} of ${report.stats.budget} tokens)` : ''}`) || detail;
       } catch { /* plain output */ }
       const diagnostic = toolOutput(detail).slice(0, 300);
       throw notReady(`Total Recall ${args[0]} failed in ${at}, so dispatch was refused${diagnostic ? `: ${diagnostic}` : ''}`);

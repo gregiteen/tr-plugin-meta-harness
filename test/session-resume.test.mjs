@@ -68,6 +68,19 @@ if (mode === 'pi-usage' || mode === 'pi-cap' || mode === 'pi-turns') {
     }
     if (mode === 'pi-usage') { result(); clearInterval(hold); }
   }, 10);
+} else if (mode === 'dsh-steps' || mode === 'dsh-cap' || mode === 'dsh-turns' || mode === 'dsh-tools') {
+  // Real dsh-headless frame shapes: per-step usage, turn ends and tool calls.
+  const steps = mode === 'dsh-steps' ? 61 : mode === 'dsh-cap' ? 4 : 1;
+  write({ type: 'tool_call', tool: 'bash' });
+  for (let i = 0; i < steps; i++) {
+    write({ type: 'status', phase: 'step_end', turn: 1, step: i + 1, usage: { inputTokens: 100, outputTokens: 50, cacheReadTokens: 9999 } });
+  }
+  write({ type: 'tool_result', tool: 'bash', ok: true });
+  const turns = mode === 'dsh-turns' ? 2 : 1;
+  for (let i = 0; i < turns; i++) write({ type: 'status', phase: 'turn_end', turn: i + 1 });
+  result();
+  // dsh-cap must keep running so only the metaharness cap can stop it.
+  if (mode !== 'dsh-cap') clearInterval(hold);
 } else if (mode === 'finish' || (mode === 'reply' && count > 0) || mode === 'failure' || mode === 'empty' || args.includes('--fork-session')) {
   if (mode !== 'empty') result();
   if (mode === 'failure') { process.stderr.write('rate limit exceeded'); process.exitCode = 7; }
@@ -273,6 +286,42 @@ test('Pi usage snapshots do not double count; split UTF-8 and Unicode separators
   assert.deepEqual(result.usage, { inputTokens: 3, outputTokens: 2, costUsd: 0.04 });
   assert.ok(events.some(event => event.kind === 'message' && event.text === '雪\u2028line'));
   assert.equal(result.response, 'Done 雪\u2028line');
+});
+
+test('61 DSH step reports add up; cached input is not counted (R-67)', async t => {
+  const { driver, events } = setup(t, { harness: 'dsh', mode: 'dsh-steps' });
+  await driver.start('Brief');
+  const result = await driver.done;
+  assert.equal(result.ok, true, result.error);
+  // 61 steps x 100 input / 50 output; cacheReadTokens is reported separately.
+  assert.deepEqual(result.usage, { inputTokens: 6100, outputTokens: 3050, costUsd: null });
+  assert.equal(events.filter(event => event.kind === 'usage').length, 61);
+});
+
+test('maxTokens stops a DSH run on the summed step total (R-67)', async t => {
+  const { driver, records } = setup(t, { harness: 'dsh', mode: 'dsh-cap', options: { maxTokens: 500 } });
+  await driver.start('Brief');
+  const result = await driver.done;
+  assert.equal(result.ok, false);
+  assert.equal(result.failureKind, 'limit');
+  // 4 steps x 150 tokens = 600, past the 500 cap after the fourth report.
+  assert.equal(result.usage.inputTokens + result.usage.outputTokens, 600);
+  assert.ok(records().some(record => record.kind === 'term'));
+});
+
+test('DSH turn_end counts one turn and tool_call starts a step with its tool name (R-68)', async t => {
+  const { driver, events } = setup(t, { harness: 'dsh', mode: 'dsh-tools' });
+  await driver.start('Brief');
+  const result = await driver.done;
+  assert.equal(result.ok, true, result.error);
+  assert.ok(events.some(event => event.kind === 'step-start' && event.text === 'bash'));
+  assert.ok(events.some(event => event.kind === 'step-end'), 'tool_result still ends the step');
+  // Two turn_end frames must count two turns, so a cap of 2 stops the run.
+  const turns = setup(t, { harness: 'dsh', mode: 'dsh-turns', options: { maxTurns: 2 } });
+  await turns.driver.start('Brief');
+  const capped = await turns.driver.done;
+  assert.equal(capped.ok, false);
+  assert.equal(capped.failureKind, 'limit');
 });
 
 for (const [name, options] of [['tokens', { maxTokens: 5 }], ['budget', { maxBudgetUsd: 0.04 }], ['turns', { maxTurns: 2 }]]) {

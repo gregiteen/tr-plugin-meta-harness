@@ -33,8 +33,16 @@ if (argv[0] === 'login') { console.log('Logged in using ChatGPT'); process.exit(
 if (argv.includes('auth')) { console.log(JSON.stringify({loggedIn:true,authMethod:'claude.ai',apiProvider:'firstParty',subscriptionType:'test'})); process.exit(); }
 fs.appendFileSync(${JSON.stringify(transcript)}, JSON.stringify({argv})+'\\n');
 let session = value('--session-id') || value('--resume') || randomUUID(), turn = 0, first = true, current;
-const goal = { met: config.met !== false, evidence: config.emptyEvidence ? [] : ['fixture command exit 0'], remaining: config.met === false ? ['repair the service'] : [] };
-const reply = text => text.includes('Check the goal against') ? config.badGoal ? 'invalid' : JSON.stringify(goal)
+const goal = { met: config.met !== false, evidence: config.emptyEvidence ? [] : ['fixture command exit 0'], remaining: config.met === false ? ['repair the service'] : [],
+  ...(config.notes ? { notes: config.notes } : {}) };
+let goalCorrections = 0;
+const goalReply = () => {
+  if (config.fencedGoal) return 'Here is the check.\\n\`\`\`json\\n' + JSON.stringify(goal) + '\\n\`\`\`';
+  if (config.badGoalOnce && goalCorrections++ === 0) return 'invalid';
+  if (config.badGoal) return 'invalid';
+  return JSON.stringify(goal);
+};
+const reply = text => text.includes('Check the goal against') || text.startsWith('Correct your goal check') ? goalReply()
   : text.includes('Correct your final result') ? config.correctionBad ? '{}' : '{"answer":42}'
   : config.badResult ? '{}' : '{"answer":42}';
 const finish = text => {
@@ -122,6 +130,32 @@ for (const agent of ['claude', 'codex']) {
    const f = fixture(t, agent, { badResult: true, correctionBad: true });
    const result = await f.run({ resultSchema: { type: 'object', required: ['answer'] } });
    assert.equal(result.ok, false); assert.equal(result.failureKind, 'schema');
+ });
+ test(`${agent} reads a goal check whose JSON is one fenced block after prose (R-66)`, { timeout: 10000 }, async t => {
+   const f = fixture(t, agent, { fencedGoal: true });
+   const result = await f.run({ goal: 'verify service' });
+   assert.equal(result.ok, true, result.error);
+   assert.equal(result.goalCheck.met, true);
+   assert.deepEqual(result.goalCheck.evidence, ['fixture command exit 0']);
+ });
+ test(`${agent} gives the goal check one correction turn and fails a second bad reply (R-66)`, { timeout: 10000 }, async t => {
+   const corrected = fixture(t, agent, { badGoalOnce: true });
+   const result = await corrected.run({ goal: 'verify service' });
+   assert.equal(result.ok, true, result.error);
+   assert.equal(result.goalCheck.met, true);
+   const corrections = corrected.calls().filter(c => c.message?.content?.startsWith('Correct your goal check') || c.method === 'turn/start' && c.params.input[0].text.startsWith('Correct your goal check'));
+   assert.equal(corrections.length, 1);
+   const bad = fixture(t, agent, { badGoal: true });
+   const failed = await bad.run({ goal: 'verify service' });
+   assert.equal(failed.ok, false); assert.equal(failed.failureKind, 'goal');
+   const retries = bad.calls().filter(c => c.message?.content?.startsWith('Correct your goal check') || c.method === 'turn/start' && c.params.input[0].text.startsWith('Correct your goal check'));
+   assert.equal(retries.length, 1, 'only one correction is offered');
+ });
+ test(`${agent} keeps goal notes on the result without failing the job (R-69)`, { timeout: 10000 }, async t => {
+   const f = fixture(t, agent, { notes: ['unrelated follow-up outside this goal'] });
+   const result = await f.run({ goal: 'verify service' });
+   assert.equal(result.ok, true, result.error);
+   assert.deepEqual(result.goalCheck.notes, ['unrelated follow-up outside this goal']);
  });
 }
 
