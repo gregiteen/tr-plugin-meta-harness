@@ -35,7 +35,11 @@ test('unavailable and empty catalogs fail rather than generating success', async
 });
 
 test('regression thresholds fail on low recall and incompatible baseline; null cannot pass', async () => {
-  const report = await runRouterBenchmark({ catalog, corpus, adapter, catalogSamples: 0, repeats: 2 });
+  const checkedAdapter = { ...adapter, shortlist: async (_intent, options) => {
+    assert.equal(options.queryEmbedding, null);
+    return verbs;
+  } };
+  const report = await runRouterBenchmark({ catalog, corpus, adapter: checkedAdapter, catalogSamples: 0, repeats: 2 });
   assert.equal(report.capability.recallAtK, 1);
   assert.equal(report.calls.capabilityRouter, 2);
   assert.equal(report.calls.actionableRouter, 2);
@@ -48,15 +52,15 @@ test('regression thresholds fail on low recall and incompatible baseline; null c
   assert.equal(checkThresholds({ ...report, capability: { ...report.capability, recallAtK: null } }, { minRecall: 0 }).length, 1);
 });
 
-test('real host retrieval integration, missing-label coverage and environment restoration', async () => {
+test('real host retrieval integration uses lexical ranking and reports missing-label coverage', async () => {
   const real = await loadCapabilityRouter();
-  const before = process.env.TR_EMBEDDINGS_DISABLED;
   const report = await runRouterBenchmark({ catalog, corpus: { ...corpus, cases: [{ ...corpus.cases[0], groups: [['plugin:does-not-exist:missing']] }] }, adapter: real, catalogSamples: 0, repeats: 2 });
   assert.equal(report.capability.labelCoverage, 0);
   assert.equal(report.capability.recallAtK, 0);
   assert.equal(report.capability.warm.samples, 1);
   assert.equal(report.missingMetrics.costUSD, null);
-  assert.equal(process.env.TR_EMBEDDINGS_DISABLED, before);
+  assert.equal(report.configuration.retrieval, 'lexical');
+  assert.equal(report.calls.provider, 0);
   assert.match(report.source.capability.retrievalHash, /^[a-f0-9]{64}$/);
 });
 

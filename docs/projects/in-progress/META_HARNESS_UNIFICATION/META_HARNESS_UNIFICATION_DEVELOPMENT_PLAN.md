@@ -336,3 +336,7 @@ Update the existing owner entry points, run the owner checks, and verify the act
 ### Scoped interactive cache priority
 
 Add the policy CLI and rolling telemetry, cover the active session and unprivileged paths with fixtures, then configure and verify the priority checkout on its host.
+
+## Codex lifecycle gate parity
+
+Test generated prompts and session matchers, repeat installs, preservation of user hooks and full removal in an isolated home.

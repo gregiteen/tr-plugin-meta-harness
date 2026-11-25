@@ -413,3 +413,7 @@ Use the existing monitor, runtime and Operator Alerts paths. Keep credentials an
 ### Scoped interactive cache priority
 
 Use Metaharness native plugin state for explicit canonical checkout roots. Attribute breaker tokens to usage-event time. Count all background and unrelated work in full.
+
+## Codex lifecycle gate parity
+
+Keep lifecycle configuration in the native Codex adapter. Use the existing Core advisory prompt and receipt reset handlers. Preserve other hooks even when they share a group.

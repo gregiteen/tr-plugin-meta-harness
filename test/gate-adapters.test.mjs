@@ -643,3 +643,32 @@ test('hermes gate is removed after another tool re-serialized config.yaml', asyn
   const flow = 'hooks:\n  pre_tool_call:\n  - {matcher: .*, command: total-recall preflight gate --harness hermes, timeout: 10}\n  - command: /x/other\n';
   assert.equal(withoutGate(flow), 'hooks:\n  pre_tool_call:\n  - command: /x/other\n');
 });
+
+test('Codex installs new-prompt and compaction hooks without replacing user hooks', () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'mh-codex-lifecycle-'));
+  try {
+    const settings = path.join(home, '.codex', 'hooks.json');
+    fs.mkdirSync(path.dirname(settings), { recursive: true });
+    const original = { matcher: 'startup|resume', hooks: [{ type: 'command', command: 'user-hook' }] };
+    fs.writeFileSync(settings, JSON.stringify({ hooks: { SessionStart: [original] } }));
+    const first = install('codex', { home });
+    assert.ok(first.added.includes('managed UserPromptSubmit lifecycle hook'));
+    assert.ok(first.added.includes('managed SessionStart lifecycle hook'));
+    const { hooks } = JSON.parse(fs.readFileSync(settings, 'utf8'));
+    assert.deepStrictEqual(hooks.SessionStart[0], original);
+    assert.equal(hooks.SessionStart[1].matcher, 'compact|clear');
+    assert.equal(hooks.SessionStart[1].hooks[0].command, 'total-recall preflight session-start --harness codex');
+    assert.equal(hooks.UserPromptSubmit[0].hooks[0].command, 'total-recall preflight remind --harness codex');
+    assert.deepStrictEqual(install('codex', { home }).added, []);
+    const another = { type: 'command', command: 'another-user-hook' };
+    hooks.SessionStart[1].hooks.push(another);
+    fs.writeFileSync(settings, JSON.stringify({ hooks }));
+    const removal = install('codex', { home, remove: true });
+    assert.ok(removal.removed.includes('managed SessionStart lifecycle hook'));
+    const after = JSON.parse(fs.readFileSync(settings, 'utf8')).hooks;
+    assert.deepStrictEqual(after.UserPromptSubmit, []);
+    assert.deepStrictEqual(after.SessionStart, [original, { matcher: 'compact|clear', hooks: [another] }]);
+  } finally {
+    fs.rmSync(home, { recursive: true, force: true });
+  }
+});

@@ -363,6 +363,10 @@ At the 0.3.5 rollout, the Mini, MacBook and cloud reported included usage enforc
 
 For each peer, the attempted payloads were `total-recall preflight mode enforce --router`, `total-recall preflight mode enforce`, and `total-recall preflight mode`, each in a separate `total-recall mesh exec <node> '<payload>' --json` invocation. Re-inventory through mesh before retrying; no credentials were read or requested. The global rule still reads "warn by default" after the rejected edit. Operational repair remains incomplete despite the completed plan.
 
+## Codex lifecycle gate parity
+
+- [x] Install documented Codex UserPromptSubmit and SessionStart events for new work and compaction. Verified isolated settings, repeat install, and removal preserving user hooks.
+
 ## Action Log
 
 | Timestamp (UTC) | Agent | Action / files or commands | Result | Evidence |
@@ -573,3 +577,25 @@ Action log: 2026-11-17T02:12Z — Claude Opus 5.5 (Metaharness repair run), Mac 
 
 | 2026-11-17 | Codex | Added the operator-requested scoped priority policy to the plan. | Reconstructed token usage and current session evidence |
 | 2026-11-17 | Codex | 482 owner tests passed. The Mac mini priority policy was activated for the job-search checkout. Replayed the original peak under the new scoped rule and confirmed genuine fresh input still trips. The daemon restarted, 20 failed reviews returned to their original queue entries, and the scheduler deferred while aggregate usage remained elevated. | Live CLI receipts and owner tests |
+
+- `2026-11-21T23:26:47+00:00` | Codex | Confirmed current upstream lifecycle contract and baseline gate-adapter tests. | 32/32 tests passed before editing.
+- `2026-11-21T23:38:40+00:00` | Codex | Verified Codex lifecycle wiring in MetaHarness owner 0.5.6 and the disposable bundled Core install. | 33/33 focused adapter tests and 483/483 full owner tests. Native trust and live session evidence remain open.
+
+## Velocity breaker counts background work only (MH-VELOCITY-FOREGROUND) — 2026-11-24
+
+Finding: the runaway breaker tripped every 15 minutes on Greg's own foreground work. At 2026-11-24T02:48Z it read 97.9M tokens in the hour, 98% cache reads, all from interactive Codex Desktop and Claude Desktop sessions; 0 internal runs. The 1h token limit summed every session log in `~/.claude/projects` and `~/.codex/sessions`, cache reads at full weight, and `internal` only fed the 15m run count. The internal runs it is meant to catch are ephemeral (Codex `ephemeral: true`, Claude `--no-session-persistence`), so they leave no harness log and the breaker could not see them at all.
+
+Requirement (Greg, 2026-11-24): foreground use must never trigger velocity alerts; background work must still trip the breaker.
+
+Plan:
+- [x] Identify background work from Metaharness job records (`config/meta-harness/jobs/*.events.jsonl`): job start time, internal flag from the saved request, harness session IDs, reported usage (`readMetaharnessJobs`, `readBreakerUsage` in `src/alerts.mjs`).
+- [x] Session logs count only when the session is a Metaharness job session, carries the internal-job marker, or is a subagent of one. Interactive sessions and their subagents are reported (`interactiveTokens1h`), never limited (`src/telemetry.mjs`).
+- [x] Ephemeral jobs with no harness log count their reported usage (`unloggedJobTokens1h`).
+- [x] 15m limits count Metaharness jobs started (internal / all) plus marker sessions no job names, instead of every session log.
+- [x] Found during live verification: the marker check matched any user-role log line, so a session that read Metaharness source through tool results was marked internal. Only a session's first prompt can mark it now.
+- [x] Found during the full suite: `dispatchAgent` derived the job-record path from the agent env, so tests passing `env: { PATH }` wrote 10 job records per run into the operator's live store (612 older ones remain from earlier runs). A bare env now falls back to the process store (`src/worker.mjs`). This run's 10 records were moved out of the live store.
+- [x] Priority-cache checkouts no longer affect the breaker: no interactive session counts. The `priority-cache` command still stores its list.
+- [x] Focused tests, full owner suite, apply to the installed plugin, verify the live check.
+- [ ] Commit, and ship through the normal plugin install once the other in-progress 0.5.6 work is ready (the installed plugin is still 0.5.4 plus these two files).
+
+- `2026-11-24T07:25Z` | Claude Opus 5.5 (Claude Desktop session), Mac mini | Changed `src/alerts.mjs`, `src/telemetry.mjs`, `src/worker.mjs` (job-record path only), `test/telemetry-window.test.mjs`. Focused 7/7 exit 0, full `npm test` 488/488 exit 0; no live job files created during the run. Copied only `src/alerts.mjs` and `src/telemetry.mjs` into the installed plugin (both matched HEAD beforehand; the rest of the uncommitted 0.5.6 tree was not installed). Live `meta-harness alerts check --dry-run`: tripped false, interactiveTokens1h 24,585,783 (the old check would have tripped), background tokens 41,135 from 1 internal job. `ai-models monitor --dry-run`: velocity finding gone; queue-depth warning remains (118 pending > 100). Not committed or pushed.

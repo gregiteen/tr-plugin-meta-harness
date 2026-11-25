@@ -610,3 +610,7 @@ The immediate breaker and scheduled usage scanner use different delivery identit
 ### Scoped interactive cache priority
 
 One interactive project session crossed 49.85M tokens, including 49.34M cache reads. The original breaker attributed usage to session start and therefore stopped tracking a still-active session after its first hour.
+
+## Codex lifecycle gate parity
+
+Owner base b37254d. The gate adapter fixture suite passed 32/32 on the Mac. The Codex owner only installs PreToolUse. Current Codex documents UserPromptSubmit context on stdout and SessionStart sources compact and clear. Core already provides advisory prompt delivery and receipt/capsule invalidation, but current Codex installation does not call them. Local installed-hook trust remains an operator action. [Codex lifecycle contract](https://learn.chatgpt.com/docs/hooks)

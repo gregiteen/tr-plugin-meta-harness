@@ -292,3 +292,7 @@ The scheduled check or alert path must represent the configured runtime and avoi
 ### Scoped interactive cache priority
 
 The operator can prioritize a checkout by exempting its interactive cache reads from the token-velocity threshold. Preserve all token reporting, session-count limits, fresh-token enforcement, and budgets.
+
+## Codex lifecycle gate parity
+
+Install Codex prompt and session lifecycle hooks so the existing Core gate invalidates the right acknowledgement on new work and compaction or clear.
