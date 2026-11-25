@@ -162,7 +162,8 @@ export async function callLocalRuntime(prompt, system, config, dependencies = {}
   const agents = (config.agents || []).filter(agent => agent.enabled !== false).sort((a, b) => a.priority - b.priority);
   if (!agents.length) throw new Error(`No background reasoning harness is configured. ${REASONING_CONFIG_HINT}`);
   const { resolvePool } = await import('./pool.mjs');
-  const pool = await (dependencies.resolvePool || resolvePool)({ allowUnknownAuth: config.allowUnknownAuth === true });
+  const pool = await (dependencies.resolvePool || resolvePool)({ allowUnknownAuth: config.allowUnknownAuth === true,
+    model: agents.find(agent => agent.name === 'codex')?.model });
   // An operator OpenRouter binding admits a metered harness explicitly; dispatch bills it through that binding.
   const policy = await (dependencies.readPolicy || readIncludedPolicy)();
   const bound = id => Object.hasOwn(policy?.openRouter ?? {}, id);

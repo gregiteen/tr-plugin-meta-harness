@@ -8,6 +8,7 @@ import { readProgress } from '../src/worker.mjs';
 import { codexModelRefusal } from '../src/codex-models.mjs';
 import { createModelValidator } from '../src/model-selection.mjs';
 import { resolvePool } from '../src/pool.mjs';
+import { callLocalRuntime } from '../src/reasoning.mjs';
 import { executeRoutedTask } from '../src/cascade.mjs';
 
 const tmp = t => { const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mh-truth-')); t.after(() => fs.rmSync(dir, { recursive: true, force: true })); return dir; };
@@ -28,14 +29,18 @@ test('a job whose process is gone reads as failed, and a live one as running', t
 
 test('Codex models come from the account list; no list is no verdict', async t => {
   const home = tmp(t), env = { CODEX_HOME: home }, now = Date.now();
-  const list = at => fs.writeFileSync(path.join(home, 'models_cache.json'), JSON.stringify({ fetched_at: new Date(at).toISOString(), models: [{ slug: 'model-a' }, { slug: 'model-b' }] }));
+  const list = at => fs.writeFileSync(path.join(home, 'models_cache.json'), JSON.stringify({ fetched_at: new Date(at).toISOString(), client_version: '1.2.0', models: [{ slug: 'model-a' }, { slug: 'model-b' }] }));
   fs.writeFileSync(path.join(home, 'config.toml'), 'model = "model-x"\n[profiles.p]\nmodel = "model-a"\n');
-  assert.equal(codexModelRefusal(undefined, { env, now }), null);
+  assert.equal(codexModelRefusal(undefined, { env, now, cliVersion: () => '1.2.0' }), null);
   list(now);
-  assert.match(codexModelRefusal(undefined, { env, now }), /default model model-x is not available/);
-  assert.equal(codexModelRefusal('model-a', { env, now }), null);
+  assert.match(codexModelRefusal(undefined, { env, now, cliVersion: () => '1.2.0' }), /default model model-x is not available/);
+  assert.equal(codexModelRefusal('model-a', { env, now, cliVersion: () => '1.2.0' }), null);
+  // Another Codex client wrote this list: it says nothing about the installed CLI.
+  assert.equal(codexModelRefusal(undefined, { env, now, cliVersion: () => '1.1.0' }), null);
+  assert.equal(codexModelRefusal(undefined, { env, now, cliVersion: () => null }), null);
+  assert.match(codexModelRefusal(undefined, { env, now, cliVersion: () => '1.2.0' }), /Codex CLI 1\.2\.0/);
   list(now - 30 * 86400_000);
-  assert.equal(codexModelRefusal(undefined, { env, now }), null);
+  assert.equal(codexModelRefusal(undefined, { env, now, cliVersion: () => '1.2.0' }), null);
   const validate = createModelValidator({ aiModels: () => ({ ok: true }), codexRefusal: () => 'not available' });
   assert.equal(validate('codex', 'model-x').source, 'codex-account');
   assert.notEqual(validate('claude', 'model-x').source, 'codex-account');
@@ -43,6 +48,15 @@ test('Codex models come from the account list; no list is no verdict', async t =
   const pool = extra => resolvePool({ inspect, receipts: async () => [], policy: { enabled: false }, codexRefusal: () => 'no such model', ...extra });
   assert.deepEqual((await pool()).excluded, [{ harness: 'codex', reason: 'no such model' }]);
   assert.equal((await pool({ model: 'model-a' })).ready.length, 1);
+});
+
+test('background reasoning is checked against the model it will run', async () => {
+  let asked;
+  const deps = { enforceBreaker: async () => {}, readPolicy: async () => ({}), resolvePool: async options => { asked = options; return { ready: [], excluded: [] }; } };
+  await assert.rejects(callLocalRuntime('task', null, { agents: [{ name: 'codex', model: 'model-a', priority: 1 }] }, deps), /No configured CLI agent/);
+  assert.equal(asked.model, 'model-a');
+  await assert.rejects(callLocalRuntime('task', null, { agents: [{ name: 'codex', priority: 1 }] }, deps), /No configured CLI agent/);
+  assert.equal(asked.model, undefined);
 });
 
 test('a chosen harness runs alone on a branch and never escalates', async t => {
