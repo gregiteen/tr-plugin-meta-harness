@@ -610,3 +610,8 @@ Plan:
 - [x] `test/dispatch-timeout.test.mjs` 4/4; the background case fails on the old limit
 - [ ] Full owner suite, commit with the pending 0.5.6 work, install, push, propagate
 - `2026-11-29T19:55:00Z` | Claude Code (Opus 5.5) | 0.5.11: replayed `75d03da` (local background dispatches up to 90 minutes), committed at 12:19 on a Nov 17 base in the main checkout and installed from there as 0.5.6 (which replaced 0.5.9), onto main after 0.5.10. Its alerts, telemetry, Codex gate and router changes were already on main; the new part is `cli.mjs`, `src/dispatch-request.mjs` and `test/dispatch-timeout.test.mjs`. Docs conflicts kept both sides.
+
+## MH-CODEX-STRICT-SCHEMA — 2026-11-29
+
+- [x] `strictOutputSchema` in the Codex driver; tests for the goal schema and nested caller schemas (`test/dispatch-timeout.test.mjs`); `npm test` 515/515
+- [ ] Release 0.5.12, install, prove with a real Codex OpenWiki job

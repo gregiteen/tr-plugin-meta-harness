@@ -639,3 +639,7 @@ Evidence: job `mwvtag2e-91a49ac3`, event log `route-mwvtag4u-1-dsh.events.jsonl`
 ## Background dispatch length (MH-BACKGROUND-LENGTH) — 2026-11-29
 
 `validateDispatchRequest` refused any `timeoutMs` above 540000 even for `dispatch --background`, whose detached child is not under the plugin host's 10-minute foreground limit (`cli.mjs` `detachRun`). A wiki generation or other long job therefore could not run as a dispatch at all; the only longer path was `route --execute`, which picks its own harness, escalates and pushes branches. Found while moving OpenWiki generation onto Metaharness (OpenWiki REFRESH-STALL-01).
+
+## Codex goal check refused by strict schemas (MH-CODEX-STRICT-SCHEMA) — 2026-11-29
+
+The first real OpenWiki job (`mx28pt16-5a2549ca`, codex gpt-6.2-sol, 453 s, included usage) did its work and then failed at the goal-check turn: `400 invalid_json_schema … 'required' is required to be supplied and to be an array including every key in properties. Missing 'notes'.` The Codex driver passed `GOAL_SCHEMA` (and any caller `resultSchema`) to `turn/start` as `outputSchema`; Codex sends it to OpenAI as a strict structured-output schema, which requires every property in `required` and `additionalProperties: false`. Every Codex dispatch with a goal check failed this way.

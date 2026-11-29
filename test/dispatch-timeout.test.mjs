@@ -24,3 +24,25 @@ test('a background dispatch to another node keeps the foreground limit, because 
 test('the default timeout is unchanged', () => {
   assert.equal(validateDispatchRequest(base, { background: true }).timeoutMs, 300000);
 });
+
+import { GOAL_SCHEMA, validateSchema } from '../src/session/result.mjs';
+import { strictOutputSchema } from '../src/session/codex.mjs';
+
+const strict = schema => schema?.type !== 'object' || (schema.additionalProperties === false
+  && Object.keys(schema.properties || {}).every(key => schema.required?.includes(key))
+  && Object.values(schema.properties || {}).every(strict));
+
+test('Codex receives a strict copy of the goal-check schema, and a strict reply still validates', () => {
+  assert.equal(strict(GOAL_SCHEMA), false, 'notes is optional for harnesses that need no strict schema');
+  const sent = strictOutputSchema(GOAL_SCHEMA);
+  assert.equal(strict(sent), true);
+  assert.deepEqual(sent.required, ['met', 'evidence', 'remaining', 'notes']);
+  assert.deepEqual(GOAL_SCHEMA.required, ['met', 'evidence', 'remaining'], 'the caller schema is not changed');
+  assert.deepEqual(validateSchema(GOAL_SCHEMA, { met: true, evidence: ['x'], remaining: [], notes: [] }), []);
+});
+
+test('nested objects in a caller schema become strict too', () => {
+  const sent = strictOutputSchema({ type: 'object', properties: { a: { type: 'object', properties: { b: { type: 'string' } } }, c: { type: 'array', items: { type: 'object', properties: { d: { type: 'number' } } } } } });
+  assert.equal(strict(sent), true);
+  assert.deepEqual(sent.properties.c.items.required, ['d']);
+});

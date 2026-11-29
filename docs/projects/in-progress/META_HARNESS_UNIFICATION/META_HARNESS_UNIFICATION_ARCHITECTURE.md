@@ -428,3 +428,6 @@ Keep lifecycle configuration in the native Codex adapter. Use the existing Core 
 ## Background dispatch length (MH-BACKGROUND-LENGTH)
 
 `run()` passes `background` (set when it runs as a detached job) to `runOperation`, which passes it to `validateDispatchRequest(request, { background })`. The limit is `BACKGROUND_TIMEOUT_MAX_MS` only when `background` is true and the node is local; `destinationDispatchRequest` validates without it, so a remote node never receives a longer attempt than it can run. The session timer already uses `request.timeoutMs`.
+
+## MH-CODEX-STRICT-SCHEMA
+`src/session/codex.mjs` sends `strictOutputSchema(schema)`: a copy in which every object lists all its properties as required and forbids others, recursively through properties, items, prefixItems, combinators and definitions. Results are still validated against the caller's schema (`readResult`), which a strict reply always satisfies. Claude and the caller's schema are unchanged.
