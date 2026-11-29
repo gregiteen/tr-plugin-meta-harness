@@ -1,7 +1,7 @@
 ---
 name: meta-harness
 description: Discover, route, coordinate, review and run coding agent harnesses through Total Recall across mesh nodes.
-version: 0.5.9
+version: 0.5.10
 repo_scoped: false
 ---
 
@@ -47,6 +47,8 @@ Coordinates coding agent harnesses across mesh nodes. `cli-agents` is an alias o
 `setup --node <recorded-node>` places documentation maintenance, model maintenance
 and quota alerts through the existing daemon. Maintenance attempts all stale
 documentation sources and reports setup, gate and documentation failures separately.
+It also removes job records whose files are all older than 30 days, except jobs
+whose process is still alive, so `watch`, `cancel` and `continue` cover the last 30 days.
 
 - `orchestrate "<task>" [--orchestrator <id>] [--execute] [--auto-review] [--gate] [--allow-same-family] [--wait]`: fan out subagents with compressed context and cross-model verification.
 - `process <action> [target] [task] [--node] [--cwd] [--name] [--tools] [--setting-sources] [--model] [--tail] [--read-only] [--no-detach] [--allow-unknown-auth]`: manage owned agent processes with SSSS lifecycle records.
