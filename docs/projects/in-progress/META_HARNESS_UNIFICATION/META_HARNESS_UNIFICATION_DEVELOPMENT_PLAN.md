@@ -347,3 +347,7 @@ One test per requirement, seen to fail first; then the skill, manifest and versi
 ### Truthful DSH results (R-66 to R-69)
 
 One test per requirement, seen to fail first, using DSH's real frame shapes; then skill, manifest and version 0.5.8; full suite; live proof with one DSH job that reads ok and reports its summed tokens.
+
+## Background dispatch length (MH-BACKGROUND-LENGTH)
+
+1. Limit by mode in `validateDispatchRequest`; thread `background` from `run()`. 2. Tests: foreground limit, local background 90 minutes, remote background refused, default unchanged. 3. Full suite; ship with the pending 0.5.6 work.

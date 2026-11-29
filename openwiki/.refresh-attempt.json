@@ -1,12 +1,12 @@
 {
-  "startedAt": "2026-11-12T22:02:50.143Z",
-  "completedAt": "2026-11-12T22:05:44.300Z",
-  "sourceCommit": "b3b7afe6ee7c2f2651c5720467ed1050f7235a5c",
-  "action": "partial",
+  "startedAt": "2026-11-18T09:21:05.579Z",
+  "completedAt": "2026-11-18T09:22:18.932Z",
+  "sourceCommit": "b37254d411719a65ce932c1b7ee92d39c9c62337",
+  "action": "refreshed",
   "mode": "update",
   "exitCode": 0,
   "signal": null,
   "error": "",
-  "stdout": "Ingesting from LangSmith…\nLangSmith is not configured for this repository.\nPlanning repository wiki\nDocumenting page 1 of 5 · /openwiki/architecture/core-runtime.md\nDocumenting page 2 of 5 · /openwiki/architecture/execution-flow.md\n/openwiki/architecture/execution-flow.md was restored after its worker exited without submitting. It was skipped for this update and will be reconsidered on the next update.\nDocumenting page 3 of 5 · /openwiki/testing/test-coverage.md\n/openwiki/testing/test-coverage.md was restored after its worker exited without submitting. It was skipped for this update and will be reconsidered on the next update.\nDocumenting page 4 of 5 · /openwiki/testing/test-strategy.md\nDocumenting page 5 of 5 · /openwiki/quickstart.md\n/openwiki/quickstart.md was restored after its worker exited without submitting. It was skipped for this update and will be reconsidered on the next update.\nFinalizing repository wiki\n",
+  "stdout": "Ingesting from LangSmith…\nLangSmith is not configured for this repository.\nResuming repository wiki planning\nDocumenting page 1 of 3 · /openwiki/architecture/core-runtime.md\nDocumenting page 2 of 3 · /openwiki/architecture/execution-flow.md\nDocumenting page 3 of 3 · /openwiki/quickstart.md\nFinalizing repository wiki\n",
   "stderr": ""
 }

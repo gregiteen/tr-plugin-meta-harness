@@ -67,7 +67,7 @@ export async function run(argv = [], { backgroundJobId } = {}) {
       job = startJob(operation, backgroundJobId ? { id: backgroundJobId } : {});
       process.env.TR_METAHARNESS_JOB = job.job;
     }
-    result = await runOperation(argv);
+    result = await runOperation(argv, { background: Boolean(backgroundJobId) });
   }
   catch (error) {
     const message = String(error?.message || error);
@@ -114,7 +114,7 @@ async function detachRun(argv) {
   return { ok: true, background: true, job: id, pid: child.pid, log, follow: `The final JSON result is written to ${log}; a pipeline also records a thread.` };
 }
 
-async function runOperation(argv) {
+async function runOperation(argv, { background = false } = {}) {
   const args = argv.slice(3); const operation = args[0] || 'status';
   const { positional, value, has } = parseArguments(args);
   const remoteTimeout = () => {
@@ -445,7 +445,7 @@ async function runOperation(argv) {
     const input=fs.readFileSync(0,'utf8');if(Buffer.byteLength(input)>65536)throw new Error('Task request too large');
     const body=JSON.parse(input);
     if(value('--model')!==undefined && body?.model!==undefined && body.model!==value('--model'))throw new Error('--model and the request model differ; give the model once');
-    const request=validateDispatchRequest({...body,...controls(),...modelOption()});
+    const request=validateDispatchRequest({...body,...controls(),...modelOption()},{background});
     // A-107: a local dispatch streams its agent's events to a live log, announced before it starts.
     const progressFile=(request.node||'local')==='local'?path.join(configDir(),'jobs',`${process.env.TR_METAHARNESS_JOB || `dispatch-${Date.now().toString(36)}-${request.agent}`}.events.jsonl`):undefined;
     const edits=request.permissions?.write===true?'kept on a branch':'discarded; pass permissions {"read":true,"write":true}, or use route --execute, to keep them';

@@ -424,3 +424,7 @@ Keep lifecycle configuration in the native Codex adapter. Use the existing Core 
 ### Truthful DSH results (R-66 to R-69)
 
 `session/result.mjs` owns reading JSON out of a reply. `session/run.mjs` owns the correction turn. `session/resume.mjs` sums DSH step usage and maps its turn and tool frames; other harnesses keep their current handling.
+
+## Background dispatch length (MH-BACKGROUND-LENGTH)
+
+`run()` passes `background` (set when it runs as a detached job) to `runOperation`, which passes it to `validateDispatchRequest(request, { background })`. The limit is `BACKGROUND_TIMEOUT_MAX_MS` only when `background` is true and the node is local; `destinationDispatchRequest` validates without it, so a remote node never receives a longer attempt than it can run. The session timer already uses `request.timeoutMs`.

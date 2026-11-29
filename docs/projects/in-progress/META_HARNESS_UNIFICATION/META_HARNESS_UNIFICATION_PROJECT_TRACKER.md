@@ -603,3 +603,10 @@ Plan:
 - `2026-11-25T08:10:00Z` | Claude Code (Opus 5.5) | Recorded A-136 to A-139 / R-66 to R-69 before coding, from job `mwvtag2e-91a49ac3`. Coding goes to DSH through Metaharness.
 - `2026-11-25T08:40:00Z` | Claude Code (Opus 5.5) | 0.5.8: R-66 to R-69 written by DSH through Metaharness (job `mwvu179q-322eefe2`, failed its own goal check under the old code when DSH ended on a malformed tool call; work reviewed and kept). R-70 and R-71 by Claude Code. `npm test` 504/504 exit 0. Codex CLI updated 0.164.0 to 0.172.0 through maintenance.
 - `2026-11-29T19:30:00Z` | Claude Code (Opus 5.5) | 0.5.10 job retention (workspace cleanup Phase 6, R-10). Audit: `config/meta-harness/jobs` held 13,299 files since 2026-11-09 (238 MB) because no code deleted job records; readers are `watch`, `cancel`, `continue` and the one-hour alerts window. Added `pruneJobs` (`src/jobs.mjs`): removes a job's whole file group (`.log`, `.pid`, `.events.jsonl`, `.status.json`, `.session.json`, `.inbox.jsonl`) once every file is older than 30 days; keeps any job whose recorded PID is alive; never touches other files. Runs as the `jobs` step of the 15-minute `maintenance` task. `test/job-retention.test.mjs`; `npm test` 509/509.
+
+## Background dispatch length (MH-BACKGROUND-LENGTH) — 2026-11-29
+
+- [x] `validateDispatchRequest(request, { background })`: local background jobs up to 5400000 ms; foreground and remote stay at 540000 (`src/dispatch-request.mjs`, `cli.mjs`)
+- [x] `test/dispatch-timeout.test.mjs` 4/4; the background case fails on the old limit
+- [ ] Full owner suite, commit with the pending 0.5.6 work, install, push, propagate
+- `2026-11-29T19:55:00Z` | Claude Code (Opus 5.5) | 0.5.11: replayed `75d03da` (local background dispatches up to 90 minutes), committed at 12:19 on a Nov 17 base in the main checkout and installed from there as 0.5.6 (which replaced 0.5.9), onto main after 0.5.10. Its alerts, telemetry, Codex gate and router changes were already on main; the new part is `cli.mjs`, `src/dispatch-request.mjs` and `test/dispatch-timeout.test.mjs`. Docs conflicts kept both sides.

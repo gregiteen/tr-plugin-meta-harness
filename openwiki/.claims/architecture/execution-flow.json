@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:9cc964b6c254576ee5894bdcfad8e50992d0828ffe11cda6878158407a1a36f2",
+  "pageVersion": "sha256:8649526b95fb271a5faf6911a2f982ad0dcf7fcfb14ab97c639305e33cbfe11e",
   "claims": [
     {
       "id": "claim_cbd3e5d2852e4addbeac8ca488cdaa53",
@@ -8,13 +8,13 @@
       "evidence": [
         {
           "resource": "repo://src/dispatch-request.mjs",
-          "version": "repo-file-v1:sha256:397145b0bdbca4b954f769fa36dfebaafc4773ab4735d68c67491d9c46d81888"
+          "version": "repo-file-v1:sha256:0389c811b4d9eb1cd5df70b670b0e4c871cc7bfc6111c0855dd8a4f2761f53fc"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.7.3",
-    "at": "2026-11-12T21:41:17.490Z"
+    "at": "2026-11-15T09:21:23.030Z"
   }
 }

@@ -309,3 +309,7 @@ R-70 (A-140) Reasoning checks the model it will run. The account list counts onl
 R-71 (A-141) A refused bootstrap shows the report's reason and figures, or the last error text, never log lines. Core owns the budget itself (it grows to fit the rules).
 
 R-72 (A-142) Running processes are read only when the install home is the account's own home from the user database, not `$HOME`. Removing the last row of a DSH patch deletes the file.
+
+## Background dispatch length (MH-BACKGROUND-LENGTH)
+
+A local `dispatch --background` accepts `timeoutMs` up to 5400000 (90 minutes, the longest route tier). Foreground dispatch and dispatch to another node keep 540000, because that node runs the attempt as its own foreground dispatch.
