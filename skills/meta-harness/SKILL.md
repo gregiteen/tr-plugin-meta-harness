@@ -1,7 +1,7 @@
 ---
 name: meta-harness
 description: Discover, route, coordinate, review and run coding agent harnesses through Total Recall across mesh nodes.
-version: 0.5.16
+version: 0.5.17
 repo_scoped: false
 ---
 
@@ -31,7 +31,7 @@ Coordinates coding agent harnesses across mesh nodes. `cli-agents` is an alias o
 - `dispatch --stdin [--background]` with JSON `{agent, cwd, prompt, permissions, timeoutMs, model, node, allowUnknownAuth}`; any other field is refused: one bootstrapped run with a receipt.
 - `cancel <job>`: stop a running local job by ID prefix or log path. Wait up to 60 seconds for its cancelled result. Finished and unknown jobs return an error. Use `watch <job>` to read progress.
 - `reply <job> "<text>"`: steer the running turn or answer its oldest question. `approve <job> <request> allow|deny` answers an approval. Native requests and MCP requests use the same approval policy.
-- `watch <job> --json`: query the active attempt or the terminal failure. Use this for an explicit status request. Native background tasks deliver completion to their originating session.
+- `watch <job> [--node <owner>] --json`: query the active attempt or terminal failure locally or across the mesh. Use this for an explicit status request. Native background tasks deliver completion to their originating session.
 - `interrupt <job>`: stop the current turn and keep its session for `resume`. `goal <job> "<text>"` replaces the running job's goal.
 - `fork <job> [--at <turn>] [--background]`: start a new job from the session history on a new branch. Selected turns require native support. `resume <job> "<text>" [--background]` continues a finished session on its saved branch. Both commands keep the parent's history.
 - `route`, `coordinate` and `dispatch` accept `--goal`, `--max-turns`, `--max-budget-usd`, `--max-tokens`, `--result-schema <file>`, `--approvals auto|operator|rules` and `--question-timeout-ms`. Dispatch accepts the same fields in camelCase in its stdin JSON (`approvalPolicy` selects approvals). The default goal is the task. Completion requires a separate goal check with concrete evidence. File changes alone do not prove completion. A limit fails the job without escalation. Structured results get one correction turn if validation fails, and the goal check gets the same single correction turn before the job fails. A result or goal reply may be bare JSON or exactly one fenced JSON block, with or without prose around it; no JSON or more than one block is invalid. The goal check carries optional `notes` for unfinished work outside this goal (Codex receives a strict copy of every output schema, with all properties required); notes never fail a job, while a non-empty `remaining` still does.
@@ -46,8 +46,9 @@ Coordinates coding agent harnesses across mesh nodes. `cli-agents` is an alias o
 - `docs-status`, `docs-refresh`, `docs-search --query <q>`, `docs-read`, `maintenance`, `setup`, `runtime <agent> <maintenance-command>`. Use dispatch for agent tasks and the service owner for gateway changes.
 
 `setup --node <recorded-node>` places documentation maintenance, model maintenance
-and quota alerts through the existing daemon. Maintenance attempts all stale
-documentation sources and reports setup, gate and documentation failures separately.
+and quota alerts through the existing daemon. The `maintenance` placement owns
+official documentation. Peers use `docs-status`, `docs-read`, and `docs-search` to
+query that source through the mesh. Maintenance reports setup, gate, and documentation failures separately.
 It also removes job records whose files are all older than 30 days, except jobs
 whose process is still alive, so `watch`, `cancel` and `continue` cover the last 30 days.
 

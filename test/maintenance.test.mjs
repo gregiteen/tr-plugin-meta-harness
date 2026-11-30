@@ -6,6 +6,8 @@ import path from 'node:path';
 import { setupIntegrations } from '../src/setup.mjs';
 import { maintainIntegrations } from '../src/maintenance.mjs';
 import { DOC_SOURCES, maintainDocumentation, documentationStatus } from '../src/documentation.mjs';
+import { runDocumentationCommand } from '../src/documentation-authority.mjs';
+import { readPeerMetaHarness } from '../src/executor.mjs';
 
 const manifest = JSON.parse(fs.readFileSync(new URL('../plugin.json', import.meta.url), 'utf8'));
 function fixture(t) {
@@ -83,4 +85,46 @@ test('maintenance retains setup, gate and documentation failures without skippin
   assert.equal(result.gates.ok, false);
   assert.deepEqual(result.docs.pending, ['muse']);
   assert.equal((await maintainIntegrations({}, Object.fromEntries(['setup','gates','docs'].map(key => [key, async () => ({ ok: true })])))).ok, true);
+});
+
+test('documentation follows the recorded authority for both direct callers and maintenance', async () => {
+  const node = { hostname: 'main.mesh.test', ip: '100.64.0.2', online: true, self: false };
+  const mesh = { findMeshNode: name => name === node.hostname ? node : null };
+  const modules = {
+    'plugin-loader': { getPlugin: () => ({ valid: true }) },
+    'plugin-store': { readPluginRecord: () => ({ task_nodes: { maintenance: node.hostname } }) },
+    mesh,
+  };
+  const load = async name => modules[name];
+  const calls = [];
+  const peer = async (target, args, settings) => {
+    calls.push([target, args, settings]);
+    return { ok: true };
+  };
+  const commands = { 'docs-search': () => assert.fail('peer search must not read a local cache'), maintenance: () => assert.fail('peer must not refresh a local cache') };
+  const query = "quote's $(literal)";
+  assert.deepEqual(await runDocumentationCommand('docs-search', { agent: 'claude', query }, { load, peer, commands }),
+    { ok: true, sourceNode: node.hostname, remote: true });
+  await runDocumentationCommand('maintenance', {}, { load, peer, commands });
+  assert.deepEqual(calls[0][1], ['docs-search', '--agent', 'claude', '--query', query]);
+  assert.deepEqual(calls[0][2].env, ['TR_METAHARNESS_DOCS_AUTHORITY_ONLY=1']);
+  assert.deepEqual(calls[1][1], ['docs-ensure']);
+  await assert.rejects(runDocumentationCommand('docs-search', { query }, { load, peer, commands, authorityOnly: true }), /points to main/);
+  node.self = true;
+  const ownCommands = { 'docs-search': options => ({ matches: [options.query] }) };
+  assert.deepEqual(await runDocumentationCommand('docs-search', { query }, { load, peer, commands: ownCommands, authorityOnly: true }),
+    { matches: [query], sourceNode: node.hostname });
+  assert.equal(calls.length, 2);
+});
+
+test('a remote documentation error is preserved and argument text stays quoted', async () => {
+  const node = { hostname: 'main.mesh.test', ip: '100.64.0.2', online: true };
+  const error = { ok: false, error: 'cache is stale' };
+  const mesh = { execMeshCommand(ip, command) {
+    assert.equal(ip, node.ip);
+    assert.match(command, /'one'\\''s \$\(literal\)'/);
+    return { success: false, exitCode: 1, stdout: JSON.stringify(error) };
+  } };
+  assert.deepEqual(await readPeerMetaHarness(node, ['docs-search', '--query', "one's $(literal)"], { mesh }), error);
+  await assert.rejects(readPeerMetaHarness({ ...node, online: false }, ['docs-status'], { mesh }), /unavailable/);
 });

@@ -370,3 +370,5 @@ Align catalog and session launch arguments with current references and installed
 Capture the installed Claude Code stream while a real MetaHarness subprocess completes. Reproduce the premature result with a deterministic stream fixture, hold the managed session open through native delivery and validate the same-session follow-up before releasing the owner change.
 
 Exercise the shared progress file with an active worker and an idle controller. Preserve watchdog recovery and lost-process reporting. Assert that an exhausted route returns the final attempt's error and failure kind.
+
+Connect documentation commands and managed bootstrap to the selected authority. Exercise local ownership, remote reads, placement mismatch and unreachable peers. Apply the same maintenance placement on each reachable node and verify identical documentation fingerprints plus a remote job receipt from the Mini.

@@ -1,7 +1,7 @@
 {
   "id": "meta-harness",
   "name": "Metaharness",
-  "version": "0.5.16",
+  "version": "0.5.17",
   "description": "Discover, configure, document, track, and run coding agent harnesses through Total Recall across mesh nodes.",
   "gate": {
     "tasks": [
@@ -592,7 +592,7 @@
       },
       {
         "name": "watch",
-        "description": "Show job status, recent events, waiting questions and approvals",
+        "description": "Show local or mesh job status, recent events, waiting questions and approvals",
         "effect": "read",
         "output": "json",
         "args": [
@@ -607,6 +607,12 @@
             "flag": "--tail",
             "type": "string",
             "label": "Events to show"
+          },
+          {
+            "name": "node",
+            "flag": "--node",
+            "type": "string",
+            "label": "Recorded node that owns the job"
           }
         ]
       },

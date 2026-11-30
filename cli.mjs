@@ -4,8 +4,9 @@ import { spawn } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { configDir } from './src/paths.mjs';
 import { inspectAgents, getActiveAdapters, getCustomAdaptersDirs, loadCustomAdapters, validateCustomAdapter, adapterPath } from './src/worker.mjs';
-import { inspectNode, listTargets, executeCommand, executeOnNode } from './src/executor.mjs';
-import { DOC_SOURCES, documentationStatus, refreshDocumentation, ensureDocumentation, readDocumentation, searchDocumentation } from './src/documentation.mjs';
+import { inspectNode, listTargets, executeCommand, executeOnNode, hostModule, readPeerMetaHarness } from './src/executor.mjs';
+import { DOC_SOURCES } from './src/documentation.mjs';
+import { runDocumentationCommand } from './src/documentation-authority.mjs';
 import { manageRuntime, validateRuntimeOperation } from './src/runtime.mjs';
 import { validateDispatchRequest } from './src/dispatch-request.mjs';
 import { setupIntegrations } from './src/setup.mjs';
@@ -158,7 +159,10 @@ async function runOperation(argv, { background = false } = {}) {
     result = await runRouterBenchmark({ ...numeric, coreRoot: value('--core-root'), allowCatalogChange: has('--allow-catalog-change'), corpus: json('--corpus'), baseline: json('--baseline'), projectRoot: value('--cwd') || process.cwd(), save: has('--save') });
     if (!result.ok) process.exitCode = 1;
   }
-  else if (operation === 'status') result = {...await inspectNode(value('--node') || 'local'),documentation:documentationStatus()};
+  else if (operation === 'status') result = {
+    ...await inspectNode(value('--node') || 'local'),
+    documentation: await runDocumentationCommand('docs-status').catch(error => ({ ok: false, error: error.message })),
+  };
   else if (operation === 'catalog') result = { adapters: getActiveAdapters(), permissions: ['read', 'write', 'send', 'destructive'] };
   else if (operation === 'chat-target') result = chatTarget(value('--brains'));
   else if (operation === 'chat-default') result = setChatDefault(positional[0], value('--url'));
@@ -346,7 +350,8 @@ async function runOperation(argv, { background = false } = {}) {
   else if(operation==='docs-sources')result={sources:DOC_SOURCES};
   else if(operation==='docs-read' || operation==='docs-search') {
     const option=name=>{const i=args.indexOf(name);if(i<0)return undefined;if(!args[i+1] || args[i+1].startsWith('--'))throw new Error(`${name} requires a value`);return args[i+1];};
-    result=operation==='docs-read'?readDocumentation({agent:option('--agent'),url:option('--url')}):searchDocumentation({agent:option('--agent'),query:option('--query')});
+    result = await runDocumentationCommand(operation, { agent: option('--agent'), url: option('--url'), query: option('--query') });
+    if (result.ok === false) process.exitCode = 1;
   }
   else if(operation==='setup') {
     const index=args.indexOf('--node');
@@ -367,7 +372,7 @@ async function runOperation(argv, { background = false } = {}) {
       } else {
         result=await maintainIntegrations(options);
       }
-    } else result = operation==='docs-status' ? documentationStatus(options) : operation==='docs-ensure' ? await ensureDocumentation(options) : await refreshDocumentation(options);
+    } else result = await runDocumentationCommand(operation, options);
     if(!result.ok)process.exitCode=1;
   }
   else if (operation === 'runtime') {
@@ -427,6 +432,19 @@ async function runOperation(argv, { background = false } = {}) {
   else if (operation === 'watch') {
     // A-107: a dispatched agent's live status and latest events, by log path or job prefix.
     const target = positional[0];
+    const selectedNode = value('--node');
+    if (selectedNode && selectedNode !== 'local') {
+      const mesh = await hostModule('mesh');
+      const peer = mesh.findMeshNode(selectedNode);
+      if (!peer) throw new Error('Selected mesh node is not recorded');
+      if (!peer.self) {
+        if (!/^[a-z0-9-]{3,120}$/.test(target || '')) throw new Error('Remote watch requires a job ID');
+        const tail = value('--tail');
+        result = { ...await readPeerMetaHarness(peer, ['watch', target, ...(tail ? ['--tail', tail] : [])], { mesh }), node: peer.hostname };
+        if (result.ok === false) process.exitCode = 1;
+        return result;
+      }
+    }
     const jobs = path.join(configDir(), 'jobs');
     let file = target && target.endsWith('.events.jsonl') ? path.resolve(target) : null;
     if (target && !file) {

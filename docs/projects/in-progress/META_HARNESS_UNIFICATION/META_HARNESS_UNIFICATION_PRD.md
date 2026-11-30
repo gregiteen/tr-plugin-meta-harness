@@ -331,3 +331,5 @@ Use documented prompt and output contracts for Cline and OpenHands. A task execu
 A managed Claude Code session remains alive for a MetaHarness command it started with the native background function. The command's native completion reaches the same session before MetaHarness starts its goal check. Cancellation and the enclosing job deadline still apply.
 
 Job status reflects the active attempt and carries the concrete terminal failure when all attempts fail. A missing owner process still reports a lost job.
+
+Maintain one authoritative official documentation cache at the selected MetaHarness maintenance brain. A caller on any node reads that source. The operator must be able to query a remote MetaHarness job receipt from the Mini without relocating a project brain.

@@ -667,3 +667,8 @@ Plan:
 - `2026-11-30T23:15Z` | Codex | Verified Claude's status handoff against the completed route and the shared progress writer. The idle controller's watchdog overwrote the active attempt snapshot. Its terminal routing error also hid the concrete last-attempt failure.
 - `2026-11-30T23:18Z` | Codex | Version 0.5.16 passed both configured owner gates. The focused session suites passed 91 checks. With a local model fixture and the installed Claude Code binary, the driver's attached MetaHarness command exited 1, the native task notification reached the original session, and its follow-up reply became the driver result. Changed the route controller to leave stalls to its active worker and preserve the final attempt's failure reason.
 - `2026-11-30T23:28Z` | Codex | Installed owner commit `240ac02` on the Mini, MacBook Pro and cloud. Every node reported the same MetaHarness 0.5.16 fingerprint and returned terminal JSON with exit 1 and a job receipt for the invalid-task probe. Resumed live Claude session `7fc9948d-8911-442e-a104-fd66f3f55d72`. Receipt `mx3wa99c-51f9e2f8` recorded the same-session native notification and follow-up for `b620wijtx`. OpenClaw's gateway also recorded a wake and follow-up in its original session. The Chromebook and iPhone were offline.
+
+### Main brain as fleet view
+
+- [ ] Route installed documentation and remote job status through the selected ownership and mesh APIs.
+- `2026-11-30T23:38Z` | Codex | Confirmed the Mini's scheduled refresh was local, only the Mini had 19 fresh collections, and the three reachable nodes could execute on each other. The global brain on the Mini is the operator's fleet view. The cloud pin is the production daemon role.

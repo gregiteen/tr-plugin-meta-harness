@@ -449,3 +449,5 @@ The caller tracks the subprocess and its completion. Task execution stays attach
 The Claude Code stream driver tracks main-session MetaHarness Bash jobs through native task start and outcome events. It keeps the session open through the resulting model continuation, counts each result against the existing budget, and hands the terminal result to the ordinary goal check. The outer session timeout and cancellation own stream teardown.
 
 The attempt owns the live watchdog. The route controller writes the job boundary and terminal receipt, and carries forward the last concrete attempt error when no attempt passes.
+
+Resolve the documentation authority from the existing `maintenance` placement. Use the mesh owner's authenticated execution for status, reads, searches and refresh requests from peers. Verify the destination's selected placement before reading its cache. The remote job-status command uses the same transport and preserves the receipt's owning node.
