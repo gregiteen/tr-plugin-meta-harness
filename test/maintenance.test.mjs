@@ -96,6 +96,7 @@ test('documentation follows the recorded authority for both direct callers and m
     mesh,
   };
   const load = async name => modules[name];
+  const localIdentity = async () => node.self ? { hostname: node.hostname, ips: [node.ip] } : null;
   const calls = [];
   const peer = async (target, args, settings) => {
     calls.push([target, args, settings]);
@@ -103,16 +104,16 @@ test('documentation follows the recorded authority for both direct callers and m
   };
   const commands = { 'docs-search': () => assert.fail('peer search must not read a local cache'), maintenance: () => assert.fail('peer must not refresh a local cache') };
   const query = "quote's $(literal)";
-  assert.deepEqual(await runDocumentationCommand('docs-search', { agent: 'claude', query }, { load, peer, commands }),
+  assert.deepEqual(await runDocumentationCommand('docs-search', { agent: 'claude', query }, { load, localIdentity, peer, commands }),
     { ok: true, sourceNode: node.hostname, remote: true });
-  await runDocumentationCommand('maintenance', {}, { load, peer, commands });
+  await runDocumentationCommand('maintenance', {}, { load, localIdentity, peer, commands });
   assert.deepEqual(calls[0][1], ['docs-search', '--agent', 'claude', '--query', query]);
   assert.deepEqual(calls[0][2].env, ['TR_METAHARNESS_DOCS_AUTHORITY_ONLY=1']);
   assert.deepEqual(calls[1][1], ['docs-ensure']);
-  await assert.rejects(runDocumentationCommand('docs-search', { query }, { load, peer, commands, authorityOnly: true }), /points to main/);
+  await assert.rejects(runDocumentationCommand('docs-search', { query }, { load, localIdentity, peer, commands, authorityOnly: true }), /cannot verify itself/);
   node.self = true;
   const ownCommands = { 'docs-search': options => ({ matches: [options.query] }) };
-  assert.deepEqual(await runDocumentationCommand('docs-search', { query }, { load, peer, commands: ownCommands, authorityOnly: true }),
+  assert.deepEqual(await runDocumentationCommand('docs-search', { query }, { load, localIdentity, peer, commands: ownCommands, authorityOnly: true }),
     { matches: [query], sourceNode: node.hostname });
   assert.equal(calls.length, 2);
 });

@@ -670,3 +670,5 @@ The route controller for `mx3v6y27-0cb009ad` started its own watchdog on the sam
 ### Main brain documentation and job visibility
 
 On November 30 the Mini's selected maintenance job succeeded, and its documentation status counted 19 fresh collections. The MacBook and cloud each counted zero. The job writes only into its node's derived cache, and callers resolve their own local path. All six directed links between the three reachable nodes verified. The operator selected the Mini's global brain as the main fleet view, while the cloud remained the production daemon leader.
+
+The first remote authority check loaded the full mesh runtime on the Mini over SSH. That import tried to unlock the interactive credential store before reading public documentation. The corrected check reads only local identity through the mesh owner's Tailscale CLI adapter. A MacBook-to-Mini source probe verified the selected authority and fresh Claude documentation over SSH.
