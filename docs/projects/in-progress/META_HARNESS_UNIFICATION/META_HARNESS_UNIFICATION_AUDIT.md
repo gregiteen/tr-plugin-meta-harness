@@ -643,3 +643,20 @@ Evidence: job `mwvtag2e-91a49ac3`, event log `route-mwvtag4u-1-dsh.events.jsonl`
 ## Codex goal check refused by strict schemas (MH-CODEX-STRICT-SCHEMA) — 2026-11-29
 
 The first real OpenWiki job (`mx28pt16-5a2549ca`, codex gpt-6.2-sol, 453 s, included usage) did its work and then failed at the goal-check turn: `400 invalid_json_schema … 'required' is required to be supplied and to be an array including every key in properties. Missing 'notes'.` The Codex driver passed `GOAL_SCHEMA` (and any caller `resultSchema`) to `turn/start` as `outputSchema`; Codex sends it to OpenAI as a strict structured-output schema, which requires every property in `required` and `additionalProperties: false`. Every Codex dispatch with a goal check failed this way.
+
+## 2026-11-30 circuit-breaker notification audit
+
+The Mac mini recorded 45 runaway alerts in 24 hours. The guard throws for background work above the limit. Both the periodic monitor and dispatch admission send alerts using the current 15-minute wall-clock bucket. The latest audited threshold breach was 17.25 million tokens per hour. Skill Manager's repeated research drove the largest measured jobs.
+
+The November 30 included-usage queue contained 111 non-replayable Lesson Review calls across 40 distinct transcript texts and one replayable routed request. All reported the November 14 reset and zero retry attempts. The background reasoning path produced waiting records without replay data; the installed queue retry correctly rejects those records.
+
+## Caller-owned background work
+
+The Metaharness CLI detaches orchestration by default and returns startup success as soon as it has a PID. A harness that starts this command as a native background task receives that startup result and loses the worker's eventual exit status. The existing attached path has a ten-minute plugin host ceiling even for noninteractive CLI commands. The shared worker bootstrap issues Total Recall receipts for all adapters but does not explicitly direct project work to the installed project-management skill.
+
+## Caller background and CLI compatibility audit
+
+- The Mini reports Cline 3.0.74 and OpenHands CLI 1.16.0. Cline's current reference documents a positional prompt, JSON Lines, and a terminal `run_result`. The installed OpenHands rejects `run`. Upstream documents `--headless --json --task` for the legacy CLI and recommends Agent Canvas for maintained interactive use.
+- The catalog and one-shot driver each carried the outdated launch forms. Treating raw stdout as a reply let incidental output count as success.
+- Direct `route --execute` and `coordinate --execute` returned detached receipts by default. A calling harness's background function would report that receipt as completion. Remote forwarding also needs to work while an installed peer still defaults to detach.
+- Verified references: [Cline CLI](https://docs.cline.bot/cli/cli-reference), [OpenHands CLI](https://docs.openhands.dev/openhands/usage/cli/command-reference), [OpenHands SDK](https://docs.openhands.dev/sdk/guides/hello-world).

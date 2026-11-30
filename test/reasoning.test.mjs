@@ -60,6 +60,23 @@ test('no ready harness and failed attempts are explicit failures, not provider t
   await assert.rejects(callLocalRuntime('task', '', config, { readPolicy: async () => ({ enabled: true }), resolvePool: async () => ({ ready: [{ id: 'codex' }] }), dispatch: async () => ({ ok: false, error: 'bootstrap unavailable' }) }), /bootstrap unavailable/);
 });
 
+test('the durable caller gets a quota deferral both before selection and at dispatch', async () => {
+  const config = { agents: [{ name: 'codex' }] };
+  const resetsAt = new Date(Date.now() + 2 * 60_000).toISOString();
+  const quota = { harness: 'codex', reason: 'provider quota exhausted', failureKind: 'quota', resetsAt };
+  const verify = error => error.code === 'REASONING_DEFERRED' &&
+    /quota exhausted/.test(error.message) && error.retryAfterMs >= 60_000 && error.retryAfterMs <= 120_000;
+  const readPolicy = async () => ({ enabled: true });
+  await assert.rejects(callLocalRuntime('task', '', config, {
+    readPolicy, resolvePool: async () => ({ ready: [], excluded: [quota] }),
+    dispatch: () => assert.fail('quota-walled harness launched'),
+  }), verify);
+  await assert.rejects(callLocalRuntime('task', '', config, {
+    readPolicy, resolvePool: async () => ({ ready: [{ id: 'codex' }] }),
+    dispatch: async () => ({ ok: false, ...quota, error: quota.reason }),
+  }), verify);
+});
+
 test('reasoning token bound defaults to 64000 and keeps an explicit positive override', async t => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'mh-reasoning-tokens-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));

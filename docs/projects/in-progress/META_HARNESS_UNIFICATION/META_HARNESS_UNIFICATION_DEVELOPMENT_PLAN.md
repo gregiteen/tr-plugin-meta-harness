@@ -351,3 +351,18 @@ One test per requirement, seen to fail first, using DSH's real frame shapes; the
 ## Background dispatch length (MH-BACKGROUND-LENGTH)
 
 1. Limit by mode in `validateDispatchRequest`; thread `background` from `run()`. 2. Tests: foreground limit, local background 90 minutes, remote background refused, default unchanged. 3. Full suite; ship with the pending 0.5.6 work.
+
+## 2026-11-30 incident notification changes
+
+1. Wire the shared incident state to the monitor and admission guard.
+2. Verify immediate first notification, suppression while still active, retries with the same identity, and a fresh alert after recovery. Preserve the existing guard and unaffected quota alerts.
+
+Verify internal quota admission retains the refusal receipt without queueing, the reasoning runtime defers when a quota wall is already known, and a supported fallback can still complete. Reconcile legacy entries from durable owner evidence and verify the live queue after installation.
+
+## Caller-owned background work
+
+Verify a caller's noninteractive subprocess receives the orchestration result and nonzero failures with no manual progress reads. Exercise the explicit detached mode and the host's independent CLI and API deadlines. Verify project-management guidance in the shared worker bootstrap and run both owners' configured checks before release.
+
+## Caller background and CLI compatibility
+
+Align catalog and session launch arguments with current references and installed help. Preserve explicit detached jobs, change execution defaults to return terminal results, and assert legacy peer compatibility. Run focused subprocess and output regressions plus both configured owner gates on the Mini.

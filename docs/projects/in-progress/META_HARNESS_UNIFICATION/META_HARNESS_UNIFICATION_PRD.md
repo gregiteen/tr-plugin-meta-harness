@@ -313,3 +313,17 @@ R-72 (A-142) Running processes are read only when the install home is the accoun
 ## Background dispatch length (MH-BACKGROUND-LENGTH)
 
 A local `dispatch --background` accepts `timeoutMs` up to 5400000 (90 minutes, the longest route tier). Foreground dispatch and dispatch to another node keep 540000, because that node runs the attempt as its own foreground dispatch.
+
+## Runaway incident requirement
+
+Keep immediate containment and one immediate operator notification per active runaway incident. Retry failed notification delivery using the same identity. Allow a fresh notification after verified, sustained recovery and a subsequent breach.
+
+Return a typed quota hold to the durable owner of internal reasoning and preserve the quota-wall receipt. Persist replayable user jobs through the existing included-usage queue and its safety checks.
+
+## Caller-owned background work
+
+Use the calling harness's native background execution function for project orchestration. The command must remain pending through the final result and preserve the exit status. Apply this contract equally to every calling harness. Keep explicit autonomous detachment for existing integrations that consume a job ID. Managed workers doing project work use Total Recall and the owning workspace's project-management skill.
+
+## Caller background and CLI compatibility requirements
+
+Use documented prompt and output contracts for Cline and OpenHands. A task execution exposes a terminal result and exit status to the command owner, including when launched through a harness background function. Explicit detachment remains available to automation callers that consume job receipts.

@@ -53,9 +53,9 @@ test('each harness gets the model where its official CLI reads it, before the pr
   assert.deepEqual(launch('hermes').args.slice(0, 3), ['chat', '--model', 'm-1']);
   assert.deepEqual(launch('openclaw').args, ['agent', '--model', 'm-1', '--message']);
   assert.deepEqual(launch('aider').args, ['--model', 'm-1', '--yes', '--message']);
-  assert.deepEqual(launch('cline').args, ['task', '--model', 'm-1', '--json']);
+  assert.deepEqual(launch('cline').args, ['--model', 'm-1', '--json']);
   assert.deepEqual(launch('goose'), { env: { GOOSE_MODEL: 'm-1' }, args: ['run', '--text'] });
-  assert.deepEqual(launch('openhands'), { env: { LLM_MODEL: 'm-1' }, args: ['run', '--override-with-envs'] });
+  assert.deepEqual(launch('openhands'), { env: { LLM_MODEL: 'm-1' }, args: ['--override-with-envs', '--headless', '--json', '--task'] });
   assert.deepEqual(launch('ollama'), { env: {}, args: ['run'] });
 });
 

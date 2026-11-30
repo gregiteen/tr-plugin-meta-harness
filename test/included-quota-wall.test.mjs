@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { bindClaudeMaxPlan, includedAdmission, readIncludedPolicy } from '../src/included-usage.mjs';
 import { dispatchWithReceipt } from '../src/dispatch.mjs';
+import { listIncludedJobs } from '../src/usage-queue.mjs';
 import { includedBillingReceipts, readReceipts, recordRunReceipt } from '../src/learner.mjs';
 import { resolvePool } from '../src/pool.mjs';
 import { inspectQuotas, routeTask } from '../src/router.mjs';
@@ -72,6 +73,24 @@ test('a refused included launch records its billing, and that wall routes away f
 test('a quota refusal recorded before refusals carried billing still walls the included harness', async () => {
   const policy = await enabledPolicy();
   await assertCodexWalled(policy, async () => [quotaRefusal()]);
+});
+
+test('quota-held internal reasoning records the wall without creating a second waiting job', async () => {
+  const policy = await enabledPolicy();
+  const before = await listIncludedJobs();
+  const result = await dispatchWithReceipt({
+    agent: 'codex', cwd, prompt: 'review the transcript', permissions: { read: true }, internalReasoning: true,
+  }, {
+    role: 'Reasoning', record: recordRunReceipt, usagePolicy: async () => policy,
+    admit: async () => ({ ok: false, failureKind: 'quota', error: 'Codex has reached an included usage limit.', resetsAt: reset() }),
+    dispatchFn: () => assert.fail('quota-blocked reasoning launched'),
+  });
+  assert.equal(result.failureKind, 'quota');
+  assert.equal(result.queued, undefined);
+  assert.deepEqual(await listIncludedJobs(), before);
+  const receipt = (await readReceipts()).at(-1);
+  assert.equal(receipt.failureKind, 'quota');
+  assert.equal(receipt.billingMode, 'included');
 });
 
 test('an OpenRouter-billed quota refusal does not wall an included harness', async () => {

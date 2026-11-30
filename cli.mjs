@@ -49,6 +49,16 @@ export function parseArguments(args) {
   return { positional, value, has: name => args.includes(name) };
 }
 
+const TASK_OPERATIONS = ['dispatch', 'fork', 'resume'];
+const PLAN_OPERATIONS = ['route', 'coordinate', 'orchestrate'];
+
+function taskMode(args) {
+  const [operation] = args;
+  const executePlan = PLAN_OPERATIONS.includes(operation) && args.includes('--execute');
+  const executes = TASK_OPERATIONS.includes(operation) || executePlan;
+  return { executes, detached: executes && args.includes('--background') };
+}
+
 export async function run(argv = [], { backgroundJobId } = {}) {
   // MCP owns stdin/stdout for its whole lifetime. The CLI result wrapper must stay out of that stream.
   if (argv[3] === 'mcp' && !argv.includes('--help') && !argv.includes('-h')) {
@@ -61,9 +71,8 @@ export async function run(argv = [], { backgroundJobId } = {}) {
   const previousJob = process.env.TR_METAHARNESS_JOB;
   try {
     const args = argv.slice(3), operation = args[0];
-    const detached = args.includes('--background') || (['route', 'coordinate', 'orchestrate'].includes(operation) && args.includes('--execute') && !backgroundJobId && !args.includes('--wait') && process.env.TR_METAHARNESS_INLINE !== '1');
-    if (!args.includes('--help') && !args.includes('-h') && !detached &&
-        (['dispatch', 'fork', 'resume'].includes(operation) || (['route', 'coordinate', 'orchestrate'].includes(operation) && args.includes('--execute')))) {
+    const { executes, detached } = taskMode(args);
+    if (executes && !detached && !args.includes('--help') && !args.includes('-h')) {
       job = startJob(operation, backgroundJobId ? { id: backgroundJobId } : {});
       process.env.TR_METAHARNESS_JOB = job.job;
     }
@@ -88,7 +97,7 @@ export async function run(argv = [], { backgroundJobId } = {}) {
   else process.env.TR_METAHARNESS_JOB = previousJob;
 }
 
-/** The host stops a plugin command after 10 minutes, so long runs detach and report through their thread and log. */
+/** Explicitly detached jobs report through the job log and thread. */
 async function detachRun(argv) {
   const directory = path.join(configDir(), 'jobs');
   fs.mkdirSync(directory, { recursive: true, mode: 0o700 });
@@ -131,10 +140,7 @@ async function runOperation(argv, { background = false } = {}) {
     for(const command of manifest.cli.subcommands)console.log(`  ${command.name} ${(command.args || []).map(arg=>arg.flag?`${arg.flag} <${arg.name}>`:`<${arg.name}>`).join(' ')} — ${command.description}`);
     return;
   }
-  // The host stops a plugin command after 10 minutes and a routed run takes longer, so it detaches unless the caller waits.
-  const executes = ['route', 'coordinate', 'orchestrate'].includes(operation) && has('--execute');
-  const detachByDefault = executes && !has('--wait') && process.env.TR_METAHARNESS_INLINE !== '1';
-  if ((has('--background') && (['dispatch', 'fork', 'resume'].includes(operation) || executes)) || detachByDefault) return detachRun(argv);
+  if (taskMode(args).detached) return detachRun(argv);
   const controls = () => sessionOptions({ cwd: value('--cwd') || process.cwd(),
     ...(value('--result-schema-json') !== undefined ? { resultSchema: JSON.parse(value('--result-schema-json')) } : {}),
     ...Object.fromEntries([['goal', '--goal'], ['maxTurns', '--max-turns'], ['maxBudgetUsd', '--max-budget-usd'], ['maxTokens', '--max-tokens'],
@@ -200,9 +206,10 @@ async function runOperation(argv, { background = false } = {}) {
     }
     else result = { user: await users.readAgentUser(), required: users.agentUserRequired() };
   }
-  else if (['usage-queue', 'usage-retry', 'usage-cancel'].includes(operation)) {
+  else if (['usage-queue', 'usage-retry', 'usage-cancel', 'usage-reconcile'].includes(operation)) {
     const queue = await import('./src/usage-queue.mjs');
     if (operation === 'usage-queue') result = { ok: true, jobs: await queue.listIncludedJobs() };
+    else if (operation === 'usage-reconcile') result = await queue.archiveUnreplayableReasoning({ apply: has('--apply') });
     else if (!positional[0]) throw new Error('Choose a queued job ID.');
     else if (operation === 'usage-cancel') result = { ok: true, job: await queue.cancelIncludedJob(positional[0]) };
     else result = await queue.retryIncludedJob(positional[0]);

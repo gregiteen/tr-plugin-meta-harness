@@ -431,3 +431,17 @@ Keep lifecycle configuration in the native Codex adapter. Use the existing Core 
 
 ## MH-CODEX-STRICT-SCHEMA
 `src/session/codex.mjs` sends `strictOutputSchema(schema)`: a copy in which every object lists all its properties as required and forbids others, recursively through properties, items, prefixItems, combinators and definitions. Results are still validated against the caller's schema (`readResult`), which a strict reply always satisfies. Claude and the caller's schema are unchanged.
+
+## Runaway incident state
+
+Share one SSSS state record between admission and the scheduled monitor. Use an expiring local lease for state transitions and alert delivery. Observe below-limit readings across 15 minutes before closing an incident. Dry runs never mutate incident state.
+
+The internal reasoning request flag survives the remote boundary. Use it to suppress a second queue record. The reasoning adapter reports provider quota and retry timing through the existing deferred result that the caller understands.
+
+## Caller-owned background work
+
+The orchestrate entry point runs through the shared foreground job lifecycle by default so the caller's background process receives the terminal JSON and exit code. Explicit detachment and the single-job worker API retain their existing receipts. The host supports an opt-in longer deadline only for native CLI invocations, with the existing unattended API deadline separate. The bootstrap identifies project-management in normal project work and uses the existing instructions, capability and receipt flow.
+
+## Background command lifecycle and adapter contracts
+
+The caller tracks the subprocess and its completion. Task execution stays attached by default at local and remote entry points. The transport explicitly requests attached execution from older peers. Both headless adapters reuse the shared one-shot driver and parse their native completion evidence.

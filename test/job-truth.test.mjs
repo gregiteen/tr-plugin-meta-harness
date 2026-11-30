@@ -72,13 +72,16 @@ test('a chosen harness runs alone on a branch and never escalates', async t => {
   await assert.rejects(run('not-a-harness', true), /Unknown harness/);
 });
 
-test('an executing route detaches unless it waits, and a dispatch says whether edits are kept', t => {
+test('an executing route returns its result by default, and a dispatch says whether edits are kept', t => {
   const dir = tmp(t), env = { ...process.env, AGENT_DIR: path.join(dir, '.agent'), HOME: dir };
   const cli = (args, input) => spawnSync(process.execPath, ['--input-type=module', '-e', `import(${JSON.stringify(new URL('../cli.mjs', import.meta.url).href)}).then(m=>m.run(${JSON.stringify(['node', 'total-recall', 'meta-harness', ...args])}))`], { cwd: dir, env, input, encoding: 'utf8', timeout: 60_000 });
-  const detached = JSON.parse(cli(['route', 'do it', '--execute', '--json']).stdout.trim().split('\n').at(-1));
-  assert.equal(detached.background, true);
-  const waited = JSON.parse(cli(['route', 'do it', '--execute', '--wait', '--json']).stdout.trim().split('\n').at(-1));
-  assert.match(waited.error, /inside a git repository/);
+  for (const flags of [[], ['--wait']]) {
+    const run = cli(['route', 'do it', '--execute', ...flags, '--json']);
+    assert.equal(run.status, 1, run.stderr);
+    const outcome = JSON.parse(run.stdout.trim());
+    assert.match(outcome.error, /inside a git repository/);
+    assert.equal(outcome.background, undefined);
+  }
   const notice = permissions => cli(['dispatch', '--stdin'], JSON.stringify({ agent: 'dsh', cwd: dir, prompt: 'x', ...(permissions ? { permissions } : {}) })).stderr;
   assert.match(notice(), /"edits":"discarded/);
   assert.match(notice({ read: true, write: true }), /"edits":"kept on a branch"/);

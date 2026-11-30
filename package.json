@@ -1,6 +1,6 @@
 {
   "name": "tr-plugin-meta-harness",
-  "version": "0.5.12",
+  "version": "0.5.14",
   "description": "Total Recall Metaharness plugin",
   "type": "module",
   "scripts": {
@@ -26,7 +26,7 @@
     "@gregiteen/ssss-cli": "0.14.6"
   },
   "devDependencies": {
-    "total-recall-brain": "3.52.4"
+    "total-recall-brain": "3.52.8"
   },
   "overrides": {
     "@ssss/cli": "npm:@gregiteen/ssss-cli@0.14.6"

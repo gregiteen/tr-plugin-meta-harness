@@ -615,3 +615,43 @@ Plan:
 
 - [x] `strictOutputSchema` in the Codex driver; tests for the goal schema and nested caller schemas (`test/dispatch-timeout.test.mjs`); `npm test` 515/515
 - [ ] Release 0.5.12, install, prove with a real Codex OpenWiki job
+
+### 2026-11-30 runaway incident notification
+
+- [x] Reproduce repeated Telegram alerts against the current rolling-hour guard and identify the owning research jobs.
+- [ ] Verify incident lifecycle and installed monitor behavior.
+
+- `2026-11-30T18:20Z` | Codex | Verified both alert paths used the current quarter-hour ID. Retained immediate first critical alert semantics.
+
+- [x] Full owner suite (516 tests) and SSSS gate passed. Installed on the Mini. Incident tests verify one immediate alert, delivery retry identity, and sustained recovery.
+- [ ] Observe a naturally occurring post-install breach and delivery across the mesh.
+
+- `2026-11-30T18:42:46Z` | Codex | Verified the active Mac mini plugin source after installation. No fresh production breach was generated to prove notification delivery.
+- `2026-11-30T20:16:01Z` | Codex | Recorded the quota handoff and 112 legacy queue records under launch requirement AF-01c. Source fix and live reconciliation are in progress.
+- `2026-11-30T20:28:24Z` | Codex | Installed 0.5.13 on the Mac mini and reloaded the daemon. | 519 owner tests passed. The installed reconciliation archived 111 distinct request records, spanning 40 transcript texts. No legacy request matched a surviving lesson task. Cancelled the outdated Collab build on the operator's hold instruction. Readback confirmed zero waiting or replayable entries. The other mesh nodes have not been updated.
+- `2026-11-30T20:56:16Z` | Codex | Installed the identical 0.5.13 artifact on the MacBook Pro and cloud node. | Hash `dd05be56d0c206b9ccc4c3e6d032322add9815d0767f5ee7013e33249641e577` matched all three nodes. The cloud archived 39 more unreplayable records and its supervised worker restarted as PID 965343. All three included-usage queues showed zero waiting. The MacBook's daemon was previously off and remained off. Collab was absent from each node.
+
+## Caller-owned background work
+
+- [x] Verify the attached orchestration command propagates a terminal failure and preserves the job receipt through a real noninteractive Total Recall plugin subprocess. The existing explicit-detach path is still covered by the owner suite.
+- [x] Verify the host's CLI-only deadline and shared worker bootstrap project instructions in source.
+- [ ] Verify the two source changes in an installed release and observe native background completion from each calling harness.
+
+### Action Log
+
+- `2026-11-30T22:18Z` | Codex | Traced the detached CLI result, the shared worker bootstrap and the current host timeout. Recorded the native background function requirement before making source changes.
+- `2026-11-30T22:23:28Z` | Codex | Verified the source change with both configured Metaharness gates and 35 focused Core tests. A noninteractive call through the actual Core runner returned the orchestration error and exit 1 with its job receipt. The first owner test run exposed two documentation and prompt-boundary regressions, corrected before the clean gate. The installed package and real background notifications across harnesses still require verification.
+
+## Caller background and CLI compatibility
+
+- [ ] Update launch and terminal parsing for Cline and OpenHands.
+- [ ] Verify attached task commands, explicit detachment, and legacy peer forwarding.
+- [ ] Verify originating-session delivery on real calling harnesses.
+
+### Action Log
+
+- `2026-11-30T22:30Z` | Codex | Confirmed current CLI contracts from vendor docs and installed binaries. Found both stale launch declarations and implicit route/coordinate detachment.
+- `2026-11-30T22:41Z` | Codex | Cline 3.0.74 completed through the updated driver. OpenHands 1.16.0 completed and resumed the exact native session. Both real CLI probes used isolated local HTTP model fixtures. The OpenHands vendor continues to document the headless CLI during its Agent Canvas transition.
+- `2026-11-30T22:41Z` | Codex | The source Core runner delivered terminal JSON, exit 1 and job receipts for all three executed plan operations. The initial owner gate exposed two expectations for the retired defaults. Updated them and reran both owner gates clean. The focused Core runner and manifest suite passed 33 checks.
+- `2026-11-30T22:41Z` | Codex | Claude Code 2.1.326 issued a native background-task failure notice for a MetaHarness subprocess with exit 1 and began a fresh model turn without polling. Tested with an isolated local model fixture. Other calling-harness wake paths still require acceptance. No live package was replaced.
+- `2026-11-30T22:42Z` | Codex | Installed the packed MetaHarness artifact into an isolated Total Recall brain. The initial offline retry lacked cached registry metadata. The normal install passed with both corrected catalog entries and a terminal coordinate failure with exit 1 through the installed CLI. The live install remains on its prior artifact.

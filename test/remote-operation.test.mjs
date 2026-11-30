@@ -31,7 +31,7 @@ for (const operation of ['coordinate', 'route', 'review']) test(`${operation} tr
   assert.equal(argv[argv.indexOf('--cwd') + 1], workspace);
   assert.ok(argv.includes('--allow-unknown-auth'));
   assert.ok(argv.includes('--json'));
-  if (operation !== 'review') { assert.equal(argv[3], task); assert.ok(argv.includes('--execute')); assert.ok(argv.includes('--gate')); }
+  if (operation !== 'review') { assert.equal(argv[3], task); assert.ok(argv.includes('--execute')); assert.ok(argv.includes('--gate')); assert.ok(argv.includes('--wait')); }
   else { assert.equal(argv[3], 'main...HEAD'); assert.equal(argv[argv.indexOf('--thread') + 1], 'remote-thread'); assert.equal(result.review.node, 'remote-node'); }
   assert.deepEqual(result.deliverable, { node: 'remote-node', workspace, branch: 'meta-harness/result', commit: 'abc123' });
   assert.deepEqual(result.threadRef, { node: 'remote-node', workspace, id: 'remote-thread' });
@@ -50,6 +50,9 @@ test('transport failures and malformed results fail without local execution', as
   assert.equal(offline.ok, false); assert.equal(offline.failureKind, 'transport'); assert.match(offline.error, /offline/);
   const malformed = await forwardRemoteOperation('coordinate', task, { ...base, executeOnNodeFn: async () => ({ ok: true, exitCode: 0, output: 'not JSON' }) });
   assert.equal(malformed.ok, false); assert.match(malformed.error, /structured result/);
+  const detached = await forwardRemoteOperation('coordinate', task, { ...base, execute: true,
+    executeOnNodeFn: async () => ({ ok: true, exitCode: 0, output: '{"ok":true,"background":true,"job":"detached-123"}' }) });
+  assert.equal(detached.ok, false); assert.equal(detached.failureKind, 'transport');
 });
 
 test('remote job failure is retained and transport exit cannot approve an unsuccessful payload', async () => {

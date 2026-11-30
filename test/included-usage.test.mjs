@@ -7,7 +7,9 @@ import path from 'node:path';
 import { bindClaudeIncludedKey, bindClaudeMaxPlan, bindOpenRouter, enforceIncludedUsage, evaluateCodexAllowance, includedAdmission, openRouterAdmission, readIncludedPolicy } from '../src/included-usage.mjs';
 import { dispatchWithReceipt } from '../src/dispatch.mjs';
 import { resolvePool } from '../src/pool.mjs';
-import { listIncludedJobs, retryIncludedJob, queueIncludedJob } from '../src/usage-queue.mjs';
+import { archiveUnreplayableReasoning, listIncludedJobs, retryIncludedJob, queueIncludedJob } from '../src/usage-queue.mjs';
+import { configDir } from '../src/paths.mjs';
+import { PluginStateStore } from '../src/ssss-store.mjs';
 import { classifyFailure, INCLUDED_BILLING } from '../src/worker.mjs';
 
 test('explicit OpenRouter binding is scoped and its quota cannot enter the subscription queue', async () => {
@@ -37,6 +39,27 @@ test('explicit OpenRouter binding is scoped and its quota cannot enter the subsc
 });
 
 const cwd = process.cwd();
+
+test('reconciliation archives unreplayable reasoning and preserves replayable or unexpired jobs', async () => {
+  const now = Date.now();
+  const expired = { resetsAt: new Date(now - 1000).toISOString() };
+  const future = { resetsAt: new Date(now + 60_000).toISOString() };
+  const request = { agent: 'codex', cwd, prompt: 'original recorded task', permissions: { read: true } };
+  const old = await queueIncludedJob(request, expired, { role: 'Reasoning' });
+  const untouched = await queueIncludedJob(request, future, { role: 'Reasoning' });
+  const replayable = await queueIncludedJob(request, expired, { role: 'Dispatch' });
+  const archive = new PluginStateStore(path.join(configDir(), 'unreplayable-reasoning.json'), 'meta-harness');
+
+  assert.deepEqual(await archiveUnreplayableReasoning({ now }), { ok: true, eligible: 1, archived: 0 });
+  assert.deepEqual(archive.read([]), []);
+  assert.deepEqual(await archiveUnreplayableReasoning({ apply: true, now }), { ok: true, eligible: 1, archived: 1 });
+  assert.equal(archive.read([])[0].task, request.prompt);
+  const jobs = await listIncludedJobs();
+  assert.equal(jobs.find(job => job.id === old.id).status, 'failed');
+  assert.equal(jobs.find(job => job.id === untouched.id).status, 'waiting');
+  assert.equal(jobs.find(job => job.id === replayable.id).canRetry, true);
+  assert.deepEqual(await archiveUnreplayableReasoning({ apply: true, now }), { ok: true, eligible: 0, archived: 0 });
+});
 const validAccount = { account: { type: 'chatgpt', planType: 'prolite' } };
 const noPaid = { hasCredits: false, unlimited: false, balance: '0.00' };
 const accountReport = (usedPercent, credits = noPaid) => ({

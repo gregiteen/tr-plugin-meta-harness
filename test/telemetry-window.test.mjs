@@ -4,7 +4,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { readSessionUsageAnalytics } from '../src/telemetry.mjs';
-import { evaluateRunawayBreakers, enforceVelocityCircuitBreaker, readBreakerUsage } from '../src/alerts.mjs';
+import { MemoryLeaseStore } from '@gregiteen/ssss-cli/leases';
+import { evaluateRunawayBreakers, enforceVelocityCircuitBreaker, readBreakerUsage, observeVelocityIncident } from '../src/alerts.mjs';
 
 test('a usage window skips sessions that started before it, and counts the ones inside it', t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mh-usage-window-'));
@@ -164,4 +165,29 @@ test('a marker-tagged session started outside Metaharness still counts as intern
   assert.equal(result.metrics.tokens1h, 16000090);
   assert.equal(result.metrics.interactiveTokens1h, 0);
   assert.equal(result.tripped, true);
+});
+
+test('a runaway incident keeps one alert identity until sustained recovery', async () => {
+  let state = null;
+  const store = { read: () => state, write: value => { state = value; } };
+  const leases = new MemoryLeaseStore();
+  const alerts = [];
+  const notify = async alert => { alerts.push(alert); return { ok: alerts.length > 1 }; };
+  const observe = (tripped, minute, dryRun = false) => observeVelocityIncident(tripped, { title: 'fixture' }, {
+    store, leases, notify, now: minute * 60_000, dryRun,
+  });
+  await observe(true, 0);
+  await observe(true, 15);
+  assert.equal(alerts[1].eventId, alerts[0].eventId, 'retrying delivery uses the original incident id');
+  await observe(false, 50);
+  await observe(true, 55);
+  assert.equal(alerts.length, 2, 'a brief dip cannot reopen the incident');
+  await observe(false, 60);
+  await observe(false, 75);
+  assert.equal(state, null);
+  await observe(true, 76, true);
+  assert.equal(state, null, 'a dry run never opens an incident');
+  assert.equal(alerts[2].dryRun, true);
+  await observe(true, 76);
+  assert.notEqual(alerts[3].eventId, alerts[0].eventId);
 });

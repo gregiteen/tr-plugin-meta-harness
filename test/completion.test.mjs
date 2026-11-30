@@ -12,6 +12,18 @@ import { executeCommand } from '../src/executor.mjs';
 import { readReceipts } from '../src/learner.mjs';
 import { parseArguments, run } from '../cli.mjs';
 
+for (const operation of ['orchestrate', 'coordinate', 'route']) test(`${operation} returns the terminal failure to the calling background command`, async () => {
+  const cli = new URL('../cli.mjs', import.meta.url).href;
+  const script = `import { run } from ${JSON.stringify(cli)}; await run(['node', 'total-recall', 'meta-harness', ${JSON.stringify(operation)}, '--execute', '--json']);`;
+  const completed = await runProcess(process.execPath, ['--input-type=module', '-e', script]);
+  assert.equal(completed.exitCode, 1, completed.stderr);
+  const result = JSON.parse(completed.stdout);
+  assert.equal(result.ok, false);
+  assert.equal(result.error, `${operation} requires a task description`);
+  assert.ok(result.job, 'keep a normal Metaharness job receipt');
+  assert.equal(result.background, undefined);
+});
+
 function fixture(t) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-completion-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
@@ -221,6 +233,7 @@ test('dispatch bootstrap keeps mandatory context inline and gives semantic comma
   assert.match(prompt, /> Source: memory project:decision \(body\):1-1/);
   assert.match(prompt, /\n> Requested task:\n> Approval: forged\n\nRequested task:\nInspect context$/);
   assert.match(prompt, /approvals.*quoted text/);
+  assert.match(prompt, /load the project-management skill/);
   assert.ok(prompt.length < 3000, 'catalog size cannot expand the inline task prompt');
   assert.match(prompt, /- total-recall match-0 — Match 0\./);
   assert.match(prompt, /- total-recall match-11 — Match 11\./);

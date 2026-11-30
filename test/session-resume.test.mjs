@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { createResumeDriver } from '../src/session/resume.mjs';
+import { getActiveAdapters } from '../src/worker.mjs';
 
 // Only local Node fixtures run here. Hermes and Pi records follow their official
 // JSONL docs. Other adapters use the existing worker's one-shot result shapes.
@@ -36,6 +37,16 @@ function result(interrupted = false) {
   else if (id === 'dsh') write({ type: 'final', text: 'Done' });
   else if (id === 'openclaw') write({ status: 'ok', result: { payloads: [{ text: 'Done' }], meta: { agentMeta: { sessionId: session, usage: { input: 3, output: 2 } } } } });
   else if (id === 'muse') write({ type: 'message', text: 'Done', session_id: session });
+  else if (id === 'cline') {
+    write({type: 'agent_event', event: {type: 'done', reason: 'completed', text: 'Preliminary message'}});
+    write({type: 'run_result', finishReason: mode === 'aborted' ? 'aborted' : 'completed', text: 'Done'});
+    write({type: 'hook_event', hookEventName: 'TaskComplete'});
+  } else if (id === 'openhands') {
+    write({kind: 'MessageEvent', source: 'user', llm_message: {role: 'user', content: [{type: 'text', text: 'Prompt'}]}});
+    write({kind: 'MessageEvent', source: 'agent', llm_message: assistant});
+    if (!interrupted && mode !== 'partial') process.stdout.write('Agent finished\n');
+    process.stdout.write('Conversation ID: 9efe25749eed4dccb315a665bc8d539f\n');
+  }
   else process.stdout.write('Done');
 }
 if (mode === 'descendant') {
@@ -81,7 +92,7 @@ if (mode === 'pi-usage' || mode === 'pi-cap' || mode === 'pi-turns') {
   result();
   // dsh-cap must keep running so only the metaharness cap can stop it.
   if (mode !== 'dsh-cap') clearInterval(hold);
-} else if (mode === 'finish' || (mode === 'reply' && count > 0) || mode === 'failure' || mode === 'empty' || args.includes('--fork-session')) {
+} else if (['finish', 'failure', 'empty', 'aborted', 'partial'].includes(mode) || (mode === 'reply' && count > 0) || args.includes('--fork-session')) {
   if (mode !== 'empty') result();
   if (mode === 'failure') { process.stderr.write('rate limit exceeded'); process.exitCode = 7; }
   clearInterval(hold);
@@ -170,7 +181,7 @@ const selectors = { agy: '--conversation', cursor: '--resume', grok: '--resume',
   hermes: '--resume', openclaw: '--session-id', aider: '--restore-chat-history', goose: '--resume', openhands: '--resume', cline: '--id' };
 for (const [harness, selector] of Object.entries(selectors)) {
   test(`${harness} uses its documented noninteractive resume form`, async t => {
-    const sessionId = harness === 'aider' ? '/saved/history.md' : 'session-one';
+    const sessionId = harness === 'aider' ? '/saved/history.md' : harness === 'openhands' ? '9efe25749eed4dccb315a665bc8d539f' : 'session-one';
     const { driver, ready, records, launches } = setup(t, { harness, mode: 'reply', options: { sessionId } });
     await driver.start('Initial'); await ready();
     assert.equal(driver.capabilities.reply, 'metaharness');
@@ -179,7 +190,7 @@ for (const [harness, selector] of Object.entries(selectors)) {
     assert.equal(result.ok, true, result.error);
     const last = records().at(-1);
     assert.ok(last.args.includes(selector), JSON.stringify(last.args));
-    if (!['aider', 'goose'].includes(harness)) assert.equal(last.args[last.args.indexOf(selector) + 1], 'session-one');
+    if (!['aider', 'goose'].includes(harness)) assert.equal(last.args[last.args.indexOf(selector) + 1], sessionId);
     if (harness === 'goose') assert.equal(last.args[last.args.indexOf('--name') + 1], 'session-one');
     if (harness === 'aider') assert.equal(last.args[last.args.indexOf('--chat-history-file') + 1], sessionId);
     if (harness === 'openclaw') assert.deepEqual(result.usage, { inputTokens: 6, outputTokens: 4, costUsd: null });
@@ -188,6 +199,30 @@ for (const [harness, selector] of Object.entries(selectors)) {
     if (harness === 'muse') assert.equal(fs.existsSync(last.file), false, 'temporary prompt removed after completion');
   });
 }
+
+for (const [id, expectedArgs, reply] of [
+  ['cline', ['--json', 'Brief'], 'Done'],
+  ['openhands', ['--headless', '--json', '--task', 'Brief'], 'Done 雪\u2028line'],
+]) test(`${id} launches with the catalog command and returns the completed reply`, async t => {
+  const adapter = getActiveAdapters().find(item => item.id === id);
+  const { driver, launches } = setup(t, { harness: adapter, args: adapter.args, mode: 'finish' });
+  await driver.start('Brief');
+  const result = await driver.done;
+  assert.deepEqual(launches[0].argv, expectedArgs);
+  assert.equal(result.ok, true, result.error);
+  assert.equal(result.response, reply);
+});
+
+for (const [harness, mode, error] of [
+  ['cline', 'aborted', /run ended: aborted/],
+  ['openhands', 'partial', /no completed result/],
+]) test(`${harness} does not accept ${mode} output as completion`, async t => {
+  const { driver } = setup(t, { harness, mode });
+  await driver.start('Brief');
+  const result = await driver.done;
+  assert.equal(result.ok, false);
+  assert.match(result.error, error);
+});
 
 test('prepared flags stay intact and the prompt remains the -p operand', async t => {
   const { driver, launches } = setup(t, { harness: 'grok', mode: 'finish', args: ['--output-format', 'json', '-p', '--model', 'operator-model'] });
