@@ -990,7 +990,7 @@ export function normalizeFrame(harness, frame) {
  * outcome. A watchdog marks the run stalled once, and calls `onStall`, when no event arrives for
  * `stallMs` while no step is running, or one step runs past `longStepMs`.
  */
-export function createProgress({ file, harness, stallMs = STALL_MS, longStepMs = LONG_STEP_MS, onStall, now = () => Date.now(), checkMs = CHECK_MS } = {}) {
+export function createProgress({ file, harness, watchdog = true, stallMs = STALL_MS, longStepMs = LONG_STEP_MS, onStall, now = () => Date.now(), checkMs = CHECK_MS } = {}) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const statusFile = file.replace(/\.events\.jsonl$/, '') + '.status.json';
   const status = { state: 'running', harness, pid: process.pid, session_id: null, started_at: new Date(now()).toISOString(), last_event_at: null,
@@ -1008,7 +1008,7 @@ export function createProgress({ file, harness, stallMs = STALL_MS, longStepMs =
   saveStatus();
   let stalled = false;
   const check = () => {
-    if (status.state !== 'running') return;
+    if (!watchdog || status.state !== 'running') return;
     const idle = now() - new Date(status.last_event_at).getTime();
     const stepAge = status.step_started_at ? now() - new Date(status.step_started_at).getTime() : 0;
     const reason = status.in_progress > 0
@@ -1019,7 +1019,8 @@ export function createProgress({ file, harness, stallMs = STALL_MS, longStepMs =
       try { onStall?.(reason, { ...status }); } catch { /* alerting never stops the run */ }
     }
   };
-  const timer = setInterval(check, checkMs); timer.unref?.();
+  const timer = watchdog ? setInterval(check, checkMs) : null;
+  timer?.unref();
   return {
     statusFile,
     status: () => ({ ...status }),

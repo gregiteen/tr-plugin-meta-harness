@@ -327,3 +327,7 @@ Use the calling harness's native background execution function for project orche
 ## Caller background and CLI compatibility requirements
 
 Use documented prompt and output contracts for Cline and OpenHands. A task execution exposes a terminal result and exit status to the command owner, including when launched through a harness background function. Explicit detachment remains available to automation callers that consume job receipts.
+
+A managed Claude Code session remains alive for a MetaHarness command it started with the native background function. The command's native completion reaches the same session before MetaHarness starts its goal check. Cancellation and the enclosing job deadline still apply.
+
+Job status reflects the active attempt and carries the concrete terminal failure when all attempts fail. A missing owner process still reports a lost job.

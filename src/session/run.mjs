@@ -92,7 +92,7 @@ export async function runSession({ request, adapter, binary, args, env, prompt, 
       if (options.maxBudgetUsd !== undefined && usage.costUsd !== null && used.costUsd >= options.maxBudgetUsd) limit('Job budget limit reached.');
       if (options.maxBudgetUsd !== undefined && usage.costUsd === null && adapter.id !== 'claude') stop('limit', 'The harness did not report cost, so the USD cap cannot be enforced.');
     }
-    if (event.kind === 'finish') {
+    if (event.kind === 'finish' || event.kind === 'turn-finish') {
       turns += event.turns || 1;
       budget.get(runId).turns = turns;
       if (options.maxTurns !== undefined && totals().turns > options.maxTurns) limit('Job turn limit reached.');

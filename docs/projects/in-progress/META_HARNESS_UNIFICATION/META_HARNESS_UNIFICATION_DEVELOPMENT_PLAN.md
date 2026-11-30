@@ -366,3 +366,7 @@ Verify a caller's noninteractive subprocess receives the orchestration result an
 ## Caller background and CLI compatibility
 
 Align catalog and session launch arguments with current references and installed help. Preserve explicit detached jobs, change execution defaults to return terminal results, and assert legacy peer compatibility. Run focused subprocess and output regressions plus both configured owner gates on the Mini.
+
+Capture the installed Claude Code stream while a real MetaHarness subprocess completes. Reproduce the premature result with a deterministic stream fixture, hold the managed session open through native delivery and validate the same-session follow-up before releasing the owner change.
+
+Exercise the shared progress file with an active worker and an idle controller. Preserve watchdog recovery and lost-process reporting. Assert that an exhausted route returns the final attempt's error and failure kind.

@@ -660,3 +660,9 @@ The Metaharness CLI detaches orchestration by default and returns startup succes
 - The catalog and one-shot driver each carried the outdated launch forms. Treating raw stdout as a reply let incidental output count as success.
 - Direct `route --execute` and `coordinate --execute` returned detached receipts by default. A calling harness's background function would report that receipt as completion. Remote forwarding also needs to work while an installed peer still defaults to detach.
 - Verified references: [Cline CLI](https://docs.cline.bot/cli/cli-reference), [OpenHands CLI](https://docs.openhands.dev/openhands/usage/cli/command-reference), [OpenHands SDK](https://docs.openhands.dev/sdk/guides/hello-world).
+
+### Claude Code managed session completion
+
+On November 30, the live Claude Code probe `mx3vnq99-b1b85f05` started the native Bash background job `bu1lbnfpq`. The driver treated the first turn result as the end of work, then changed schemas for the goal check and closed the still-active Claude process. The resumed session received `stopped` without the command's terminal exit status. The earlier isolated test used standalone Claude print mode, which kept the session alive for notification delivery. The official SDK exposes separate task and result events in the same stream. [Claude Code background tasks](https://code.claude.com/docs/en/headless#background-tasks-at-exit) · [Agent SDK task notification](https://code.claude.com/docs/en/agent-sdk/typescript#sdktasknotificationmessage)
+
+The route controller for `mx3v6y27-0cb009ad` started its own watchdog on the same status file that records the active attempt. The route controller saw no direct model events and marked the job stalled while Codex was still streaming events. The final route receipt reported only `No attempt passed.` despite a specific goal-check failure on the attempt.

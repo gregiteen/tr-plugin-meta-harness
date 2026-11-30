@@ -78,6 +78,23 @@ if (process.env.MODE === 'early-exit') {
       out({ type: 'system', subtype: 'hook_response', hook_id: 'h1', hook_name: 'setup', outcome: 'success', exit_code: 0 });
       result();
     }
+    if (text === 'background Metaharness' || text === 'background server') {
+      const command = text === 'background Metaharness'
+        ? 'sleep 1 && total-recall meta-harness orchestrate --execute --json' : 'npm run dev';
+      out({ type: 'assistant', message: { content: [
+        { type: 'tool_use', id: 'bash-1', name: 'Bash', input: { command, run_in_background: true } },
+      ] } });
+      out({ type: 'system', subtype: 'task_started', task_id: 'bash-task', run_id: 'bash-run',
+        tool_use_id: 'bash-1', task_type: 'local_bash', is_backgrounded: true });
+      result({ result: 'Yielding', num_turns: 2 });
+      setTimeout(() => {
+        out({ type: 'system', subtype: 'task_notification', task_id: 'unrelated', run_id: 'unrelated-run', status: 'completed' });
+        result({ result: 'Unrelated wake', origin: { kind: 'task-notification', runId: 'unrelated-run' } });
+        out({ type: 'system', subtype: 'task_notification', task_id: 'bash-task', run_id: 'bash-run', status: 'failed',
+          summary: 'Background command failed with exit code 1' });
+        result({ result: 'Observed exit code 1', origin: { kind: 'task-notification', runId: 'bash-run' } });
+      }, 20);
+    }
     if (text === 'finish' || text.startsWith('/rename ')) result();
     if (text === 'limit') result({ subtype: 'error_max_budget_usd', is_error: true, result: undefined, errors: ['Budget reached'] });
     if (text === 'auth') result({ subtype: 'error_during_execution', is_error: true, result: undefined, errors: ['Not authenticated'] });
@@ -215,6 +232,23 @@ test('maps all tool blocks, subagent text, hooks, retries, usage and the result'
   await f.driver.close();
   assert.equal(await readFile(f.transcript + '.closed', 'utf8'), 'stdin closed');
   await assert.rejects(f.driver.send('late'), /not open/);
+});
+
+test('waits for the native completion turn of a background Metaharness command', { timeout: 5000 }, async t => {
+  const f = await fixture(t);
+  await f.driver.start('background Metaharness');
+  const result = await f.driver.done;
+  assert.equal(result.response, 'Observed exit code 1');
+  assert.equal(result.sessionId, f.events.find(event => event.kind === 'session').sessionId);
+  assert.deepEqual((await f.input()).map(frame => frame.message.content), ['background Metaharness']);
+  assert.equal(f.launches.length, 1);
+  assert.equal(f.events.filter(event => event.kind === 'finish').length, 1);
+});
+
+test('an unrelated background Bash server does not delay a normal result', { timeout: 5000 }, async t => {
+  const f = await fixture(t);
+  await f.driver.start('background server');
+  assert.equal((await f.driver.done).response, 'Yielding');
 });
 
 test('interrupt uses the advertised native control and waits for its receipt', { timeout: 5000 }, async t => {

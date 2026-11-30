@@ -101,9 +101,11 @@ test('routed remote placement fails explicitly before a local candidate runs', a
 
 test('every attempt failing reports failure; no harness reports failure without running', async t => {
   const { cwd } = repo(t);
-  const failed = await executeRoutedTask('task', { cwd, route, pool: ['dsh', 'codex'], dispatchFn: async () => ({ ok: false, error: 'boom' }) });
+  const failed = await executeRoutedTask('task', { cwd, route, pool: ['dsh', 'codex'], dispatchFn: async ({ agent }) => ({ ok: false, error: `${agent} timed out`, failureKind: 'process' }) });
   assert.equal(failed.ok, false);
   assert.equal(failed.attempts.length, 2);
+  assert.equal(failed.error, 'codex timed out');
+  assert.equal(failed.failureKind, 'process');
   const none = await executeRoutedTask('task', { cwd, route: { selected: null }, pool: [], dispatchFn: write });
   assert.equal(none.ok, false);
   assert.equal(none.attempts.length, 0);

@@ -71,3 +71,21 @@ test('runProcess hands every parsed frame to the live progress callback as it ar
   await runProcess(process.execPath, ['-e', script], { codexJsonl: true, onFrame: frame => frames.push(frame.type) });
   assert.deepEqual(frames, ['thread.started', 'item.completed', 'turn.completed']);
 });
+
+test('the route controller cannot overwrite a live attempt with its own idle state', t => {
+  const file = path.join(temp(t), 'job.events.jsonl');
+  let clock = Date.parse('2026-11-30T22:50:00Z');
+  const controller = createProgress({ file, harness: 'route', now: () => clock, watchdog: false });
+  const worker = createProgress({ file, harness: 'codex', now: () => clock });
+  clock += 6 * 60_000;
+  worker.event({ kind: 'message', text: 'Verifying the running service' });
+  controller.check();
+  assert.equal(readProgress(file).status.state, 'running');
+  assert.equal(readProgress(file).status.current, 'Verifying the running service');
+  clock += 6 * 60_000;
+  worker.check();
+  assert.equal(readProgress(file).status.state, 'stalled');
+  worker.close({ ok: false, error: 'Timed out', failureKind: 'process' });
+  controller.close({ ok: false, error: 'Timed out', failureKind: 'process' });
+  assert.equal(readProgress(file).status.result.error, 'Timed out');
+});

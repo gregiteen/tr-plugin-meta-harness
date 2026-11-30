@@ -445,3 +445,7 @@ The orchestrate entry point runs through the shared foreground job lifecycle by 
 ## Background command lifecycle and adapter contracts
 
 The caller tracks the subprocess and its completion. Task execution stays attached by default at local and remote entry points. The transport explicitly requests attached execution from older peers. Both headless adapters reuse the shared one-shot driver and parse their native completion evidence.
+
+The Claude Code stream driver tracks main-session MetaHarness Bash jobs through native task start and outcome events. It keeps the session open through the resulting model continuation, counts each result against the existing budget, and hands the terminal result to the ordinary goal check. The outer session timeout and cancellation own stream teardown.
+
+The attempt owns the live watchdog. The route controller writes the job boundary and terminal receipt, and carries forward the last concrete attempt error when no attempt passes.
