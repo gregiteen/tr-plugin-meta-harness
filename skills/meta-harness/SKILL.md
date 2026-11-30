@@ -1,7 +1,7 @@
 ---
 name: meta-harness
 description: Discover, route, coordinate, review and run coding agent harnesses through Total Recall across mesh nodes.
-version: 0.5.14
+version: 0.5.15
 repo_scoped: false
 ---
 
@@ -15,7 +15,7 @@ Coordinates coding agent harnesses across mesh nodes. `cli-agents` is an alias o
 3. **Code is written through `route --execute`, `coordinate --execute` or race**, each on its own `meta-harness/...` branch. Nothing merges into your branch; review it and merge it yourself. `dispatch` keeps edits only with `permissions: {"read": true, "write": true}`; without it the agent works in a disposable checkout and its edits are discarded. The first line dispatch prints to stderr says which (`edits`).
 4. **Use the calling harness's native background function.** Give it `total-recall meta-harness orchestrate "<task>" --execute --json` as one command. The command returns the final result and exit status to that background task. Executed `route` and `coordinate`, and `dispatch`, `fork` and `resume`, also return terminal results by default. `--background` explicitly detaches for callers that need only a job ID. A dispatch runs 5 minutes unless `timeoutMs` changes it in the JSON request. The limit is 9 minutes for an attached or remote dispatch and 90 minutes for a local detached dispatch. Use `cancel <job>` to stop a job and preserve changed work on its branch.
 5. **Check the outcome, not the status word.** `running` says the process is alive. A job whose process is gone reads `failed` with `failureKind: lost`. Work is done when the result is `ok`, the branch holds the commit and the gate passed.
-6. **Cost and circuit breakers.** dsh, hermes and other metered harnesses bill per token, and `route` warns when it picks one. Before every `dispatch` and `reasoning` run, and in `alerts check` (every 5 minutes), the breakers stop background work above 15 internal runs in 15 minutes, 40 background runs in 15 minutes, or 15M background tokens in 1 hour. The operator's own sessions never trip them.
+6. **Cost and circuit breakers.** dsh, hermes and other metered harnesses bill per token, and `route` warns when it picks one. Before every `dispatch` and `reasoning` run, and in `alerts check` (every 5 minutes), the breakers stop background work above 15 internal runs in 15 minutes, 40 background runs in 15 minutes, or 15M new background tokens in 1 hour (cache reads are not counted, because they re-read context already paid for). The operator's own sessions never trip them.
 7. **Billing is a policy, never a fallback.** With included usage required, automatic routing uses only subscription harnesses and never moves to paid use. To run a metered harness on purpose, name it: `route "<task>" --execute --agent dsh`. It runs alone, does not escalate to another harness, and still passes every admission check.
 
 ## Commands

@@ -85,22 +85,33 @@ test('foreground sessions and their subagents never trip the token breaker, howe
   assert.equal(result.metrics.tokens1h, 0);
   assert.equal(result.metrics.internal15m, 0);
   assert.equal(result.metrics.background15m, 0);
-  assert.equal(result.metrics.interactiveTokens1h, 49000090 + 10000090 + 37004000);
+  assert.equal(result.metrics.interactiveTokens1h, 90 + 90 + 404000, 'cache reads are not new spend');
+});
+
+test('cache reads of a normal background job never trip the token breaker', t => {
+  const f = breakerFixture(t);
+  f.job('route-cache-1-claude', { sessionId: 'job-cache' });
+  f.claude('job-cache', { cache: 60000000 });
+  f.job('route-cache-2-codex', { sessionId: 'job-cache-codex' });
+  f.codex('job-cache-codex', { input: 40000000, cached: 39900000, output: 2000 });
+  const result = f.check();
+  assert.equal(result.metrics.tokens1h, 90 + 102000);
+  assert.equal(result.tripped, false, result.reasons.join('; '));
 });
 
 test('a Metaharness job session and its subagents count toward the token breaker', async t => {
   const f = breakerFixture(t);
   f.claude('desktop', { cache: 49000000 });
   f.job('route-abc-1-claude', { sessionId: 'job-claude' });
-  f.claude('job-claude', { cache: 9000000 });
-  f.claude('job-claude', { cache: 7000000, subagent: true, file: 'job-agent-1.jsonl' });
+  f.claude('job-claude', { input: 9000000 });
+  f.claude('job-claude', { input: 7000000, subagent: true, file: 'job-agent-1.jsonl' });
   const result = f.check();
-  assert.equal(result.metrics.tokens1h, 9000090 + 7000090);
-  assert.equal(result.metrics.interactiveTokens1h, 49000090);
+  assert.equal(result.metrics.tokens1h, 9000070 + 7000070);
+  assert.equal(result.metrics.interactiveTokens1h, 90);
   assert.equal(result.metrics.background15m, 1);
   assert.equal(result.metrics.unloggedJobTokens1h, 0, 'a logged job is not counted twice');
   assert.equal(result.tripped, true);
-  assert.match(result.reasons.join('; '), /1h background token burn \(16,000,180\)/);
+  assert.match(result.reasons.join('; '), /1h background token burn \(16,000,140\)/);
 
   const alerts = [];
   await assert.rejects(enforceVelocityCircuitBreaker({
@@ -114,9 +125,9 @@ test('a Metaharness job session and its subagents count toward the token breaker
 test('a Codex job session found by its thread ID counts toward the token breaker', t => {
   const f = breakerFixture(t);
   f.job('route-def-1-codex', { sessionId: 'job-codex' });
-  f.codex('job-codex', { input: 15500000, cached: 15000000, output: 1000 });
+  f.codex('job-codex', { input: 15500000, cached: 500000, output: 1000 });
   const result = f.check();
-  assert.equal(result.metrics.tokens1h, 15501000);
+  assert.equal(result.metrics.tokens1h, 15001000);
   assert.equal(result.tripped, true);
 });
 
@@ -154,15 +165,15 @@ test('an interactive session that reads or quotes the marker stays interactive',
   fs.writeFileSync(file, rows.map(row => JSON.stringify(row)).join('\n') + '\n');
   const result = f.check();
   assert.equal(result.metrics.tokens1h, 0);
-  assert.equal(result.metrics.interactiveTokens1h, 16000020);
+  assert.equal(result.metrics.interactiveTokens1h, 20);
   assert.equal(result.tripped, false);
 });
 
 test('a marker-tagged session started outside Metaharness still counts as internal work', t => {
   const f = breakerFixture(t);
-  f.claude('core-review', { cache: 16000000, prompt: '[total-recall:internal-job]\nreview' });
+  f.claude('core-review', { input: 16000000, prompt: '[total-recall:internal-job]\nreview' });
   const result = f.check();
-  assert.equal(result.metrics.tokens1h, 16000090);
+  assert.equal(result.metrics.tokens1h, 16000070);
   assert.equal(result.metrics.interactiveTokens1h, 0);
   assert.equal(result.tripped, true);
 });
