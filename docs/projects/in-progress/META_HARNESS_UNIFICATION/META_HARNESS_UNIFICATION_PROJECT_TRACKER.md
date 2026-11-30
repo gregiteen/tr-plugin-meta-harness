@@ -670,6 +670,7 @@ Plan:
 
 ### Main brain as fleet view
 
-- [ ] Route installed documentation and remote job status through the selected ownership and mesh APIs.
+- [x] Route installed documentation and remote job status through the selected ownership and mesh APIs.
 - `2026-11-30T23:38Z` | Codex | Confirmed the Mini's scheduled refresh was local, only the Mini had 19 fresh collections, and the three reachable nodes could execute on each other. The global brain on the Mini is the operator's fleet view. The cloud pin is the production daemon role.
 - `2026-11-30T23:46Z` | Codex | The installed 0.5.17 peer reads reached the Mini but failed while opening the full mesh module without access to its interactive keychain. The corrected authority identity check passed over actual MacBook-to-Mini SSH using the local Tailscale adapter. Prepared 0.5.18.
+- `2026-11-30T23:51Z` | Codex | Installed 0.5.18 from `51d23d4` on the Mini, MacBook Pro and cloud. All three returned 19 fresh collections from the Mini and the same Claude Code guide checksum. `watch --node` on the Mini retrieved both earlier MacBook and cloud terminal failure receipts. The installed package fingerprint matched on all three.
