@@ -716,3 +716,5 @@ Plan:
 | 2026-12-01T20:48Z | Codex | Released v0.5.29 at `5399a94`, verified the linked Mini source and ran full maintenance. | All ten harnesses were checked and Cursor updated to 2026.12.01-2cce722. It reinstalled its gate. OpenClaw exceeded its activation deadline and was the sole failure. Its targeted recovery is running with the longer single-harness budget. | `meta-harness maintenance --harnesses --json`, `plugin info meta-harness` |
 
 - 2026-12-01T20:55:41Z — Codex verified the scheduled-maintenance refresh to SSSS 0.14.8 in the manifest, lockfile and installed engine. All configured gate commands passed. This dependency-only commit keeps the current plugin version.
+
+- 2026-12-01T21:03:44Z — Codex. OpenClaw recovery left the gateway healthy. A complete installed maintenance run returned exit 0 with all ten harnesses current. The Automations CLI continues to show the prior daily failure because only the due scheduler writes that receipt.
