@@ -1,11 +1,13 @@
 ---
 name: meta-harness
 description: Discover, route, coordinate, review and run coding agent harnesses through Total Recall across mesh nodes.
-version: 0.5.28
+version: 0.5.29
 repo_scoped: false
 ---
 
 # Metaharness
+
+Fleet maintenance limits each harness to two minutes and verifies its version before reporting it current. A single-harness run with `--agent` can use the full maintenance budget.
 
 Coordinates coding agent harnesses across mesh nodes. `cli-agents` is an alias of `meta-harness`. Run `total-recall meta-harness --help` for flags.
 

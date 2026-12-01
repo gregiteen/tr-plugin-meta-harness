@@ -82,6 +82,41 @@ test('a harness with no update command of its own is refused by name, and a spen
   assert.strictEqual(late.ok, false);
 });
 
+test('a timed-out installer leaves time to check the harness after it', async () => {
+  let clock = 0;
+  const commands = [];
+  const run = async (binary, args, { timeoutMs }) => {
+    commands.push([binary, ...args]);
+    if (binary === '/fixture/cursor-agent' && args[0] === 'update') {
+      clock += timeoutMs;
+      return { exitCode: null, reason: 'timeout', stdout: '', stderr: '' };
+    }
+    return { exitCode: 0, stdout: 'tool 1.0.0', stderr: '' };
+  };
+  const result = await updateHarnesses({
+    now: () => clock, run, processes: async () => [],
+    find: name => ['cursor-agent', 'openclaw'].includes(name) ? `/fixture/${name}` : null,
+  });
+  assert.equal(result.ok, false);
+  assert.equal(result.rows.find(row => row.harness === 'cursor').status, 'failed');
+  assert.equal(result.rows.find(row => row.harness === 'openclaw').status, 'current');
+  assert.ok(commands.some(([binary, command]) => binary === '/fixture/openclaw' && command === 'update'));
+  assert.ok(clock < 120_000);
+});
+
+test('a successful install with missing version output fails verification', async () => {
+  let probes = 0;
+  const result = await updateHarnesses({
+    only: 'codex', find: () => '/fixture/codex',
+    run: async (_binary, args) => ({
+      exitCode: 0, stdout: args[0] === '--version' && ++probes === 1 ? 'codex 1.0.0' : '', stderr: '',
+    }),
+  });
+  assert.deepEqual(result, {
+    ok: false, rows: [{ harness: 'codex', before: 'codex 1.0.0', status: 'failed', detail: 'Could not verify the installed harness version.' }],
+  });
+});
+
 test('the command line runs the updater and reports a dry run as JSON', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-updates-cli-'));
   try {

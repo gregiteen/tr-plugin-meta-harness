@@ -1,5 +1,7 @@
 ## Gate launcher and harness update steps — 0.5.0, 2026-11-16
 
+MH-MAINT-01. Add tests for a timed-out installer followed by another harness and for an update with missing version readback. Run the owner gates and repeat maintenance by the installed plugin.
+
 1. Launcher for Hermes; move existing entries; tests against a real spawned stand-in command (present, missing, crashing, returning mid-wait).
 2. Share the launcher and apply it to Cursor's `failClosed` hook.
 3. `harness-updates.mjs` for claude, codex, agy, grok, cursor and hermes; then pi, cline, openclaw and DSH through npm, the in-use check and the pinned-runtime rule.

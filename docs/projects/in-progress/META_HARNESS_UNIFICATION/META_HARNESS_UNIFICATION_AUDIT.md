@@ -1,5 +1,7 @@
 ## Gate launcher and harness updates — 0.5.0, 2026-11-16
 
+MH-MAINT-01. The daily receipt shows ENOSPC from multiple updaters. The live retry with recovered free space let Cursor spend the remaining nine-minute budget on a download that reached only 3.9%. Five subsequent harnesses were not checked. Codex also reported current with no post-update version.
+
 Audit Status: Complete. Two faults, both observed on the cloud node. (1) The Hermes and Cursor gate hooks named the Total Recall command directly and are fail-closed. `tr-update-3493` ran the global npm install at 19:51:37Z; the command was absent until 19:52:12.8Z and Hermes blocked four tool calls with its own text, "command not found". The gate never ran, so it could not say how to satisfy it. Every release reopens that window. (2) Nothing updated a harness. `src/tracker.mjs` compares versions for three harnesses, changes nothing and reports Hermes as current by construction; the node's Hermes sat at `cc6b1f2` (2026-10-19) with stable v0.23.1 waiting. Update commands were read from each installed binary's `--help`; DSH documents none and is an npm package; OpenClaw on the node is a pinned runtime under `tr-harness-runtimes`.
 
 # META_HARNESS_UNIFICATION — Audit

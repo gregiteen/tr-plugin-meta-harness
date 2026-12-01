@@ -1,5 +1,7 @@
 ## Gate launcher and harness updates — 0.5.0, 2026-11-16
 
+MH-MAINT-01. Keep installer operations sequential because some packages share an npm prefix. Cap an individual installer during a fleet pass, reserve time for version readback and leave the overall deadline unchanged. Verify the version command exited successfully before reporting current or updated.
+
 `src/gate-adapters/hook-files.mjs` owns `gateLauncherScript(cli, denial)` and `writeGateLauncher`: a POSIX sh file that keeps the payload, waits up to 15 s for the command (`TR_GATE_WAIT_SECONDS` overrides), runs it, passes exit 0 or 2 through, and otherwise prints the adapter's denial and exits 2. Adapters supply the denial shape. The launcher is written outside the Total Recall package and is named `total-recall` (`~/.hermes/agent-hooks/total-recall`, `~/.cursor/hooks/total-recall`), so the hook line still contains `total-recall preflight gate --harness <id>` for every reader, including the Hermes plugin's `hasNativeGate`. Hook timeout is 30 s to cover the wait and the gate. `src/harness-updates.mjs` holds one row per harness in `HARNESS_UPDATERS` and one function, `updateHarnesses`, reached by `maintenance --harnesses` and a daily task that `setup` places with the others. It is separate from the 15-minute `maintainIntegrations`. Builds are compared by version numbers and commit ids, not whole lines. One run has a nine-minute budget under the ten-minute task limit.
 
 # META_HARNESS_UNIFICATION — Architecture
