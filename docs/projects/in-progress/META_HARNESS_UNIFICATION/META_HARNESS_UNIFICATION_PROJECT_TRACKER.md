@@ -718,3 +718,5 @@ Plan:
 - 2026-12-01T20:55:41Z — Codex verified the scheduled-maintenance refresh to SSSS 0.14.8 in the manifest, lockfile and installed engine. All configured gate commands passed. This dependency-only commit keeps the current plugin version.
 
 - 2026-12-01T21:03:44Z — Codex. OpenClaw recovery left the gateway healthy. A complete installed maintenance run returned exit 0 with all ten harnesses current. The Automations CLI continues to show the prior daily failure because only the due scheduler writes that receipt.
+
+- 2026-12-01T21:38Z — Codex. Inspected the lesson-fix call and Metaharness dispatch validation. Plan-only dispatch is already enforced internally. The CLI envelope needs to retain it for the caller and on replay.

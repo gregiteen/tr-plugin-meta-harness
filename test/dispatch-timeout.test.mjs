@@ -1,9 +1,27 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { validateDispatchRequest, FOREGROUND_TIMEOUT_MAX_MS, BACKGROUND_TIMEOUT_MAX_MS } from '../src/dispatch-request.mjs';
+import { validateDispatchRequest, destinationDispatchRequest, FOREGROUND_TIMEOUT_MAX_MS, BACKGROUND_TIMEOUT_MAX_MS } from '../src/dispatch-request.mjs';
 
 const base = { agent: 'claude', cwd: '/tmp/repo', prompt: 'Update the wiki.' };
+
+test('a plan-only dispatch preserves admission policy on replay and refuses unverified destinations', () => {
+  const request = validateDispatchRequest({ ...base, includedPlanOnly: true });
+  assert.equal(destinationDispatchRequest(request).includedPlanOnly, true);
+  assert.throws(() => validateDispatchRequest({ ...request, node: 'peer' }), /verified local harness/);
+  assert.throws(() => validateDispatchRequest({ ...request, allowUnknownAuth: true }), /verified local harness/);
+  assert.throws(() => validateDispatchRequest({ ...base, includedPlanOnly: 'true' }), /must be a boolean/);
+});
+
+test('a local background key is a launch identity, and only plan-only owners control quota replay', () => {
+  const input = { ...base, includedPlanOnly: true, queueIfExhausted: false, backgroundKey: 'a'.repeat(32) };
+  const request = validateDispatchRequest(input, { background: true });
+  assert.equal(request.backgroundKey, input.backgroundKey);
+  assert.equal(destinationDispatchRequest({ ...request, timeoutMs: 300_000 }).backgroundKey, undefined);
+  assert.throws(() => validateDispatchRequest(input), /backgroundKey/);
+  assert.throws(() => validateDispatchRequest({ ...input, backgroundKey: '../x' }, { background: true }), /backgroundKey/);
+  assert.throws(() => validateDispatchRequest({ ...input, includedPlanOnly: false }, { background: true }), /Only included-plan callers/);
+});
 
 test('a foreground dispatch keeps the plugin-host limit', () => {
   assert.equal(validateDispatchRequest({ ...base, timeoutMs: FOREGROUND_TIMEOUT_MAX_MS }).timeoutMs, FOREGROUND_TIMEOUT_MAX_MS);

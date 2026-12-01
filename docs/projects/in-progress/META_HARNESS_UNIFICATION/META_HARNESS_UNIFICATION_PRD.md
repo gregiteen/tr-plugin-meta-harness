@@ -356,3 +356,7 @@ Expose plan-only background reasoning for Core. Respect the configured harness o
 ### 2026-12-01 complete capsule backfill follow-up
 
 Included-plan reasoning must account for the complete startup capsule when bounding a one-turn job. Preserve subscription admission, measured usage, and the existing velocity guards.
+
+### Included-plan background dispatch
+
+Allow explicit included-plan-only background dispatch. Enforce the same switch when retrying a saved dispatch and refuse destinations the local contract cannot verify.

@@ -475,3 +475,7 @@ Expose a distinct plan-only runtime export. Carry the requirement through to dis
 ### 2026-12-01 complete capsule backfill follow-up
 
 In the session owner, add a conservative allowance for the assembled startup text to the reasoning token bound before both the driver and session check it. Apply this only to included-plan internal reasoning, using the assembled and original prompt lengths.
+
+### Included-plan background dispatch
+
+Expose the existing includedPlanOnly admission flag on the validated JSON dispatch envelope. Use the dispatch owner’s existing receipt, quota wall and isolated worktree mechanisms.

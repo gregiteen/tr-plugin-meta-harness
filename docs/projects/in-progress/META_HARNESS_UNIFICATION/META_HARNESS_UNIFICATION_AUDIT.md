@@ -706,3 +706,7 @@ The general background reasoning entry point can use a metered binding or an une
 ### 2026-12-01 complete capsule backfill follow-up
 
 Two live Core rule backfills failed with Metaharness `failureKind: limit`. The included-plan receipts recorded 65,491 and 67,994 tokens against a 64,000-token job ceiling. The full startup capsule consumes budget before the reasoning payload. The Codex quota receipt was ready at 60% weekly usage. The cached official App Server reference and current OpenAI App Server documentation confirm native turn and usage reporting.
+
+### Included-plan background dispatch
+
+The Core lesson-fix executor used an attached route and a 120-second deadline. The detached dispatch path already returns job receipts, but its public request validator rejects the included-plan-only switch that the native admission code supports.

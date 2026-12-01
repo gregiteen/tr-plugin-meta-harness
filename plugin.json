@@ -1622,6 +1622,7 @@
       "tracker": "src/tracker.mjs",
       "harness-compat": "src/compat-harness.mjs",
       "reasoning-runtime": "src/reasoning.mjs",
+      "background-dispatch": "src/jobs.mjs",
       "process-manager": "src/process-manager.mjs",
       "gate-adapters": "src/gate-adapters/index.mjs"
     },
