@@ -369,7 +369,7 @@ For each peer, the attempted payloads were `total-recall preflight mode enforce 
 
 ## Core rule rewrite admission
 
-- [/] Add and verify the plan-only reasoning export for Core rule rewrites.
+- [x] Add and verify the plan-only reasoning export for Core rule rewrites.
 
 ## Action Log
 
@@ -703,3 +703,5 @@ Plan:
 
 - `2026-12-01T08:20Z` | `Claude Code (Fable 5.2)` | INC-R1 implemented as 0.5.25: `included-bind-agy`, `agyPlanProblems`, the admission and routing branches, and a plan launch that forces `modelProvider` empty and `useG1Credits` false and removes six Google key and Cloud variables. Skill updated. New `test/included-agy.test.mjs` 9/9; full suite 560/560; plugin check passes. Binding on the Mini and one real run follow.
 | 2026-12-01T18:54:03Z | Codex | Audited background reasoning billing paths for Core R-RB7. | Plan-only admission will be enforced at dispatch. | `src/reasoning.mjs`, `src/dispatch.mjs` |
+| 2026-12-01T19:19:23Z | Codex | Reproduced a live verifier refusal after a successful rewrite. | The second internal reasoning call reused its parent job ID and one-turn counter. The compatibility adapter now gives each attempt its own job ID. | `src/compat-harness.mjs`, `test/internal-reasoning.test.mjs`. |
+| 2026-12-01T19:23:13Z | Codex | Verified 0.5.27 and the two-step included-plan smoke test on the Mac mini. | 564/564 tests, SSSS validation, plugin check and npm dry run passed. A live fixture reached both model calls and persisted one verified concise version. | `test/internal-reasoning.test.mjs`; Core launch tracker R-RB7. |

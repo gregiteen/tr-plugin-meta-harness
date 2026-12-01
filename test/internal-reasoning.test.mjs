@@ -75,6 +75,17 @@ test('compat dispatch forwards internal reasoning and its bounds to the common r
   assert.equal(Object.hasOwn(seen, 'internalReasoning'), false);
 });
 
+test('each internal reasoning pass has its own job and one-turn budget', async () => {
+  const seen = [];
+  const options = { cwd: '/tmp', internalReasoning: true, maxTurns: 1, maxTokens: 1000 };
+  const dispatch = async request => { seen.push(request.jobId); return { ok: true }; };
+  await dispatchTask('codex', 'Rewrite.', options, { dispatch });
+  await dispatchTask('codex', 'Verify.', options, { dispatch });
+  assert.match(seen[0], /^session-/);
+  assert.match(seen[1], /^session-/);
+  assert.notEqual(seen[0], seen[1]);
+});
+
 test('an ephemeral Claude session launches with --no-session-persistence', async () => {
   const launches = [];
   for (const ephemeral of [true, false]) {
