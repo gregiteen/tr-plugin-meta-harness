@@ -346,3 +346,7 @@ Persistent managed Codex sessions stay out of the interactive chat list while re
 
 - **INC-R1 (0.5.25).** Antigravity runs under the included-usage policy on the operator's personal Google plan after an explicit operator binding (`included-bind-agy`). A bound run cannot bill the Gemini API, paid AI credits or a Google Cloud project: the launch forces `modelProvider` empty and `useG1Credits` false for the session and removes Google API-key and Cloud variables from its environment, and admission refuses while the saved CLI settings select a paid route.
 - **INC-R2.** A harness the policy refuses is named with its reason in route output, and `adoption` reports a bound subscription harness with no completed run in 14 days.
+
+### Core rule rewrite admission
+
+Expose plan-only background reasoning for Core. Respect the configured harness order and usage threshold. Refuse metered bindings and API keys even when the general reasoning path allows them.

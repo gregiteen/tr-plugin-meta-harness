@@ -387,3 +387,7 @@ Separate managed Codex storage and test the native resume and fork requests. Ver
 DOC-R1: update the two sources and the origin list, add the collapse guard, add `test/documentation-collapse.test.mjs`, update the origin in `test/integration.test.mjs` fixtures, refresh both harnesses on the Mini, release 0.5.23 and update installed copies.
 
 INC-R1: add the policy field, `agyPlanProblems`, `bindAgyPlan` and the admission branch in `src/included-usage.mjs`; carry `agy` in `src/dispatch.mjs`; add `AGY_PLAN_ARGS`, the environment removal and the included-adapter list in `src/worker.mjs`; add the `included-bind-agy` CLI command and manifest entry; tests for unbound refusal, paid settings refusal, bound admission, launch arguments and environment. Bind on the Mini and complete one real run. INC-R2 follows.
+
+### Core rule rewrite admission
+
+Implement the owner export and admission policy, cover paid and disabled-policy refusals, then sync the owner release into Core.

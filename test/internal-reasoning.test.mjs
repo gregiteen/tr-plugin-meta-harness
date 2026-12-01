@@ -108,3 +108,21 @@ test('a genuine velocity breach holds background reasoning without starting a pr
     resolvePool: async () => assert.fail('a held run must not start a provider'),
   }), { code: 'REASONING_DEFERRED', retryAfterMs: REASONING_HOLD_MS, cause: breaker });
 });
+
+test('included-plan reasoning ignores metered routes and forces local verified dispatch', async () => {
+  const { callIncludedPlanRuntime } = await import('../src/reasoning.mjs');
+  const config = { node: 'peer', allowUnknownAuth: true, agents: [{ name: 'dsh', priority: 1 }, { name: 'claude', priority: 2 }] };
+  const answer = await callIncludedPlanRuntime('Rewrite.', '', config, {
+    enforceBreaker: async () => {},
+    resolvePool: async () => ({ ready: [{ id: 'dsh' }, { id: 'claude' }] }),
+    readPolicy: async () => ({ enabled: true, openRouter: { dsh: {} } }),
+    dispatch: async (agent, _prompt, options) => {
+      assert.equal(agent, 'claude');
+      assert.equal(options.node, 'local');
+      assert.equal(options.allowUnknownAuth, false);
+      assert.equal(options.includedPlanOnly, true);
+      return { ok: true, response: 'done' };
+    },
+  });
+  assert.equal(answer, 'done');
+});

@@ -367,6 +367,10 @@ For each peer, the attempted payloads were `total-recall preflight mode enforce 
 
 - [x] Install documented Codex UserPromptSubmit and SessionStart events for new work and compaction. Verified isolated settings, repeat install, and removal preserving user hooks.
 
+## Core rule rewrite admission
+
+- [/] Add and verify the plan-only reasoning export for Core rule rewrites.
+
 ## Action Log
 
 | Timestamp (UTC) | Agent | Action / files or commands | Result | Evidence |
@@ -698,3 +702,4 @@ Plan:
 - `2026-12-01T07:56Z` | `Claude Code (Fable 5.2)` | Committed the managed Codex home work found uncommitted in this checkout as 0.5.24: managed Codex jobs keep resumable history under `metaharness-jobs` in the native Codex home (`src/paths.mjs` `codexHomes`, `src/session/codex.mjs`), telemetry reads both homes and counts a continued rollout once (`src/telemetry.mjs`), with the skill note and regenerated Cursor rule surfaces. Focused tests 48/48 (`session-codex`, `telemetry-window`, `cancellation`); fast gate and plugin check pass; full suite earlier the same hour 550/551 with only the `cancellation.test.mjs:151` timing flake. The installed copy is updated after the two Codex jobs now running finish, so their sessions are not moved mid-run.
 
 - `2026-12-01T08:20Z` | `Claude Code (Fable 5.2)` | INC-R1 implemented as 0.5.25: `included-bind-agy`, `agyPlanProblems`, the admission and routing branches, and a plan launch that forces `modelProvider` empty and `useG1Credits` false and removes six Google key and Cloud variables. Skill updated. New `test/included-agy.test.mjs` 9/9; full suite 560/560; plugin check passes. Binding on the Mini and one real run follow.
+| 2026-12-01T18:54:03Z | Codex | Audited background reasoning billing paths for Core R-RB7. | Plan-only admission will be enforced at dispatch. | `src/reasoning.mjs`, `src/dispatch.mjs` |

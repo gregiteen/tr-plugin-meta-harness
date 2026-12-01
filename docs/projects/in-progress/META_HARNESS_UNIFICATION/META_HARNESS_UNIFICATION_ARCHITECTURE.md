@@ -465,3 +465,7 @@ The Codex session driver launches persistent jobs with a managed home and an exp
 ### Antigravity included route (INC-R1)
 
 The policy gains `agy: { plan: 'google-personal', boundAt }`, written only by the operator command. `agyPlanProblems` reads `~/.gemini/antigravity-cli/settings.json` (absent means defaults) and reports a paid route: `modelProvider` other than empty, `useG1Credits` true, or a `gcp` object. Binding and every admission run it. `includedAdmission` returns `{ ok, agy }` for a bound harness, and `dispatchWithReceipt` carries it in the internal billing symbol. `dispatchAgent` then prepends `--settings {"modelProvider":"","useG1Credits":false}`, deletes `GEMINI_API_KEY`, `GOOGLE_API_KEY`, `GOOGLE_GENAI_USE_VERTEXAI`, `GOOGLE_CLOUD_PROJECT`, `GOOGLE_CLOUD_LOCATION` and `GOOGLE_APPLICATION_CREDENTIALS` from the launch environment, and treats the binding as the sign-in evidence the CLI cannot give (a signed-out CLI fails the run as an auth failure). Quota failures use the existing included-usage queue and quota wall.
+
+### Core rule rewrite admission
+
+Expose a distinct plan-only runtime export. Carry the requirement through to dispatch admission so policy changes between routing and launch cannot admit a paid run.

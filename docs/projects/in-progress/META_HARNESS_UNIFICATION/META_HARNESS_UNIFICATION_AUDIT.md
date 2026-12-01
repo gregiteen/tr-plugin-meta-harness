@@ -696,3 +696,7 @@ Audit Status: Complete. A dispatch to `agy` on the Mini returned `failureKind: b
 Official CLI reference (cached copy read 2026-12-01, `https://antigravity.google/docs/cli/reference`, "Configuration keys (settings.json)"): `modelProvider` defaults to `""` and `"gemini"` "sends model requests directly to the Gemini API with the key in GEMINI_API_KEY"; `useG1Credits` defaults to false and "uses your AI credits for model requests after your plan's quota runs out"; `gcp` is "saved by the Use a Google Cloud project sign-in". `--settings` applies "settings for this session only, never saved". On the Mini `~/.gemini/antigravity-cli/settings.json` does not exist, so every key is at its default. The CLI has no documented non-generating account or plan probe, so the plan tier cannot be read; which billing route a run can take can be fixed.
 
 The cached Antigravity pages are stored as raw HTML, so `docs-search` excerpts are mostly page scaffolding.
+
+### Core rule rewrite admission
+
+The general background reasoning entry point can use a metered binding or an unenforced policy. Core rule rewrites require a mode that refuses both at local dispatch.

@@ -55,3 +55,31 @@ test('remote dispatch does not fall back if the installed owner fails', async ()
   assert.equal(result.execution.receiptOwner, 'destination');
   await assert.rejects(invoke({ ok: false, exitCode: 1, output: 'Plugin missing' }), /no valid dispatch outcome/);
 });
+
+test('plan-only dispatch refuses an unenforced policy, a metered binding and a remote node', async () => {
+  for (const [node, policy] of [
+    ['local', { enabled: false }],
+    ['local', { enabled: true, openRouter: { codex: {} } }],
+    ['build-box', { enabled: true }],
+  ]) {
+    const result = await dispatchWithReceipt({ ...request, node, includedPlanOnly: true }, {
+      dispatchFn: () => assert.fail('No paid or unverified launch'),
+      usagePolicy: async () => policy,
+    });
+    assert.equal(result.failureKind, 'billing-policy');
+    assert.equal(result.launchPrevented, true);
+  }
+});
+
+test('plan-only dispatch excludes API-key evidence from included admission', async () => {
+  const result = await dispatchWithReceipt({ ...request, agent: 'claude', node: 'local', includedPlanOnly: true }, {
+    usagePolicy: async () => ({ enabled: true, claude: { keyName: 'TEST_KEY' } }),
+    admit: async (_agent, _cwd, policy) => {
+      assert.equal(policy.claude, undefined);
+      return { ok: false, failureKind: 'billing-policy', error: 'No native plan' };
+    },
+    dispatchFn: () => assert.fail('No launch without native plan admission'),
+  });
+  assert.equal(result.failureKind, 'billing-policy');
+  assert.equal(result.launchPrevented, true);
+});
