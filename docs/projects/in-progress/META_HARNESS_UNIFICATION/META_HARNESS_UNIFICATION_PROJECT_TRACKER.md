@@ -709,3 +709,5 @@ Plan:
 
 
 | 2026-12-01T19:50:00Z | Codex | Audited two included-plan rule backfill failures and specified startup allowance before editing the session owner. | Both returned `failureKind: limit` at 64,000 tokens. Receipts `session-3f3d658c-86c6-4160-ad2e-8b4b6def8b3e` and `session-dc105cb7-8d40-4f96-80b3-c67cc0612544`. | Core R-RB7 and App Server documentation. |
+
+| 2026-12-01T19:58:30Z | Codex | Verified the full startup allowance fix on the Mac mini. | Regression failed before the fix and passed after it. All 565 tests passed on the rerun, including the first run’s contended session fixture. SSSS, plugin check and npm dry run passed. | `ede7a2b`, installed owner 0.5.28. |
