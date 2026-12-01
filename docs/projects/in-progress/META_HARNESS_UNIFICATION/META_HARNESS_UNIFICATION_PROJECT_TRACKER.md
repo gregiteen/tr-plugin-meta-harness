@@ -720,3 +720,5 @@ Plan:
 - 2026-12-01T21:03:44Z — Codex. OpenClaw recovery left the gateway healthy. A complete installed maintenance run returned exit 0 with all ten harnesses current. The Automations CLI continues to show the prior daily failure because only the due scheduler writes that receipt.
 
 - 2026-12-01T21:38Z — Codex. Inspected the lesson-fix call and Metaharness dispatch validation. Plan-only dispatch is already enforced internally. The CLI envelope needs to retain it for the caller and on replay.
+
+- 2026-12-01T22:01Z — Codex. Verified the plan-only and keyed background request contract. The declared suite passed 569 tests on the Mini. Version 0.5.30 exposes the new owner module for Core's durable handoff.
