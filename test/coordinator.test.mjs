@@ -206,3 +206,19 @@ test('a race caps the task-derived goal for every candidate', async t => {
   assert.ok(calls.every(req => req.goal === task.slice(0, 4000)));
   assert.ok(calls.every(req => req.prompt.includes(task)));
 });
+
+test('a failed Implementer keeps its edits on the job branch instead of discarding them', async t => {
+  const { cwd, git } = gitFixture(t);
+  const result = await coordinateTask('Implement and fail the goal check', { execute: true, cwd, availableHarnesses: pool, dispatchFn: async req => {
+    if (req.prompt.startsWith('[ROLE: IMPLEMENTER]')) {
+      fs.writeFileSync(path.join(req.cwd, 'work.txt'), 'kept\n');
+      return { ok: false, error: 'failed to submit turn input', failureKind: 'agent' };
+    }
+    return { ok: true, response: 'Completed stage.' };
+  } });
+  assert.equal(result.ok, false);
+  assert.equal(result.wip, true);
+  assert.ok(result.branch, 'the branch is reported');
+  assert.equal(git('show', `${result.branch}:work.txt`), 'kept\n');
+  assert.equal(git('worktree', 'list').trim().split('\n').length, 1, 'the worktree is still removed');
+});

@@ -85,11 +85,21 @@ rl.on('line', line => {
     }
     if (method === 'turn/start') {
       assert.equal(params.threadId, 'thread-main');
+      // A thread goal lets the server continue on its own; a schema turn is then refused while it runs.
+      if (mode === 'goal-continuation' && active && params.outputSchema) {
+        write({ id, error: { code: -32600, message: 'failed to submit turn input: ActiveTurnOutputSchemaMismatch' } }); return;
+      }
       turns += 1; active = 'turn-' + turns;
       const turn = { id: active, status: 'inProgress', items: [] };
       notify('turn/started', { turn });
       if (mode === 'early-complete') { result('Early completion.'); reply(id, { turn }); return; }
       reply(id, { turn });
+      if (mode === 'goal-continuation' && params.outputSchema) { result('{"met":true}'); return; }
+      if (mode === 'goal-continuation' && turns === 1) {
+        result('Work done.');
+        setTimeout(() => { turns += 1; active = 'turn-' + turns; notify('turn/started', { turn: { id: active, status: 'inProgress', items: [] } }); }, 10);
+        return;
+      }
       if (mode === 'success') { progress(); result('{"answer":"verified"}'); }
       if (mode === 'fragmented') {
         const wire = JSON.stringify({ method: 'item/agentMessage/delta', params: { threadId: 'thread-main', itemId: 'partial', delta: 'café ✓' } }) + '\n';
@@ -403,4 +413,17 @@ test('an ephemeral Codex thread cannot resume or fork', { timeout: 8000 }, async
   const { driver, wire } = fixture(t, 'success', { ephemeral: true, sessionId: 'old-thread' });
   await assert.rejects(driver.start('Reason once.'), /cannot resume or fork/);
   assert.equal(wire().some(message => message.method === 'thread/resume' || message.method === 'turn/start'), false);
+});
+
+test('a goal check after a server-started goal continuation interrupts it instead of failing the job', { timeout: 8000 }, async t => {
+  const schema = { type: 'object', properties: { met: { type: 'boolean' } }, required: ['met'], additionalProperties: false };
+  const { driver, wire } = fixture(t, 'goal-continuation', { goal: 'Finish the work' });
+  await driver.start('Do the work.');
+  assert.equal((await driver.done).ok, true);
+  await new Promise(resolve => setTimeout(resolve, 60));
+  const check = await driver.next('Check the goal.', { resultSchema: schema });
+  assert.equal(check.ok, true, JSON.stringify({ check, wire: wire().map(message => message.method || message.error?.message || 'reply') }));
+  const methods = wire().map(message => message.method).filter(Boolean);
+  assert.ok(methods.includes('turn/interrupt'), 'the continuation was interrupted');
+  assert.equal(methods.filter(method => method === 'turn/start').length, 2);
 });
