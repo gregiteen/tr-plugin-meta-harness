@@ -22,6 +22,13 @@ import { createModelValidator, filterPoolByModel } from './model-selection.mjs';
 
 const OPEN_THREADS = new Set();
 const MAX_BLUEPRINT = 20000;
+/** Implementation is the long stage: a 15-minute session fallback stopped real implementers mid-change (2026-12-01). */
+export const IMPLEMENTER_TIMEOUT_MS = 3600000;
+export const STAGE_TIMEOUT_MS = 900000;
+export function stageTimeoutMs(role, override) {
+  if (override !== undefined) return override;
+  return role === 'Implementer' ? IMPLEMENTER_TIMEOUT_MS : STAGE_TIMEOUT_MS;
+}
 /** A stopped pipeline must not leave its thread reading as active. */
 export function failOpenThreads(summary = 'The run was stopped before it finished.') {
   for (const id of OPEN_THREADS) { try { updateThread(id, { status: 'failed', summary }); } catch { /* the thread store reports its own failure */ } }
@@ -113,7 +120,7 @@ async function runPipeline(task, poolInfo, options) {
   const run = async (stage, harness, prompt, { workdir = cwd, permissions, role = stage.role } = {}) => {
     stage.status = 'running';
     const result = await dispatchWithReceipt({ agent: harness.id, node: 'local', cwd: workdir, contextCwd: cwd, contextTask: task, prompt,
-      ...sessionOptions({ ...options, cwd }), goal: stage.role === 'Implementer' ? options.goal || task.slice(0, 4000) : prompt.slice(0, 4000),
+      ...sessionOptions({ ...options, cwd }), timeoutMs: stageTimeoutMs(stage.role, options.timeoutMs), goal: stage.role === 'Implementer' ? options.goal || task.slice(0, 4000) : prompt.slice(0, 4000),
       ...(stage.role === 'Implementer' && options.model !== undefined ? { model: options.model } : {}),
       permissions: permissions || stage.permissions, allowUnknownAuth: options.allowUnknownAuth === true }, { dispatchFn: options.dispatchFn, role, complexityScore: complexity.score });
     stage.status = result.cancelled ? 'cancelled' : result.ok ? 'completed' : result.queued ? 'queued' : 'failed';
