@@ -677,8 +677,10 @@ Plan:
 
 ### Flag values and job deadlines
 
-- [ ] `--background true|false` parsed as a value; resume and fork accept it in either order.
-- [ ] Local detached dispatch defaults to 60 minutes; resume and fork inherit and accept `timeoutMs`.
-- [ ] Dispatch help documents stdin JSON.
+- [x] `--background true|false` parsed as a value; resume and fork accept it in either order.
+- [x] Local detached dispatch defaults to 60 minutes; resume and fork inherit and accept `timeoutMs`.
+- [x] Dispatch help documents stdin JSON; boolean flags print without a value placeholder.
+- [x] The runaway breaker counts agent launches once: the job record's start and the launch mirrored into an owner job no longer count.
 - [ ] Owner gates, release, install on every reachable node, live resume verified.
 - `2026-12-01T00:08Z` | Claude Code (Opus 5.5) | From portfolio-site PCP-127: `resume mx3xa01b-ff23bd1d "<text>" --background true` failed twice with "resume requires a job and quoted text." The dispatch it continued had been interrupted at 5 minutes ("Session timeout."). Foreground resume completed the job (exit 0, 340576 ms). Cause in the Audit section "Flag values, job deadlines and resume".
+- `2026-12-01T00:20Z` | Claude Code (Opus 5.5) | The breaker blocked an orchestrate run: "internal runs in 15m (16) exceeded limit (15)". Each CLI job wrote a `start` in `startJob` and another in `dispatchAgent`, and pipeline stages mirrored a third into the owner job, so one launch counted two or three times and runs that never launched counted too. Starts are now tagged (`record: "job"`, `mirror: true`) and only agent launches count. Also fixed: boolean flag values, the 60-minute detached default, saved and overridable resume deadlines, dispatch help. Focused suites 57/57 and 20/20; full suite 539/539; `ssss:validate` ok. Version 0.5.19. |

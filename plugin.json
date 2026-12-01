@@ -1,7 +1,7 @@
 {
   "id": "meta-harness",
   "name": "Metaharness",
-  "version": "0.5.18",
+  "version": "0.5.19",
   "description": "Discover, configure, document, track, and run coding agent harnesses through Total Recall across mesh nodes.",
   "gate": {
     "tasks": [
@@ -321,7 +321,7 @@
       },
       {
         "name": "dispatch",
-        "description": "Run a task from stdin after automatic Total Recall bootstrap",
+        "description": "Run a task from stdin JSON {agent, cwd, prompt, timeoutMs?} (pass --stdin) after automatic Total Recall bootstrap",
         "effect": "write",
         "output": "json",
         "args": [
@@ -406,6 +406,12 @@
             "flag": "--background",
             "type": "boolean",
             "label": "Return the job ID and log"
+          },
+          {
+            "name": "timeoutMs",
+            "flag": "--timeout-ms",
+            "type": "number",
+            "label": "Deadline in milliseconds; defaults to the saved job deadline"
           }
         ],
         "timeout_ms": 600000
@@ -435,6 +441,12 @@
             "flag": "--background",
             "type": "boolean",
             "label": "Return the job ID and log"
+          },
+          {
+            "name": "timeoutMs",
+            "flag": "--timeout-ms",
+            "type": "number",
+            "label": "Deadline in milliseconds; defaults to the saved job deadline"
           }
         ],
         "timeout_ms": 600000

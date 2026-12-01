@@ -826,11 +826,11 @@ export async function dispatchAgent(request, { probe = runProcess, env = process
     onStall: reason => sendStallAlert(`Metaharness: ${adapter.id} stalled`, `${reason}. Live log: ${progressFile}`) });
   const ownerId = request.jobId || process.env.TR_METAHARNESS_JOB;
   const ownerFile = ownerId ? path.join(path.dirname(progressFile), `${ownerId}.events.jsonl`) : progressFile;
-  const ownerProgress = ownerFile !== progressFile ? createProgress({ file: ownerFile, harness: adapter.id }) : null;
+  const ownerProgress = ownerFile !== progressFile ? createProgress({ file: ownerFile, harness: adapter.id, startFields: { mirror: true } }) : null;
   const liveProgress = ownerProgress ? { event: frame => { progress.event(frame); ownerProgress.event(frame); } } : progress;
   const { runSession, sessionOptions } = await import('./session/run.mjs');
   const savedRequest = Object.fromEntries(['agent', 'model', 'tools', 'settingSources', 'allowedTools', 'permissions', 'allowUnknownAuth',
-    'goal', 'maxTurns', 'maxTokens', 'maxBudgetUsd', 'resultSchema', 'approvalPolicy', 'questionTimeoutMs', 'effort', 'fallbackModel', 'internalReasoning'].filter(key => request[key] !== undefined).map(key => [key, request[key]]));
+    'goal', 'maxTurns', 'maxTokens', 'maxBudgetUsd', 'resultSchema', 'approvalPolicy', 'questionTimeoutMs', 'effort', 'fallbackModel', 'internalReasoning', 'timeoutMs'].filter(key => request[key] !== undefined).map(key => [key, request[key]]));
   if (savedRequest.resultSchema !== undefined) savedRequest.resultSchema = sessionOptions(request).resultSchema;
   const snapshot = JSON.stringify({ workspace: request.contextCwd || request.cwd, branch: request.branch, request: savedRequest });
   fs.writeFileSync(progressFile.replace('.events.jsonl', '.session.json'), snapshot, { mode: 0o600 });
@@ -992,7 +992,8 @@ export function normalizeFrame(harness, frame) {
  * outcome. A watchdog marks the run stalled once, and calls `onStall`, when no event arrives for
  * `stallMs` while no step is running, or one step runs past `longStepMs`.
  */
-export function createProgress({ file, harness, watchdog = true, stallMs = STALL_MS, longStepMs = LONG_STEP_MS, onStall, now = () => Date.now(), checkMs = CHECK_MS } = {}) {
+export function createProgress({ file, harness, watchdog = true, stallMs = STALL_MS, longStepMs = LONG_STEP_MS, onStall, now = () => Date.now(), checkMs = CHECK_MS,
+  startFields = {} } = {}) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const statusFile = file.replace(/\.events\.jsonl$/, '') + '.status.json';
   const status = { state: 'running', harness, pid: process.pid, session_id: null, started_at: new Date(now()).toISOString(), last_event_at: null,
@@ -1006,7 +1007,8 @@ export function createProgress({ file, harness, watchdog = true, stallMs = STALL
     try { fs.appendFileSync(file, JSON.stringify({ ...fields, t: at, kind, text }) + '\n', { mode: 0o600 }); } catch { /* keep the run going */ }
     status.events += 1; status.last_event_at = at;
   };
-  write('start', `${harness} started`);
+  // startFields marks a start that is not an agent launch (the job record, or a launch mirrored into its owner job's log).
+  write('start', `${harness} started`, startFields);
   saveStatus();
   let stalled = false;
   const check = () => {

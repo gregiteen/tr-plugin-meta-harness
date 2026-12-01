@@ -18,7 +18,7 @@ export function startJob(operation, { id = newJobId() } = {}) {
   fs.appendFileSync(log, `${JSON.stringify(record)}\n`, { mode: 0o600 });
   fs.writeFileSync(pidFile, `${process.pid}\n`, { mode: 0o600, flag: 'wx' });
   // The worker mirrors its live events into this file and owns the watchdog.
-  const progress = createProgress({ file: path.join(directory, `${id}.events.jsonl`), harness: operation, watchdog: false });
+  const progress = createProgress({ file: path.join(directory, `${id}.events.jsonl`), harness: operation, watchdog: false, startFields: { record: 'job' } });
   return { ...record, log, finish(result) {
     progress.close(result);
     fs.appendFileSync(log, `${JSON.stringify(result)}\n`, { mode: 0o600 });

@@ -21,8 +21,9 @@ test('a background dispatch to another node keeps the foreground limit, because 
   assert.throws(() => validateDispatchRequest({ ...base, node: 'peer', timeoutMs: 1800000 }, { background: true }), /Dispatch timeout/);
 });
 
-test('the default timeout is unchanged', () => {
-  assert.equal(validateDispatchRequest(base, { background: true }).timeoutMs, 300000);
+test('a detached local dispatch defaults to 60 minutes; an attached one keeps 5', () => {
+  assert.equal(validateDispatchRequest(base, { background: true }).timeoutMs, 3600000);
+  assert.equal(validateDispatchRequest(base).timeoutMs, 300000);
 });
 
 import { GOAL_SCHEMA, validateSchema } from '../src/session/result.mjs';
