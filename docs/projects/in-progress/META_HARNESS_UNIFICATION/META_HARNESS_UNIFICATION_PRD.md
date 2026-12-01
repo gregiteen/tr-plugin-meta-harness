@@ -337,3 +337,9 @@ Maintain one authoritative official documentation cache at the selected MetaHarn
 ## Flag values and job deadlines
 
 Boolean flags accept an explicit `true` or `false` value, and `--background false` stays attached. Resume and fork work with `--background` in any argument position. A local detached dispatch without `timeoutMs` runs for 60 minutes. Resume and fork inherit the saved job's deadline and accept `timeoutMs` up to the same limits as dispatch. Dispatch help states the stdin JSON request.
+
+## Codex managed session visibility
+
+Persistent managed Codex sessions stay out of the interactive chat list while retaining their history for Metaharness resume and fork. Existing managed history remains readable, and one-shot reasoning remains ephemeral.
+
+- **DOC-R1 (0.5.23).** Grok and Cursor documentation is read from `docs.grok.com`. A refresh that returns under a quarter of the last complete page set (when that set had 20 or more pages) fails and keeps the last set.

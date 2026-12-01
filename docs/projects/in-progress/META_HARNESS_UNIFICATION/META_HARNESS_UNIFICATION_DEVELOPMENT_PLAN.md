@@ -379,3 +379,9 @@ Connect documentation commands and managed bootstrap to the selected authority. 
 2. Default local detached dispatch to 60 minutes; persist `timeoutMs`; inherit and validate it in resume and fork; route `--timeout-ms` to resume and fork.
 3. Document stdin JSON in dispatch help and the skill.
 4. Tests: resume and fork with `--background true` in both orders; `--background false`; detached default deadline; resume inherits and overrides the deadline within limits. Owner gates, release, install on every reachable node, and verify the live resume.
+
+## Codex managed session visibility
+
+Separate managed Codex storage and test the native resume and fork requests. Verify the installed app-server against the desktop thread inventory. Archive visible legacy chats where the job receipt establishes ownership.
+
+DOC-R1: update the two sources and the origin list, add the collapse guard, add `test/documentation-collapse.test.mjs`, update the origin in `test/integration.test.mjs` fixtures, refresh both harnesses on the Mini, release 0.5.23 and update installed copies.

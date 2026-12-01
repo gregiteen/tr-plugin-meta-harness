@@ -680,3 +680,11 @@ Found by Claude Code (Opus 5.5) while running a portfolio-site job.
 - A dispatch with no `timeoutMs` gets 300000 ms (`src/dispatch-request.mjs:36`), including a local detached dispatch whose limit is 5400000 ms. Live job `mx3xa01b-ff23bd1d` (Codex, PCP-127) was interrupted at 5 minutes mid-implementation with "Session timeout."
 - The saved job request omits `timeoutMs` (`worker.mjs:832-833`). `continueJob` bypasses `validateDispatchRequest`, so resume and fork fall back to `run.mjs`'s 900000 ms and cannot set a deadline.
 - `dispatch --help` does not say that the task arrives as stdin JSON `{agent, cwd, prompt}` with `--stdin`.
+
+## Codex managed session visibility
+
+The Codex desktop list returned thread `01a22f4a-5108-7d51-bf21-2cc932d9c134`, which `meta-harness watch mx41fcky-96e486bc` identifies as a finished managed job. The session driver uses the interactive Codex home. The installed `codex app-server --help` has no session-source switch, and the upstream `threadSource` field is an analytics label. Codex documents separate homes and databases for durable worker sessions.
+
+## Grok and Cursor documentation moved — 0.5.23, 2026-12-01
+
+Audit Status: Complete. `docs-status` showed Cursor and Grok stale since 2026-11-30 with `Unapproved official documentation origin: docs.grok.com`. Live checks on 2026-12-01: `docs.x.ai/llms.txt` answers 301 to `docs.grok.com/llms.txt`; `cursor.com/llms.txt`, `cursor.com/docs` and `cursor.com/docs/llms.txt` answer 308 to `docs.grok.com` (the last to `/build/agents-window/llms.txt`). The refresher correctly refused the unapproved origin and kept the last good pages. Second fault: once the origin was approved, the Cursor refresh followed its index to the Grok catalog, found no page under the old prefix, and saved 1 page over 417 as a success. Nothing guarded against a collapse.

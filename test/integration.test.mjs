@@ -117,12 +117,12 @@ test('data files listed in a catalog are not documentation and are not downloade
 });
 test('documentation search matches pages containing every term, not only the exact phrase',async t=>{
  const directory=fixture(t);
- const catalog='# Catalog\nhttps://docs.x.ai/build/features/hooks.md\nhttps://docs.x.ai/build/features/other.md\n';
+ const catalog='# Catalog\nhttps://docs.grok.com/build/features/hooks.md\nhttps://docs.grok.com/build/features/other.md\n';
  const pages={hooks:'# Hooks\nA PreToolUse hook can print JSON with "decision": "deny" and a reason.',other:'# Other\nThis page mentions PreToolUse only.'};
  const fetchImpl=async url=>{url=String(url);return url.endsWith('llms.txt')?new Response(catalog):new Response(url.includes('hooks')?pages.hooks:pages.other);};
  assert.equal((await refreshDocumentation({directory,agent:'grok',fetchImpl})).ok,true);
  const both=searchDocumentation({agent:'grok',query:'pretooluse deny',directory});
- assert.deepEqual(both.matches.map(m=>m.url),['https://docs.x.ai/build/features/hooks.md']);
+ assert.deepEqual(both.matches.map(m=>m.url),['https://docs.grok.com/build/features/hooks.md']);
  assert.match(both.matches[0].excerpt,/PreToolUse/);
  assert.equal(searchDocumentation({agent:'grok',query:'PreToolUse',directory}).matches.length,2);
  assert.equal(searchDocumentation({agent:'grok',query:'pretooluse nonexistentterm',directory}).matches.length,0);
@@ -137,7 +137,7 @@ test('every documentation source is on the approved origin list and uses https',
 });
 test('Grok indexes the full official Build catalog without unrelated API pages',async t=>{
  const calls=[];
- const result=await refreshDocumentation({directory:fixture(t),agent:'grok',fetchImpl:async url=>{calls.push(String(url));return new Response(String(url).endsWith('llms.txt')?'# Official index\nhttps://docs.x.ai/build/cli/reference.md\nhttps://docs.x.ai/build/settings.md\nhttps://docs.x.ai/developers/api.md\n':'# Actual official reference\nContent for this Build documentation page.');}});
+ const result=await refreshDocumentation({directory:fixture(t),agent:'grok',fetchImpl:async url=>{calls.push(String(url));return new Response(String(url).endsWith('llms.txt')?'# Official index\nhttps://docs.grok.com/build/cli/reference.md\nhttps://docs.grok.com/build/settings.md\nhttps://docs.grok.com/developers/api.md\n':'# Actual official reference\nContent for this Build documentation page.');}});
  assert.equal(result.ok,true);assert.equal(calls.length,3);assert.ok(calls.every(url=>!url.includes('/developers/')));
 });
 test('dispatch bootstrap executes Total Recall context and semantic command search before returning task text',async t=>{

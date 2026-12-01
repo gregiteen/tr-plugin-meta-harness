@@ -455,3 +455,9 @@ Resolve the documentation authority from the existing `maintenance` placement. U
 ## Boolean flag values and deadline inheritance
 
 `parseArguments` treats a `true` or `false` token after a declared boolean flag as that flag's value. `taskMode` and `detachRun` use the parsed value and remove both tokens from the child argv. `validateDispatchRequest` defaults `timeoutMs` to 3600000 for local detached dispatch and keeps 300000 otherwise. The worker persists `timeoutMs` with the saved request. `continueJob` validates the continued request through the same limits and uses the saved value unless the caller supplies `--timeout-ms`.
+
+## Codex managed session visibility
+
+The Codex session driver launches persistent jobs with a managed home and an explicit SQLite directory. It shares the existing native file sign-in and its lock by reference. On continuation, the driver imports the rollout for a legacy thread ID into the managed store and leaves the original available in its existing location. Usage telemetry reads both homes and counts an imported rollout once.
+
+`DOC_SOURCES` in `src/documentation.mjs` holds the Grok index `https://docs.grok.com/llms.txt` (prefix `/build/`) and the Cursor index `https://docs.grok.com/build/agents-window/llms.txt` (prefix `/build/agents-window/`); `docs.grok.com` is on the approved origin list and keeps the Markdown-export fallback. `refreshDocumentation` compares the downloaded page count with the last complete set before writing `index.json`.
