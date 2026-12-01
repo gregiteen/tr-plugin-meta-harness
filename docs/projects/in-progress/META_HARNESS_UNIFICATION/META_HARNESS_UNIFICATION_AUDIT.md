@@ -672,3 +672,11 @@ The route controller for `mx3v6y27-0cb009ad` started its own watchdog on the sam
 On November 30 the Mini's selected maintenance job succeeded, and its documentation status counted 19 fresh collections. The MacBook and cloud each counted zero. The job writes only into its node's derived cache, and callers resolve their own local path. All six directed links between the three reachable nodes verified. The operator selected the Mini's global brain as the main fleet view, while the cloud remained the production daemon leader.
 
 The first remote authority check loaded the full mesh runtime on the Mini over SSH. That import tried to unlock the interactive credential store before reading public documentation. The corrected check reads only local identity through the mesh owner's Tailscale CLI adapter. A MacBook-to-Mini source probe verified the selected authority and fresh Claude documentation over SSH.
+
+## Flag values, job deadlines and resume (2026-12-01)
+
+Found by Claude Code (Opus 5.5) while running a portfolio-site job.
+- `parseArguments` (`cli.mjs:35-51`) skips values only for `VALUE_FLAGS`. `--background true` therefore leaves `true` as a positional, and `detachRun` (`cli.mjs:110`) removes only `--background`. `resume <job> "<text>" --background true` fails with "resume requires a job and quoted text." in either argument order. Dispatch hides the same defect because it never checks positionals.
+- A dispatch with no `timeoutMs` gets 300000 ms (`src/dispatch-request.mjs:36`), including a local detached dispatch whose limit is 5400000 ms. Live job `mx3xa01b-ff23bd1d` (Codex, PCP-127) was interrupted at 5 minutes mid-implementation with "Session timeout."
+- The saved job request omits `timeoutMs` (`worker.mjs:832-833`). `continueJob` bypasses `validateDispatchRequest`, so resume and fork fall back to `run.mjs`'s 900000 ms and cannot set a deadline.
+- `dispatch --help` does not say that the task arrives as stdin JSON `{agent, cwd, prompt}` with `--stdin`.

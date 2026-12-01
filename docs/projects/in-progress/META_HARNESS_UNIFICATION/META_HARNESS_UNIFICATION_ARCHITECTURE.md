@@ -451,3 +451,7 @@ The Claude Code stream driver tracks main-session MetaHarness Bash jobs through 
 The attempt owns the live watchdog. The route controller writes the job boundary and terminal receipt, and carries forward the last concrete attempt error when no attempt passes.
 
 Resolve the documentation authority from the existing `maintenance` placement. Use the mesh owner's authenticated execution for status, reads, searches and refresh requests from peers. Verify the destination's selected placement before reading its cache. The remote job-status command uses the same transport and preserves the receipt's owning node.
+
+## Boolean flag values and deadline inheritance
+
+`parseArguments` treats a `true` or `false` token after a declared boolean flag as that flag's value. `taskMode` and `detachRun` use the parsed value and remove both tokens from the child argv. `validateDispatchRequest` defaults `timeoutMs` to 3600000 for local detached dispatch and keeps 300000 otherwise. The worker persists `timeoutMs` with the saved request. `continueJob` validates the continued request through the same limits and uses the saved value unless the caller supplies `--timeout-ms`.

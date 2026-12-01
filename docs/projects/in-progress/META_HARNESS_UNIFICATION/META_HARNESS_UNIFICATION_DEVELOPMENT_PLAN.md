@@ -372,3 +372,10 @@ Capture the installed Claude Code stream while a real MetaHarness subprocess com
 Exercise the shared progress file with an active worker and an idle controller. Preserve watchdog recovery and lost-process reporting. Assert that an exhausted route returns the final attempt's error and failure kind.
 
 Connect documentation commands and managed bootstrap to the selected authority. Exercise local ownership, remote reads, placement mismatch and unreachable peers. Apply the same maintenance placement on each reachable node and verify identical documentation fingerprints plus a remote job receipt from the Mini.
+
+## Flag values and job deadlines
+
+1. Parse boolean flag values in `parseArguments`; strip them in `detachRun`; honour `--background false`.
+2. Default local detached dispatch to 60 minutes; persist `timeoutMs`; inherit and validate it in resume and fork; route `--timeout-ms` to resume and fork.
+3. Document stdin JSON in dispatch help and the skill.
+4. Tests: resume and fork with `--background true` in both orders; `--background false`; detached default deadline; resume inherits and overrides the deadline within limits. Owner gates, release, install on every reachable node, and verify the live resume.

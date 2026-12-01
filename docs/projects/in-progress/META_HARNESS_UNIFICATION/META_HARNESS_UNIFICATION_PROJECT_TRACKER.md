@@ -674,3 +674,11 @@ Plan:
 - `2026-11-30T23:38Z` | Codex | Confirmed the Mini's scheduled refresh was local, only the Mini had 19 fresh collections, and the three reachable nodes could execute on each other. The global brain on the Mini is the operator's fleet view. The cloud pin is the production daemon role.
 - `2026-11-30T23:46Z` | Codex | The installed 0.5.17 peer reads reached the Mini but failed while opening the full mesh module without access to its interactive keychain. The corrected authority identity check passed over actual MacBook-to-Mini SSH using the local Tailscale adapter. Prepared 0.5.18.
 - `2026-11-30T23:51Z` | Codex | Installed 0.5.18 from `51d23d4` on the Mini, MacBook Pro and cloud. All three returned 19 fresh collections from the Mini and the same Claude Code guide checksum. `watch --node` on the Mini retrieved both earlier MacBook and cloud terminal failure receipts. The installed package fingerprint matched on all three.
+
+### Flag values and job deadlines
+
+- [ ] `--background true|false` parsed as a value; resume and fork accept it in either order.
+- [ ] Local detached dispatch defaults to 60 minutes; resume and fork inherit and accept `timeoutMs`.
+- [ ] Dispatch help documents stdin JSON.
+- [ ] Owner gates, release, install on every reachable node, live resume verified.
+- `2026-12-01T00:08Z` | Claude Code (Opus 5.5) | From portfolio-site PCP-127: `resume mx3xa01b-ff23bd1d "<text>" --background true` failed twice with "resume requires a job and quoted text." The dispatch it continued had been interrupted at 5 minutes ("Session timeout."). Foreground resume completed the job (exit 0, 340576 ms). Cause in the Audit section "Flag values, job deadlines and resume".

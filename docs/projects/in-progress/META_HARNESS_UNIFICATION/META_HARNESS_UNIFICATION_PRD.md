@@ -333,3 +333,7 @@ A managed Claude Code session remains alive for a MetaHarness command it started
 Job status reflects the active attempt and carries the concrete terminal failure when all attempts fail. A missing owner process still reports a lost job.
 
 Maintain one authoritative official documentation cache at the selected MetaHarness maintenance brain. A caller on any node reads that source. The operator must be able to query a remote MetaHarness job receipt from the Mini without relocating a project brain.
+
+## Flag values and job deadlines
+
+Boolean flags accept an explicit `true` or `false` value, and `--background false` stays attached. Resume and fork work with `--background` in any argument position. A local detached dispatch without `timeoutMs` runs for 60 minutes. Resume and fork inherit the saved job's deadline and accept `timeoutMs` up to the same limits as dispatch. Dispatch help states the stdin JSON request.
