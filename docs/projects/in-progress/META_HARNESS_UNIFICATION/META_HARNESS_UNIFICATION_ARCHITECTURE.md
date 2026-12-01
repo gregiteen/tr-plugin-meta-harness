@@ -469,3 +469,7 @@ The policy gains `agy: { plan: 'google-personal', boundAt }`, written only by th
 ### Core rule rewrite admission
 
 Expose a distinct plan-only runtime export. Carry the requirement through to dispatch admission so policy changes between routing and launch cannot admit a paid run.
+
+### 2026-12-01 complete capsule backfill follow-up
+
+In the session owner, add a conservative allowance for the assembled startup text to the reasoning token bound before both the driver and session check it. Apply this only to included-plan internal reasoning, using the assembled and original prompt lengths.

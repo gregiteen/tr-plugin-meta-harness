@@ -705,3 +705,7 @@ Plan:
 | 2026-12-01T18:54:03Z | Codex | Audited background reasoning billing paths for Core R-RB7. | Plan-only admission will be enforced at dispatch. | `src/reasoning.mjs`, `src/dispatch.mjs` |
 | 2026-12-01T19:19:23Z | Codex | Reproduced a live verifier refusal after a successful rewrite. | The second internal reasoning call reused its parent job ID and one-turn counter. The compatibility adapter now gives each attempt its own job ID. | `src/compat-harness.mjs`, `test/internal-reasoning.test.mjs`. |
 | 2026-12-01T19:23:13Z | Codex | Verified 0.5.27 and the two-step included-plan smoke test on the Mac mini. | 564/564 tests, SSSS validation, plugin check and npm dry run passed. A live fixture reached both model calls and persisted one verified concise version. | `test/internal-reasoning.test.mjs`; Core launch tracker R-RB7. |
+
+
+
+| 2026-12-01T19:50:00Z | Codex | Audited two included-plan rule backfill failures and specified startup allowance before editing the session owner. | Both returned `failureKind: limit` at 64,000 tokens. Receipts `session-3f3d658c-86c6-4160-ad2e-8b4b6def8b3e` and `session-dc105cb7-8d40-4f96-80b3-c67cc0612544`. | Core R-RB7 and App Server documentation. |

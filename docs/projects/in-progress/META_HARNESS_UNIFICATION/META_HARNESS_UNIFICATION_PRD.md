@@ -350,3 +350,7 @@ Persistent managed Codex sessions stay out of the interactive chat list while re
 ### Core rule rewrite admission
 
 Expose plan-only background reasoning for Core. Respect the configured harness order and usage threshold. Refuse metered bindings and API keys even when the general reasoning path allows them.
+
+### 2026-12-01 complete capsule backfill follow-up
+
+Included-plan reasoning must account for the complete startup capsule when bounding a one-turn job. Preserve subscription admission, measured usage, and the existing velocity guards.

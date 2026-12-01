@@ -11,25 +11,25 @@ import { createClaudeDriver } from '../src/session/claude.mjs';
 import { callLocalRuntime, REASONING_HOLD_MS } from '../src/reasoning.mjs';
 
 // A driver that records what runSession asks of it; no harness or model runs.
-function recordingDriver(record) {
+function recordingDriver(record, usage) {
   return ({ options, onEvent }) => {
     record.options = options; record.nexts = [];
     return { capabilities: { goal: 'native', schema: 'native', limits: 'native' },
-      start: async brief => { record.brief = brief; onEvent({ kind: 'usage', inputTokens: 5, outputTokens: 1 }); },
+      start: async brief => { record.brief = brief; onEvent({ kind: 'usage', ...usage }); },
       done: Promise.resolve({ ok: true, response: record.response ?? 'answer' }),
       next: async text => { record.nexts.push(text); return { ok: true, response: JSON.stringify({ met: true, evidence: ['done'], remaining: [] }) }; },
       send: async () => {}, answer: async () => {}, interrupt: async () => {}, close: async () => {}, fork: async () => ({}) };
   };
 }
 const tools = () => ({ close: async () => {}, call: async () => ({ content: [{ text: '' }] }) });
-async function run(t, extra) {
+async function run(t, { response, bootstrapPrefix = '', usage = { inputTokens: 5, outputTokens: 1 }, ...extra }) {
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'mh-internal-'));
   t.after(() => fs.rmSync(cwd, { recursive: true, force: true }));
-  const record = { response: extra.response };
-  delete extra.response;
-  const result = await runSession({ request: { cwd, prompt: 'Requester: x\nRequested task:\nReview this.', jobId: `internal-${randomUUID()}`, ...extra },
-    adapter: { id: 'codex' }, binary: 'codex', args: [], env: {}, prompt: 'Requester: x\nRequested task:\nReview this.',
-    driverFactory: recordingDriver(record), controlToolsFactory: tools, progress: { event: () => {} } });
+  const record = { response };
+  const task = 'Requester: x\nRequested task:\nReview this.';
+  const result = await runSession({ request: { cwd, prompt: task, jobId: `internal-${randomUUID()}`, ...extra },
+    adapter: { id: 'codex' }, binary: 'codex', args: [], env: {}, prompt: bootstrapPrefix + task,
+    driverFactory: recordingDriver(record, usage), controlToolsFactory: tools, progress: { event: () => {} } });
   return { result, record };
 }
 
@@ -54,6 +54,23 @@ test('ordinary sessions keep their goal, native goal option and goal check', asy
   assert.equal(record.nexts.length, 1);
   assert.match(record.nexts[0], /^Check the goal against what you did/);
   assert.deepEqual(result.goalCheck, { met: true, evidence: ['done'], remaining: [] });
+});
+
+test('included-plan reasoning accounts for the full bootstrap while retaining its one-turn job bound', async t => {
+  const bootstrapPrefix = 'Required rule text.\n'.repeat(8000);
+  const request = { internalReasoning: true, maxTurns: 1, maxTokens: 64000, bootstrapPrefix };
+  const usage = { inputTokens: 63783, outputTokens: 4211 };
+  const full = await run(t, { ...request, includedPlanOnly: true, usage });
+  assert.equal(full.result.ok, true);
+  assert.ok(full.record.brief.includes(bootstrapPrefix));
+  assert.equal(full.record.options.maxTurns, 1);
+  assert.deepEqual(full.record.nexts, []);
+  const ordinary = await run(t, { ...request, usage });
+  assert.equal(ordinary.result.failureKind, 'limit');
+  assert.equal(ordinary.record.options.maxTokens, 64000);
+  const exceeded = await run(t, { ...request, includedPlanOnly: true,
+    usage: { ...usage, inputTokens: full.record.options.maxTokens } });
+  assert.equal(exceeded.result.failureKind, 'limit');
 });
 
 test('internalReasoning crosses request validation and the destination bundle', () => {

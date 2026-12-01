@@ -391,3 +391,7 @@ INC-R1: add the policy field, `agyPlanProblems`, `bindAgyPlan` and the admission
 ### Core rule rewrite admission
 
 Implement the owner export and admission policy, cover paid and disabled-policy refusals, then sync the owner release into Core.
+
+### 2026-12-01 complete capsule backfill follow-up
+
+Reproduce the live failure in the internal reasoning suite with a full startup capsule. Verify two separate bounds, one-turn enforcement, and behavior of ordinary jobs. Run the owner suite and sync the tested release into Core.
