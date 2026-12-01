@@ -52,6 +52,10 @@ query that source through the mesh. Maintenance reports setup, gate, and documen
 It also removes job records whose files are all older than 30 days, except jobs
 whose process is still alive, so `watch`, `cancel` and `continue` cover the last 30 days.
 
+Managed Codex jobs save resumable history in the `metaharness-jobs` directory under
+the native Codex home, outside the interactive chat list. Use Metaharness `watch`,
+`resume` and `fork` for those jobs. Internal reasoning sessions remain ephemeral.
+
 - `orchestrate "<task>" [--orchestrator <id>] [--execute] [--auto-review] [--gate] [--allow-same-family] [--wait|--background]`: the default for project work. It fans out subagents and returns their verified result to the caller.
 - `process <action> [target] [task] [--node] [--cwd] [--name] [--tools] [--setting-sources] [--model] [--tail] [--read-only] [--no-detach] [--allow-unknown-auth]`: manage owned agent processes with SSSS lifecycle records.
 - `run-command` (JSON on stdin): run an explicit plugin command through the selected agent and node.

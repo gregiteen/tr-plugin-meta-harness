@@ -12,7 +12,7 @@ import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import { createInterface } from 'node:readline';
 const mode = process.env.FAKE_MODE, log = process.env.FAKE_LOG;
-assert.deepEqual(process.argv.slice(2), ['app-server', '--listen', 'stdio://']);
+assert.deepEqual(process.argv.slice(2, 5), ['app-server', '--listen', 'stdio://']);
 let initialized = false, handshake = false, turns = 0, active = null, answers = 0;
 const write = message => process.stdout.write(JSON.stringify(message) + '\n');
 const notify = (method, params) => write({ method, params: { threadId: 'thread-main', ...params } });
@@ -73,7 +73,7 @@ rl.on('line', line => {
     if (method === 'thread/start' || method === 'thread/resume') {
       assert.equal(params.sandbox, 'danger-full-access');
       assert.equal(params.cwd, process.cwd());
-      if (method === 'thread/resume') { assert.equal(params.threadId, 'old-thread'); assert.equal(params.excludeTurns, true); }
+      if (method === 'thread/resume') { assert.ok(params.threadId); assert.equal(params.excludeTurns, true); }
       // A server that honors the flag reports it on the thread; ignore-ephemeral models one that drops it.
       reply(id, { thread: { id: 'thread-main', sessionId: 'root-session', ...(params.ephemeral && mode !== 'ignore-ephemeral' ? { ephemeral: true } : {}) } }); return;
     }
@@ -154,10 +154,11 @@ rl.on('line', line => {
 function fixture(t, mode = 'control', options = {}, observe = () => {}) {
   const directory = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'metaharness-codex-')));
   const script = path.join(directory, 'app-server.mjs'), log = path.join(directory, 'wire.jsonl');
+  const codexHome = path.join(directory, '.codex');
   fs.writeFileSync(script, fakeServer);
   const events = [], children = [], launches = [];
   const driver = createCodexDriver({ harness: 'codex', binary: process.execPath, args: [script], cwd: directory,
-    env: { ...process.env, FAKE_MODE: mode, FAKE_LOG: log }, job: { id: 'job-codex' }, options,
+    env: { ...process.env, CODEX_HOME: codexHome, FAKE_MODE: mode, FAKE_LOG: log }, job: { id: 'job-codex' }, options,
     onEvent: event => { events.push(event); observe(event); },
     spawnFn: (binary, args, config) => {
       launches.push({ binary, args, config });
@@ -168,12 +169,12 @@ function fixture(t, mode = 'control', options = {}, observe = () => {}) {
     for (const child of children) assert.ok(child.exitCode !== null || child.signalCode !== null, 'owned server stopped');
     fs.rmSync(directory, { recursive: true, force: true });
   });
-  return { driver, events, launches, wire: () => fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n').map(JSON.parse) : [] };
+  return { driver, events, launches, codexHome, wire: () => fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n').map(JSON.parse) : [] };
 }
 
 test('Codex initializes, names the thread, sets its goal and schema, and maps live events', { timeout: 8000 }, async t => {
   const schema = { type: 'object', properties: { answer: { type: 'string' } }, required: ['answer'], additionalProperties: false };
-  const { driver, events, wire, launches } = fixture(t, 'success', {
+  const { driver, events, wire, launches, codexHome } = fixture(t, 'success', {
     name: 'Codex S3', goal: 'Finish S3', approvalPolicy: 'operator', effort: 'high', resultSchema: schema
   });
   assert.equal(driver.capabilities.reply, 'unsupported');
@@ -191,6 +192,13 @@ test('Codex initializes, names the thread, sets its goal and schema, and maps li
   assert.deepEqual(messages[4].params, { threadId: 'thread-main', objective: 'Finish S3' });
   assert.deepEqual(messages[5].params, { threadId: 'thread-main', input: [{ type: 'text', text: 'Build the driver.' }], effort: 'high', outputSchema: schema });
   assert.equal(launches[0].config.shell, false);
+  const managedHome = path.join(codexHome, 'metaharness-jobs');
+  const sqlite = path.join(managedHome, 'sqlite');
+  assert.equal(launches[0].config.env.CODEX_HOME, managedHome);
+  assert.equal(launches[0].config.env.CODEX_SQLITE_HOME, sqlite);
+  assert.deepEqual(launches[0].args.slice(-2), ['-c', `sqlite_home=${JSON.stringify(sqlite)}`]);
+  assert.equal(fs.readlinkSync(path.join(managedHome, 'auth.json')), path.join(codexHome, 'auth.json'));
+  assert.equal(fs.readlinkSync(path.join(managedHome, 'auth.lock')), path.join(codexHome, 'auth.lock'));
   assert.deepEqual(driver.capabilities, { reply: 'native', interrupt: 'native', answer: 'native', fork: 'native', goal: 'native', limits: 'metaharness', schema: 'native', review: 'native' });
   const session = events.find(event => event.kind === 'session');
   assert.equal(session.rootSessionId, 'root-session');
@@ -243,6 +251,25 @@ test('Codex resumes the supplied thread and uses the job name and native policy'
   assert.equal(wire().find(message => message.method === 'thread/name/set').params.name, 'job-codex');
   await driver.interrupt(); // Idle interruption is an acknowledged no-op.
   assert.equal(wire().some(message => message.method === 'turn/interrupt'), false);
+});
+
+test('Codex resumes a private copy of a legacy archived rollout', { timeout: 8000 }, async t => {
+  const sessionId = '01a22f4a-5108-7d51-bf21-2cc932d9c134';
+  const { driver, wire, codexHome, launches } = fixture(t, 'early-complete', { sessionId });
+  const archive = path.join(codexHome, 'archived_sessions');
+  fs.mkdirSync(archive, { recursive: true });
+  const filename = `rollout-2026-11-30T11-30-23-${sessionId}.jsonl`;
+  const rollout = path.join(archive, filename);
+  fs.writeFileSync(rollout, 'legacy history');
+  await driver.start('Resume the archived job.');
+  assert.equal((await driver.done).ok, true);
+  const request = wire().find(message => message.method === 'thread/resume').params;
+  assert.equal(request.threadId, sessionId);
+  assert.equal(Object.hasOwn(request, 'path'), false);
+  const copy = path.join(launches[0].config.env.CODEX_HOME, 'sessions', '2026', '11', '30', filename);
+  assert.equal(fs.readFileSync(copy, 'utf8'), 'legacy history');
+  assert.equal(fs.statSync(copy).mode & 0o777, 0o600);
+  assert.equal(fs.readFileSync(rollout, 'utf8'), 'legacy history');
 });
 
 test('Codex answers approvals, permissions, and questions with exact protocol payloads', { timeout: 8000 }, async t => {
@@ -392,13 +419,15 @@ test('Codex validates inputs and can close without starting a process', async ()
 });
 
 test('an ephemeral Codex thread starts with ephemeral: true and skips thread naming and goals', { timeout: 8000 }, async t => {
-  const { driver, wire } = fixture(t, 'success', { ephemeral: true, name: 'ignored', goal: 'ignored' });
+  const { driver, wire, launches, codexHome } = fixture(t, 'success', { ephemeral: true, name: 'ignored', goal: 'ignored' });
   await driver.start('Reason once.');
   const result = await driver.done;
   assert.equal(result.ok, true);
   const messages = wire();
   assert.deepEqual(messages.map(message => message.method), ['initialize', 'initialized', 'thread/start', 'turn/start']);
   assert.deepEqual(messages[2].params, { ephemeral: true, cwd: messages[2].params.cwd, sandbox: 'danger-full-access', approvalPolicy: 'never' });
+  assert.equal(launches[0].config.env.CODEX_HOME, codexHome);
+  assert.equal(fs.existsSync(codexHome), false);
 });
 
 test('a Codex server that ignores ephemeral is refused before any turn starts', { timeout: 8000 }, async t => {

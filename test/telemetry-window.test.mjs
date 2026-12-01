@@ -56,7 +56,7 @@ function breakerFixture(t) {
         input_tokens: input, cache_creation_input_tokens: 30, cache_read_input_tokens: cache, output_tokens: 40,
       } } },
     ]);
-  const codex = (sessionId, { input, cached, output }) => write(path.join(codexHome, 'sessions', `rollout-${sessionId}.jsonl`), [
+  const codex = (sessionId, { input, cached, output, managed = false }) => write(path.join(codexHome, managed ? 'metaharness-jobs' : '', 'sessions', `rollout-${sessionId}.jsonl`), [
     { type: 'session_meta', timestamp: time(90), payload: { id: sessionId, cwd: '/work' } },
     { type: 'event_msg', timestamp: time(70), payload: { type: 'token_count', info: { total_token_usage: { input_tokens: 1000, cached_input_tokens: 0, output_tokens: 10 } } } },
     { type: 'event_msg', timestamp: time(5), payload: { type: 'token_count', info: { total_token_usage: { input_tokens: 1000 + input, cached_input_tokens: cached, output_tokens: 10 + output } } } },
@@ -128,6 +128,15 @@ test('a Codex job session found by its thread ID counts toward the token breaker
   f.codex('job-codex', { input: 15500000, cached: 500000, output: 1000 });
   const result = f.check();
   assert.equal(result.metrics.tokens1h, 15001000);
+  assert.equal(result.tripped, true);
+});
+
+test('isolated Codex rollouts still count toward the background token breaker', t => {
+  const f = breakerFixture(t);
+  f.codex('codex-managed', { input: 15500000, cached: 500000, output: 1000, managed: true });
+  const result = f.check();
+  assert.equal(result.metrics.tokens1h, 15001000);
+  assert.equal(result.metrics.interactiveTokens1h, 0);
   assert.equal(result.tripped, true);
 });
 
