@@ -23,12 +23,12 @@
     "access": "public"
   },
   "dependencies": {
-    "@gregiteen/ssss-cli": "0.14.7"
+    "@gregiteen/ssss-cli": "0.14.8"
   },
   "devDependencies": {
     "total-recall-brain": "3.52.15"
   },
   "overrides": {
-    "@ssss/cli": "npm:@gregiteen/ssss-cli@0.14.7"
+    "@ssss/cli": "npm:@gregiteen/ssss-cli@0.14.8"
   }
 }
