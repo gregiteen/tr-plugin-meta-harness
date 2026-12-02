@@ -371,6 +371,12 @@ For each peer, the attempted payloads were `total-recall preflight mode enforce 
 
 - [x] Add and verify the plan-only reasoning export for Core rule rewrites.
 
+## VIBEBRAIN_REMOTE W2 (C2, A-002)
+
+- [x] Audit C2, A-002, and job ownership before implementation.
+- [x] Implement and verify the jobs router and refusal cases.
+- [ ] Preserve the verified work on its job branch through the harness without a push.
+
 ## Action Log
 
 | Timestamp (UTC) | Agent | Action / files or commands | Result | Evidence |
@@ -722,3 +728,11 @@ Plan:
 - 2026-12-01T21:38Z — Codex. Inspected the lesson-fix call and Metaharness dispatch validation. Plan-only dispatch is already enforced internally. The CLI envelope needs to retain it for the caller and on replay.
 
 - 2026-12-01T22:01Z — Codex. Verified the plan-only and keyed background request contract. The declared suite passed 569 tests on the Mini. Version 0.5.30 exposes the new owner module for Core's durable handoff.
+
+- 2026-12-02T00:56Z — Codex read C2 and A-002, inspected the installed host router/Auth and Metaharness dispatch, job, control and mesh contracts, and started the baseline `npm test` on Gregorys-Mac-mini. Baseline exited 1 with a pre-existing skill-version mismatch. Recorded the audit, requirements, architecture and plan before source changes.
+
+- 2026-12-02T01:09Z — Codex registered the jobs router, shared the native detached worker with the CLI, added the peer adapter, and tested scoped HTTP calls and refusals. First full run exited 1 with 573 passed and 3 failed. All three failures came from CLI fixtures that omitted the isolated host environment. The fixture now supplies that environment. The plugin check and the SSSS validator with the declared test host passed.
+
+- 2026-12-02T01:09Z — Codex joined the rerun of `npm test` on Gregorys-Mac-mini. Exit 0, 576 passed, zero failed, skipped or cancelled. Seven jobs API tests passed. They exercise the host-mounted router and Auth PAT scopes, native worker admission, quota replay, SSE and its cursor, controls, and the native Mesh launcher's module loading. Peer transport used an isolated test fixture.
+
+- 2026-12-02T01:11Z — Codex checked the branch handoff. HEAD is `513a606` on `meta-harness/route-mx5evpgg-1-codex`. The harness owns the commit. The active `route --execute` code calls `pushBranch` on success unless its programmatic options disable it. The CLI in this checkout provides no switch for that option. Reported the conflict with the local-only requirement to the operator.

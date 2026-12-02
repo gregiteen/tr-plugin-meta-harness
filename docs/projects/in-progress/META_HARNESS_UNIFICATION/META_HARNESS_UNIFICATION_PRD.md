@@ -360,3 +360,7 @@ Included-plan reasoning must account for the complete startup capsule when bound
 ### Included-plan background dispatch
 
 Allow explicit included-plan-only background dispatch. Enforce the same switch when retrying a saved dispatch and refuse destinations the local contract cannot verify.
+
+## VIBEBRAIN_REMOTE W2 (C2, A-002)
+
+C2 (A-002) requires scoped job creation, listing, detail, progress, reply, approval and cancellation. Accept prompt, node, brain, agent, model and cwd as specified by C2. Every stream frame has a job ID, sequence and timestamp. Refuse missing scopes, invalid jobs or inputs, inaccessible nodes and paid dispatch. Keep the CLI admission, metering and quota behavior.

@@ -1,7 +1,7 @@
 ---
 name: meta-harness
 description: Discover, route, coordinate, review and run coding agent harnesses through Total Recall across mesh nodes.
-version: 0.5.29
+version: 0.5.30
 repo_scoped: false
 ---
 
@@ -21,6 +21,11 @@ Coordinates coding agent harnesses across mesh nodes. `cli-agents` is an alias o
 7. **Billing is a policy, never a fallback.** With included usage required, automatic routing uses only subscription harnesses and never moves to paid use. To run a metered harness on purpose, name it: `route "<task>" --execute --agent dsh`. It runs alone, does not escalate to another harness, and still passes every admission check.
 
 ## Commands
+
+The host's Jobs API lives at `/api/meta-harness/jobs`. A key with `jobs:write` can POST a prompt and optional `node`, `brain`, `agent`, `model`, and absolute `cwd`. The default node is local and the default agent is Codex. Creation returns HTTP 202 and `job_id`. The destination must enforce included usage. Admission or execution failures after the job starts appear in its result. HTTP jobs use the dispatch default permissions and wait for operator approval requests.
+
+Use `jobs:read` to list, read by exact ID, or subscribe to `/:id/events`. The list accepts `node`, `limit`, and `offset`. The stream sends `status`, `event`, `question`, `approval`, and `result` with `job_id`, `seq`, and `timestamp`. Send the last SSE ID in `Last-Event-ID` to resume. Use `jobs:write` to POST `/:id/reply` with `text` and optional `request_id`, `/:id/approve` with `request_id` and `value` (`allow` or `deny`), or `/:id/cancel`. Peer jobs use the enrolled node's existing Mesh access. Treat the returned job ID as opaque.
+
 - `router-benchmark [--k 20] [--repeats 3] [--catalog-samples 24] [--corpus file.json] [--min-recall 0.8] [--min-mrr 0.5] [--max-p95-ms 1000] [--baseline report.json] [--max-recall-drop 0] [--save] --json`: measure actual host capability retrieval separately from owner harness readiness scenarios. No provider or plugin tasks run. Explicit save creates an owner SSSS report/event, separate from execution receipts. API/MCP/router cases and capability refusals are unsupported until the production router supports them.
 - `status`, `inspect --node <id>`, `upstream`, `changelog <agent>`, `catalog`, `nodes`: what is installed, signed in and current.
 - `quota [--node <id>]`: readiness, measured usage and walls, OpenRouter balance, and memory across the fleet.

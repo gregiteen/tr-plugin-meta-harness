@@ -401,3 +401,7 @@ Reproduce the live failure in the internal reasoning suite with a full startup c
 ### Included-plan background dispatch
 
 Validate the dispatch field, verify policy refusal before a metered call, exercise replay serialization and run the owner tests.
+
+## VIBEBRAIN_REMOTE W2 (C2, A-002)
+
+Extract the shared detached dispatch worker. Register the scoped C2 router and native mesh operations. Read progress through job storage and delegate inbox and cancel actions to their owners. Exercise authenticated and refused requests with the declared host, verify SSE lifecycle and replay, run the full local suite, and record the results.

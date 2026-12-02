@@ -479,3 +479,7 @@ In the session owner, add a conservative allowance for the assembled startup tex
 ### Included-plan background dispatch
 
 Expose the existing includedPlanOnly admission flag on the validated JSON dispatch envelope. Use the dispatch owner’s existing receipt, quota wall and isolated worktree mechanisms.
+
+## VIBEBRAIN_REMOTE W2 (C2, A-002)
+
+Register a guarded Express router with host Auth. Use the existing dispatch and job lifecycle from a shared detached worker. The worker owns preflight, provider admission, process cancellation, and terminal receipts. Resolve peer actions through Mesh and the destination's installed owner module. Use the existing job event file as the SSE journal with resumable cursors. Resolve the selected brain and working directory on the execution node. References are the [HTML event stream standard](https://html.spec.whatwg.org/multipage/server-sent-events.html) and the [Express middleware guide](https://expressjs.com/en/guide/using-middleware/).
