@@ -1,0 +1,21 @@
+/** Isolated readiness and typed response fixtures for selection regressions. */
+export const readyAgent = id => ({ id, installed: true, authenticated: true, version: '1.2.3', versionVerified: true });
+
+export function choosePair(questions, harness, model) {
+  const label = Object.entries(questions.selection.criteria)
+    .find(([, description]) => description === `${harness} with exact model ${model}`)?.[0];
+  return { answers: { selection: { value: label } }, raw: { id: 'fixture-decision' }, modelVersion: 'fixture-engine' };
+}
+
+export function decisionFixture(ids = ['codex', 'claude']) {
+  return {
+    inspect: async () => ({ agents: ids.map(readyAgent) }),
+    receipts: async () => [],
+    codexModels: () => null,
+    modelCatalog: () => ({ harnessModels: Object.fromEntries(ids.map(id => [id, [{ id: `${id}-fixture-model` }]])) }),
+    requestDecision: ({ state, questions }) => {
+      const row = state.harnesses.find(row => row.eligibleModels.length);
+      return choosePair(questions, row.harness, row.eligibleModels[0].id);
+    },
+  };
+}

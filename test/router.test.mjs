@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { decisionFixture } from './decision-fixture.mjs';
 import { readCodexRateLimits, measuredWalls } from '../src/telemetry.mjs';
-import { inspectQuotas, getBenchmarks, routeTask, placeLocalWork, classifyWithDecision } from '../src/router.mjs';
+import { inspectQuotas, getBenchmarks, routeTask, placeLocalWork } from '../src/router.mjs';
 
 test('inspectQuotas returns honest system memory and never fabricates subscription percentages', async () => {
   const result = await inspectQuotas({ openRouterKey: '' });
@@ -64,39 +65,22 @@ test('placeLocalWork chooses the online machine with the most free memory', () =
   assert.deepEqual(placement, { node: 'c', freeMemGB: 6 });
 });
 
-test('Jev classification is used when it answers, and its failure is reported', async () => {
-  const answered = classifyWithDecision('x', () => JSON.stringify({ answers: { complexity: { choice: 'frontier', confidence: 0.9 } } }));
-  assert.deepEqual(answered, { tier: 'frontier', confidence: 0.9 });
-  assert.throws(() => classifyWithDecision('x', () => null), /did not answer/);
-  const fleet = () => ({ ok: true, nodes: [] });
-  const route = await routeTask('x', { jev: true, decisionRun: () => null, availableHarnesses: ['codex'], fleet, inspect: async () => ({ agents: [] }), openRouterKey: '' });
-  assert.equal(route.classifier.source, 'heuristic');
-  assert.match(route.classifier.decisionError, /did not answer/);
-});
-
-test('routeTask evaluates complexity and recommends optimal harness from available pool', async () => {
-  const route = await routeTask('Refactor encryption and authentication layer', {
-    availableHarnesses: ['claude', 'agy', 'ollama']
-  });
-  assert.equal(route.ok, true);
-  assert.equal(route.tier, 'frontier');
-  assert.ok(['claude', 'agy'].includes(route.selected));
-  assert.ok(route.candidates.length === 3);
-  assert.ok(route.quotaSnapshot.freeMemGB >= 0);
-});
-
-test('route inspects once and reads no fleet or balance it does not use', async (t) => {
+test('route inspects once and reads no fleet or balance it does not use', async t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mh-route-'));
-  t.after(() => { delete process.env.TOTAL_RECALL_BIN; fs.rmSync(dir, { recursive: true, force: true }); });
+  const oldBin = process.env.TOTAL_RECALL_BIN;
+  t.after(() => { process.env.TOTAL_RECALL_BIN = oldBin; fs.rmSync(dir, { recursive: true, force: true }); });
   const calls = path.join(dir, 'calls');
   const bin = path.join(dir, 'total-recall');
   fs.writeFileSync(bin, `#!/bin/sh\necho "$*" >> "${calls}"\n`, { mode: 0o755 });
   process.env.TOTAL_RECALL_BIN = bin;
   let inspections = 0;
-  const inspect = async () => { inspections++; return { agents: [{ id: 'codex', installed: true, authenticated: true, version: '1', versionVerified: true }] }; };
-  const route = await routeTask('Refactor the billing module into two files and update every caller', { availableHarnesses: ['codex'], inspect });
+  const fixture = decisionFixture(['codex']);
+  const inspect = async () => { inspections++; return fixture.inspect(); };
+  const route = await routeTask('Refactor the billing module into two files and update every caller',
+    { ...fixture, availableHarnesses: ['codex'], inspect });
   assert.notEqual(route.tier, 'local');
   assert.equal(route.selected, 'codex');
+  assert.equal(route.model, 'codex-fixture-model');
   assert.equal(inspections, 1);
   assert.equal(fs.existsSync(calls), false, 'route must not run system-monitor or read secrets for this decision');
 });

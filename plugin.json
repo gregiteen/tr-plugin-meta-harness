@@ -1189,7 +1189,7 @@
             "name": "jev",
             "flag": "--jev",
             "type": "boolean",
-            "label": "Classify through the decision plugin"
+            "label": "Compatibility flag. Automatic routing uses Decision."
           },
           {
             "name": "tier",

@@ -400,6 +400,7 @@ export function createCodexDriver({ harness, binary = 'codex', args = [], cwd, e
       if (options.ephemeral && (options.forkSession || options.sessionId)) throw new Error('An ephemeral Codex thread cannot resume or fork.');
       const result = await rpc(options.forkSession ? 'thread/fork' : options.sessionId ? 'thread/resume' : 'thread/start', {
         ...(options.ephemeral ? { ephemeral: true } : {}),
+        ...(options.exactModel && !options.sessionId ? { model: options.exactModel } : {}),
         ...(options.sessionId ? { threadId: options.sessionId, excludeTurns: true } : {}),
         ...(options.forkSession && options.atTurn ? { lastTurnId: options.atTurn } : {}),
         cwd, sandbox: 'danger-full-access', approvalPolicy: options.approvalPolicy === 'operator' || options.approvalPolicy === 'rules'
@@ -408,6 +409,9 @@ export function createCodexDriver({ harness, binary = 'codex', args = [], cwd, e
       sessionId = result?.thread?.id;
       if (typeof result?.model === 'string') model = result.model;
       if (!sessionId) throw new Error('Codex returned no thread ID.');
+      if (options.exactModel && model && model !== options.exactModel) {
+        throw Object.assign(new Error(`Codex reported ${model} for selected model ${options.exactModel}; no turn was started.`), { failureKind: 'model' });
+      }
       // Refuse before any turn when the server would persist a thread asked to be ephemeral.
       if (options.ephemeral && result.thread.ephemeral !== true) throw new Error('Codex ignored ephemeral: true; refusing to run a persistent reasoning thread.');
       if (!options.ephemeral) {

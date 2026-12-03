@@ -377,6 +377,13 @@ For each peer, the attempted payloads were `total-recall preflight mode enforce 
 - [x] Implement and verify the jobs router and refusal cases.
 - [ ] Preserve the verified work on its job branch through the harness without a push.
 
+## Typed task and stage selection (2026-12-03)
+
+- [x] Integrate automatic Decision selection and cascade with boundary regressions.
+- [x] Reuse selection for hybrid stages, independent review, opt-in Lesson Review and the Lesson Fix selection export.
+- [x] Record focused Mac mini verification and the remaining Core integration.
+
+
 ## Action Log
 
 | Timestamp (UTC) | Agent | Action / files or commands | Result | Evidence |
@@ -809,3 +816,17 @@ Plan:
 - 2026-12-03T21:39:27Z — Codex. Cross-node Automations coverage shows only Mac mini selected, with no scheduled harness-update receipt for cloud or MacBook and no observable receipt for offline peers. Peer inventory confirms lag, including cloud Codex 0.159.2 and MacBook Codex 0.164.0 while the Mini remained at 0.173.0. Keep the same Automations task and use authenticated Mesh delivery to run Metaharness maintenance locally on each eligible destination, with a per-node receipt. This checkout does not change schedule placement or the installed plugin.
 
 - 2026-12-03T21:40:08Z — Codex, MH-MAINT-02. Final candidate on base `e1afd9200c8a41de8240d869f000f2f819b5a967`, plugin 0.5.33, source diff SHA-256 `e0d5038fba033da6e2fd1ed512f9cb82182a02670807cf4b8403bd7621f99f98`. After the final path and busy-report changes, all 84 focused updater, inventory, included-policy and session-driver tests passed. The final daemon-style run verified versions for 15 of 15 adapters and returned all 15 maintenance rows with exit 0. The preceding 129-test serial pass also covered managed dispatch and internal reasoning. `git diff --check` passed. Candidate edits are handed back in the job checkout for the harness to commit. No installer was run during candidate verification.
+
+- 2026-12-03T21:25Z — Codex, Mac mini. Recovered the Architect response from `mx82315k-1cd5f119`, checked its approved boundaries against `e1afd92`, and recorded the implementation and focused verification steps in the existing project documents.
+
+- 2026-12-03T21:38Z — Codex, Mac mini. Recorded the operator's explicit opt-in correction for generic included-plan callers and the new `selectLessonFixTarget` handoff for Core. Core retains all receipt checks. The live preview will run once after focused verification through the installed Decision owner.
+
+- 2026-12-03T21:41Z — Codex, Mac mini. Recorded the operator's review finding to retain observational evidence for excluded harnesses and models without adding them to the typed Choice.
+
+- 2026-12-03T21:46Z — Codex, Mac mini. Verified the owner changes in place on `meta-harness/route-mx829le4-1-codex` over `e1afd9200c8a41de8240d869f000f2f819b5a967`. The focused Node test run exited 0 with 199 passing and zero skipped across router, routing-decision, cascade, model-selection, dispatch-admission, coordinator, orchestrator, review, reasoning, internal-reasoning, included-usage, included-quota-wall, claude-token, catalog, router-benchmark, release-hardening, session-codex and session-claude. The follow-up after the quota replay guard exited 0 with 3 passing and zero skipped across cascade, included-usage and routing-decision. Both used `node --import ./test/isolate.mjs --test` and `MH_DECISION_CLIENT` from the installed Decision owner. `git diff --check` passed. The controlled transport sent only admitted options and retained an excluded installed Cursor model's price, benchmark rows and scope reason. Its selected fixture pair `agy / target-model` reached the adapter request and native `--model target-model` argument unchanged and recorded the same runtime-observed ID. Codex refused a fixture server's substituted model before starting the turn. Lesson Review passed the privacy sentinels, generic reasoning preserved its existing path, and Lesson Fix returned typed choice and quota results without dispatch.
+
+- 2026-12-03T21:47Z — Codex, Mac mini. Verified `mx832c5x-2eaa82b8` is terminal with `Codex account read timed out.`, `failureKind: billing-policy`, and no recorded branch. Recorded the operator's request to reselect only after a candidate's prelaunch probe failure under the same billing constraints.
+
+- 2026-12-03T21:49Z — Codex, Mac mini. Recorded the bounded live read-only route preview from 21:46:58 UTC before the later fleet timeout correction. The installed Decision client sent one OpenRouter Decisions POST for `typesafe/jev-1.14`, with 15 discovered harnesses and 12 offered pairs. HTTP 200 returned `option_8`, Decision ID `gen-dec-1796334418-AYRD78t6BLSBPARjWxKF`, and model `typesafe/jev-1.14-20261014`. The route selected `codex / gpt-6-luna`; 14 harnesses were excluded. State hash `09409847d6b431fd22d501f5e5bbc14356faaf9ad2150ac0593806ce8eada7bd`. Exit 0 in 15.692 seconds. No worker was launched. Independent production verification was outside this preview.
+
+- 2026-12-03T21:52:05Z — Codex, Mac mini. The focused post-timeout run exited 0 with 82 passing and zero skipped across cascade, routing-decision, included-usage, included-quota-wall, coordinator, orchestrator and internal-reasoning. A controlled launch-admission timeout excluded Codex and offered only the admitted Antigravity pair on the second Decision. The only fixture launch was `agy / agy-fixture-model`. A funded-credit denial and a failure from a started worker each stopped after the first Decision. No historical or billable job was replayed. The final router and serialized-boundary run exited 0 with 10 passing and zero skipped, including retained observational rows for excluded Cursor and Ollama. Both commands used `node --import ./test/isolate.mjs --test` and the installed Decision client path. Core integration remains with its owner. Lesson Review passes explicit `lessonReview: true`; Lesson Fix calls the selection-only export after checking prior receipts. The work remains uncommitted for the controlling harness.

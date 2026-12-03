@@ -75,7 +75,8 @@ rl.on('line', line => {
       assert.equal(params.cwd, process.cwd());
       if (method === 'thread/resume') { assert.ok(params.threadId); assert.equal(params.excludeTurns, true); }
       // A server that honors the flag reports it on the thread; ignore-ephemeral models one that drops it.
-      reply(id, { thread: { id: 'thread-main', sessionId: 'root-session', ...(params.ephemeral && mode !== 'ignore-ephemeral' ? { ephemeral: true } : {}) } }); return;
+      reply(id, { thread: { id: 'thread-main', sessionId: 'root-session', ...(params.ephemeral && mode !== 'ignore-ephemeral' ? { ephemeral: true } : {}) },
+        ...(mode === 'different-model' ? { model: 'unselected' } : {}) }); return;
     }
     if (method === 'thread/name/set' || method === 'thread/goal/set') { reply(id, {}); return; }
     if (method === 'thread/fork') {
@@ -171,6 +172,14 @@ function fixture(t, mode = 'control', options = {}, observe = () => {}) {
   });
   return { driver, events, launches, codexHome, wire: () => fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n').map(JSON.parse) : [] };
 }
+
+test('Codex requests the exact selected model and refuses a replacement before the turn', async t => {
+  const { driver, wire } = fixture(t, 'different-model', { exactModel: 'selected-exact' });
+  await assert.rejects(driver.start('Use the selected model.'), /reported unselected for selected model selected-exact; no turn was started/);
+  assert.equal(wire().find(message => message.method === 'thread/start').params.model, 'selected-exact');
+  assert.equal(wire().some(message => message.method === 'turn/start'), false);
+  assert.equal((await driver.done).model, 'unselected');
+});
 
 test('Codex initializes, names the thread, sets its goal and schema, and maps live events', { timeout: 8000 }, async t => {
   const schema = { type: 'object', properties: { answer: { type: 'string' } }, required: ['answer'], additionalProperties: false };

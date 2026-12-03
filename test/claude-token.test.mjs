@@ -7,6 +7,7 @@ import { createHash } from 'node:crypto';
 import { bindClaudeToken, claudeTokenCurrent, includedAdmission, includedUsageStatus, readIncludedPolicy } from '../src/included-usage.mjs';
 import { dispatchWithReceipt } from '../src/dispatch.mjs';
 import { resolvePool } from '../src/pool.mjs';
+import { decisionFixture } from './decision-fixture.mjs';
 import { routeTask } from '../src/router.mjs';
 import { claudeTokenAccepted, INCLUDED_BILLING, inspectAgents } from '../src/worker.mjs';
 
@@ -76,7 +77,8 @@ test('a node with the bound token routes to Claude with no login on the machine'
   const pool = await resolvePool({ inspect, receipts: async () => [] });
   assert.ok(pool.ready.some(agent => agent.id === 'claude'));
   const walledCodex = async () => [{ id: 'r', timestamp: new Date().toISOString(), harness: 'codex', success: false, failureKind: 'quota', billingMode: 'included', resetsAt: reset() }];
-  const route = await routeTask('Rename the config loader helper', { inspect, fleet: () => ({ ok: true, nodes: [] }), receipts: walledCodex,
+  const route = await routeTask('Rename the config loader helper', { ...decisionFixture(), inspect, fleet: () => ({ ok: true, nodes: [] }), receipts: walledCodex,
+    admit: (agent, at, policy) => includedAdmission(agent, at, policy, { receipts: walledCodex, readToken: async () => TOKEN }),
     codexAllowance: () => assert.fail('a walled harness was asked') });
   assert.equal(route.selected, 'claude');
 });

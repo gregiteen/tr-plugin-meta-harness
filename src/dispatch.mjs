@@ -16,9 +16,19 @@ export function allowsIncludedDispatch(agent, policy) {
 }
 
 export async function dispatchWithReceipt(request, { dispatchFn, reviewFn, node = request.node || 'local', role, complexityScore, escalatedFrom, includedUsageOnly = false,
-  record = recordRunReceipt, replay, retryId, manageWrites = false, validateModel, usagePolicy = readIncludedPolicy, admit = includedAdmission, admitOpenRouter = openRouterAdmission, enforceBreaker = enforceVelocityCircuitBreaker } = {}) {
+  record = recordRunReceipt, replay, retryId, manageWrites = false, validateModel, usagePolicy = readIncludedPolicy, admit = includedAdmission, admitOpenRouter = openRouterAdmission, enforceBreaker = enforceVelocityCircuitBreaker, selection } = {}) {
   const started = Date.now();
   if (cancellationResult()) return cancellationResult();
+  const selected = selection?.stateHash ? {
+    stateHash: selection.stateHash, decisionId: selection.decisionId ?? null,
+    decisionModel: selection.decisionModel ?? null, harness: selection.harness, model: selection.model,
+  } : null;
+  if (selected && (selected.harness !== request.agent || selected.model !== request.model)) {
+    return { ok: false, failureKind: 'decision', error: 'Dispatch must use the exact selected harness and model.', launchPrevented: true };
+  }
+  if (selected && request.fallbackModel !== undefined) {
+    return { ok: false, failureKind: 'decision', error: 'A Decision-selected run cannot specify a fallback model.', launchPrevented: true };
+  }
   // Normal operator/coding dispatches are never stopped by the background token breaker; only autonomous internal reasoning is gated here.
   if (request.internalReasoning) {
     try { await enforceBreaker({ kind: 'reasoning' }); } catch (error) {
@@ -31,8 +41,12 @@ export async function dispatchWithReceipt(request, { dispatchFn, reviewFn, node 
   }
   // A model this harness must not or cannot run is refused before launch; it says nothing about the harness, so no receipt.
   if (request.model !== undefined) {
-    const check = (validateModel || createModelValidator({ local: node === 'local' }))(request.agent, request.model);
-    if (!check.ok) return { ok: false, agent: request.agent, failureKind: 'model', error: check.reason, modelCheck: check, launchPrevented: true, exitCode: null, durationMs: Date.now() - started };
+    const check = (validateModel || createModelValidator({ local: node === 'local', exact: Boolean(selected) }))(request.agent, request.model);
+    // Ollama rechecks its live model list in the native worker immediately before starting.
+    if (!check.ok || (selected && check.source === 'unverified' && request.agent !== 'ollama')) {
+      return { ok: false, agent: request.agent, failureKind: 'model', error: check.reason || check.note || 'Exact model support is no longer verified.',
+        modelCheck: check, launchPrevented: true, exitCode: null, durationMs: Date.now() - started };
+    }
   }
   // A harness that cannot be told not to write does read-only work in a checkout that is thrown away.
   const contain = node === 'local' && request.permissions?.write !== true && !READ_ONLY_ADAPTERS.includes(request.agent) && request.isolated !== true && isGitRepo(request.cwd);
@@ -42,7 +56,7 @@ export async function dispatchWithReceipt(request, { dispatchFn, reviewFn, node 
   }
   let scratch = null, branch = null, baseCommit, result, billingMode = null, launchPrevented = false;
   try {
-    let effective = request;
+    let effective = selected ? { ...request, exactModel: request.model } : request;
     const policy = await usagePolicy();
     const openRouter = Object.hasOwn(policy.openRouter ?? {}, request.agent);
     const planOnly = request.includedPlanOnly === true;
@@ -58,7 +72,7 @@ export async function dispatchWithReceipt(request, { dispatchFn, reviewFn, node 
       if (!admission.ok) {
         result = { ...admission, agent: request.agent, exitCode: null };
         launchPrevented = true;
-      } else effective = { ...request, [INCLUDED_BILLING]: { key: admission.key, claudePlan: admission.claudePlan, claudeToken: admission.claudeToken, openRouter: admission.openRouter, agy: admission.agy } };
+      } else effective = { ...effective, [INCLUDED_BILLING]: { key: admission.key, claudePlan: admission.claudePlan, claudeToken: admission.claudeToken, openRouter: admission.openRouter, agy: admission.agy } };
     }
     result = cancellationResult() || result;
     if (!result) {
@@ -69,6 +83,9 @@ export async function dispatchWithReceipt(request, { dispatchFn, reviewFn, node 
         effective = { ...effective, ...(branch ? { branch } : {}), cwd: scratch, contextCwd: request.contextCwd || request.cwd, isolated: true };
       }
       result = dispatchFn ? await dispatchFn(effective) : await executeOnNode(node, { ...effective, operation: 'dispatch' });
+      if (selected && result.ok && result.model && result.model !== selected.model && ['codex', 'claude'].includes(request.agent)) {
+        result = { ...result, ok: false, failureKind: 'model', error: `The runtime reported ${result.model} for selected model ${selected.model}.` };
+      }
       if (cancellationResult()) result = { ...result, ...cancellationResult() };
       if (contain) result = { ...result, readOnly: 'disposable-checkout' };
     }
@@ -124,7 +141,8 @@ export async function dispatchWithReceipt(request, { dispatchFn, reviewFn, node 
     // exhausted until its reset and picks another included harness instead of choosing it again.
     if (result.failureKind === 'quota') {
       try { await record({ harness: request.agent, role, task: String(request.contextTask || request.prompt || '').slice(0, 200), success: false,
-        failureKind: 'quota', billingMode, error: result.error, resetsAt: result.resetsAt || null }); } catch { /* bookkeeping must not hide the refusal */ }
+        failureKind: 'quota', billingMode, error: result.error, resetsAt: result.resetsAt || null,
+        ...(selected ? { selection: selected } : {}) }); } catch { /* bookkeeping must not hide the refusal */ }
     }
     return { ...result, launchPrevented, durationMs };
   }
@@ -135,6 +153,7 @@ export async function dispatchWithReceipt(request, { dispatchFn, reviewFn, node 
     harness: request.agent, role, node, task: request.contextTask || request.prompt, complexityScore,
       billingMode,
     model: result.model ?? null, exitCode: result.exitCode ?? null, finishedReason: result.finishedReason ?? null,
+    ...(selected ? { selection: selected } : {}),
       tools: result.toolResults,
     success: result.ok === true, durationMs, failureKind: result.ok ? null : result.failureKind || 'agent',
     error: result.ok ? null : result.error, resetsAt: result.resetsAt, escalatedFrom,

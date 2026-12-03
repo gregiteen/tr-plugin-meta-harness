@@ -52,6 +52,7 @@ export function goalCheckPrompt(goal, request = {}) {
 export async function runSession({ request, adapter, binary, args, env, prompt, progress, register = () => () => {},
   driverFactory, controlToolsFactory = createMcpTools, onFrame = () => {}, runAs } = {}) {
   const options = sessionOptions(request);
+  if (request.exactModel) options.exactModel = request.exactModel;
   options.captureExecution = adapter.id === 'openclaw';
   options.trackTurns = true;
   // Internal reasoning is one bounded, unsaved generation: no native goal and no goal-check turn.
@@ -75,7 +76,8 @@ export async function runSession({ request, adapter, binary, args, env, prompt, 
     const start = args.indexOf('exec');
     const prefix = start < 0 ? [] : args.slice(0, start);
     const model = args.lastIndexOf('--model');
-    args = [...prefix, ...(model >= 0 ? ['-c', `model=${JSON.stringify(args[model + 1])}`] : []), ...config.codex];
+    args = [...prefix, ...(model >= 0 ? ['-c', `model=${JSON.stringify(args[model + 1])}`] : []),
+      ...(options.reviewTarget && options.exactModel ? ['-c', `review_model=${JSON.stringify(options.exactModel)}`] : []), ...config.codex];
   }
   let driver, tools, watcher, deferredWatcher, replyWaiter = null, timer, stopResult, stopTask, turns = 0;
   const deferredReplies = new Map();

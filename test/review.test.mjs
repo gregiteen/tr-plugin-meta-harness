@@ -1,12 +1,19 @@
 import test from 'node:test';
+import { decisionFixture } from './decision-fixture.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { selectAdversarialReviewer, buildReviewPrompt, parseReviewVerdict, extractGitDiff, executeCodeReview } from '../src/review.mjs';
+import { selectAdversarialReviewer, buildReviewPrompt, parseReviewVerdict, extractGitDiff, executeCodeReview as runCodeReview } from '../src/review.mjs';
 import { readReviews, recordReview } from '../src/reviews.mjs';
 import { createThread, getThread, deleteThread } from '../src/threads.mjs';
+
+const executeCodeReview = options => runCodeReview({
+  ...decisionFixture(options.availableHarnesses || ['codex', 'agy', 'claude']),
+  modelValidator: () => ({ ok: true, source: 'catalog' }),
+  ...options,
+});
 
 test('adversarial code reviewer selection: distinct model family', () => {
   const pool = [

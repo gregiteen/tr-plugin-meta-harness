@@ -4,7 +4,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawn } from 'node:child_process';
-import { classifyWithDecision, routeTask } from '../src/router.mjs';
+import { decisionFixture } from './decision-fixture.mjs';
+import { routeTask } from '../src/router.mjs';
 import { dispatchWithReceipt } from '../src/dispatch.mjs';
 import { dispatchAgent } from '../src/worker.mjs';
 import { runQualityGate } from '../src/gate.mjs';
@@ -33,16 +34,6 @@ test('learn rejects the removed emit flag through the CLI without calling the me
   });
   assert.equal(result.code, 1);
   assert.match(result.result.error, /learn --emit was removed/);
-});
-
-test('--jev sends real question text with per-option criteria and surfaces the owner failure', () => {
-  let questions;
-  const decided = classifyWithDecision('fix a typo', args => { questions = JSON.parse(args[args.indexOf('--questions') + 1]); return JSON.stringify({ ok: true, answers: { complexity: { choice: 'local', confidence: 0.9 } } }); });
-  assert.equal(decided.tier, 'local');
-  assert.ok(questions.complexity.instructions);
-  assert.equal(questions.complexity.prompt, undefined);
-  assert.deepEqual(Object.keys(questions.complexity.criteria), ['local', 'budget', 'frontier']);
-  assert.throws(() => classifyWithDecision('x', () => JSON.stringify({ ok: false, error: 'Decision request failed' })), /Decision request failed/);
 });
 
 test('a finished result survives a failed receipt and reports it', async () => {
@@ -79,7 +70,8 @@ test('a long Architect reply is bounded before it reaches later prompts', async 
   t.after(() => fs.rmSync(cwd, { recursive: true, force: true }));
   attachTestRemote(t, cwd);
   const prompts = {};
-  const result = await coordinateTask('bounded blueprint', { execute: true, cwd, availableHarnesses: ['claude', 'agy', 'codex'], subagents: false, dispatchFn: async req => {
+  const result = await coordinateTask('bounded blueprint', { execute: true, cwd, availableHarnesses: ['claude', 'agy', 'codex'], ...decisionFixture(['claude', 'agy', 'codex']),
+    modelValidator: () => ({ ok: true, source: 'catalog' }), subagents: false, dispatchFn: async req => {
     const role = req.prompt.match(/\[ROLE: ([A-Z ]+)\]/)?.[1];
     prompts[role] = req.prompt;
     if (role === 'ARCHITECT') return { ok: true, response: 'b'.repeat(80000) };
@@ -94,9 +86,12 @@ test('a long Architect reply is bounded before it reaches later prompts', async 
 
 test('plan-only routing on a node chooses from that node, not this machine', async () => {
   const route = await routeTask('Fix a bug in the parser', {
-    node: 'peer-node', openRouterKey: null, openRouterManagementKey: null,
-    fleet: () => ({ ok: true, nodes: [{ hostname: 'peer-node', freeMemGB: 8, totalMemGB: 16 }] }),
-    inspectNodeFn: async () => ({ agents: [{ id: 'codex', installed: true, versionVerified: true, authenticated: true }] }),
+    node: 'peer-node', cwd: '/peer/work',
+    executeOnNodeFn: async (node, request) => {
+      assert.equal(node, 'peer-node');
+      assert.deepEqual(request.argv.slice(-5), ['--cwd', '/peer/work', '--node', 'local', '--json']);
+      return { ok: true, output: '{"ok":true,"selected":"codex","model":"peer-exact"}' };
+    },
   });
   assert.equal(route.selected, 'codex');
 });

@@ -11,7 +11,8 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { dispatchWithReceipt } from './dispatch.mjs';
 import { executeRoutedTask } from './cascade.mjs';
-import { resolvePool, localExecutionNode } from './pool.mjs';
+import { localExecutionNode } from './pool.mjs';
+import { routeTask } from './router.mjs';
 import { continueJob } from './session-jobs.mjs';
 import { isGitRepo, isDirty, headCommit } from './worktree.mjs';
 import { reviewBlocksPush } from './review.mjs';
@@ -164,10 +165,9 @@ export function landReviewedBranch(cwd, branch, { review = null, execGit = defau
  * Event-driven failure recovery:
  * 1. If the failed job has a saved sessionId and did not hit a quota/billing refusal,
  *    resume that saved session (per invariants-13b086f9) rather than restarting from scratch.
- * 2. Otherwise fail over to the next ready harness in the pool.
+ * 2. Otherwise ask Decision again if the failure permits a fresh attempt.
  */
 export async function recoverSubtask(subtask, failedResult, {
-  readyHarnesses = [],
   resumeFn = continueJob,
   routeFn = executeRoutedTask,
   routeOptions = {},
@@ -181,7 +181,7 @@ export async function recoverSubtask(subtask, failedResult, {
   if (failedResult?.route?.selected) triedHarnesses.add(failedResult.route.selected);
 
   // Strategy 1: Resume saved session when available and failure is recoverable on that harness.
-  if (sessionId && jobId && !['quota', 'billing-policy', 'auth', 'model'].includes(failureKind)) {
+  if (sessionId && jobId && !failedResult?.needsLanding && !failedResult?.queued && !['quota', 'billing-policy', 'auth', 'model', 'limit', 'decision'].includes(failureKind)) {
     try {
       const resumed = await resumeFn(
         jobId,
@@ -207,33 +207,23 @@ export async function recoverSubtask(subtask, failedResult, {
     }
   }
 
-  // Strategy 2: Fail over to the next untried ready harness.
-  const fallbackHarness = readyHarnesses.find(h => !triedHarnesses.has(h));
-  if (fallbackHarness) {
+  // A route manages its own unfinished branch and quota replay. Recovery never creates a competing branch.
+  if (triedHarnesses.size && !failedResult?.branch && !failedResult?.queued && !failedResult?.needsLanding &&
+      !['decision', 'limit', 'interrupted', 'billing-policy', 'security', 'not-ready', 'admission-unavailable'].includes(failureKind)) {
     try {
       const retried = await routeFn(subtask.task, {
         ...routeOptions,
         cwd: subtask.cwd,
-        agent: fallbackHarness,
+        excludeHarnesses: [...new Set([...(routeOptions.excludeHarnesses || []), ...triedHarnesses])],
+        stageContext: { ...routeOptions.stageContext, previousFailure: failedResult?.error ?? lastAttempt.error ?? null },
       });
-      if (retried?.ok) {
-        return { recovered: true, strategy: 'failover', harness: fallbackHarness, result: retried, diagnosis: `Recovered on ${fallbackHarness}` };
-      }
+      const harness = retried?.harness || retried?.route?.selected || null;
       return {
-        recovered: false,
-        strategy: 'failover',
-        harness: fallbackHarness,
-        result: retried,
-        diagnosis: `Failover to ${fallbackHarness} failed: ${retried?.error || 'no completed result'}`,
+        recovered: retried?.ok === true, strategy: 'failover', harness, result: retried,
+        diagnosis: retried?.ok ? `Recovered ${subtask.title}` : retried?.error || 'Failover returned no completed result.',
       };
     } catch (error) {
-      return {
-        recovered: false,
-        strategy: 'failover',
-        harness: fallbackHarness,
-        result: failedResult,
-        diagnosis: `Failover to ${fallbackHarness} threw: ${error.message}`,
-      };
+      return { recovered: false, strategy: 'failover', result: failedResult, diagnosis: `Failover failed: ${error.message}` };
     }
   }
 
@@ -271,37 +261,27 @@ export async function orchestrateGoal(goal, options = {}) {
   const started = Date.now();
   const cwd = options.cwd || process.cwd();
   const node = localExecutionNode(options);
-  const poolInfo = options.poolInfo || await resolvePool({
-    node,
-    allowUnknownAuth: options.allowUnknownAuth === true,
+  const timeoutMs = Math.min(options.timeoutMs || PLANNER_TIMEOUT_MS, PLANNER_TIMEOUT_MS);
+  const permissions = { read: true, write: false };
+  const planner = await routeTask(goal, {
+    ...options, node, cwd, goal, role: 'Orchestrator', permissions, timeoutMs, model: undefined,
+    agent: options.orchestrator,
   });
-  const ready = poolInfo.ready || [];
-  const planner = options.orchestrator
-    ? ready.find(h => h.id === options.orchestrator)
-    : ready.find(h => h.tier === 'frontier') || ready[0];
+  if (!planner.ok) return { ...planner, mode: 'orchestrate', durationMs: Date.now() - started };
 
-  if (!planner) {
-    return {
-      ok: false,
-      mode: 'orchestrate',
-      error: 'No ready harness is available to orchestrate this goal.',
-      excluded: poolInfo.excluded || [],
-      durationMs: Date.now() - started,
-    };
-  }
-
-  const dispatchFn = options.dispatchFn || dispatchWithReceipt;
-  const planResult = await dispatchFn({
-    agent: planner.id,
-    node,
-    cwd,
-    contextCwd: cwd,
-    contextTask: goal,
+  const planResult = await dispatchWithReceipt({
+    agent: planner.selected,
+    ...(planner.model !== null ? { model: planner.model } : {}),
+    node, cwd, contextCwd: cwd, contextTask: goal,
     prompt: buildPlannerPrompt(goal, cwd),
-    permissions: { read: true, write: false },
-    timeoutMs: Math.min(options.timeoutMs || PLANNER_TIMEOUT_MS, PLANNER_TIMEOUT_MS),
-    allowUnknownAuth: options.allowUnknownAuth === true,
-  }, { node, role: 'Orchestrator', manageWrites: false });
+    permissions, timeoutMs, allowUnknownAuth: options.allowUnknownAuth === true,
+  }, { node, role: 'Orchestrator', manageWrites: false, dispatchFn: options.dispatchFn, validateModel: options.modelValidator,
+    usagePolicy: options.policy ? async () => options.policy : undefined, admit: options.admit,
+    selection: planner, includedUsageOnly: planner.requiresIncludedUsage === true });
+  if (!planResult.ok) return { ...planResult, mode: 'orchestrate', durationMs: Date.now() - started };
+  const plannerReceipt = { harness: planner.selected, model: planner.model, decisionId: planner.decisionId ?? null,
+    stateHash: planner.stateHash ?? null, decisionModel: planner.decisionModel ?? null,
+    observedModel: planResult.model ?? null, receiptId: planResult.receiptId ?? null };
 
   const plan = parseOrchestrationPlan(planResult?.response || '', cwd, goal);
   const waves = buildExecutionWaves(plan.subtasks);
@@ -311,7 +291,7 @@ export async function orchestrateGoal(goal, options = {}) {
       ok: true,
       mode: 'orchestrate',
       executed: false,
-      orchestrator: planner.id,
+      orchestrator: planner.selected, plannerReceipt,
       title: plan.title,
       plannerParsed: plan.parsed,
       subtasks: plan.subtasks,
@@ -323,13 +303,12 @@ export async function orchestrateGoal(goal, options = {}) {
   let thread = null;
   try {
     thread = createThread({ title: plan.title, platform: 'meta-harness', branch: null });
-    appendThreadTurn(thread.id, { role: 'orchestrator', agent: planner.id, summary: `Planned ${plan.subtasks.length} subtask(s) in ${waves.length} wave(s).` });
+    appendThreadTurn(thread.id, { role: 'orchestrator', agent: planner.selected, summary: `Planned ${plan.subtasks.length} subtask(s) in ${waves.length} wave(s).` });
   } catch { /* thread tracking must not block execution */ }
 
   const routeFn = options.routeFn || executeRoutedTask;
   const resumeFn = options.resumeFn || continueJob;
   const landFn = options.landFn || landReviewedBranch;
-  const readyIds = ready.map(h => h.id);
   const outcomes = new Map();
   const results = [];
 
@@ -359,6 +338,9 @@ export async function orchestrateGoal(goal, options = {}) {
         model: options.model,
         timeoutMs: options.timeoutMs,
         allowUnknownAuth: options.allowUnknownAuth === true,
+        availableHarnesses: options.availableHarnesses, role: 'Subtask Implementer',
+        requireIndependentVerifier: options.allowSameFamily !== true,
+        stageContext: { parentGoal: goal, title: subtask.title, dependencies: subtask.dependsOn },
       };
 
       let runResult;
@@ -371,7 +353,6 @@ export async function orchestrateGoal(goal, options = {}) {
       let recovery = null;
       if (!runResult?.ok && !runResult?.cancelled && !cancellationResult()) {
         recovery = await recoverSubtask(subtask, runResult, {
-          readyHarnesses: readyIds,
           resumeFn,
           routeFn,
           routeOptions: routeOpts,
@@ -434,7 +415,7 @@ export async function orchestrateGoal(goal, options = {}) {
     ok: allOk,
     mode: 'orchestrate',
     executed: true,
-    orchestrator: planner.id,
+    orchestrator: planner.selected, plannerReceipt,
     title: plan.title,
     threadId: thread?.id || null,
     subtasks: results,

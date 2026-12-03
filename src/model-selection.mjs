@@ -30,7 +30,7 @@ export function queryAiModels(harness, model, { bin = process.env.TOTAL_RECALL_B
 }
 
 /** One validator per decision: after the owner fails to answer once, it is not asked again. */
-export function createModelValidator({ aiModels = queryAiModels, catalog = getModelCatalog, local = true, codexRefusal = codexModelRefusal } = {}) {
+export function createModelValidator({ aiModels = queryAiModels, catalog = getModelCatalog, local = true, codexRefusal = codexModelRefusal, exact = false } = {}) {
   let ownerAnswers = true, listed;
   return (harness, model) => {
     const refusal = modelRefusal(harness, model);
@@ -40,7 +40,12 @@ export function createModelValidator({ aiModels = queryAiModels, catalog = getMo
     if (unavailable) return { ok: false, harness, model, source: 'codex-account', reason: unavailable };
     if (ownerAnswers) {
       const answer = aiModels(harness, model);
-      if (answer) return { ok: answer.ok, harness, model, source: 'ai-models', ...(answer.ok ? {} : { reason: answer.reason || `AI Models does not list ${model} for ${harness}` }) };
+      if (answer) {
+        const exactMismatch = exact && answer.ok && (answer.source === 'alias' || (answer.matched && answer.matched !== model));
+        return { ok: answer.ok && !exactMismatch, harness, model, source: 'ai-models',
+          ...(exactMismatch ? { reason: 'AI Models did not verify this exact ID' }
+            : answer.ok ? {} : { reason: answer.reason || `AI Models does not list ${model} for ${harness}` }) };
+      }
       ownerAnswers = false;
     }
     // Another node's catalog is not this one's: its destination validates against its own.
@@ -49,7 +54,7 @@ export function createModelValidator({ aiModels = queryAiModels, catalog = getMo
     const models = listed[harness];
     if (Array.isArray(models) && models.length) {
       const key = normalizeModelName(model);
-      if (models.some(row => row.id === model || normalizeModelName(row.id) === key)) return { ok: true, harness, model, source: 'catalog' };
+      if (models.some(row => row.id === model || (!exact && normalizeModelName(row.id) === key))) return { ok: true, harness, model, source: 'catalog' };
       return { ok: false, harness, model, source: 'catalog', reason: `${harness} does not list ${model}. Listed: ${models.slice(0, 12).map(row => row.id).join(', ')}` };
     }
     return { ok: true, harness, model, source: 'unverified', note: `No model list for ${harness}; only a completed run proves ${model} works there.` };

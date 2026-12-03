@@ -791,3 +791,15 @@ Audit Status: Complete. The skill told readers to rerun a lost job, allowed fenc
 ### MH-MAINT-02 — Antigravity one-turn smoke, 21:32Z
 
 Job `mx82lxdq-3ed3f33f` passed readiness and included-plan admission, started native session `45f7d5df-fa02-428e-8b8e-617ba7411c77` and reported 16,276 input and 82 output tokens. The one-shot driver returned a turn-limit error and no response. The driver checks the cap at equality when it parses a terminal frame or counts the process on close, before extracting its response. The cached CLI reference says `--print` with JSON runs one prompt. The bootstrap runs before starting its native process. The first prompt must fit the one-turn allowance, and any second native launch or resume must still be refused. Use the internal reasoning dispatch shape for the next smoke because an ordinary Metaharness dispatch also requires a separate goal-check turn.
+
+## Typed task and stage selection (2026-12-03)
+
+Audit Status: Complete for the approved blueprint in Metaharness job `mx82315k-1cd5f119`. The Architect finished, then the Implementer launch failed with `not-ready`. On owner base `e1afd9200c8a41de8240d869f000f2f819b5a967`, automatic route ranks harnesses locally, may leave the model unset, and checks allowance only after ranking. Cascade uses a second static ranking. Hybrid stages and independent review still select harnesses separately. The public benchmark projection keeps only the first row per model, while the cached catalog retains the leaderboard rows. The installed Decision client exports `requestConfiguredDecision` and supports typed Choice criteria and configured Auth. Its current default profile has a Jev primary and an OpenAI fallback. This integration uses the configured primary only until a secondary target is approved for this policy. Codex's cached official docs identify the account model list, and Antigravity's cached CLI reference specifies the exact identifier reported by `agy models`.
+
+Sources: [Codex documentation](https://learn.chatgpt.com/docs/llms-full.txt), [Antigravity CLI reference](https://antigravity.google/docs/cli/reference), [OpenRouter Decision schema](https://openrouter.ai/docs/guides/features/decisions-schema).
+
+The operator confirmed that Core also calls the included-plan wrapper for other reasoning. That wrapper requires explicit `lessonReview: true` before it may send a Decision request for a Lesson Review. The operator also requested a named selection-only interface for Core's remaining Lesson Fix bindings.
+
+Operator review found that benchmark evidence was limited to the rows admitted as choices. Cached listings and measured run evidence can still describe a harness or model excluded by current billing, scope or readiness.
+
+Fleet receipt `mx832c5x-2eaa82b8` ended with `Codex account read timed out.` and `billing-policy` before recording a branch. The operator reports that the route had selected Codex and Antigravity was another included candidate. The Codex query catch classified transport failures as billing denials. Cascade treats a billing denial as terminal.

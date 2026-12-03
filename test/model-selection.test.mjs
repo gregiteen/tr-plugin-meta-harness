@@ -10,6 +10,7 @@ import { dispatchWithReceipt } from '../src/dispatch.mjs';
 import { coordinateTask } from '../src/coordinator.mjs';
 import { executeRoutedTask } from '../src/cascade.mjs';
 import { forwardRemoteOperation } from '../src/remote-operation.mjs';
+import { choosePair, readyAgent } from './decision-fixture.mjs';
 import { parseArguments } from '../cli.mjs';
 
 function scratch(t, prefix = 'model-selection-') {
@@ -192,7 +193,13 @@ test('routed execution runs the model and escalates only to harnesses that can r
   fs.writeFileSync(path.join(cwd, 'a.txt'), 'one\n'); git('add', '.'); git('commit', '-qm', 'init');
   const seen = [];
   const result = await executeRoutedTask('task', { cwd, model: 'model-tier-x-5', push: false, progressDir: false,
-    route: { selected: 'claude', complexity: { score: 40 }, modelSelection: { model: 'model-tier-x-5', compatible: ['claude', 'cursor'] } },
+    inspect: async () => ({ agents: ['claude', 'agy', 'cursor'].map(readyAgent) }),
+    modelCatalog: () => ({ harnessModels: { claude: [{ id: 'model-tier-x-5' }], cursor: [{ id: 'model-tier-x-5' }], agy: [{ id: 'model-tier-x-5' }] } }),
+    modelValidator: () => ({ ok: true, source: 'catalog' }),
+    requestDecision: ({ state, questions }) => {
+      assert.equal(state.harnesses.find(row => row.harness === 'agy').eligibleModels.length, 0);
+      return choosePair(questions, seen.length ? 'cursor' : 'claude', 'model-tier-x-5');
+    },
     pool: ['claude', 'agy', 'cursor'], reviewFn: async () => ({ ok: true, review: { verdict: 'APPROVE', findings: [] } }),
     dispatchFn: async req => { seen.push([req.agent, req.model]); return seen.length === 1 ? { ok: false, error: 'boom' } : { ok: true, response: 'done' }; } });
   assert.equal(result.ok, true);

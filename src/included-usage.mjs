@@ -293,17 +293,25 @@ export function evaluateCodexAllowance({ account, limits }, now = Date.now()) {
     return { ok: false, plan, failureKind: 'billing-policy', error: 'Codex did not confirm that paid credits are unavailable.' };
   }
   const full = windows.filter(window => window.usedPercent >= 100);
+  const observedAt = new Date(now).toISOString();
+  const observedWindows = windows.map(window => ({
+    usedPercent: window.usedPercent, windowMinutes: window.windowDurationMins ?? null,
+    resetsAt: Number.isFinite(window.resetsAt) ? new Date(window.resetsAt * 1000).toISOString() : null,
+  }));
+  const usagePercent = Math.max(...windows.map(window => window.usedPercent));
   if (full.length) {
     const resets = full.map(window => window.resetsAt * 1000);
-    return { ok: false, plan, failureKind: 'quota', error: 'Codex has reached an included usage limit.',
+    return { ok: false, plan, usagePercent, observedAt, windows: observedWindows, failureKind: 'quota', error: 'Codex has reached an included usage limit.',
       resetsAt: resets.every(reset => Number.isFinite(reset) && reset > now) ? new Date(Math.max(...resets)).toISOString() : null };
   }
-  return { ok: true, plan, usagePercent: Math.max(...windows.map(window => window.usedPercent)) };
+  return { ok: true, plan, usagePercent, observedAt, windows: observedWindows };
 }
 
 export async function readCodexAllowance(cwd, { query = queryCodexAccount } = {}) {
-  try { return evaluateCodexAllowance(await query(cwd)); }
-  catch (error) { return { ok: false, failureKind: 'billing-policy', error: error.message }; }
+  let report;
+  try { report = await query(cwd); }
+  catch (error) { return { ok: false, failureKind: 'admission-unavailable', error: error.message }; }
+  return evaluateCodexAllowance(report || {});
 }
 
 export async function includedAdmission(agent, cwd, policy, { readKey = authKey, readToken = authClaudeToken, codex = readCodexAllowance,

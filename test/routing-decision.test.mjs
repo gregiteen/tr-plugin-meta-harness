@@ -1,0 +1,196 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { execFileSync } from 'node:child_process';
+import { routeTask } from '../src/router.mjs';
+import { executeRoutedTask } from '../src/cascade.mjs';
+import { dispatchAgent } from '../src/worker.mjs';
+import { dispatchWithReceipt } from '../src/dispatch.mjs';
+import { readReceipts } from '../src/learner.mjs';
+import { choosePair, decisionFixture, readyAgent } from './decision-fixture.mjs';
+
+const brief = 'Implement the approved cache migration. Preserve existing grants, then verify the old and new checkout paths.';
+const fetchedAt = '2026-11-15T03:00:00.000Z';
+const reset = '2026-12-04T03:00:00.000Z';
+
+test('the configured Decision client serializes complete evidence and the selected pair reaches native launch', {
+  skip: !process.env.MH_DECISION_CLIENT && 'Set MH_DECISION_CLIENT to the installed Decision owner client for the boundary check',
+}, async t => {
+  const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'routing-decision-'));
+  const cwd = path.join(scratch, 'repo');
+  fs.mkdirSync(cwd);
+  const oldBin = process.env.TOTAL_RECALL_BIN;
+  const oldHost = process.env.TR_PACKAGE_ROOT;
+  t.after(() => {
+    process.env.TOTAL_RECALL_BIN = oldBin;
+    process.env.TR_PACKAGE_ROOT = oldHost;
+    fs.rmSync(scratch, { recursive: true, force: true });
+  });
+  const git = (...args) => execFileSync('git', args, { cwd, encoding: 'utf8' });
+  git('init', '-qb', 'main');
+  git('-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '--allow-empty', '-qm', 'base');
+  const bin = path.join(scratch, 'total-recall');
+  fs.writeFileSync(bin, `#!/bin/sh
+if [ "$1" = ai-models ]; then
+  echo '{"ok":true,"profile":{"primary":{"provider":"openrouter","model":"fixture-engine"}}}'
+else
+  echo '{"found":true,"value":"fixture-decision-credential"}'
+fi
+`, { mode: 0o700 });
+  fs.writeFileSync(path.join(scratch, 'agy'), '', { mode: 0o700 });
+  process.env.TOTAL_RECALL_BIN = bin;
+  const { requestConfiguredDecision } = await import(pathToFileURL(process.env.MH_DECISION_CLIENT).href);
+  const terminalRows = [
+    { model: 'Target Model', agent: 'agy', effort: 'medium', score: 42, ci95: 2 },
+    { model: 'Target Model', agent: 'agy', effort: 'high', score: 51, ci95: 3 },
+    { model: 'Target Model', agent: 'another harness', effort: 'high', score: 58 },
+    { model: 'Different Model', agent: 'agy', effort: 'high', score: 80 },
+  ];
+  let wire, actualLaunch;
+  const seen = [];
+  const outcome = await executeRoutedTask(brief, {
+    cwd, progressDir: false, maxAttempts: 1, availableHarnesses: ['codex', 'agy', 'claude', 'ollama'],
+    policy: { enabled: true, agy: { plan: 'fixture-included-plan' } }, role: 'Implementer', priority: 'high',
+    stageContext: { verifiedArchitectSummary: 'Preserve existing grants.' },
+    inspect: async () => ({ agents: [readyAgent('codex'), readyAgent('agy'),
+      { ...readyAgent('claude'), installed: false }, readyAgent('ollama'), readyAgent('cursor')] }),
+    codexModels: () => ['other-model'],
+    receipts: async () => [
+      { harness: 'agy', model: 'target-model', success: true, timestamp: fetchedAt },
+      { harness: 'agy', model: 'target-model', success: false, failureKind: 'agent' },
+      { harness: 'agy', model: 'target-model', success: false, failureKind: 'quota' },
+    ],
+    modelCatalog: () => ({
+      updatedAt: fetchedAt,
+      harnessModels: {
+        agy: [{ id: 'target-model', name: 'Target Model' }, { id: 'agy-other-model' }],
+        cursor: [{ id: 'target-model', name: 'Target Model' }],
+        ollama: [{ id: 'different-model', name: 'Different Model' }],
+      },
+      sources: {
+        terminalBench: { url: 'https://www.tbench.ai/', fetchedAt, ok: false, benchmark: '2.0' },
+        sweBenchPro: { url: 'https://labs.scale.com/leaderboard/swe_bench_pro_public', fetchedAt, ok: true },
+        artificialAnalysis: { url: 'https://artificialanalysis.ai/', fetchedAt, ok: true },
+        openrouter: { url: 'https://openrouter.ai/api/v1/models', fetchedAt, ok: true },
+      },
+      leaderboards: { terminalBench: terminalRows, sweBenchPro: [{ model: 'Target Model', score: 37 }] },
+      codingIndex: { targetmodel: { name: 'Target Model', codingIndex: 43 } },
+      pricing: { targetmodel: { id: 'provider/target-model', promptPer1M: 5, completionPer1M: 12 } },
+    }),
+    admit: async (agent, at) => {
+      seen.push(['admission', agent, at]);
+      return agent === 'codex'
+        ? { ok: true, plan: 'fixture-pro', usagePercent: 28, windows: [{ windowMinutes: 300, usedPercent: 28, resetsAt: reset }] }
+        : { ok: true, agy: { plan: 'fixture-included-plan' } };
+    },
+    modelValidator: () => ({ ok: true, source: 'catalog' }),
+    requestDecision: async request => {
+      delete process.env.TR_PACKAGE_ROOT;
+      try {
+        return await requestConfiguredDecision({ ...request, provider: 'openrouter', fetchFn: async (_url, init) => {
+          wire = JSON.parse(init.body);
+          assert.deepEqual(seen.map(([, agent]) => agent).sort(), ['agy', 'codex']);
+          const value = choosePair(wire.questions, 'agy', 'target-model').answers.selection.value;
+          return new Response(JSON.stringify({ id: 'wire-id', model: 'fixture-engine-version',
+            answers: { selection: { type: 'choice', choice: value, confidence: 0.8 } } }));
+        } });
+      } finally { process.env.TR_PACKAGE_ROOT = oldHost; }
+    },
+    dispatchFn: request => dispatchAgent(request, {
+      env: { HOME: scratch, PATH: scratch }, bootstrap: async () => 'Fixture context',
+      probe: async () => ({ exitCode: 0, stdout: '1.2.3' }),
+      sessionRunner: async ({ adapter, request: nativeRequest, args }) => {
+        actualLaunch = [adapter.id, nativeRequest.model, args[args.indexOf('--model') + 1]];
+        return { ok: true, response: 'done', model: 'target-model' };
+      },
+    }),
+  });
+  assert.equal(outcome.ok, true, JSON.stringify(outcome));
+  assert.equal(wire.state.task.brief, brief);
+  assert.equal(wire.state.stage.role, 'Implementer');
+  assert.equal(wire.state.stage.priority, 'high');
+  assert.equal(wire.state.stage.context.verifiedArchitectSummary, 'Preserve existing grants.');
+  assert.deepEqual(Object.keys(wire.questions), ['selection']);
+  assert.deepEqual(Object.values(wire.questions.selection.criteria), [
+    'codex with exact model other-model', 'agy with exact model target-model', 'agy with exact model agy-other-model',
+  ]);
+  assert.deepEqual(wire.state.harnesses.map(row => row.harness), ['codex', 'agy', 'claude', 'ollama', 'cursor']);
+  const [codex, agy, claude, ollama, cursor] = wire.state.harnesses;
+  assert.equal(claude.exclusion.reason, 'not installed');
+  assert.equal(ollama.exclusion.reason, 'outside the included usage route');
+  assert.equal(ollama.ineligibleModels[0].benchmarks.terminalBench[0].score, 80);
+  assert.equal(ollama.ineligibleModels[0].pricing, null);
+  assert.equal(cursor.exclusion.reason, 'outside the requested harness scope');
+  assert.equal(cursor.installed, true);
+  assert.deepEqual(cursor.eligibleModels, []);
+  const [excludedModel] = cursor.ineligibleModels;
+  assert.equal(excludedModel.id, 'target-model');
+  assert.equal(excludedModel.reason, cursor.exclusion.reason);
+  assert.equal(excludedModel.pricing[0].completionPer1M, 12);
+  assert.deepEqual(excludedModel.benchmarks.terminalBench.map(({ source, ...row }) => row), terminalRows.slice(0, 3));
+  assert.deepEqual(codex.usage.windows, [{ windowMinutes: 300, usedPercent: 28, resetsAt: reset }]);
+  assert.equal(agy.billing.plan, 'fixture-included-plan');
+  assert.equal(agy.usage.windows, null);
+  const model = agy.eligibleModels[0];
+  assert.deepEqual(model.benchmarks.terminalBench.map(({ source, ...row }) => row), terminalRows.slice(0, 3));
+  assert.equal(model.benchmarks.terminalBench[0].source.lastRefreshSucceeded, false);
+  assert.equal(model.benchmarks.terminalBench[0].source.fetchedAt, fetchedAt);
+  assert.equal(model.benchmarks.sweBenchPro[0].score, 37);
+  assert.equal(model.benchmarks.artificialAnalysis[0].codingIndex, 43);
+  assert.equal(model.performance.sampleCount, 2);
+  assert.equal(model.performance.passRatePercent, 50);
+  assert.equal(model.pricing[0].completionPer1M, 12);
+  assert.equal(agy.eligibleModels[1].pricing, null);
+  assert.equal(agy.eligibleModels[1].performance.passRatePercent, null);
+  assert.deepEqual(actualLaunch, ['agy', 'target-model', 'target-model']);
+  assert.equal(outcome.attempts[0].observedModel, 'target-model');
+  assert.equal(seen.filter(([, agent]) => agent === 'agy').length, 2);
+  const receipt = (await readReceipts()).find(row => row.id === outcome.attempts[0].receiptId);
+  assert.equal(receipt.model, 'target-model');
+  assert.deepEqual(receipt.selection, { stateHash: outcome.route.stateHash, decisionId: 'wire-id',
+    decisionModel: 'fixture-engine-version', harness: 'agy', model: 'target-model' });
+});
+
+test('Decision failure, unknown labels and unverified IDs never choose a default', async () => {
+  const fixture = decisionFixture(['codex']);
+  for (const answer of [null, { answers: { selection: {} } }, { answers: { selection: { value: 'made_up' } } }]) {
+    const route = await routeTask(brief, { ...fixture, requestDecision: async () => answer });
+    assert.equal(route.selected, null);
+    assert.equal(route.failureKind, 'decision');
+  }
+  const candidate = await routeTask(brief, { ...fixture, requestDecision: ({ questions }) => {
+    assert.deepEqual(questions.selection.options, ['option_1']);
+    return choosePair(questions, 'codex', 'codex-fixture-model');
+  } });
+  assert.equal(candidate.model, 'codex-fixture-model');
+  const refused = await routeTask(brief, { ...fixture, model: 'unknown-model',
+    modelValidator: () => ({ ok: true, source: 'unverified' }), requestDecision: () => assert.fail('no choice to send') });
+  assert.equal(refused.selected, null);
+  assert.equal(refused.failureKind, 'not-ready');
+});
+
+test('dispatch refuses a substituted or newly inadmissible pair before native launch', async () => {
+  const route = await routeTask(brief, { ...decisionFixture(['codex']), policy: { enabled: true },
+    admit: async () => ({ ok: true }) });
+  const request = { agent: route.selected, cwd: process.cwd(), model: route.model, prompt: brief };
+  const options = { selection: route, dispatchFn: () => assert.fail('refused request reached native launch') };
+
+  const substituted = await dispatchWithReceipt({ ...request, model: 'another-model' }, options);
+  assert.equal(substituted.failureKind, 'decision');
+  assert.equal(substituted.launchPrevented, true);
+  const modelRemoved = await dispatchWithReceipt(request, { ...options,
+    validateModel: () => ({ ok: true, source: 'unverified' }) });
+  assert.equal(modelRemoved.failureKind, 'model');
+  assert.equal(modelRemoved.launchPrevented, true);
+  const limit = await dispatchWithReceipt({ ...request, queueIfExhausted: false }, { ...options,
+    validateModel: () => ({ ok: true, source: 'catalog' }), usagePolicy: async () => ({ enabled: true }),
+    admit: async () => ({ ok: false, failureKind: 'quota', resetsAt: reset, error: 'Quota since selection' }),
+    record: async () => {},
+  });
+  assert.equal(limit.failureKind, 'quota');
+  assert.equal(limit.launchPrevented, true);
+  assert.equal(limit.resetsAt, reset);
+});

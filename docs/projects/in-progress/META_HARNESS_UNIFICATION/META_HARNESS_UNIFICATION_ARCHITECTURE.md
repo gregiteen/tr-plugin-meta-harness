@@ -550,3 +550,13 @@ Share one closeout routine among managed dispatch, route, pipeline, race, and se
 Use the worker's detached process runner and a shared version probe. Give Antigravity one retry within its version budget, using the same working directory and allowlisted environment in readiness and maintenance. Companion process lookups and the scheduled updater need the standard macOS executable directories when launchd does not inherit shell PATH. uv updates require the tool receipt and a matching uv tool root. Use the native standalone Goose updater while idle. For Muse and Ollama, report the external updater, and suppress the Muse launcher's update during version probes. Read the OpenHands CLI version without its SDK banner. Track selected-node reach separately from local coverage.
 
 For built-in Antigravity print mode, the native invocation is the turn boundary. Parse its final output before closing the turn. Apply the turn cap before a fresh process or resume, and continue checking token and dollar limits on protocol frames.
+
+## Typed task and stage selection (2026-12-03)
+
+Metaharness builds a destination-scoped inventory and enforces admission. The shared selector sends a single Choice through the installed Decision client, maps its label to the original admitted pair, and retains the state hash and provider receipt metadata. Cascade and stage dispatch pass that pair into existing launch admission. A permitted retry carries the prior diagnostic and excludes the failed harness before requesting a fresh choice. Keep assessment of implementation output and stage receipts in their existing owners. Keep Lesson Review transcript and tool content at the execution boundary.
+
+The existing `reasoning-runtime` module accepts `lessonReview: true` in the included-plan config. It exports `selectLessonFixTarget(task, { cwd, approvedPairs, ...constraints })`; approved pairs use `{ harness, model }`. Core retains eligibility and receipt-reconciliation ownership for earlier fixes.
+
+Each discovered harness retains distinct eligible and ineligible model records. Both carry the same evidence fields. Only eligible IDs produce typed Choice options.
+
+The account probe reports `admission-unavailable` for a failed query. Admission continues to use `billing-policy` for denied or unverifiable billing controls in a returned account snapshot. Cascade may refresh the choice after a recorded prelaunch probe failure, carrying the diagnostic and excluding the attempted harnesses. Ordinary routed closeout still requires independent review of any patch. Hybrid implementation applies its explicit independent-verifier constraint during selection.

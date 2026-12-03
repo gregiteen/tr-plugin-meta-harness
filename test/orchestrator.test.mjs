@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import { decisionFixture } from './decision-fixture.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -78,12 +79,12 @@ test('recoverSubtask resumes saved session first and fails over on quota without
     { ok: false, failureKind: 'quota', error: 'out of quota', attempts: [{ harness: 'claude' }] },
     {
       readyHarnesses: ['claude', 'codex'],
-      routeFn: async (task, opts) => { routed.push({ task, agent: opts.agent }); return { ok: true, branch: 'b2' }; },
+      routeFn: async (task, opts) => { routed.push({ task, excluded: opts.excludeHarnesses }); return { ok: true, branch: 'b2' }; },
     },
   );
   assert.equal(res2.recovered, true);
   assert.equal(res2.strategy, 'failover');
-  assert.equal(routed[0].agent, 'codex');
+  assert.deepEqual(routed[0].excluded, ['claude']);
 });
 
 test('landReviewedBranch refuses dirty checkouts and blocking reviews, and merges clean branches', () => {
@@ -121,7 +122,8 @@ test('orchestrateGoal decomposes, executes waves in parallel, and recovers faile
     cwd: dir,
     execute: true,
     notify: false,
-    poolInfo: { ready: [{ id: 'codex', tier: 'frontier' }, { id: 'agy', tier: 'frontier' }], excluded: [] },
+    ...decisionFixture(['codex', 'agy']),
+    modelValidator: () => ({ ok: true, source: 'catalog' }),
     dispatchFn: async () => ({
       ok: true,
       response: JSON.stringify({
@@ -133,8 +135,8 @@ test('orchestrateGoal decomposes, executes waves in parallel, and recovers faile
       }),
     }),
     routeFn: async (task, opts) => {
-      executed.push({ task, agent: opts.agent || 'auto' });
-      if (task === 'Upgrade Alerts' && !opts.agent) {
+      executed.push({ task, excluded: opts.excludeHarnesses || [] });
+      if (task === 'Upgrade Alerts' && !opts.excludeHarnesses?.length) {
         return { ok: false, failureKind: 'quota', error: 'quota hit', attempts: [{ harness: 'codex' }] };
       }
       return { ok: true, branch: `meta-harness/${task.toLowerCase().replace(/\s+/g, '-')}`, commit: 'deadbeef' };
@@ -148,6 +150,7 @@ test('orchestrateGoal decomposes, executes waves in parallel, and recovers faile
   assert.equal(out.subtasks[1].ok, true);
   assert.equal(out.subtasks[1].recovery.strategy, 'failover');
   assert.equal(executed.length, 3);
+  assert.equal(out.plannerReceipt.model, 'codex-fixture-model');
 });
 
 test('recentJobs and activeSessions surface completed, failed, and resumable runs without duplicates', t => {

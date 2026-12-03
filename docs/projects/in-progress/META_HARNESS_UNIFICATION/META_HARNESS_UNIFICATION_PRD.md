@@ -429,3 +429,13 @@ The orchestrator owns the review and landing of completed write jobs. A successf
 Use consistent, bounded Antigravity version evidence in inventory, dispatch and local maintenance. Preserve the failure reason without leaking environment or command output. Report every built-in inventory adapter in local maintenance. Use the verified owner for each install, keep busy and pinned installs untouched, and explicitly report installations maintained outside the updater. Keep dry run free of installer execution. Report the observed node scope and the existing Automations change required for fleet coverage.
 
 The built-in Antigravity print driver must deliver its completed first response under a one-turn cap and refuse another native invocation after that allowance is used. Preserve the token, dollar and timeout limits and the other drivers' turn semantics.
+
+## Typed task and stage selection (2026-12-03)
+
+Use one typed choice of harness and exact model on automatic paths. Offer only admitted pairs and include every discovered harness, exclusions, applicable benchmark rows with provenance, observed run rates and counts, measured usage and reset details, and known pricing or plan. Represent missing evidence explicitly. Retain the operator's explicit override and included usage holds. Run the selected pair unchanged or report a typed failure. For approved Lesson Review, send only the review goal, type and measured size as task context.
+
+Generic included-plan reasoning retains its configured route. Lesson Review opts in with `lessonReview: true`. Lesson Fix accepts the remaining approved harness/model pairs after Core's receipt checks and returns the standard route outcome without launching an agent.
+
+Send available observational model, price and benchmark evidence for excluded harnesses and models, with the reason each is ineligible.
+
+A candidate whose allowance probe fails stays excluded. A fresh typed choice is permitted within the same route only before any worker launch and under the original billing constraints. Operator billing denials remain terminal.

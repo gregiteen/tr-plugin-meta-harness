@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { choosePair, decisionFixture } from './decision-fixture.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -137,20 +138,97 @@ test('a genuine velocity breach holds background reasoning without starting a pr
   }), { code: 'REASONING_DEFERRED', retryAfterMs: REASONING_HOLD_MS, cause: breaker });
 });
 
-test('included-plan reasoning ignores metered routes and forces local verified dispatch', async () => {
+test('approved Lesson Review passes only goal and measured size to Decision, then sends the full request to the chosen reviewer', async () => {
   const { callIncludedPlanRuntime } = await import('../src/reasoning.mjs');
-  const config = { node: 'peer', allowUnknownAuth: true, agents: [{ name: 'dsh', priority: 1 }, { name: 'claude', priority: 2 }] };
-  const answer = await callIncludedPlanRuntime('Rewrite.', '', config, {
+  const prompt = 'Private transcript 😀 with private-tool-input and private-tool-response';
+  const system = 'Private system context.';
+  const config = { lessonReview: true, node: 'peer', allowUnknownAuth: true, agents: [
+    { name: 'dsh', model: 'dsh-fixture-model', priority: 0 },
+    { name: 'codex', model: 'codex-fixture-model', priority: 1 },
+    { name: 'claude', model: 'claude-fixture-model', priority: 2 },
+  ] };
+  let context;
+  const answer = await callIncludedPlanRuntime(prompt, system, config, {
     enforceBreaker: async () => {},
-    resolvePool: async () => ({ ready: [{ id: 'dsh' }, { id: 'claude' }] }),
-    readPolicy: async () => ({ enabled: true, openRouter: { dsh: {} } }),
-    dispatch: async (agent, _prompt, options) => {
+    readPolicy: async () => ({ enabled: true, claudePlan: { organization: 'fixture' }, openRouter: { dsh: {} } }),
+    routing: {
+      ...decisionFixture(['dsh', 'codex', 'claude', 'agy']),
+      admit: async () => ({ ok: true }),
+      requestDecision: ({ state, questions }) => {
+        context = state.task;
+        assert.deepEqual(Object.keys(context), ['type', 'goal', 'size']);
+        assert.equal(context.type, 'lesson-review');
+        const request = JSON.stringify({ state, questions });
+        for (const sentinel of ['Private', 'private-tool-input', 'private-tool-response']) assert.ok(!request.includes(sentinel));
+        assert.deepEqual(Object.values(questions.selection.criteria), [
+          'codex with exact model codex-fixture-model', 'claude with exact model claude-fixture-model',
+        ]);
+        return choosePair(questions, 'claude', 'claude-fixture-model');
+      },
+    },
+    dispatch: async (agent, text, options) => {
       assert.equal(agent, 'claude');
+      assert.equal(options.model, 'claude-fixture-model');
       assert.equal(options.node, 'local');
       assert.equal(options.allowUnknownAuth, false);
       assert.equal(options.includedPlanOnly, true);
+      assert.equal(options.maxTurns, 1);
+      assert.equal(options.write, false);
+      assert.equal(Buffer.byteLength(text, 'utf8'), context.size.inputBytes);
+      assert.ok(text.includes(prompt) && text.includes(system));
+      assert.equal(options.selection.model, options.model);
+      assert.equal(options.contextTask, context.goal);
       return { ok: true, response: 'done' };
     },
   });
   assert.equal(answer, 'done');
+});
+
+test('generic included-plan reasoning without the Lesson Review opt-in keeps the operator-configured path', async () => {
+  const { callIncludedPlanRuntime } = await import('../src/reasoning.mjs');
+  const config = { node: 'peer', allowUnknownAuth: true, agents: [{ name: 'claude', priority: 1 }] };
+  const answer = await callIncludedPlanRuntime('Review rules.', '', config, {
+    enforceBreaker: async () => {},
+    resolvePool: async () => ({ ready: [{ id: 'claude' }] }),
+    readPolicy: async () => ({ enabled: true }),
+    routing: { requestDecision: () => assert.fail('generic reasoning does not use Lesson Review selection') },
+    dispatch: async (agent, prompt, options) => {
+      assert.equal(agent, 'claude');
+      assert.ok(prompt.includes('Review rules.'));
+      assert.equal(options.node, 'local');
+      assert.equal(options.allowUnknownAuth, false);
+      assert.equal(options.includedPlanOnly, true);
+      assert.equal(options.selection, undefined);
+      return { ok: true, response: 'generic done' };
+    },
+  });
+  assert.equal(answer, 'generic done');
+});
+
+test('Lesson Fix selection honors the remaining approved pairs and returns quota or Decision results', async () => {
+  const { selectLessonFixTarget } = await import('../src/reasoning.mjs');
+  const fixture = decisionFixture(['claude', 'codex']);
+  const options = { ...fixture, cwd: process.cwd(), approvedPairs: [{ harness: 'codex', model: 'codex-fixture-model' }],
+    policy: { enabled: true }, agent: 'claude', admit: async () => ({ ok: true }) };
+  const selected = await selectLessonFixTarget('Apply the accepted rule correction.', {
+    ...options, requestDecision: ({ state, questions }) => {
+      assert.equal(state.stage.role, 'Lesson Fix');
+      assert.deepEqual(state.constraints.permissions, { read: true, write: true });
+      assert.deepEqual(Object.values(questions.selection.criteria), ['codex with exact model codex-fixture-model']);
+      return choosePair(questions, 'codex', 'codex-fixture-model');
+    },
+  });
+  assert.equal(selected.selected, 'codex');
+  assert.equal(selected.model, 'codex-fixture-model');
+  const resetsAt = new Date(Date.now() + 3600_000).toISOString();
+  const held = await selectLessonFixTarget('Apply the accepted rule correction.', {
+    ...options, admit: async () => ({ ok: false, failureKind: 'quota', resetsAt, error: 'Quota reached' }),
+    requestDecision: () => assert.fail('a quota-held target cannot become a choice'),
+    recordReceipt: async () => {},
+  });
+  assert.equal(held.selected, null);
+  assert.equal(held.deferred.resetsAt, resetsAt);
+  const failed = await selectLessonFixTarget('Apply the accepted rule correction.', { ...options, requestDecision: async () => null });
+  assert.equal(failed.selected, null);
+  assert.equal(failed.failureKind, 'decision');
 });

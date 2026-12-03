@@ -23,7 +23,7 @@ export function createClaudeDriver({ harness, binary, args = [], cwd, env, job,
   const capabilities = Object.fromEntries(controls.map(key => [key, 'unsupported']));
   let sessionId = options.forkSession ? randomUUID() : options.sessionId || randomUUID();
   let child, lines, started = false, closing = false, exited = false, initialized = false;
-  let settled = false, stderr = '', response = '', closePromise, continuation;
+  let settled = false, stderr = '', response = '', closePromise, continuation, model = null;
   let usage = { inputTokens: 0, outputTokens: 0, costUsd: 0 };
   let processCostUsd = 0;
   let resolveReady, rejectReady, resolveDone, resolveExit;
@@ -48,7 +48,7 @@ export function createClaudeDriver({ harness, binary, args = [], cwd, env, job,
   const complete = result => {
     if (settled) return;
     settled = true;
-    resolveDone({ ok: false, response, sessionId, usage: { ...usage }, structured: undefined,
+    resolveDone({ ok: false, response, sessionId, ...(model ? { model } : {}), usage: { ...usage }, structured: undefined,
       error: null, failureKind: null, ...result });
   };
   const fail = error => {
@@ -81,6 +81,7 @@ export function createClaudeDriver({ harness, binary, args = [], cwd, env, job,
     const parentFields = parent ? { parent_tool_use_id: parent } : {};
     if (frame.type === 'system' && frame.subtype === 'init') {
       sessionId = frame.session_id || sessionId;
+      if (typeof frame.model === 'string') model = frame.model;
       const reported = Array.isArray(frame.capabilities) ? frame.capabilities : [];
       Object.assign(capabilities, { reply: 'native',
         interrupt: reported.includes('interrupt_receipt_v1') || reported.includes('interrupt_cancel_queued_v1') ? 'native' : 'metaharness',
@@ -138,6 +139,9 @@ export function createClaudeDriver({ harness, binary, args = [], cwd, env, job,
       return;
     }
     if (frame.type === 'assistant' || frame.type === 'user') {
+      if (frame.type === 'assistant' && !parent && typeof frame.message?.model === 'string' && frame.message.model !== '<synthetic>') {
+        model = frame.message.model;
+      }
       const content = frame.message?.content;
       const blocks = Array.isArray(content) ? content : typeof content === 'string' ? [{ type: 'text', text: content }] : [];
       if (frame.type === 'user' && !parent && !blocks.some(block => block.type === 'tool_result')) {

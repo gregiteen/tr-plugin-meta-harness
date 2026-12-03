@@ -69,7 +69,9 @@ const accountReport = (usedPercent, credits = noPaid) => ({
 
 test('Codex uses an included ChatGPT window and refuses unknown or funded paid credit', () => {
   assert.equal(evaluateCodexAllowance(accountReport(40)).ok, true);
-  assert.deepEqual(evaluateCodexAllowance(accountReport(100)), {
+  assert.deepEqual(evaluateCodexAllowance(accountReport(100), 0), {
+    observedAt: new Date(0).toISOString(), usagePercent: 100,
+    windows: [{ usedPercent: 100, windowMinutes: null, resetsAt: new Date(2000000000000).toISOString() }],
     ok: false, plan: 'prolite', failureKind: 'quota', error: 'Codex has reached an included usage limit.',
     resetsAt: new Date(2000000000000).toISOString(),
   });

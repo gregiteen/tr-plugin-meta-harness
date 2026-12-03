@@ -132,7 +132,7 @@ export async function retryIncludedJob(id, { dispatch, route, coordinate, now = 
     } else if (claimed.replay.kind === 'route') {
       route ??= (await import('./cascade.mjs')).executeRoutedTask;
       result = await route(claimed.task, { ...claimed.replay.controls, cwd: claimed.workspace, gate: claimed.replay.gate, gateOptions: claimed.replay.gateOptions,
-        route: { selected: claimed.agent }, pool: [claimed.agent], retryId: id });
+        agent: claimed.replay.agent, retryId: id });
     } else if (claimed.replay.kind === 'coordinate') {
       coordinate ??= (await import('./coordinator.mjs')).coordinateTask;
       result = await coordinate(claimed.task, { ...claimed.replay.controls, cwd: claimed.workspace, retryId: id });

@@ -480,3 +480,16 @@ Extract the shared detached dispatch worker. Register the scoped C2 router and n
 Record the actual daily receipt and node placement. Align the probe and add the five maintenance rows without touching routing or Decisions. Add focused coverage for retry, failure reporting, daemon discovery, uv provenance and busy handling, external owners and updater inventory parity. Run these tests in this checkout on the Mac mini. Run the candidate's real dry run and inventory under interactive and launchd-like environments, then submit one bounded read-only Antigravity dispatch through the existing included-usage path. Record the tested checkout and any open fleet gaps.
 
 Reproduce the one-turn false failure, verify one completed native reply with the Lesson Review controls, and regression-test refusal of a second invocation. Keep the change in the one-shot session driver.
+
+## Typed task and stage selection (2026-12-03)
+
+1. Wire the typed selector into automatic routing and cascade. Preserve explicit override, allowance holds, isolated checkout recovery and destination launch admission.
+2. Verify full serialized Decision input and exact launch parameters for a non-default pair. Exercise malformed or unavailable choices, singleton requests, failed-admission changes, and a fresh retry choice.
+3. Reuse the selector for hybrid stages, independent review, and the owner side of approved Lesson Review when possible. Record the remaining Core bridge separately.
+4. Run focused owner suites in place on the Mac mini and record actual exits and boundary evidence. The controlling harness owns the commit.
+
+5. Verify explicit Lesson Review opt-in, unchanged generic reasoning, and the Lesson Fix selection-only export. After focused checks pass, run one bounded Decision-only preview with a non-sensitive task and real Mini inventory.
+
+6. Capture priced benchmark evidence for an excluded installed harness at the serialized Decision boundary and prove its model is absent from the Choice options.
+
+7. Replay the fleet symptom in an isolated regression: initial decision selects Codex, launch admission times out with zero worker launches, and exactly one fresh choice can select the other admitted included harness. Check terminal behavior for a billing-policy denial or a failure after a worker starts. Do not replay the historical job or repeat the live preview.

@@ -92,6 +92,11 @@ async function fromSource(previous, name, url, load, count) {
 /** Ask each installed harness for its own model list. One failing does not hide the others. */
 function harnessModelList(run) {
   const readers = {
+    claude: [process.env.TOTAL_RECALL_BIN || 'total-recall', ['ai-models', 'models', '--provider', 'anthropic', '--json'], text => {
+      const provider = JSON.parse(text).providers?.anthropic;
+      if (!provider?.ok || !provider.models?.length) throw new Error('AI Models did not return the Anthropic catalog');
+      return provider.models.map(({ id, name }) => ({ id, name }));
+    }],
     agy: ['agy', ['models'], text => text.split('\n').map(line => line.split('\t')).filter(parts => parts.length === 2).map(([id, name]) => ({ id: id.trim(), name: name.trim() }))],
     ollama: ['ollama', ['list'], text => text.split('\n').slice(1).map(line => line.trim().split(/\s+/)[0]).filter(id => id && !/embed|bge-|minilm|rerank/i.test(id)).map(id => ({ id, name: id }))],
     codex: ['codex', ['debug', 'models'], text => (JSON.parse(text).models || []).map(model => ({ id: model.slug, name: model.display_name || model.slug }))],

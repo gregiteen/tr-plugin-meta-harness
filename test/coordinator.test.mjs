@@ -5,11 +5,24 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { coordinateTask } from '../src/coordinator.mjs';
+import { choosePair, decisionFixture } from './decision-fixture.mjs';
+import { coordinateTask as runCoordinate } from '../src/coordinator.mjs';
 import { getThread, listThreads } from '../src/threads.mjs';
 import { notReady } from '../src/worker.mjs';
 import { resolvePool } from '../src/pool.mjs';
 import { attachTestRemote, approveReview } from './git-remote-fixture.mjs';
+
+const coordinateTask = (task, options) => runCoordinate(task, {
+  ...decisionFixture(options.availableHarnesses || ['claude', 'agy', 'codex']),
+  modelValidator: () => ({ ok: true, source: 'catalog' }),
+  requestDecision: ({ state, questions }) => {
+    const preferred = { Explorer: 'agy', Architect: 'codex', Implementer: 'claude', Verifier: 'codex' }[state.stage.role];
+    const ready = state.harnesses.filter(row => row.eligibleModels.length);
+    const row = ready.find(row => row.harness === preferred) || ready[0];
+    return choosePair(questions, row.harness, row.eligibleModels[0].id);
+  },
+  ...options,
+});
 
 test('coordinateTask pipeline plans and executes Explorer -> Architect -> Implementer -> Verifier across distinct families', async (t) => {
   const planned = await coordinateTask('Build distributed rate limiter', {
@@ -64,6 +77,10 @@ test('pipeline writes on its own branch, and the Verifier sees that commit from 
   assert.notEqual(result.stages[2].modelFamily, result.stages[3].modelFamily);
   assert.equal(getThread(result.threadId).status, 'completed');
   assert.ok(calls.every(call => call.allowUnknownAuth === false));
+  assert.deepEqual(result.stages.map((stage, index) => [stage.harness, stage.model, calls[index].model]),
+    [['agy', 'agy-fixture-model', 'agy-fixture-model'], ['codex', 'codex-fixture-model', 'codex-fixture-model'],
+      ['claude', 'claude-fixture-model', 'claude-fixture-model'], ['codex', 'codex-fixture-model', 'codex-fixture-model']]);
+  assert.ok(result.stages.every(stage => stage.attempts[0].receiptId && stage.attempts[0].decisionId));
 });
 
 test('a FAIL or unreadable verdict is not a pass', async t => {
@@ -122,9 +139,9 @@ test('an implementer quota can fall back while preserving separate-family verifi
     },
   });
   assert.equal(result.ok, true);
-  assert.deepEqual(result.stages[2].attempts.map(({ harness }) => harness), ['claude', 'codex']);
-  assert.equal(result.stages[3].harness, 'agy');
-  assert.match(git('log', '-1', '--format=%B', result.commit), /Implementer: codex/);
+  assert.deepEqual(result.stages[2].attempts.map(({ harness }) => harness), ['claude', 'agy']);
+  assert.equal(result.stages[3].harness, 'codex');
+  assert.match(git('log', '-1', '--format=%B', result.commit), /Implementer: agy/);
 });
 
 test('terminal failures stop the run and report the failed stage through Operator Alerts', async t => {

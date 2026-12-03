@@ -215,7 +215,7 @@ test('maps all tool blocks, subagent text, hooks, retries, usage and the result'
   const f = await fixture(t);
   await f.driver.start('events');
   assert.deepEqual(await f.driver.done, { ok: true, response: 'Complete', sessionId: f.events.find(e => e.kind === 'session').sessionId,
-    usage: { inputTokens: 12, outputTokens: 7, costUsd: 0.25 }, structured: { met: true }, error: null, failureKind: null });
+    model: 'fixture-model', usage: { inputTokens: 12, outputTokens: 7, costUsd: 0.25 }, structured: { met: true }, error: null, failureKind: null });
   assert.equal(f.children[0].exitCode, null, 'result settles done while stdin stays open');
   assert.equal(f.events.filter(e => e.kind === 'step-start').length, 3);
   assert.deepEqual(f.events.filter(e => e.kind === 'step-end').map(e => [e.toolUseId, e.text, e.isError]), [

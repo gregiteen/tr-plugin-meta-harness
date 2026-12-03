@@ -6,6 +6,9 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { executeRoutedTask as execute } from '../src/cascade.mjs';
 import { readReceipts } from '../src/learner.mjs';
+import { listIncludedJobs } from '../src/usage-queue.mjs';
+import { evaluateCodexAllowance, readCodexAllowance } from '../src/included-usage.mjs';
+import { choosePair, decisionFixture } from './decision-fixture.mjs';
 import { attachTestRemote, approveReview } from './git-remote-fixture.mjs';
 
 function repo(t) {
@@ -16,9 +19,98 @@ function repo(t) {
   fs.writeFileSync(path.join(cwd, 'a.txt'), 'one\n'); git('add', '.'); git('commit', '-qm', 'init');
   return { cwd, git, ...attachTestRemote(t, cwd) };
 }
-const executeRoutedTask = (task, options) => execute(task, { reviewFn: approveReview, ...options });
+const chooseRemaining = (_task, { pool, excludeHarnesses }) =>
+  ({ selected: pool?.find(harness => !excludeHarnesses.includes(harness)) ?? null });
+const executeRoutedTask = (task, options) => execute(task, { reviewFn: approveReview, routeFn: chooseRemaining, ...options });
 const route = { selected: 'dsh', complexity: { score: 40 } };
 const write = async req => { fs.writeFileSync(path.join(req.cwd, `${req.agent}.txt`), 'x'); return { ok: true, response: 'done' }; };
+
+test('a route awaiting capacity on replay retains its existing quota hold without launching', async t => {
+  const { cwd } = repo(t);
+  const before = await listIncludedJobs();
+  const resetsAt = new Date(Date.now() + 3600_000).toISOString();
+  const held = await executeRoutedTask('task', { cwd, retryId: 'existing-hold',
+    route: { selected: null, deferred: { harness: 'codex', resetsAt } },
+    dispatchFn: () => assert.fail('quota-held route cannot launch'),
+  });
+  assert.equal(held.queueId, 'existing-hold');
+  assert.equal(held.failureKind, 'quota');
+  assert.equal(held.resetsAt, resetsAt);
+  assert.equal(held.launchPrevented, true);
+  assert.deepEqual(await listIncludedJobs(), before);
+});
+
+test('a Codex allowance timeout before launch permits one fresh Decision for another included pair', async t => {
+  const { cwd, git } = repo(t);
+  const model = 'codex-fixture-model';
+  let decisions = 0;
+  const launched = [];
+  const result = await execute('Inspect public documentation without changing files.', {
+    ...decisionFixture(['codex', 'agy']), cwd, progressDir: false,
+    policy: { enabled: true, agy: { plan: 'google-personal' } },
+    modelValidator: () => ({ ok: true, source: 'catalog' }),
+    admit: async (agent, directory) => {
+      if (agent === 'agy') return { ok: true, agy: { plan: 'google-personal' } };
+      if (directory === cwd) return { ok: true, plan: 'pro' };
+      return readCodexAllowance(directory, { query: async () => { throw new Error('Codex account read timed out.'); } });
+    },
+    requestDecision: ({ state, questions }) => {
+      decisions += 1;
+      if (decisions === 1) {
+        assert.equal(Object.keys(questions.selection.criteria).length, 2);
+        return choosePair(questions, 'codex', model);
+      }
+      assert.equal(decisions, 2);
+      assert.equal(state.stage.context.previousAttempt.failureKind, 'admission-unavailable');
+      assert.equal(state.stage.context.previousAttempt.diagnostic, 'Codex account read timed out.');
+      assert.equal(state.constraints.includedUsageOnly, true);
+      assert.ok(state.harnesses.find(row => row.harness === 'codex').exclusion);
+      assert.deepEqual(Object.values(questions.selection.criteria), ['agy with exact model agy-fixture-model']);
+      return choosePair(questions, 'agy', 'agy-fixture-model');
+    },
+    dispatchFn: async ({ agent, model }) => {
+      launched.push([agent, model]);
+      return { ok: true, model, response: 'done' };
+    },
+  });
+  assert.equal(result.ok, true, JSON.stringify(result));
+  assert.equal(decisions, 2);
+  assert.deepEqual(launched, [['agy', 'agy-fixture-model']]);
+  assert.deepEqual(result.attempts.map(({ harness, launchPrevented, failureKind }) => [harness, launchPrevented, failureKind]),
+    [['codex', true, 'admission-unavailable'], ['agy', false, undefined]]);
+  assert.equal(git('branch', '--list', 'meta-harness/*').trim(), '');
+});
+
+test('a hard billing denial or an allowance failure after worker launch stops without reselection', async t => {
+  const { cwd } = repo(t);
+  for (const launch of [false, true]) {
+    let decisions = 0, launches = 0;
+    const result = await execute('Inspect the documentation.', {
+      ...decisionFixture(['codex', 'agy']), cwd, progressDir: false,
+      policy: { enabled: true, agy: { plan: 'google-personal' } },
+      modelValidator: () => ({ ok: true, source: 'catalog' }),
+      admit: async (agent, directory) => {
+        if (agent === 'agy') return { ok: true, agy: { plan: 'google-personal' } };
+        if (directory === cwd || launch) return { ok: true, plan: 'pro' };
+        return evaluateCodexAllowance({ account: { account: { type: 'chatgpt', planType: 'pro' } },
+          limits: { rateLimits: { primary: { usedPercent: 20 }, credits: { hasCredits: true, unlimited: false } } } });
+      },
+      requestDecision: ({ questions }) => {
+        decisions += 1;
+        assert.equal(decisions, 1);
+        return choosePair(questions, 'codex', 'codex-fixture-model');
+      },
+      dispatchFn: async () => {
+        launches += 1;
+        return { ok: false, failureKind: 'admission-unavailable', error: 'Affected running worker' };
+      },
+    });
+    assert.equal(result.failureKind, launch ? 'admission-unavailable' : 'billing-policy');
+    assert.equal(result.attempts[0].launchPrevented, !launch);
+    assert.equal(launches, Number(launch));
+    assert.equal(decisions, 1);
+  }
+});
 
 test('a gate failure escalates, carries edits, and retires both branches after landing', async t => {
   const { cwd, git } = repo(t);
@@ -217,7 +309,7 @@ test('a blocking review finding still escalates to another harness', async t => 
   const reviews = [{ ok: true, review: { verdict: 'REQUEST_CHANGES', parsed: true, findings: [{ severity: 'critical', issue: 'drops the lock' }] } },
     { ok: true, review: { verdict: 'APPROVE', parsed: true, findings: [] } }];
   const seen = [];
-  const result = await execute('task', { cwd, route, pool: ['dsh', 'codex'], reviewFn: async () => reviews.shift(),
+  const result = await execute('task', { cwd, route, routeFn: chooseRemaining, pool: ['dsh', 'codex'], reviewFn: async () => reviews.shift(),
     dispatchFn: async req => { seen.push(req); return write(req); } });
   assert.equal(seen.length, 2);
   assert.ok(seen[1].prompt.includes('drops the lock'));
