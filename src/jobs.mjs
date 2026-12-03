@@ -68,6 +68,31 @@ function pidAlive(pid) {
   try { process.kill(pid, 0); return true; } catch (error) { return error.code === 'EPERM'; }
 }
 
+/** Redacted current local jobs. Native interactive and remote jobs have separate owners. */
+export function activeSessions({ directory = jobsDir(), isAlive = pidAlive } = {}) {
+  const observedAt = new Date().toISOString();
+  const sessions = [];
+  let files;
+  try { files = fs.readdirSync(directory); }
+  catch (error) { if (error.code === 'ENOENT') return { ok: true, observedAt, sessions }; throw error; }
+  for (const file of files) {
+    if (!/^[a-z0-9-]+\.pid$/.test(file)) continue;
+    const job = file.slice(0, -4);
+    try {
+      const pid = Number(fs.readFileSync(path.join(directory, file), 'utf8').trim());
+      if (!Number.isSafeInteger(pid) || pid <= 1 || !isAlive(pid)) continue;
+      const info = JSON.parse(fs.readFileSync(path.join(directory, job + '.status.json'), 'utf8'));
+      if (info.pid !== pid || !['running', 'stalled'].includes(info.state)) continue;
+      sessions.push({ job, harness: info.session_id ? info.harness : null, status: info.session_id ? info.state : 'starting',
+        startedAt: info.started_at, observedAt: info.last_event_at || info.started_at });
+    } catch (error) {
+      if (error.code !== 'ENOENT' && !(error instanceof SyntaxError)) throw error;
+    }
+  }
+  sessions.sort((a, b) => String(b.startedAt).localeCompare(String(a.startedAt)));
+  return { ok: true, observedAt, sessions };
+}
+
 /** Inspect the exact background dispatch receipt, including orphaned reservations. */
 export function inspectBackgroundDispatch(id, { now = Date.now(), isAlive = pidAlive } = {}) {
   if (!/^request-[a-f0-9]{32}$/.test(id)) throw new Error('Invalid background dispatch ID');

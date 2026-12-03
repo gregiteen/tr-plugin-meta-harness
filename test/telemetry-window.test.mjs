@@ -160,6 +160,30 @@ test('ephemeral internal jobs count by their job records: recent starts and repo
   assert.match(result.reasons[0], /internal runs in 15m \(16\) exceeded limit \(15\)/);
 });
 
+test('provider usage uses the attempt total, ignores mirror copies, and keeps enforcing the hourly cap', t => {
+  const f = breakerFixture(t);
+  const tstamp = new Date(f.now - 60_000).toISOString();
+  const write = (id, events) => fs.writeFileSync(path.join(f.jobsDir, `${id}.events.jsonl`),
+    events.map(event => JSON.stringify({ ...event, t: tstamp })).join('\n'));
+  const usage = [
+    { kind: 'usage', inputTokens: 16_000_000, outputTokens: 1000 },
+    { kind: 'finish', usage: { inputTokens: 40_000, outputTokens: 100 } },
+    { kind: 'finish', usage: { inputTokens: 100_000, outputTokens: 1000 } },
+  ];
+  f.claude('native');
+  write('pipeline', [
+    { kind: 'start' }, { kind: 'session', sessionId: 'native' },
+    { kind: 'finish', usage: { inputTokens: 80_000 } },
+    { kind: 'start' }, ...usage,
+  ]);
+  write('mirror', [{ kind: 'start', record: 'job' }, { kind: 'start', mirror: true }, ...usage]);
+  write('active', [{ kind: 'start' }, { kind: 'usage', inputTokens: 18_000_000, runUsage: { inputTokens: 10_000 } }]);
+  assert.equal(f.check().metrics.unloggedJobTokens1h, 111_000);
+  assert.equal(f.check().tripped, false);
+  write('actual-overrun', [{ kind: 'start' }, { kind: 'finish', usage: { inputTokens: 16_000_000 } }]);
+  assert.equal(f.check().tripped, true);
+});
+
 test('an interactive session that reads or quotes the marker stays interactive', t => {
   const f = breakerFixture(t);
   const file = path.join(f.claudeHome, 'repo', 'reader.jsonl');

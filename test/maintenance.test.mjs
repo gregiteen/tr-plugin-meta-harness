@@ -34,10 +34,12 @@ test('setup places documentation, models and quota alerts by exact task command 
   assert.deepEqual(nodes, { unrelated: 'another-node', maintenance: 'fixture-node', 'maintenance --models': 'fixture-node', 'maintenance --harnesses': 'fixture-node', 'alerts check': 'fixture-node' });
   assert.ok(manifest.tasks.some(task => task.command === 'alerts check' && task.schedule && task.placement === 'selected-node'));
   // The automations scheduler runs a selected-node task only on the node recorded for its exact command.
-  for (const task of manifest.tasks) {
+  for (const task of manifest.tasks.filter(task => task.command !== 'usage-drain')) {
     assert.equal(task.placement, 'selected-node', task.command);
     assert.equal(nodes[task.command], 'fixture-node', task.command);
   }
+  assert.equal(manifest.tasks.find(task => task.command === 'usage-drain')?.schedule, '*/5 * * * *');
+  assert.equal(nodes['usage-drain'], undefined, 'a local queue is serviced on its owning node');
   assert.ok(!manifest.cli.subcommands.find(command => command.name === 'learn').args.some(arg => arg.flag === '--emit'));
   await assert.rejects(setupIntegrations({ ...options, node: 'unknown' }), /not recorded/);
 });

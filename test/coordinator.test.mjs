@@ -77,14 +77,70 @@ test('a FAIL or unreadable verdict is not a pass', async t => {
   assert.equal(prose.stages[3].verdict, 'UNREADABLE');
 });
 
-test('a failed stage stops the run and closes its thread, including when dispatch throws', async t => {
-  const { cwd } = gitFixture(t);
+test('provider refusals advance the stage and the next verifier is independent of the actual author', async t => {
+  const { cwd, git } = gitFixture(t);
   const calls = [];
-  const result = await coordinateTask('task three', { execute: true, cwd, availableHarnesses: pool, dispatchFn: async req => { calls.push(req); throw notReady('Codex is not signed in on this node'); } });
+  const result = await coordinateTask('Implement with provider failover', {
+    execute: true, cwd, availableHarnesses: pool, explorer: 'agy', implementer: 'claude', verifier: 'codex',
+    notify: async () => ({ ok: true }),
+    dispatchFn: async req => {
+      calls.push(req);
+      if (req.prompt.startsWith('[ROLE: EXPLORER]') && req.agent === 'agy') throw notReady('Provider could not sign in');
+      if (req.prompt.startsWith('[ROLE: IMPLEMENTER]') && req.agent === 'claude') {
+        fs.writeFileSync(path.join(req.cwd, 'partial.txt'), 'kept');
+        return { ok: false, failureKind: 'quota', error: 'subscription limit' };
+      }
+      if (req.prompt.startsWith('[ROLE: IMPLEMENTER]')) assert.equal(fs.readFileSync(path.join(req.cwd, 'partial.txt'), 'utf8'), 'kept');
+      return scripted('PASS')(req);
+    },
+  });
+  assert.equal(result.stages[0].attempts[0].harness, 'agy');
+  assert.equal(result.stages[0].attempts[1].ok, true);
+  assert.notEqual(result.stages[0].attempts[1].harness, 'agy');
+  // With only Codex available after both refusals, a same-family verifier must never run.
+  assert.equal(result.ok, false);
+  assert.equal(result.stages[3].status, 'skipped');
+  assert.equal(result.stages[2].attempts.length, 1);
+  assert.equal(git('show', `${result.branch}:partial.txt`), 'kept');
+});
+
+test('an implementer quota can fall back while preserving separate-family verification', async t => {
+  const { cwd, git } = gitFixture(t);
+  const result = await coordinateTask('Implement with an independent verifier', {
+    execute: true, cwd, availableHarnesses: pool, implementer: 'claude', verifier: 'codex',
+    notify: async () => ({ ok: true }),
+    dispatchFn: async req => {
+      if (req.prompt.startsWith('[ROLE: IMPLEMENTER]') && req.agent === 'claude') {
+        fs.writeFileSync(path.join(req.cwd, 'partial.txt'), 'kept');
+        return { ok: false, failureKind: 'quota', error: 'subscription limit' };
+      }
+      if (req.prompt.startsWith('[ROLE: IMPLEMENTER]')) assert.equal(fs.readFileSync(path.join(req.cwd, 'partial.txt'), 'utf8'), 'kept');
+      return scripted('PASS')(req);
+    },
+  });
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.stages[2].attempts.map(({ harness }) => harness), ['claude', 'codex']);
+  assert.equal(result.stages[3].harness, 'agy');
+  assert.match(git('log', '-1', '--format=%B', result.branch), /Implementer: codex/);
+});
+
+test('terminal failures stop the run and report the failed stage through Operator Alerts', async t => {
+  const { cwd } = gitFixture(t);
+  const calls = [], alerts = [];
+  const result = await coordinateTask('task three', {
+    execute: true, cwd, availableHarnesses: pool,
+    dispatchFn: async req => { calls.push(req); return { ok: false, failureKind: 'agent', error: 'agent interrupted unexpectedly' }; },
+    notify: async alert => { alerts.push(alert); return { ok: false, error: 'notification unavailable' }; },
+  });
   assert.equal(result.ok, false);
   assert.equal(calls.length, 1);
   assert.equal(result.stages[0].status, 'failed');
-  assert.equal(result.stages[0].failureKind, 'not-ready');
+  assert.equal(result.failureKind, 'agent');
+  assert.equal(result.failedStage, 'Explorer');
+  assert.equal(result.error, 'agent interrupted unexpectedly');
+  assert.equal(result.alert.ok, false);
+  assert.equal(alerts[0].severity, 'critical');
+  assert.equal(alerts[0].failure, true);
   assert.equal(getThread(result.threadId).status, 'failed');
 });
 

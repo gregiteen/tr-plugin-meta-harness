@@ -17,7 +17,7 @@ import { coordinateTask } from './src/coordinator.mjs';
 import { executeRoutedTask } from './src/cascade.mjs';
 import { dispatchWithReceipt } from './src/dispatch.mjs';
 import { resolvePool } from './src/pool.mjs';
-import { checkAlerts, notifyAlert, priorityCacheProjects } from './src/alerts.mjs';
+import { checkAlerts, evaluateRunawayBreakers, notifyAlert, priorityCacheProjects } from './src/alerts.mjs';
 import { learnFromHistory, voidReceipts } from './src/learner.mjs';
 import { decomposeTask } from './capability/index.mjs';
 import { listThreads, getThread, createThread, updateThread, closeThread, deleteThread, cleanupFixtureThreads } from './src/threads.mjs';
@@ -35,6 +35,9 @@ import { chatTarget, setChatDefault } from './src/chat.mjs';
 const VALUE_FLAGS = ['--result-schema-json', '--goal', '--max-turns', '--max-budget-usd', '--max-tokens', '--result-schema', '--at', '--node', '--mode', '--orchestrator', '--branch', '--reviewer', '--thread', '--status', '--platform', '--agent', '--url', '--query', '--tier', '--threshold', '--author', '--explorer', '--architect', '--implementer', '--verifier', '--title', '--summary', '--cwd', '--tools', '--setting-sources', '--model', '--name', '--tail', '--timeout-ms', '--void', '--reason', '--approvals', '--question-timeout-ms', '--brains'];
 VALUE_FLAGS.push('--k', '--repeats', '--catalog-samples', '--corpus', '--baseline', '--min-recall', '--min-mrr', '--max-p95-ms', '--max-recall-drop', '--core-root');
 VALUE_FLAGS.push('--enable', '--disable', '--max-usage-percent');
+VALUE_FLAGS.push('--configuration');
+const EVALUATION_FLAGS = ['--baseline', '--candidate', '--node', '--source', '--verify-node', '--verify-source'];
+VALUE_FLAGS.push(...EVALUATION_FLAGS.filter(flag => !VALUE_FLAGS.includes(flag)));
 const BOOLEAN_VALUES = ['true', 'false'];
 
 /** A boolean flag is on when present, unless an explicit `false` follows it (`--background false`). */
@@ -68,7 +71,7 @@ export function parseArguments(args) {
   return { positional, value, has: name => flagOn(args, name) };
 }
 
-const TASK_OPERATIONS = ['dispatch', 'fork', 'resume'];
+const TASK_OPERATIONS = ['dispatch', 'fork', 'resume', 'usage-retry'];
 const PLAN_OPERATIONS = ['route', 'coordinate', 'orchestrate'];
 
 function taskMode(args) {
@@ -185,6 +188,62 @@ async function runOperation(argv, { background = false } = {}) {
     result = await runRouterBenchmark({ ...numeric, coreRoot: value('--core-root'), allowCatalogChange: has('--allow-catalog-change'), corpus: json('--corpus'), baseline: json('--baseline'), projectRoot: value('--cwd') || process.cwd(), save: has('--save') });
     if (!result.ok) process.exitCode = 1;
   }
+  else if (operation === 'evaluation-run') {
+    if (positional.length || args.slice(1).some(arg => arg.startsWith('--') && ![...EVALUATION_FLAGS, '--json'].includes(arg))) {
+      throw new Error('Evaluation accepts only the declared source and Mesh node flags');
+    }
+    const { runEvaluationBatch } = await import('./src/evaluation-batch.mjs');
+    const batch = await runEvaluationBatch({ baseline: value('--baseline'), candidate: value('--candidate'),
+      node: value('--node'), source: value('--source'), verifyNode: value('--verify-node'), verifySource: value('--verify-source') });
+    result = { ok: batch.verdict === 'verified', batch };
+    if (!result.ok) process.exitCode = 1;
+  }
+  else if (operation === 'profile-evaluation-run') {
+    if (positional.length || args.slice(1).some(arg => arg.startsWith('--') && !['--configuration', '--json'].includes(arg))) {
+      throw new Error('Profile evaluation accepts --configuration and --json');
+    }
+    const { evaluateProfiles, resolveEvaluationConfiguration } = await import('./src/model-profile-evaluation.mjs');
+    const batch = await evaluateProfiles(await resolveEvaluationConfiguration(value('--configuration')));
+    result = { ok: batch.comparisons.every(entry => entry.rows.every(row => row.status === 'measured')), batch };
+    if (!result.ok) process.exitCode = 1;
+  }
+  else if (['profile-study-start', 'profile-study-round', 'profile-study-latest', 'profile-study-interactions', 'profile-study-regrade'].includes(operation)) {
+    const { startProfileStudy, runProfileStudyRound, latestProfileStudy, readStudyInteractions, regradeStudy } = await import('./src/model-profile-study.mjs');
+    if (operation === 'profile-study-start') {
+      if (positional.length) throw new Error('Provide a study configuration');
+      result = await startProfileStudy(JSON.parse(value('--configuration') ?? 'null'));
+    } else if (operation === 'profile-study-round') {
+      if (positional.length !== 2) throw new Error('Provide a study ID and a round number');
+      result = await runProfileStudyRound(positional[0], Number(positional[1]));
+    } else if (operation === 'profile-study-interactions') {
+      if (positional.length > 1) throw new Error('Supply at most one study ID');
+      result = await readStudyInteractions(positional[0]);
+    } else if (operation === 'profile-study-regrade') {
+      if (positional.length !== 1) throw new Error('Provide one study ID');
+      result = await regradeStudy(positional[0]);
+    } else {
+      if (positional.length) throw new Error('Study latest accepts only --json');
+      result = await latestProfileStudy();
+    }
+    if (!result.ok) process.exitCode = 1;
+  }
+  else if (operation === 'profile-evaluation-latest' || operation === 'model-profiles') {
+    if (args.slice(1).some(arg => arg !== '--json')) throw new Error('Profile reads accept only --json');
+    const { readModelProfiles, readProfileEvaluation } = await import('./src/model-profile-evaluation.mjs');
+    result = await (operation === 'model-profiles' ? readModelProfiles() : readProfileEvaluation());
+  }
+  else if (operation === 'profile-evaluation-review') {
+    if (positional.length !== 2 || args.slice(1).some(arg => arg.startsWith('--') && arg !== '--json')) {
+      throw new Error('Provide a batch ID and a configured review choice');
+    }
+    const { reviewProfileEvaluation } = await import('./src/model-profile-evaluation.mjs');
+    result = await reviewProfileEvaluation(...positional);
+  }
+  else if (operation === 'evaluation-latest') {
+    if (args.slice(1).some(arg => arg !== '--json')) throw new Error('Evaluation latest accepts only --json');
+    const { latestEvaluationBatch } = await import('./src/evaluation-batch.mjs');
+    result = await latestEvaluationBatch();
+  }
   else if (operation === 'status') result = {
     ...await inspectNode(value('--node') || 'local'),
     documentation: await runDocumentationCommand('docs-status').catch(error => ({ ok: false, error: error.message })),
@@ -202,6 +261,10 @@ async function runOperation(argv, { background = false } = {}) {
       maxUsagePercent: percent === undefined ? undefined : Number(percent) });
   }
   else if (operation === 'nodes') result = await listTargets();
+  else if (operation === 'active-sessions') {
+    const { activeSessions } = await import('./src/jobs.mjs');
+    result = activeSessions();
+  }
   else if (operation === 'adoption') {
     const node = value('--node');
     if (node && has('--all')) throw new Error('Choose either --node or --all');
@@ -237,9 +300,19 @@ async function runOperation(argv, { background = false } = {}) {
     }
     else result = { user: await users.readAgentUser(), required: users.agentUserRequired() };
   }
-  else if (['usage-queue', 'usage-retry', 'usage-cancel', 'usage-reconcile'].includes(operation)) {
+  else if (['usage-queue', 'usage-retry', 'usage-cancel', 'usage-reconcile', 'usage-drain'].includes(operation)) {
     const queue = await import('./src/usage-queue.mjs');
     if (operation === 'usage-queue') result = { ok: true, jobs: await queue.listIncludedJobs() };
+    else if (operation === 'usage-drain') {
+      const next = await queue.nextPipelineRetry();
+      if (!next) result = { ok: true, status: 'idle' };
+      else if (evaluateRunawayBreakers().tripped) result = { ok: true, status: 'in-progress', reason: 'shared-capacity' };
+      else {
+        const { readIncludedPolicy } = await import('./src/included-usage.mjs');
+        if (!(await readIncludedPolicy()).enabled) result = { ok: false, error: 'Queued pipelines need included usage enabled.' };
+        else result = { ...await detachRun([...argv.slice(0, 3), 'usage-retry', next, '--background', '--json']), queueId: next };
+      }
+    }
     else if (operation === 'usage-reconcile') result = await queue.archiveUnreplayableReasoning({ apply: has('--apply') });
     else if (!positional[0]) throw new Error('Choose a queued job ID.');
     else if (operation === 'usage-cancel') result = { ok: true, job: await queue.cancelIncludedJob(positional[0]) };

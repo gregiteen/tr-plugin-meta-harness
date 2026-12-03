@@ -7,7 +7,7 @@ import path from 'node:path';
 import { bindClaudeIncludedKey, bindClaudeMaxPlan, bindOpenRouter, enforceIncludedUsage, evaluateCodexAllowance, includedAdmission, openRouterAdmission, readIncludedPolicy } from '../src/included-usage.mjs';
 import { dispatchWithReceipt } from '../src/dispatch.mjs';
 import { resolvePool } from '../src/pool.mjs';
-import { archiveUnreplayableReasoning, listIncludedJobs, retryIncludedJob, queueIncludedJob } from '../src/usage-queue.mjs';
+import { archiveUnreplayableReasoning, listIncludedJobs, retryIncludedJob, queueIncludedJob, nextPipelineRetry } from '../src/usage-queue.mjs';
 import { configDir } from '../src/paths.mjs';
 import { PluginStateStore } from '../src/ssss-store.mjs';
 import { classifyFailure, INCLUDED_BILLING } from '../src/worker.mjs';
@@ -215,6 +215,31 @@ test('a deferred route retains its goal, limits and result schema on retry', asy
     return { ok: true };
   } });
   assert.equal(result.ok, true);
+});
+
+test('a timed Claude subscription limit is a quota refusal in the provider timezone', () => {
+  assert.deepEqual(classifyFailure("You've hit your 5-hour limit · resets 10pm (America/Denver)", new Date('2026-12-02T01:40:00Z')), {
+    failureKind: 'quota', resetsAt: '2026-12-02T05:00:00.000Z',
+  });
+});
+
+test('a capacity-held pipeline can be automatically retried without losing its controls', async () => {
+  await enforceIncludedUsage();
+  const controls = { execute: true, mode: 'pipeline', maxTokens: 1000 };
+  const reset = Date.now() + 60000;
+  const queued = await queueIncludedJob({ agent: 'codex', cwd, prompt: 'pipeline task' }, {
+    failureKind: 'circuit-breaker', resetsAt: new Date(reset).toISOString(),
+  }, { role: 'Coordinate', launchPrevented: true, replay: { kind: 'coordinate', controls } });
+  assert.equal(await nextPipelineRetry(reset - 1), null);
+  assert.equal(await nextPipelineRetry(reset + 1), queued.id);
+  const first = await retryIncludedJob(queued.id, { now: reset + 1, coordinate: async (task, options) => {
+    assert.equal(task, 'pipeline task');
+    assert.deepEqual(options, { ...controls, cwd, retryId: queued.id });
+    return { ok: false, queued: true, failureKind: 'circuit-breaker' };
+  } });
+  assert.equal(first.usageJob.status, 'waiting');
+  assert.equal(await nextPipelineRetry(Date.parse(first.usageJob.finishedAt) + 120000), null);
+  assert.equal(await nextPipelineRetry(Date.parse(first.usageJob.finishedAt) + 300001), queued.id);
 });
 
 test('a launch refused for quota records a quota wall, so routing sees the harness as exhausted (A-124)', async () => {
