@@ -117,6 +117,13 @@ and `total-recall <namespace> --help` for on-demand discovery. Included-plan-onl
 jobs skip the initial search and still get the discovery directions. Whole CLI,
 plugin and composed-command inventories stay out of the job's context.
 
+A read-only dispatch checks the repository file paths its brief names before any
+agent starts. When the brief names commits, a tracked path must exist at a named
+commit or at its first parent; otherwise it must exist in the workspace or at
+`HEAD`. A missing path refuses the launch with `failureKind: "brief"` and the
+list `missingPaths`. Set `allowMissingPaths: true` in the request only when a
+named file is meant to be absent. A writing dispatch is not checked.
+
 `docs-refresh`, `docs-ensure`, `docs-status`, `docs-read` and `docs-search` manage
 downloaded official documentation rather than a list of links. Content is hashed,
 bounded and refreshed after 24 hours. Maintenance uses the existing Total Recall

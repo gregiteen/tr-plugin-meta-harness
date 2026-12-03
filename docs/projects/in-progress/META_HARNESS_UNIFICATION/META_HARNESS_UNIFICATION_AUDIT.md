@@ -756,3 +756,8 @@ Audit Status: Complete. The skill told readers to rerun a lost job, allowed fenc
 ## 2026-12-03 — Job Branch Lookup Audit
 - **Finding**: `watch 02ef54ae-05e0-4a4d-a812-d0c2b659209a` returned `No job log matches`, so a leftover `meta-harness/dispatch-<uuid>` branch could not be traced to its job.
 - **Root Cause**: `dispatchWithReceipt()` names the branch with a fresh `randomUUID()` unrelated to the job ID. `resolveJob()` and `watch` match job file names only. The branch is recorded only inside `<job>.session.json` (`branch`) and the terminal log result.
+
+## 2026-12-03 — Brief File Path Audit
+- **Finding**: Review dispatches failed their goal check because the brief named source files that do not exist at the candidate commit. Session evidence: "src/cli/plugin/from-skill.mjs does not exist at f10fb225, so it could not be reviewed." Checked in the total-recall repository: `git ls-tree -r f10fb225 -- src/cli/plugin` lists 29 files and none is `from-skill.mjs`; `git log --all -- src/cli/plugin/from-skill.mjs` is empty. The file never existed, so the brief invented the name.
+- **Root Cause**: `validateDispatchRequest()` (`src/dispatch-request.mjs`) checks only the shape of the prompt, and `dispatchWithReceipt()` refuses a launch only for breaker, model, billing and workspace reasons. Nothing compares the file paths a brief names with the workspace or the commit the brief names. The agent starts, spends a full run, and the goal check fails at the end.
+- **Scope**: P1. A read-only dispatch cannot create a file, so every repository path its brief names must already exist. A writing dispatch may name files it will create and is out of scope.

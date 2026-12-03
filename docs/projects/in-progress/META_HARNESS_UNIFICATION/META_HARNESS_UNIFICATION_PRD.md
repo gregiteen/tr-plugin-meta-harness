@@ -401,3 +401,8 @@ C2 (A-002) requires scoped job creation, listing, detail, progress, reply, appro
 
 ## 2026-12-03 — Job Branch Lookup Requirements
 - **REQ-JOB-BRANCH-LOOKUP**: `watch`, `cancel`, `fork` and `resume` must accept a dispatch, fork or route branch name, or the UUID in it, and resolve the owning job. `watch` must return the job ID, title, operation, repository, branch and finished state while the job record is retained.
+
+## 2026-12-03 — Brief File Path Requirements
+- **REQ-BRIEF-PATHS**: Before a local read-only `dispatch` launches, Metaharness reads every repository-relative file path named in the brief. When the brief names commits, each path must exist at a named commit or at its first parent (a reviewed deletion). When it names no commit, each path must exist in the workspace or at `HEAD`. A missing path refuses the launch with `failureKind: "brief"`, `launchPrevented: true` and the list `missingPaths`; no agent starts and no usage is spent.
+- **REQ-BRIEF-PATHS-SCOPE**: The check skips a writing dispatch, internal reasoning, a workspace that is not a Git repository, absolute paths, paths outside the repository, URLs and glob patterns. A remote dispatch is checked on its destination node, where the workspace is.
+- **REQ-BRIEF-PATHS-OVERRIDE**: The request field `allowMissingPaths: true` skips the check for a brief that names a file meant to be absent. The refusal message names this field.

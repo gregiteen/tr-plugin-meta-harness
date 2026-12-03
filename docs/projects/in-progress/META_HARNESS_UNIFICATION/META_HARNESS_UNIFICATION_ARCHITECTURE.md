@@ -519,3 +519,8 @@ Register a guarded Express router with host Auth. Use the existing dispatch and 
 
 ## 2026-12-03 — Job Branch Lookup Architecture
 - `jobForBranch(target)` in `src/jobs.mjs` reads the saved `branch` of each `*.session.json` and returns the owning job ID. `resolveJob()` uses it when no log name matches. `watch` uses it to find the events file and adds a `job` summary from the log header.
+
+## 2026-12-03 — Brief File Path Architecture
+- New module `src/brief-paths.mjs`. `briefPaths(prompt)` extracts repository-relative path tokens that have a directory and a file extension. `briefCommits(cwd, prompt)` keeps the hexadecimal tokens that `git rev-parse --verify <token>^{commit}` resolves. `checkBriefPaths(request)` returns `null` or `{ missing, commits }`, using `git cat-file -e <rev>:<path>` and the file system. `briefPathRefusal(request)` turns that into the refusal result.
+- `runDispatch()` in `src/background-dispatch.mjs` calls `briefPathRefusal()` for a local request before `dispatchWithReceipt()`, so the foreground CLI, the detached worker, the HTTP job route and a remote destination share one check. `cli.mjs` also calls it before detaching, so a `--background` caller reads the refusal immediately.
+- `allowMissingPaths` joins `PUBLIC_FIELDS` and is validated as a boolean. `review`, `route` and `coordinate` build their own prompts from a diff or a task and do not pass through `runDispatch()`.

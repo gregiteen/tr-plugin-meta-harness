@@ -7,6 +7,7 @@ import { configDir } from './paths.mjs';
 import { exactJob, newJobId } from './jobs.mjs';
 import { validateDispatchRequest } from './dispatch-request.mjs';
 import { dispatchWithReceipt } from './dispatch.mjs';
+import { briefPathRefusal } from './brief-paths.mjs';
 
 /** Reserve the familiar job log and wait only for the detached owner's PID receipt. */
 export async function launchDetachedJob(args, { input = null, key } = {}) {
@@ -62,6 +63,13 @@ export function dispatchRequest(body, controls, model, { background } = {}) {
 
 export function runDispatch(request, { jobId, selection } = {}) {
   const node = request.node || 'local';
+  if (node === 'local') {
+    // A read-only brief that names a missing file is refused before any agent starts.
+    const refusal = briefPathRefusal(request);
+    if (refusal) return Promise.resolve(refusal);
+    const { allowMissingPaths: _checked, ...launch } = request;
+    request = launch;
+  }
   const progressFile = node === 'local'
     ? path.join(configDir(), 'jobs', `${jobId || `dispatch-${Date.now().toString(36)}-${request.agent}`}.events.jsonl`)
     : undefined;

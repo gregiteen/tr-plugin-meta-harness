@@ -8,6 +8,7 @@ import { DOC_SOURCES } from './src/documentation.mjs';
 import { runDocumentationCommand } from './src/documentation-authority.mjs';
 import { manageRuntime, validateRuntimeOperation } from './src/runtime.mjs';
 import { dispatchRequest, launchBackgroundDispatch, launchDetachedJob, runDispatch } from './src/background-dispatch.mjs';
+import { briefPathRefusal } from './src/brief-paths.mjs';
 import { setupIntegrations } from './src/setup.mjs';
 import { maintainIntegrations } from './src/maintenance.mjs';
 import { inspectUpstreamFleet, getAgentChangelog } from './src/tracker.mjs';
@@ -556,7 +557,12 @@ async function runOperation(argv, { background = false } = {}) {
     if(!args.includes('--stdin'))throw new Error('Task requests must arrive through stdin: pass --stdin with JSON {agent, cwd, prompt}');
     const input=fs.readFileSync(0,'utf8');if(Buffer.byteLength(input)>65536)throw new Error('Task request too large');
     const body=JSON.parse(input);
-    if (taskMode(args).detached) return launchBackgroundDispatch(body, { controls: controls(), model: value('--model') });
+    if (taskMode(args).detached) {
+      // Refuse a brief that names missing files here, so the caller reads it without opening the job log.
+      const refusal = briefPathRefusal(dispatchRequest(body, controls(), value('--model'), { background: true }));
+      if (refusal) { process.exitCode = 1; return refusal; }
+      return launchBackgroundDispatch(body, { controls: controls(), model: value('--model') });
+    }
     const request = dispatchRequest(body, controls(), value('--model'), { background });
     result = await runDispatch(request, { jobId: process.env.TR_METAHARNESS_JOB });
     if(!result.ok)process.exitCode=1;

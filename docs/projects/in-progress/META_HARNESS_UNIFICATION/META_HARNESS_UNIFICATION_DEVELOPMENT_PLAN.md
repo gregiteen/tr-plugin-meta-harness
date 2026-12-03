@@ -447,3 +447,8 @@ Extract the shared detached dispatch worker. Register the scoped C2 router and n
 ## 2026-12-03 — Job Branch Lookup Plan
 1. Add `jobForBranch()` and `jobSummary()` to `src/jobs.mjs`; call them from `resolveJob()` and `watch` in `cli.mjs`.
 2. Add `test/job-branch-lookup.test.mjs`; run it and check the live `watch` command with a real branch UUID.
+
+## 2026-12-03 — Brief File Path Plan
+1. Add `src/brief-paths.mjs` and the `allowMissingPaths` field; call the check from `runDispatch()` and before the detached launch in `cli.mjs`.
+2. Add `test/brief-paths.test.mjs` with a real temporary Git repository: the recorded failing brief is refused, a correct brief passes, a deleted file passes at its parent, and writing, override and non-repository requests are skipped. Remove the check and confirm the test fails.
+3. Run the focused test and the full `npm test` on the Mac mini. Document the field in the skill and README.
