@@ -9,6 +9,8 @@ process.env.AGENT_DIR = path.join(root, '.agent');
 delete process.env.TR_SECRETS_BRAIN;
 // A suite started by a managed agent still tests operator actions against an isolated store.
 delete process.env.TR_META_HARNESS_RUN;
+// Deadline tests supply the host budget they intend to exercise.
+delete process.env.TR_PLUGIN_TIMEOUT_MS;
 // Isolated checkouts do not have the sibling Total Recall source tree. Use the declared test host.
 process.env.TR_PACKAGE_ROOT ||= fileURLToPath(new URL('../node_modules/total-recall-brain/', import.meta.url));
 process.env.CODEX_HOME = path.join(root, '.codex');
