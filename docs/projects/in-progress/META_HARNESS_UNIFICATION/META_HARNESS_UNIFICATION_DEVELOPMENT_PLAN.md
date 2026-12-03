@@ -77,6 +77,8 @@ Exit: `sticker-generator` unlinked cleanly; zero remaining `gemini` CLI definiti
 Exit: Dynamic version detection and custom adapter registry operational; `agy` execution verified with real changelog parsing.
 
 ## Phase 3 — Vendorable Capability Brick and Universal Total Recall + SSSS Bootstrap (R4, R14)
+
+For the 2026-12-03 documentation patch, trace session continuation, velocity admission, structured result parsing and task bootstrap to their owners. Revise the existing shipped guidance and bump the patch version across the package, manifest and skill. Run `npm test` in the assigned Mac mini checkout, review the documentation and metadata diff, and record the terminal outcome in the tracker for the harness handoff.
 1. Author the zero-dependency, host-free `capability/index.mjs` and `capability/BRICK.md` exporting pure adapter catalogs, task complexity classification, cost-vs-frontier utility scoring, bootstrap envelope construction, gate cascade evaluation, and empirical scorecard aggregation.
 2. Refactor Total Recall core `src/cli/harness.mjs` and plugin `src/worker.mjs` to consume the unified engine and enforce fail-closed Total Recall bootstrap (`context "<task>" --action <effect>`, `tr-preflight --ack`, plugin/command catalogs, and secret-free credential hydration).
 3. Author and synchronize the bundled operational skill (`skills/meta-harness/SKILL.md` and `.agent/skills/meta-harness/SKILL.md`).

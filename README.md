@@ -110,10 +110,12 @@ for `meta-harness`.
 `total-recall cli-agents setup` connects all nine native instruction surfaces.
 The declared setup operation also runs during daemon-owned plugin refresh.
 Every dispatched agent receives freshly assembled Total Recall task context and
-a preflight receipt. The configured context budget is honored. Complete CLI,
-plugin and composed-command inventories are supplied in a private temporary
-reference file, keeping their full metadata out of the inline prompt. That file
-is removed after execution. Setup failure or an unready context stops dispatch.
+a preflight receipt. The worker requires `ready: true` under the configured context
+budget. Dispatch supplies up to 12 task-matched commands from
+`total-recall help "<task>" --json` and points to `total-recall help "<what you need>"`
+and `total-recall <namespace> --help` for on-demand discovery. Included-plan-only
+jobs skip the initial search and still get the discovery directions. Whole CLI,
+plugin and composed-command inventories stay out of the job's context.
 
 `docs-refresh`, `docs-ensure`, `docs-status`, `docs-read` and `docs-search` manage
 downloaded official documentation rather than a list of links. Content is hashed,

@@ -739,6 +739,12 @@ VibeBrain Remote W3 and W5 have distinct top-level receipts but shared `route-mx
 
 The VIBEBRAIN_REMOTE audit finding A-002 identifies the missing HTTP job surface. This checkout has no router declaration. `cli.mjs` detaches dispatch, `src/dispatch.mjs` owns admission and receipts, and `src/jobs.mjs`, `src/worker.mjs`, and `src/control.mjs` own the job log, progress and inbox. The old mesh dispatch adapter invokes the peer CLI. The host loads `runtime.routers` and supplies Auth middleware. Preserve owner records and expose a native peer operation for HTTP. The Mac mini baseline failed the existing skill-version assertion because the manifest is 0.5.30 and the skill is 0.5.29. Audit status for W2 is complete.
 
+## 2026-12-03 — Shipped job guidance
+
+Audit Status: Complete. The skill told readers to rerun a lost job, allowed fenced structured replies, and described the velocity breaker as part of ordinary dispatch. The README still described full command inventories at startup. `src/session-jobs.mjs` uses saved workspace and session data. A loss synthesized by `readProgressStatus` does not supply the terminal log result that CLI continuation checks, so recovery can require the owning harness's native resume or fork. `src/session/result.mjs` validates native structured data or parses bare JSON, with a one-fence fallback. `src/dispatch.mjs` gates internal reasoning only, while `cli.mjs` also checks the breaker before scheduled pipeline retries. `src/worker.mjs` requires ready task context and a preflight receipt, injects at most 12 semantic command matches and always provides on-demand discovery. Included-plan-only runs skip semantic command search.
+
+`src/cascade.mjs` can still open a fresh provider session during automatic escalation after a timed-out attempt, carrying committed work and diagnostics into the new attempt. That path shares worktree history and does not perform native session continuation. This patch updates guidance and package metadata only.
+
 ## 2026-12-03 — Active Tasks Top-of-Home & Auto-Refresh Audit
 - **Finding**: In `ui/home.js`, Active Managed Sessions lived inside the third tab (`Failover & Runs`) and only refreshed on manual clicks. Operators opening Metaharness Home in VibeBrain Remote (440 px) could not immediately see live running Metaharness tasks without switching tabs and clicking Refresh.
 - **Root Cause**: `sessions-list` was placed inside `[data-panel="reasoning"]` with no lifecycle polling timer (`connectedCallback` / `disconnectedCallback`).

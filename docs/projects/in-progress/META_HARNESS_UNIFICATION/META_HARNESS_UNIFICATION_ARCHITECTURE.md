@@ -46,7 +46,7 @@ Total Recall core retains thin command delegation for `total-recall harness ...`
 ## First-principles retain, replace, and remove decisions
 - **Retain**:
   - The process worker and execution isolation in `src/worker.mjs` and `src/executor.mjs`.
-  - The mandatory Total Recall context bootstrap (`context "<task>" --action exec`, `--help`, `plugin library --json`, `composable-cli library --json`).
+  - The mandatory Total Recall task context bootstrap and task-matched command discovery (`help "<task>" --json`).
   - Stdin streaming and bounded timeout handling that prevents argv secret leakage.
   - Multi-node mesh dispatch through authenticated `total-recall mesh exec`.
 - **Replace**:
@@ -108,10 +108,10 @@ Total Recall core retains thin command delegation for `total-recall harness ...`
 ## 1. Universal Total Recall + SSSS Contract (`src/worker.mjs` & `src/setup.mjs`)
 Every harness execution—whether invoked via `dispatch`, `route --execute`, or `coordinate`—enforces a four-step fail-closed protocol:
 1. **Context Capsule & Preflight Receipt**:
-   - Executes `total-recall context "<task>" --action <effect>` (automatically retrying with the required token budget if `reason:budget-overflow` occurs, halting if unavailable).
-   - Executes `total-recall tr-preflight --ack --task "<task>" --action <effect>` so any harness hook gate recognizes the authorized run.
-2. **Bootstrap Prompt Envelope (`buildBootstrapEnvelope`)**:
-   - Prepends active SSSS rules, the installed plugin CLI matrix (`plugin library --json`), the composable command catalog (`composable-cli library --json`), and role-specific constraints (`architect`, `implementer`, or `verifier`) ahead of the task prompt.
+   - Runs `total-recall context "<task>" --action <effect> --format json` and requires `ready: true` under the configured context budget.
+   - Runs `total-recall preflight ack --task "<task>" --action <effect> --json` and requires a receipt for the project and any separate execution checkout.
+2. **Bootstrap prompt (`totalRecallBootstrap`)**:
+   - Includes the operating context and up to 12 matches from `total-recall help "<task>" --json`. On-demand help is available even when no matches are returned or the included-plan-only job skips the search. Whole CLI, plugin and composed-command inventories stay out of the payload.
 3. **Secret-Free Credential Hydration**:
    - Resolves any required provider token (`OPENROUTER_API_KEY`, `OPENAI_API_KEY`, `XAI_API_KEY`, `ANTHROPIC_OAUTH_TOKEN`) exclusively via `total-recall auth secret get` into the child process environment, never via command-line arguments.
 4. **Post-Run SSSS Receipt**:
