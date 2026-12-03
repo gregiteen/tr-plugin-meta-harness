@@ -752,3 +752,7 @@ Audit Status: Complete. The skill told readers to rerun a lost job, allowed fenc
 ## 2026-12-03 — Orchestrator Task Title Quality Audit
 - **Finding**: Live `active-sessions` output for 7 concurrent Codex jobs showed raw truncated prompt first lines (e.g., 6 identical `"Rewrite this plugin's shipped skill (skills/*/SKILL.md and its references)…"` strings across 6 different plugins) instead of crisp, distinct human-readable titles.
 - **Root Cause**: `summarizeTaskTitle()` only sliced the first sentence of the prompt without removing prompt boilerplate/parenthetical paths or prefixing the humanized project/plugin name.
+
+## 2026-12-03 — Job Branch Lookup Audit
+- **Finding**: `watch 02ef54ae-05e0-4a4d-a812-d0c2b659209a` returned `No job log matches`, so a leftover `meta-harness/dispatch-<uuid>` branch could not be traced to its job.
+- **Root Cause**: `dispatchWithReceipt()` names the branch with a fresh `randomUUID()` unrelated to the job ID. `resolveJob()` and `watch` match job file names only. The branch is recorded only inside `<job>.session.json` (`branch`) and the terminal log result.

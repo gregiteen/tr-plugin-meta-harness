@@ -398,3 +398,6 @@ C2 (A-002) requires scoped job creation, listing, detail, progress, reply, appro
 ## 2026-12-03 — Crisp Orchestrator Task Title Requirements
 - **REQ-JOB-TITLE-DISTILL**: Every Metaharness job without an explicit `--title` must synthesize a short, scannable, human-readable title (`<Project>: <Concise Action>`, <= 60 chars) by stripping prompt boilerplate, parenthetical file paths, and filler phrases, and prefixing the humanized repo/plugin name when absent.
 - **REQ-JOB-TITLE-RETROACTIVE**: `activeSessions()` must apply the same title distillation to already-running jobs whose log header does not carry `explicitTitle: true`.
+
+## 2026-12-03 — Job Branch Lookup Requirements
+- **REQ-JOB-BRANCH-LOOKUP**: `watch`, `cancel`, `fork` and `resume` must accept a dispatch, fork or route branch name, or the UUID in it, and resolve the owning job. `watch` must return the job ID, title, operation, repository, branch and finished state while the job record is retained.

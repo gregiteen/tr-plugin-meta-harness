@@ -23,7 +23,7 @@ import { readReviews } from './src/reviews.mjs';
 import { executeCodeReview } from './src/review.mjs';
 import { stopOnTermination, finishCancellation } from './src/termination.mjs';
 import { cancellationResult } from './src/worker.mjs';
-import { startJob, cancelJob, resolveJob } from './src/jobs.mjs';
+import { startJob, cancelJob, resolveJob, jobForBranch, jobSummary } from './src/jobs.mjs';
 import { appendCommand, waitingRequests } from './src/control.mjs';
 import { sessionOptions } from './src/session/run.mjs';
 import { continueJob } from './src/session-jobs.mjs';
@@ -538,6 +538,11 @@ async function runOperation(argv, { background = false } = {}) {
         if (!error.message.startsWith('No job log matches')) throw error;
       }
     }
+    if (target && !file) {
+      // A branch whose session has no CLI job log (an attempt or direct session) still has its events.
+      const owner = jobForBranch(target);
+      if (owner && fs.existsSync(path.join(jobs, `${owner.id}.events.jsonl`))) file = path.join(jobs, `${owner.id}.events.jsonl`);
+    }
     if (!file) {
       const names = fs.existsSync(jobs) ? fs.readdirSync(jobs).filter(name => name.endsWith('.events.jsonl') && (!target || name.startsWith(target))) : [];
       const newest = names.map(name => ({ name, at: fs.statSync(path.join(jobs, name)).mtimeMs })).sort((a, b) => b.at - a.at)[0];
@@ -545,7 +550,7 @@ async function runOperation(argv, { background = false } = {}) {
       file = path.join(jobs, newest.name);
     }
     const { readProgress } = await import('./src/worker.mjs');
-    result = { ok: true, file, ...readProgress(file, Number(value('--tail') || 20)), waiting: waitingRequests(file) };
+    result = { ok: true, file, job: jobSummary(path.basename(file, '.events.jsonl')), ...readProgress(file, Number(value('--tail') || 20)), waiting: waitingRequests(file) };
   }
   else if(operation==='dispatch') {
     if(!args.includes('--stdin'))throw new Error('Task requests must arrive through stdin: pass --stdin with JSON {agent, cwd, prompt}');

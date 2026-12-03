@@ -443,3 +443,7 @@ Extract the shared detached dispatch worker. Register the scoped C2 router and n
 1. Upgrade `summarizeTaskTitle()` and `activeSessions()` in `src/jobs.mjs` with `humanizeRepo()`, boilerplate/path stripping, and `explicitTitle` tracking.
 2. Add unit tests in `test/job-truth.test.mjs` covering duplicate multi-repo skill rewrite prompts, explicit titles, and secret redaction.
 3. Verify against live `total-recall meta-harness active-sessions --json`, run `test/job-truth.test.mjs` + `record.mjs . --home --json`, update `PROJECT_TRACKER`, and commit.
+
+## 2026-12-03 — Job Branch Lookup Plan
+1. Add `jobForBranch()` and `jobSummary()` to `src/jobs.mjs`; call them from `resolveJob()` and `watch` in `cli.mjs`.
+2. Add `test/job-branch-lookup.test.mjs`; run it and check the live `watch` command with a real branch UUID.

@@ -155,12 +155,50 @@ export function jobPage({ limit, offset }) {
     .slice(offset, offset + limit).map(({ id }) => id);
 }
 
+/**
+ * A job branch carries its own UUID, never the job ID, so a leftover `meta-harness/dispatch-<uuid>`
+ * branch is traced through the branch saved with the job session. Accepts the branch or the UUID in it.
+ */
+export function jobForBranch(target, { directory = jobsDir() } = {}) {
+  if (typeof target !== 'string') return null;
+  const wanted = target.trim().replace(/^refs\/heads\//, '').replace(/^(?:origin\/)?meta-harness\//, '').replace(/^(?:dispatch|fork)-/, '');
+  if (wanted.length < 8 || !/^[A-Za-z0-9-]+$/.test(wanted)) return null;
+  let files;
+  try { files = fs.readdirSync(directory); }
+  catch (error) { if (error.code === 'ENOENT') return null; throw error; }
+  const hits = [];
+  for (const name of files) {
+    if (!name.endsWith('.session.json')) continue;
+    let branch;
+    try { branch = JSON.parse(fs.readFileSync(path.join(directory, name), 'utf8')).branch; } catch { continue; }
+    if (typeof branch !== 'string' || !branch.startsWith('meta-harness/')) continue;
+    const id = branch.slice('meta-harness/'.length).replace(/^(?:dispatch|fork)-/, '');
+    if (id === wanted || id.startsWith(wanted)) hits.push({ id: name.slice(0, -'.session.json'.length), branch });
+  }
+  if (new Set(hits.map(hit => hit.branch)).size > 1) throw new Error(`More than one job branch matches ${target}. Use a longer branch ID.`);
+  // A resumed job shares its branch: the job with a log, then the newest, owns the answer.
+  return hits.find(hit => files.includes(`${hit.id}.log`)) || hits.at(-1) || null;
+}
+
+/** What a job record says about itself: its task title, branch and whether it finished. */
+export function jobSummary(id, { directory = jobsDir() } = {}) {
+  let record = null, result = null, branch = null;
+  try { ({ record = null, result } = readJob(path.join(directory, `${id}.log`))); } catch { /* attempt or session without its own log */ }
+  try { branch = JSON.parse(fs.readFileSync(path.join(directory, `${id}.session.json`), 'utf8')).branch || null; } catch { /* no saved session */ }
+  return { id, title: record?.title ?? null, operation: record?.operation ?? null, repo: record?.repo ?? null, startedAt: record?.startedAt ?? null,
+    branch: result?.branch || branch, finished: Boolean(result), ...(result ? { ok: result.ok } : {}) };
+}
+
 export function resolveJob(target) {
   if (!target) throw new Error('cancel requires a job ID or log path.');
   const directory = jobsDir();
   const prefix = path.basename(target).replace(/\.(?:log|pid|events\.jsonl|status\.json)$/, '');
   const files = fs.existsSync(directory) ? fs.readdirSync(directory) : [];
   let names = files.filter(name => name.endsWith('.log') && name.startsWith(prefix));
+  if (!names.length) {
+    const owner = jobForBranch(target, { directory });
+    if (owner && files.includes(`${owner.id}.log`)) names = [`${owner.id}.log`];
+  }
   if (!names.length) {
     // An attempt ID from watch resolves to its owning job, never directly to a PID.
     const events = files.filter(name => name.endsWith('.events.jsonl') && name.startsWith(prefix))
