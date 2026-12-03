@@ -477,6 +477,8 @@ Extract the shared detached dispatch worker. Register the scoped C2 router and n
 
 ## MH-MAINT-02 — Verification plan
 
+Fleet follow-up. Bind the selected task's original CLI to fleet coordination and preserve the existing updater for local or targeted execution. Bind a dedicated incoming operation to Mesh authorization and the native plugin runner, with deadline and run claim checks before launch. Persist full receipts outside Automations' bounded output tail. On the Mac mini run focused transport, receipt and local updater tests, owner conformance and a bounded live read-only pass. Compare candidate peer responses with separately authenticated installed-plugin metadata where the candidate ingress is absent. Changes stay in this checkout with no version, schedule, deployment or gateway changes.
+
 Record the actual daily receipt and node placement. Align the probe and add the five maintenance rows without touching routing or Decisions. Add focused coverage for retry, failure reporting, daemon discovery, uv provenance and busy handling, external owners and updater inventory parity. Run these tests in this checkout on the Mac mini. Run the candidate's real dry run and inventory under interactive and launchd-like environments, then submit one bounded read-only Antigravity dispatch through the existing included-usage path. Record the tested checkout and any open fleet gaps.
 
 Reproduce the one-turn false failure, verify one completed native reply with the Lesson Review controls, and regression-test refusal of a second invocation. Keep the change in the one-shot session driver.

@@ -971,13 +971,25 @@
             "name": "harnesses",
             "flag": "--harnesses",
             "type": "boolean",
-            "label": "Update each installed harness with its own update command"
+            "label": "Update installed harnesses across the Mesh"
           },
           {
             "name": "dryRun",
             "flag": "--dry-run",
             "type": "boolean",
             "label": "With --harnesses: report what would be updated and change nothing"
+          },
+          {
+            "name": "localOnly",
+            "flag": "--local-only",
+            "type": "boolean",
+            "label": "With --harnesses: run on this node only"
+          },
+          {
+            "name": "receipt",
+            "flag": "--receipt",
+            "type": "boolean",
+            "label": "With --harnesses: read the latest fleet maintenance receipt"
           },
           {
             "name": "agent",
@@ -1747,7 +1759,7 @@
       "process-manager": "src/process-manager.mjs",
       "gate-adapters": "src/gate-adapters/index.mjs"
     },
-    "routers": ["src/jobs-router-runtime.mjs"],
+    "routers": ["src/jobs-router-runtime.mjs", "src/harness-maintenance-router-runtime.mjs"],
     "setup_command": "setup"
   },
   "branding": {

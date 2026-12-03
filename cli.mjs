@@ -459,8 +459,13 @@ async function runOperation(argv, { background = false } = {}) {
         const { syncModelCatalog } = await import('./src/model-catalog.mjs');
         result = await syncModelCatalog();
       } else if (has('--harnesses')) {
-        const { updateHarnesses } = await import('./src/harness-updates.mjs');
-        result = await updateHarnesses({ only: options.agent || null, dryRun: has('--dry-run') });
+        const { latestHarnessFleetReceipt, localMaintenanceBudget, maintainHarnessFleet } = await import('./src/harness-fleet.mjs');
+        const dryRun = has('--dry-run');
+        if (has('--receipt')) result = { ok: true, receipt: await latestHarnessFleetReceipt() };
+        else if (has('--local-only') || options.agent) {
+          const { updateHarnesses } = await import('./src/harness-updates.mjs');
+          result = await updateHarnesses({ only: options.agent || null, dryRun, budgetMs: localMaintenanceBudget() });
+        } else result = await maintainHarnessFleet({ dryRun });
       } else {
         result=await maintainIntegrations(options);
       }

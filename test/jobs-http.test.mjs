@@ -15,6 +15,7 @@ import { createDispatchJob, runJobAction } from '../src/jobs-service.mjs';
 import { dispatchWithReceipt } from '../src/dispatch.mjs';
 import { readIncludedPolicy } from '../src/included-usage.mjs';
 import { retryIncludedJob } from '../src/usage-queue.mjs';
+import { FLEET_ROUTE } from '../src/harness-fleet.mjs';
 
 const ROOT = process.env.TR_PACKAGE_ROOT;
 const host = file => import(pathToFileURL(path.join(ROOT, file)).href);
@@ -35,8 +36,9 @@ async function http(t) {
     discover: () => [{ id: manifest.id, dir: checkout, manifest, valid: validation.valid }],
     activation: () => ({ enabled: true }),
   });
-  assert.equal(routers.length, 1);
-  assert.ok(routers[0].stack.some(layer => layer.route?.path === base));
+  const mounts = route => routers.some(router => router.stack.some(layer => layer.route?.path === route));
+  assert.ok(mounts(base));
+  assert.ok(mounts(FLEET_ROUTE));
   const app = express();
   app.use(express.json(), ...routers);
   const server = app.listen(0, '127.0.0.1');

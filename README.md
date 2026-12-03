@@ -130,11 +130,13 @@ bounded and refreshed after 24 hours. Maintenance uses the existing Total Recall
 daemon's plugin task, attempting every stale adapter per run. Failed pages remain
 visible as failures and cannot certify complete coverage; successful cached
 content remains readable. `setup --node <recorded-node>` selects maintenance
-placement for `maintenance`, `maintenance --models` and `alerts check` without
-creating a second scheduler. `maintenance --harnesses` runs daily on the same node and updates each installed
-harness with that harness's own update command; `--dry-run` reports what is waiting and changes
-nothing. Hermes is asked first, because its update restarts the gateway; pi, cline, openclaw and DSH wait
-while a copy is running. The Hermes and Cursor gates run through a launcher outside the Total Recall
+placement for `maintenance`, `maintenance --models`, `maintenance --harnesses` and `alerts check` without
+creating a second scheduler. `maintenance --harnesses` uses that daily placement to run the existing updater locally and
+on reachable, authenticated Mesh peers. Offline peers are checked again the next day. Each peer needs an active
+Metaharness installation that supports the fleet operation. Use `--dry-run` to preview the fleet, `--local-only`
+or `--agent <id>` to limit scope to this host, and `--receipt` to read the last saved fleet receipt on the runner.
+The updater uses each harness's own update command and records busy and externally managed installations.
+Hermes is asked first, because its update restarts the gateway. The Hermes and Cursor gates run through a launcher outside the Total Recall
 package, so an update of Total Recall cannot leave their fail-closed hooks without a command. Each maintenance step reports its failures. A failed
 setup or gate install does not prevent documentation refresh for other harnesses.
 

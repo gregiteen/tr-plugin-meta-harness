@@ -426,6 +426,8 @@ The orchestrator owns the review and landing of completed write jobs. A successf
 
 ## MH-MAINT-02 — Readiness and update coverage
 
+The existing selected-node daily task must check all supported local installations and request the same local maintenance pass once from each eligible Mesh peer. A run must report offline, denied, unsupported, timed-out and failed delivery separately, with another attempt at the next eligible daily run. Preserve each observed harness outcome, including busy and externally managed. Provide a read-only fleet preview and a way to retrieve the last scheduled fleet receipt. Preserve targeted host-local maintenance and forbid recursive dispatch. OpenClaw recovery is diagnostic only for this task.
+
 Use consistent, bounded Antigravity version evidence in inventory, dispatch and local maintenance. Preserve the failure reason without leaking environment or command output. Report every built-in inventory adapter in local maintenance. Use the verified owner for each install, keep busy and pinned installs untouched, and explicitly report installations maintained outside the updater. Keep dry run free of installer execution. Report the observed node scope and the existing Automations change required for fleet coverage.
 
 The built-in Antigravity print driver must deliver its completed first response under a one-turn cap and refuse another native invocation after that allowance is used. Preserve the token, dollar and timeout limits and the other drivers' turn semantics.
