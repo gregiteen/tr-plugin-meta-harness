@@ -1,3 +1,7 @@
+## Public package project labels — 2026-12-03
+
+The Core shipped-path check flags a private repository alias embedded in `src/jobs.mjs` in Metaharness 0.5.32. The formatter already has a generic fallback for repository slugs.
+
 ## Gate launcher and harness updates — 0.5.0, 2026-11-16
 
 ## Repeated multilingual evaluation

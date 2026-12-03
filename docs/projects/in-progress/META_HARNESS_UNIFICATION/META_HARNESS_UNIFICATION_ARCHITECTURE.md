@@ -1,3 +1,7 @@
+## Public package project labels — 2026-12-03
+
+The owner job formatter applies casing to generic slug segments. It retains the existing declared plugin display names.
+
 ## Gate launcher and harness updates — 0.5.0, 2026-11-16
 
 ## Repeated multilingual evaluation

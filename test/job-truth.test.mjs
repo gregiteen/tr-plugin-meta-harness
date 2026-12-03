@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { readProgress } from '../src/worker.mjs';
-import { summarizeTaskTitle, activeSessions } from '../src/jobs.mjs';
+import { summarizeTaskTitle, activeSessions, humanizeRepo } from '../src/jobs.mjs';
 import { codexModelRefusal } from '../src/codex-models.mjs';
 import { createModelValidator } from '../src/model-selection.mjs';
 import { resolvePool } from '../src/pool.mjs';
@@ -13,6 +13,11 @@ import { callLocalRuntime } from '../src/reasoning.mjs';
 import { executeRoutedTask } from '../src/cascade.mjs';
 
 const tmp = t => { const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mh-truth-')); t.after(() => fs.rmSync(dir, { recursive: true, force: true })); return dir; };
+
+test('repository labels preserve generic acronyms and declared plugin names', () => {
+  assert.equal(humanizeRepo('example-crm'), 'Example CRM');
+  assert.equal(humanizeRepo('tr-plugin-meta-harness'), 'Metaharness');
+});
 
 test('a job whose process is gone reads as failed, and a live one as running', t => {
   const file = path.join(tmp(t), 'job.events.jsonl');

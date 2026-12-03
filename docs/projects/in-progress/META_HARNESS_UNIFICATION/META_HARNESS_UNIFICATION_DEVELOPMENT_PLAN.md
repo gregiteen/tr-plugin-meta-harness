@@ -1,3 +1,7 @@
+## Public package project labels — 2026-12-03
+
+Remove the alias, verify a generic CRM repository label and existing plugin labels, then gate and publish the owner patch. Regenerate Core's bundle through its pinned sync and rerun its shipped-path check.
+
 ## Gate launcher and harness update steps — 0.5.0, 2026-11-16
 
 ## Repeated multilingual evaluation

@@ -1,3 +1,7 @@
+## Public package project labels — 2026-12-03
+
+Job labels must display ordinary repository slugs and uppercase common acronyms without baking private project names into the package.
+
 ## Gate launcher and harness updates acceptance — 0.5.0, 2026-11-16
 
 ## Repeated multilingual evaluation
