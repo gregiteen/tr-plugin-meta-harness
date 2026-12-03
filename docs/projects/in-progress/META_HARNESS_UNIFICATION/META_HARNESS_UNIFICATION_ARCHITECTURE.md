@@ -512,3 +512,7 @@ Register a guarded Express router with host Auth. Use the existing dispatch and 
 - Move `#sessions-list` into a dedicated `.active-tasks` card placed directly beneath the KPI strip and above `.tabs` in `ui/home.js`.
 - Add `connectedCallback()` and `disconnectedCallback()` on `MetaharnessHome` to manage a 5-second `setInterval` calling `#loadSessions({ silent: true })` (guarded against overlapping polls via `#sessionsLoading`), updating `#sessions-updated` with the latest observation time.
 - Rename the third tab to **Failover** (`reasoning-config`) so Active Tasks are never duplicated or hidden inside a secondary tab.
+
+## 2026-12-03 — Task Title Distillation Architecture
+- Add `humanizeRepo(repo)` (`tr-plugin-meta-harness` → `Metaharness`, `tr-plugin-openwiki` → `OpenWiki`, `tr-plugin-deploy` → `Deploy`, `total-recall` → `Total Recall`, etc.) and upgrade `summarizeTaskTitle()` in `src/jobs.mjs` to strip prompt lead-ins, parenthetical glob/file lists, and generic filler ("this plugin's", "in this repository"), then prefix `<Project>: ` when the project name is not already present.
+- Record `explicitTitle: Boolean(title)` in `startJob()`'s log header so explicit `--title` values pass through untouched while auto-generated prompt titles are distilled cleanly in both `startJob()` and `activeSessions()`.

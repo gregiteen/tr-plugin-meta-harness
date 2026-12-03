@@ -392,3 +392,7 @@ C2 (A-002) requires scoped job creation, listing, detail, progress, reply, appro
 ## 2026-12-03 — Active Tasks Top-of-Home & Auto-Refresh Requirements
 - **REQ-HOME-ACTIVE-TOP**: Pin the **Active Tasks** panel directly at the top of Metaharness Home (above the tabs) so every running Metaharness task is visible immediately upon opening Home, displaying its human-readable title, harness, repo, status, start time, and Cancel action.
 - **REQ-HOME-AUTO-REFRESH**: Automatically poll `active-sessions` every 5 seconds while the Home element is connected to the DOM (without blocking other tabs or losing form state), show a live last-updated timestamp, and clean up the timer on `disconnectedCallback()`.
+
+## 2026-12-03 — Crisp Orchestrator Task Title Requirements
+- **REQ-JOB-TITLE-DISTILL**: Every Metaharness job without an explicit `--title` must synthesize a short, scannable, human-readable title (`<Project>: <Concise Action>`, <= 60 chars) by stripping prompt boilerplate, parenthetical file paths, and filler phrases, and prefixing the humanized repo/plugin name when absent.
+- **REQ-JOB-TITLE-RETROACTIVE**: `activeSessions()` must apply the same title distillation to already-running jobs whose log header does not carry `explicitTitle: true`.

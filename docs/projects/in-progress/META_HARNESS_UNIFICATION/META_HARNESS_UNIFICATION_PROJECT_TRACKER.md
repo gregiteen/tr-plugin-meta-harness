@@ -771,3 +771,8 @@ Plan:
 - [x] Pin Active Tasks right at the top of `ui/home.js` with human-readable titles and Cancel buttons.
 - [x] Add 5-second automatic `active-sessions` polling in `connectedCallback()` / `disconnectedCallback()`.
 - [x] Verified: `record.mjs . --home --json` **24/24 PASS (0 fail, 0 warn)** and `test/job-truth.test.mjs` + `test/manifest.test.mjs` + `test/chat.test.mjs` **12/12 PASS**.
+
+## 2026-12-03 — Crisp Orchestrator Task Title Distillation
+- [x] Upgrade `summarizeTaskTitle()` and `activeSessions()` in `src/jobs.mjs` with humanized project prefixes and boilerplate stripping.
+- [x] Add unit tests in `test/job-truth.test.mjs` for multi-repo disambiguation and explicit `--title` preservation.
+- [x] Verified: **11/11** unit tests (`job-truth.test.mjs`, `manifest.test.mjs`), **24/24** `record.mjs --home` (0 fail, 0 warn), and live `active-sessions --json` (`Metaharness: Rewrite shipped skill`, `Total Recall: Build R-RB11 steps 11a, 11b, 11c and 11e`).

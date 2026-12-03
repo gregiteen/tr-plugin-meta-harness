@@ -436,3 +436,8 @@ Extract the shared detached dispatch worker. Register the scoped C2 router and n
 1. Update `ui/home.js` template to place the live Active Tasks card directly at the top of Metaharness Home (above tabs) with a subtle live pulse indicator and Refresh button.
 2. Wire 5-second auto-refresh in `connectedCallback()` / `disconnectedCallback()` with re-entrancy guard (`#sessionsLoading`) so `active-sessions` updates seamlessly without resetting user input or active tab state.
 3. Verify `record.mjs . --home --json` (0 fail, 0 warn) and unit tests (`test/job-truth.test.mjs`, `test/manifest.test.mjs`), then record verification in `PROJECT_TRACKER`.
+
+## 2026-12-03 — Task Title Distillation Plan
+1. Upgrade `summarizeTaskTitle()` and `activeSessions()` in `src/jobs.mjs` with `humanizeRepo()`, boilerplate/path stripping, and `explicitTitle` tracking.
+2. Add unit tests in `test/job-truth.test.mjs` covering duplicate multi-repo skill rewrite prompts, explicit titles, and secret redaction.
+3. Verify against live `total-recall meta-harness active-sessions --json`, run `test/job-truth.test.mjs` + `record.mjs . --home --json`, update `PROJECT_TRACKER`, and commit.

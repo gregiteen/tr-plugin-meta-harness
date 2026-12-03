@@ -15,19 +15,70 @@ const SECRET_PATTERNS = [
   /\b(?:token|secret|password|passwd|api[_-]?key)\s*[:=]\s*\S+/gi,
 ];
 
-/** Build a concise, redacted single-line task title for active-sessions and remote UIs. */
-export function summarizeTaskTitle(raw, { repo = null, operation = 'task' } = {}) {
+const REPO_DISPLAY_NAMES = {
+  'meta-harness': 'Metaharness',
+  openwiki: 'OpenWiki',
+  dsh: 'DSH',
+  'ai-models': 'AI Models',
+  'vibebrain-remote': 'VibeBrain Remote',
+  openclaw: 'OpenClaw',
+  'gro-crm': 'Gro CRM',
+  'x-api': 'X',
+  'total-recall': 'Total Recall',
+};
+
+export function humanizeRepo(repo) {
+  if (typeof repo !== 'string' || !repo.trim()) return null;
+  const clean = repo.trim().replace(/^tr-plugin-/, '');
+  if (REPO_DISPLAY_NAMES[clean]) return REPO_DISPLAY_NAMES[clean];
+  return clean.split(/[-_]+/).filter(Boolean).map(w => w[0].toUpperCase() + w.slice(1)).join(' ');
+}
+
+function redactSecrets(text) {
+  let out = text;
+  for (const pattern of SECRET_PATTERNS) out = out.replace(pattern, '[redacted]');
+  return out;
+}
+
+/** Build a crisp, human-readable, secret-redacted title for active-sessions and remote UIs. */
+export function summarizeTaskTitle(raw, { repo = null, operation = 'task', explicit = false } = {}) {
+  const project = humanizeRepo(repo);
   let text = typeof raw === 'string' ? raw : '';
-  text = text.replace(/```[\s\S]*?```/g, ' ').replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim();
-  for (const pattern of SECRET_PATTERNS) text = text.replace(pattern, '[redacted]');
+  text = redactSecrets(text.replace(/```[\s\S]*?```/g, ' ').replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim());
   text = text.replace(/^["'`#\-\s*]+/, '').trim();
-  if (!text) return repo ? `${operation} · ${repo}` : operation;
-  const firstSentence = text.split(/(?<=[.!?])\s+/)[0] || text;
-  const candidate = firstSentence.length >= 16 ? firstSentence : text;
-  if (candidate.length <= 76) return candidate;
-  const cut = candidate.slice(0, 75);
-  const lastSpace = cut.lastIndexOf(' ');
-  return `${(lastSpace > 40 ? cut.slice(0, lastSpace) : cut).trimEnd()}…`;
+  if (!text) return project ? `${project}: ${operation}` : operation;
+  if (explicit) {
+    return text.length <= 72 ? text : `${text.slice(0, 71).trimEnd()}…`;
+  }
+
+  // Strip persona / prompt-boilerplate prefixes.
+  text = text
+    .replace(/^you are (?:an?|the) [^.!?\n]{4,120}[.!?]\s*/i, '')
+    .replace(/^(?:your (?:job|task|goal) is to|please|task:|goal:|objective:)\s+/i, '')
+    .replace(/\([^)]{1,140}\)/g, ' ')
+    .replace(/\b(?:in this repository|in this repo|in this codebase|of this plugin)\b/gi, '')
+    .replace(/\b(?:this plugin's|the plugin's)\b/gi, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  // Take the main action clause before a colon, semicolon, or sentence boundary when substantial.
+  let clause = text.split(/(?<=[.!?])\s+/)[0] || text;
+  const colonIdx = clause.indexOf(':');
+  if (colonIdx >= 14 && colonIdx <= 54) clause = clause.slice(0, colonIdx);
+  clause = clause.replace(/[.,;:\s…]+$/, '').trim();
+  if (!clause) clause = text;
+
+  const prefix = project && !clause.toLowerCase().includes(project.toLowerCase()) && (!repo || !clause.toLowerCase().includes(repo.toLowerCase()))
+    ? `${project}: `
+    : '';
+  const maxBody = Math.max(24, 62 - prefix.length);
+  let body = clause.charAt(0).toUpperCase() + clause.slice(1);
+  if (body.length > maxBody) {
+    const cut = body.slice(0, maxBody - 1);
+    const lastSpace = cut.lastIndexOf(' ');
+    body = `${(lastSpace > 18 ? cut.slice(0, lastSpace) : cut).trimEnd()}…`;
+  }
+  return `${prefix}${body}`;
 }
 
 function repoLabel(cwd) {
@@ -44,13 +95,15 @@ export function startJob(operation, { id = newJobId(), title, task, cwd } = {}) 
   const log = path.join(directory, `${id}.log`);
   const pidFile = path.join(directory, `${id}.pid`);
   const repo = repoLabel(cwd);
-  const resolvedTitle = summarizeTaskTitle(title || task, { repo, operation });
+  const explicitTitle = typeof title === 'string' && title.trim().length > 0;
+  const resolvedTitle = summarizeTaskTitle(explicitTitle ? title : task, { repo, operation, explicit: explicitTitle });
   const record = {
     job: id,
     pid: process.pid,
     operation,
     startedAt: new Date().toISOString(),
     title: resolvedTitle,
+    ...(explicitTitle ? { explicitTitle: true } : {}),
     ...(repo ? { repo } : {}),
   };
   fs.writeFileSync(pidFile, `${process.pid}\n`, { mode: 0o600, flag: 'wx' });
@@ -150,11 +203,17 @@ export function activeSessions({ directory = jobsDir(), isAlive = pidAlive } = {
         const firstLine = fs.readFileSync(path.join(directory, `${job}.log`), 'utf8').split('\n', 1)[0];
         if (firstLine) header = JSON.parse(firstLine);
       } catch { /* log header optional */ }
+      const repo = typeof header?.repo === 'string' ? header.repo : null;
+      const operation = typeof header?.operation === 'string' ? header.operation : null;
+      const rawTitle = typeof header?.title === 'string' ? header.title : null;
+      const displayTitle = rawTitle
+        ? (header?.explicitTitle ? rawTitle : summarizeTaskTitle(rawTitle, { repo, operation: operation || 'task' }))
+        : null;
       sessions.push({
         job,
-        title: typeof header?.title === 'string' ? header.title : null,
-        repo: typeof header?.repo === 'string' ? header.repo : null,
-        operation: typeof header?.operation === 'string' ? header.operation : null,
+        title: displayTitle,
+        repo,
+        operation,
         harness: info.session_id ? info.harness : null,
         status: info.session_id ? info.state : 'starting',
         startedAt: info.started_at,

@@ -742,3 +742,7 @@ The VIBEBRAIN_REMOTE audit finding A-002 identifies the missing HTTP job surface
 ## 2026-12-03 — Active Tasks Top-of-Home & Auto-Refresh Audit
 - **Finding**: In `ui/home.js`, Active Managed Sessions lived inside the third tab (`Failover & Runs`) and only refreshed on manual clicks. Operators opening Metaharness Home in VibeBrain Remote (440 px) could not immediately see live running Metaharness tasks without switching tabs and clicking Refresh.
 - **Root Cause**: `sessions-list` was placed inside `[data-panel="reasoning"]` with no lifecycle polling timer (`connectedCallback` / `disconnectedCallback`).
+
+## 2026-12-03 — Orchestrator Task Title Quality Audit
+- **Finding**: Live `active-sessions` output for 7 concurrent Codex jobs showed raw truncated prompt first lines (e.g., 6 identical `"Rewrite this plugin's shipped skill (skills/*/SKILL.md and its references)…"` strings across 6 different plugins) instead of crisp, distinct human-readable titles.
+- **Root Cause**: `summarizeTaskTitle()` only sliced the first sentence of the prompt without removing prompt boilerplate/parenthetical paths or prefixing the humanized project/plugin name.
