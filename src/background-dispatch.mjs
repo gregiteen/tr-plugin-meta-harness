@@ -73,8 +73,8 @@ export function runDispatch(request, { jobId, selection } = {}) {
   const progressFile = node === 'local'
     ? path.join(configDir(), 'jobs', `${jobId || `dispatch-${Date.now().toString(36)}-${request.agent}`}.events.jsonl`)
     : undefined;
-  const edits = request.permissions?.write === true ? 'kept on a branch'
-    : 'discarded; pass permissions {"read":true,"write":true}, or use route --execute, to keep them';
+  const edits = request.permissions?.write === true ? 'reviewed and pushed to the default branch on success'
+    : 'discarded; pass permissions {"read":true,"write":true}, or use route --execute, to preserve them';
   if (progressFile) console.error(JSON.stringify({ progress: progressFile, agent: request.agent, edits }));
   return dispatchWithReceipt({ ...request, ...(progressFile ? { jobId, progressFile } : {}),
     ...(selection ? { contextCwd: selection.cwd, contextLayer: selection.layer } : {}) },

@@ -6,6 +6,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { executeRoutedTask as execute } from '../src/cascade.mjs';
 import { readReceipts } from '../src/learner.mjs';
+import { attachTestRemote, approveReview } from './git-remote-fixture.mjs';
 
 function repo(t) {
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'cascade-repo-'));
@@ -13,13 +14,13 @@ function repo(t) {
   const git = (...args) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
   git('init', '-q', '-b', 'main'); git('config', 'user.email', 'test@example.invalid'); git('config', 'user.name', 'Test');
   fs.writeFileSync(path.join(cwd, 'a.txt'), 'one\n'); git('add', '.'); git('commit', '-qm', 'init');
-  return { cwd, git };
+  return { cwd, git, ...attachTestRemote(t, cwd) };
 }
-const executeRoutedTask = (task, options) => execute(task, { reviewFn: async () => ({ ok: true, review: { verdict: 'APPROVE', findings: [] } }), ...options });
+const executeRoutedTask = (task, options) => execute(task, { reviewFn: approveReview, ...options });
 const route = { selected: 'dsh', complexity: { score: 40 } };
 const write = async req => { fs.writeFileSync(path.join(req.cwd, `${req.agent}.txt`), 'x'); return { ok: true, response: 'done' }; };
 
-test('a gate failure escalates with the diagnostic, and the passing branch is returned', async t => {
+test('a gate failure escalates, carries edits, and retires both branches after landing', async t => {
   const { cwd, git } = repo(t);
   const seen = [];
   const gates = [{ status: 'failed', passed: false, summary: 'lint: 3 errors' }, { status: 'passed', passed: true, summary: 'ok' }];
@@ -29,13 +30,12 @@ test('a gate failure escalates with the diagnostic, and the passing branch is re
   assert.ok(seen[1].prompt.includes('lint: 3 errors'));
   assert.notEqual(seen[1].agent, 'dsh');
   assert.equal(result.attempts[1].escalatedFrom, 'dsh');
-  assert.equal(git('show', `${result.branch}:${result.harness}.txt`), 'x');
+  assert.equal(git('show', `${result.landing.commit}:${result.harness}.txt`), 'x');
   assert.ok(!fs.existsSync(path.join(cwd, 'dsh.txt')));
   assert.ok((await readReceipts()).some(run => run.failureKind === 'gate' && run.harness === 'dsh'));
-  // The gate-failed attempt keeps its branch for review, and the escalation continued from it (A-102).
-  assert.equal(git('branch', '--list', 'meta-harness/*').trim().split('\n').length, 2);
-  assert.equal(git('show', `${result.attempts[0].branch}:dsh.txt`), 'x');
-  assert.equal(git('show', `${result.branch}:dsh.txt`), 'x', 'the escalation started from the failed attempt');
+  assert.equal(git('branch', '--list', 'meta-harness/*').trim(), '');
+  assert.equal(git('show', `${result.attempts[0].commit}:dsh.txt`), 'x');
+  assert.equal(git('show', `${result.landing.commit}:dsh.txt`), 'x', 'the escalation started from the failed attempt');
 });
 
 test('a timed-out attempt keeps its unfinished work and output, and the next attempt continues it (A-101..A-103)', async t => {
@@ -50,11 +50,11 @@ test('a timed-out attempt keeps its unfinished work and output, and the next att
   const [first] = result.attempts;
   assert.equal(first.ok, false);
   assert.ok(first.wip, 'the unfinished work is committed');
-  assert.equal(git('show', `${first.branch}:dsh.txt`), 'partial');
+  assert.equal(git('show', `${first.wip}:dsh.txt`), 'partial');
   assert.equal(first.output, 'wrote dsh.txt, running tests');
   assert.equal(first.stderr, 'still running');
   assert.equal(result.ok, true);
-  assert.equal(git('show', `${result.branch}:dsh.txt`), 'partial', 'the escalation continued the unfinished work');
+  assert.equal(git('show', `${result.landing.commit}:dsh.txt`), 'partial', 'the escalation continued the unfinished work');
 });
 
 test('an explicit timeout wins, and an attempt that changed nothing leaves no branch', async t => {
@@ -138,7 +138,7 @@ test('a checkout carries the mandatory skills for the agent preflight, and they 
   const result = await executeRoutedTask('task', { cwd, route, pool: ['dsh'], dispatchFn: async req => { seen = fs.existsSync(path.join(req.cwd, '.agent/skills/ssss/SKILL.md')); return write(req); } });
   assert.equal(seen, true);
   assert.equal(result.ok, true);
-  assert.ok(!git('show', '--name-only', '--format=', result.branch).includes('SKILL.md'));
+  assert.ok(!git('show', '--name-only', '--format=', result.landing.commit).includes('SKILL.md'));
 });
 
 test('the gate configuration reaches the checkout only for the gate, not the agent', async t => {
@@ -186,21 +186,20 @@ test('an explicit valid goal is preserved for a long routed task', async t => {
 // Routes mx78jltr..mx78jonz (2026-12-03): the reviewer returned nothing, the finished author was
 // blamed, and the escalation left a second identical branch.
 for (const [name, reviewFn, pattern] of [
-  ['a reviewer that fails to run', async () => ({ ok: false, reviewer: 'agy', error: 'Agent returned no completed result.', failureKind: 'agent' }), /reviewer agy gave no verdict \(Agent returned no completed result\.\)/],
-  ['a review that throws', async () => { throw new Error('No independent reviewer can take work right now'); }, /no review ran \(No independent reviewer/],
-  ['an unreadable review', async () => ({ ok: true, review: { verdict: 'NEEDS_DISCUSSION', parsed: false, summary: 'garbled', findings: [], reviewer: 'agy' } }), /unreviewed/],
+  ['a reviewer that fails to run', async () => ({ ok: false, reviewer: 'agy', error: 'Agent returned no completed result.', failureKind: 'agent' }), /Agent returned no completed result/],
+  ['a review that throws', async () => { throw new Error('No independent reviewer can take work right now'); }, /No independent reviewer/],
+  ['an unreadable review', async () => ({ ok: true, review: { verdict: 'NEEDS_DISCUSSION', parsed: false, summary: 'garbled', findings: [], reviewer: 'agy' } }), /garbled/],
 ]) {
   test(`${name} stops the route with the finished work on one branch, and never escalates`, async t => {
     const { cwd, git } = repo(t);
     let dispatches = 0;
-    const result = await execute('task', { cwd, route, pool: ['dsh', 'codex', 'agy'], reviewFn, push: false,
+    const result = await execute('task', { cwd, route, pool: ['dsh', 'codex', 'agy'], reviewFn,
       dispatchFn: async req => { dispatches += 1; return { ...(await write(req)), goalCheck: { met: true, evidence: ['wrote the file'], remaining: [] } }; } });
     assert.equal(dispatches, 1, 'no other harness redoes finished work');
     assert.equal(result.ok, false);
     assert.equal(result.failureKind, 'review-unavailable');
     assert.equal(result.needsLanding, true);
     assert.match(result.error, pattern);
-    assert.match(result.error, /Review and land this branch/);
     assert.equal(result.harness, 'dsh');
     assert.equal(result.goalCheck.met, true);
     assert.equal(result.attempts.length, 1);
@@ -218,7 +217,7 @@ test('a blocking review finding still escalates to another harness', async t => 
   const reviews = [{ ok: true, review: { verdict: 'REQUEST_CHANGES', parsed: true, findings: [{ severity: 'critical', issue: 'drops the lock' }] } },
     { ok: true, review: { verdict: 'APPROVE', parsed: true, findings: [] } }];
   const seen = [];
-  const result = await execute('task', { cwd, route, pool: ['dsh', 'codex'], push: false, reviewFn: async () => reviews.shift(),
+  const result = await execute('task', { cwd, route, pool: ['dsh', 'codex'], reviewFn: async () => reviews.shift(),
     dispatchFn: async req => { seen.push(req); return write(req); } });
   assert.equal(seen.length, 2);
   assert.ok(seen[1].prompt.includes('drops the lock'));

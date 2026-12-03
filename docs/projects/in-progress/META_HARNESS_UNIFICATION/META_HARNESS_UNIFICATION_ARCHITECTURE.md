@@ -528,3 +528,7 @@ Register a guarded Express router with host Auth. Use the existing dispatch and 
 ## 2026-12-03 — Review-Unavailable Architecture
 - `reviewUnavailable(result)` in `src/review.mjs` is true when a review result carries no verdict: the reviewer dispatch failed, or its reply did not parse. `reviewBlocksPush()` is unchanged, so no unreviewed work is pushed.
 - `executeRoutedTask()` in `src/cascade.mjs` catches a review exception as an unavailable review. For an unavailable review it leaves the attempt's commit and branch, sets `attempt.needsLanding`, and returns the stop result before the escalation step, as it does for a gate that cannot run.
+
+## Orchestrator landing and branch closeout (2026-12-03)
+
+Share one closeout routine among managed dispatch, route, pipeline, race, and session continuation. Construct the job's patch from immutable commits and apply it to the fetched remote default in an isolated checkout. Use Metaharness's independent review for the exact integration candidate. Push with fast-forward Git semantics, verify reachability on the remote default, and then delete the job ref only at its expected tip. Keep the landing commit in the job result so continuation can start from it. Leave the operator's checked-out files and independent commits alone.

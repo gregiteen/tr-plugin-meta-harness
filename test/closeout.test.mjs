@@ -1,0 +1,122 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { closeOutJob } from '../src/closeout.mjs';
+import { dispatchWithReceipt } from '../src/dispatch.mjs';
+import { attachTestRemote, approveReview, gitAt } from './git-remote-fixture.mjs';
+
+function repo(t, { remote = true } = {}) {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'metaharness-closeout-test-'));
+  t.after(() => fs.rmSync(cwd, { recursive: true, force: true }));
+  const git = (...args) => gitAt(cwd, ...args);
+  git('init', '-q', '-b', 'local');
+  git('config', 'user.name', 'Fixture');
+  git('config', 'user.email', 'fixture@example.invalid');
+  fs.writeFileSync(path.join(cwd, 'shared.txt'), 'original\n');
+  git('add', 'shared.txt'); git('commit', '-qm', 'initial');
+  const origin = remote ? attachTestRemote(t, cwd, 'trunk') : {};
+  return { cwd, git, ...origin };
+}
+
+function changedJob({ cwd, git }, filename = 'job.txt') {
+  const baseCommit = git('rev-parse', 'HEAD').trim();
+  const branch = 'meta-harness/fixture';
+  git('switch', '-qc', branch);
+  fs.writeFileSync(path.join(cwd, filename), 'job work\n');
+  git('add', filename); git('commit', '-qm', 'job work');
+  const commit = git('rev-parse', 'HEAD').trim();
+  git('switch', '-q', 'local');
+  return { cwd, branch, baseCommit, commit, author: 'codex', task: 'fixture work' };
+}
+
+test('managed dispatch publishes only the reviewed patch to the remote default before deleting its branch', async t => {
+  const { cwd, git, remoteGit } = repo(t);
+  const initial = remoteGit('rev-parse', 'HEAD').trim();
+  fs.writeFileSync(path.join(cwd, 'local.txt'), 'unrelated\n');
+  git('add', 'local.txt'); git('commit', '-qm', 'private local commit');
+  let candidate;
+  const result = await dispatchWithReceipt({ cwd, agent: 'dsh', prompt: 'deliver job work', permissions: { read: true, write: true } }, {
+    manageWrites: true, usagePolicy: async () => ({ enabled: false }), record: async () => ({}),
+    dispatchFn: async request => {
+      fs.writeFileSync(path.join(request.cwd, 'job.txt'), 'job work\n');
+      return { ok: true, sessionId: 'session-id' };
+    },
+    reviewFn: async ({ target }) => {
+      const [base, commit] = target.split('...');
+      assert.equal(base, initial);
+      assert.equal(remoteGit('rev-parse', 'HEAD').trim(), initial);
+      assert.deepEqual(git('diff', '--name-only', base, commit).trim().split('\n'), ['job.txt']);
+      candidate = commit;
+      return approveReview();
+    },
+  });
+  assert.equal(result.ok, true, result.error);
+  assert.equal(result.sessionId, 'session-id');
+  assert.equal(result.landing.branch, 'trunk');
+  assert.equal(result.landing.verified, true);
+  assert.equal(result.landing.branchDeleted, true);
+  assert.equal(remoteGit('rev-parse', 'HEAD').trim(), candidate);
+  assert.equal(remoteGit('show', 'HEAD:job.txt'), 'job work\n');
+  assert.equal(git('branch', '--list', 'meta-harness/*').trim(), '');
+  assert.equal(remoteGit('branch', '--list', 'meta-harness/*').trim(), '');
+  assert.equal(git('show', 'HEAD:local.txt'), 'unrelated\n');
+  assert.equal(fs.existsSync(path.join(cwd, 'job.txt')), false);
+});
+
+test('a rejected or absent verdict preserves the recoverable job branch and remote history', async t => {
+  const fixture = repo(t);
+  const job = changedJob(fixture);
+  const before = fixture.remoteGit('rev-parse', 'HEAD').trim();
+  for (const [review, failureKind] of [
+    [{ ok: true, review: { verdict: 'REQUEST_CHANGES', findings: [] } }, 'review'],
+    [{ ok: true }, 'review-unavailable'],
+    [{ ok: false, review: { verdict: 'APPROVE' }, reviewStoreError: 'Review receipt was not saved.' }, 'review-unavailable'],
+  ]) {
+    const result = await closeOutJob({ ...job, reviewFn: async () => review });
+    assert.equal(result.ok, false);
+    assert.equal(result.failureKind, failureKind);
+    assert.equal(result.needsLanding, true);
+    assert.equal(fixture.git('rev-parse', job.branch).trim(), job.commit);
+    assert.equal(fixture.remoteGit('rev-parse', 'HEAD').trim(), before);
+  }
+});
+
+test('a stale remote branch cannot be overwritten after the review', async t => {
+  const fixture = repo(t);
+  const job = changedJob(fixture);
+  let otherCommit;
+  const result = await closeOutJob({ ...job, reviewFn: async () => {
+    fs.writeFileSync(path.join(fixture.cwd, 'peer.txt'), 'peer\n');
+    fixture.git('add', 'peer.txt'); fixture.git('commit', '-qm', 'another job');
+    otherCommit = fixture.git('rev-parse', 'HEAD').trim();
+    fixture.git('push', 'origin', 'HEAD:refs/heads/trunk');
+    return approveReview();
+  } });
+  assert.equal(result.ok, false);
+  assert.match(result.error, /changed during review/);
+  assert.equal(fixture.remoteGit('rev-parse', 'HEAD').trim(), otherCommit);
+  assert.equal(fixture.git('rev-parse', job.branch).trim(), job.commit);
+});
+
+test('closeout drops an empty job branch without needing a remote or a review', async t => {
+  const { cwd, git } = repo(t, { remote: false });
+  const baseCommit = git('rev-parse', 'HEAD').trim();
+  git('branch', 'meta-harness/no-op');
+  const result = await closeOutJob({ cwd, branch: 'meta-harness/no-op', baseCommit,
+    reviewFn: () => assert.fail('empty patch must not go to a reviewer') });
+  assert.deepEqual(result, { ok: true, landing: { commit: baseCommit, noChanges: true, branchDeleted: true } });
+  assert.equal(git('branch', '--list', 'meta-harness/*').trim(), '');
+});
+
+test('retry recognizes a patch already on the remote and removes both copies of the job branch', async t => {
+  const fixture = repo(t);
+  const job = changedJob(fixture);
+  fixture.git('push', 'origin', `${job.branch}:refs/heads/trunk`, `${job.branch}:refs/heads/${job.branch}`);
+  const result = await closeOutJob({ ...job, reviewFn: () => assert.fail('already-published patch needs only proof and cleanup') });
+  assert.equal(result.ok, true, result.error);
+  assert.equal(result.landing.alreadyLanded, true);
+  assert.equal(fixture.git('branch', '--list', 'meta-harness/*').trim(), '');
+  assert.equal(fixture.remoteGit('branch', '--list', 'meta-harness/*').trim(), '');
+});

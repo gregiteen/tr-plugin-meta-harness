@@ -10,6 +10,7 @@ import { dispatchAgent } from '../src/worker.mjs';
 import { runQualityGate } from '../src/gate.mjs';
 import { coordinateTask } from '../src/coordinator.mjs';
 import { forwardRemoteOperation } from '../src/remote-operation.mjs';
+import { attachTestRemote } from './git-remote-fixture.mjs';
 
 const tmp = prefix => fs.mkdtempSync(path.join(os.tmpdir(), prefix));
 const repo = () => {
@@ -73,8 +74,10 @@ test('a gate does not block other work in the same process', async () => {
   }
 });
 
-test('a long Architect reply is bounded before it reaches later prompts', async () => {
+test('a long Architect reply is bounded before it reaches later prompts', async t => {
   const { cwd } = repo();
+  t.after(() => fs.rmSync(cwd, { recursive: true, force: true }));
+  attachTestRemote(t, cwd);
   const prompts = {};
   const result = await coordinateTask('bounded blueprint', { execute: true, cwd, availableHarnesses: ['claude', 'agy', 'codex'], subagents: false, dispatchFn: async req => {
     const role = req.prompt.match(/\[ROLE: ([A-Z ]+)\]/)?.[1];

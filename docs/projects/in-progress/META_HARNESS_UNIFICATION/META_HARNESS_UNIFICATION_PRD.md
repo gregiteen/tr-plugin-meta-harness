@@ -409,3 +409,7 @@ C2 (A-002) requires scoped job creation, listing, detail, progress, reply, appro
 
 ## 2026-12-03 — Review-Unavailable Requirements
 - **REQ-REVIEW-UNAVAILABLE-NO-ESCALATION**: When a routed attempt finished, passed its goal check and any gate, and was committed, but the review gave no verdict (the reviewer failed, returned nothing readable, or none could run), the route must not escalate and must not blame the author. It must stop, keep one branch, push nothing, and return `failureKind: "review-unavailable"`, `needsLanding: true`, the branch and the commit, with an error that names the branch and says the work is unreviewed. Blocking review findings still escalate.
+
+## Orchestrator landing and branch closeout (2026-12-03)
+
+The orchestrator owns the review and landing of completed write jobs. A successful job with changes requires approval of the exact proposed landing commit, a verified push to the repository's remote default branch, and removal of its temporary branch. A successful job with no changes removes its empty branch. A failed review, push, or cleanup returns an explicit recoverable result. Continue to support saved sessions after branch deletion.

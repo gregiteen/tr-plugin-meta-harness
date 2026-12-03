@@ -9,6 +9,7 @@ import { coordinateTask } from '../src/coordinator.mjs';
 import { getThread, listThreads } from '../src/threads.mjs';
 import { notReady } from '../src/worker.mjs';
 import { resolvePool } from '../src/pool.mjs';
+import { attachTestRemote, approveReview } from './git-remote-fixture.mjs';
 
 test('coordinateTask pipeline plans and executes Explorer -> Architect -> Implementer -> Verifier across distinct families', async (t) => {
   const planned = await coordinateTask('Build distributed rate limiter', {
@@ -34,7 +35,7 @@ function gitFixture(t) {
   const git = (...args) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
   git('init', '-q', '-b', 'main'); git('config', 'user.email', 'test@example.invalid'); git('config', 'user.name', 'Test');
   fs.writeFileSync(path.join(cwd, 'a.txt'), 'one\n'); git('add', '.'); git('commit', '-qm', 'init');
-  return { cwd, git };
+  return { cwd, git, ...attachTestRemote(t, cwd) };
 }
 const pool = ['claude', 'agy', 'codex'];
 const scripted = (verdict, calls = []) => async req => {
@@ -50,13 +51,15 @@ test('pipeline writes on its own branch, and the Verifier sees that commit from 
   const result = await coordinateTask('Implement token bucket', { execute: true, cwd, availableHarnesses: pool, dispatchFn: scripted('PASS', calls) });
   assert.equal(result.ok, true);
   assert.deepEqual(calls.map(call => call.permissions.write), [false, false, true, false]);
+  assert.equal(result.stages.at(-1).commit, result.landing.commit, 'the final orchestrator reviewed the pushed candidate');
   const implementerDir = calls[2].cwd, verifierDir = calls[3].cwd;
   assert.notEqual(implementerDir, cwd);
   assert.notEqual(verifierDir, cwd);
   assert.equal(calls[2].contextCwd, cwd);
   assert.ok(calls[3].prompt.includes('b.txt'), 'the Verifier receives the implementation diff');
   assert.ok(!fs.existsSync(path.join(cwd, 'b.txt')), 'the operator checkout is untouched');
-  assert.equal(git('show', `${result.branch}:b.txt`), 'made\n');
+  assert.equal(git('show', `${result.landing.commit}:b.txt`), 'made\n');
+  assert.equal(git('branch', '--list', 'meta-harness/*').trim(), '');
   assert.equal(git('worktree', 'list').trim().split('\n').length, 1, 'worktrees are cleaned up');
   assert.notEqual(result.stages[2].modelFamily, result.stages[3].modelFamily);
   assert.equal(getThread(result.threadId).status, 'completed');
@@ -121,7 +124,7 @@ test('an implementer quota can fall back while preserving separate-family verifi
   assert.equal(result.ok, true);
   assert.deepEqual(result.stages[2].attempts.map(({ harness }) => harness), ['claude', 'codex']);
   assert.equal(result.stages[3].harness, 'agy');
-  assert.match(git('log', '-1', '--format=%B', result.branch), /Implementer: codex/);
+  assert.match(git('log', '-1', '--format=%B', result.commit), /Implementer: codex/);
 });
 
 test('terminal failures stop the run and report the failed stage through Operator Alerts', async t => {
@@ -172,27 +175,27 @@ test('council counts stated votes, not responses', async t => {
 
 test('race runs candidates on separate branches and names a real winner', async t => {
   const { cwd, git } = gitFixture(t);
-  const result = await coordinateTask('race task', { mode: 'race', execute: true, gate: true, gateFn: () => ({ passed: true, status: 'passed' }), cwd, availableHarnesses: ['claude', 'codex'], dispatchFn: async req => {
+  const result = await coordinateTask('race task', { mode: 'race', execute: true, gate: true, gateFn: () => ({ passed: true, status: 'passed' }), cwd, availableHarnesses: ['claude', 'codex'], reviewFn: approveReview, dispatchFn: async req => {
     if (req.agent === 'codex') return { ok: false, error: 'boom' };
     fs.writeFileSync(path.join(req.cwd, 'r.txt'), req.agent);
     return { ok: true, response: 'done' };
   } });
   assert.equal(result.ok, true);
   assert.equal(result.winner, 'claude');
-  const won = result.candidates.find(entry => entry.harness === 'claude');
-  assert.equal(git('show', `${won.branch}:r.txt`), 'claude');
+  assert.equal(git('show', `${result.landing.commit}:r.txt`), 'claude');
+  assert.equal(git('branch', '--list', 'meta-harness/*').trim(), '');
   assert.equal(result.candidates.find(entry => entry.harness === 'codex').ok, false);
   assert.equal(result.verification, 'passed');
 });
 
-test('failed verification stops auto-review and removes the failed branch', async t => {
+test('a rejected final review keeps the job branch and stops publication', async t => {
   const { cwd, git } = gitFixture(t);
   const calls = [];
   const result = await coordinateTask('failed verification', { execute: true, autoReview: true, cwd, availableHarnesses: pool, dispatchFn: scripted('FAIL', calls) });
   assert.equal(calls.length, 4);
   assert.equal(result.ok, false);
-  assert.equal(result.branch, null);
-  assert.equal(git('branch', '--list', 'meta-harness/*').trim(), '');
+  assert.equal(git('rev-parse', result.branch).trim(), result.commit);
+  assert.equal(result.needsLanding, true);
   assert.equal(getThread(result.threadId).status, 'failed');
 });
 

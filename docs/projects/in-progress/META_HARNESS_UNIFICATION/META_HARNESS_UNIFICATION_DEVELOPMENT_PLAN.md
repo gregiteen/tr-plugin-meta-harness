@@ -457,3 +457,9 @@ Extract the shared detached dispatch worker. Register the scoped C2 router and n
 1. Add `reviewUnavailable()` to `src/review.mjs`; use it in `executeRoutedTask()` to stop without escalation and report the branch for landing.
 2. Add cascade tests: a reviewer that fails, a review that throws and an unreadable review each stop after one dispatch with one branch; a blocking finding still escalates. Restore the old behavior once to see the new test fail.
 3. Run `test/cascade.test.mjs` and `test/review.test.mjs`; record the result in the tracker. Document `review-unavailable` in the skill.
+
+## Orchestrator landing and branch closeout (2026-12-03)
+
+1. Reuse the Git worktree helpers and independent review in one closeout routine.
+2. Connect each successful write entry point and route failures to a recoverable receipt. Send only the winning race entry to closeout.
+3. Prove success, review rejection, conflicting changes, and cleanup ordering against real Git remotes in isolated test fixtures. Run the owner suite and check the final branch inventory.

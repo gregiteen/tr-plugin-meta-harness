@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { attachTestRemote } from './git-remote-fixture.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -247,12 +248,13 @@ for (const agent of ['claude', 'codex']) {
    const dispatchFn = req => dispatchAgent(req, {
      env: { ...process.env, HOME: f.root, PATH: `${f.root}${path.delimiter}${process.env.PATH}` }, bootstrap: async () => 'continue fixture',
    });
-   const resumed = await continueJob(job.job, 'continue the work', { dispatchFn });
-   assert.equal(resumed.ok, true, resumed.error); assert.equal(resumed.branch, branch);
-   assert.equal(resumed.sessionId, result.sessionId);
    const forked = await continueJob(job.job, 'continue the work', { fork: true, ...(agent === 'codex' ? { atTurn: 't1' } : {}), dispatchFn });
    assert.equal(forked.ok, true, forked.error); assert.notEqual(forked.branch, branch);
    assert.notEqual(forked.sessionId, result.sessionId);
+   const resumed = await continueJob(job.job, 'continue the work', { dispatchFn });
+   assert.equal(resumed.ok, true, resumed.error); assert.equal(resumed.branch, branch);
+   assert.equal(resumed.sessionId, result.sessionId);
+   assert.equal(git('branch', '--list', 'meta-harness/*').trim(), '');
    const calls = f.calls();
    if (agent === 'codex') {
      assert.ok(calls.some(c => c.method === 'thread/resume' && c.params.threadId === result.sessionId));
@@ -277,7 +279,8 @@ test('resume continues a branch-less dispatch job in its own folder with the sam
   const resumed = await continueJob(job.job, 'continue the work', { dispatchFn });
   assert.equal(resumed.ok, true, resumed.error);
   assert.equal(resumed.sessionId, result.sessionId);
-  assert.equal(resumed.branch, undefined);
+  assert.equal(resumed.landing.noChanges, true);
+  assert.equal(resumed.landing.branchDeleted, true);
   assert.equal(fs.realpathSync(resumed.workspace), fs.realpathSync(f.root));
 });
 
@@ -290,16 +293,15 @@ test('a limit ends the cascade without escalating to another harness', { timeout
 
 test('the cascade reviews after the gate and blocks a push on blocking findings', { timeout: 15000 }, async t => {
   const { root, git } = repo(t);
-  const origin = fs.mkdtempSync(path.join(os.tmpdir(), 'r45-origin-'));
-  t.after(() => fs.rmSync(origin, { recursive: true, force: true }));
-  execFileSync('git', ['init', '--bare', '-q', origin]); git('remote', 'add', 'origin', origin);
+  const { remoteGit } = attachTestRemote(t, root);
+  const initial = remoteGit('rev-parse', 'HEAD');
   const order = [];
   const run = blocking => executeRoutedTask('reviewed task', { cwd: root, route: { selected: 'claude' }, pool: ['claude'], gate: true,
     dispatchFn: async req => { order.push('dispatch'); fs.writeFileSync(path.join(req.cwd, 'edit.txt'), 'edit'); return { ok: true, goalCheck: { met: true, evidence: [], remaining: [] } }; },
     gateFn: () => { order.push('gate'); return { status: 'passed', passed: true }; },
     reviewFn: async options => {
       order.push('review'); assert.equal(options.author, 'claude');
-      assert.equal(git('ls-remote', 'origin', 'refs/heads/meta-harness/*').trim(), '', 'nothing was pushed before review');
+      assert.equal(remoteGit('rev-parse', 'HEAD'), initial, 'nothing was pushed before review');
       return { ok: true, review: { verdict: 'APPROVE', reviewer: 'codex', findings: blocking ? [{ blocking: true, issue: 'repair this' }] : [{ severity: 'suggestion', issue: 'optional' }] } };
     } });
   const blocked = await run(true);
@@ -309,7 +311,9 @@ test('the cascade reviews after the gate and blocks a push on blocking findings'
   const passed = await run(false);
   assert.equal(passed.ok, true); assert.equal(passed.push.pushed, true);
   assert.equal(passed.review.review.findings[0].severity, 'suggestion');
-  assert.ok(git('ls-remote', 'origin', `refs/heads/${passed.branch}`).includes(passed.commit));
+  assert.equal(remoteGit('rev-parse', 'HEAD').trim(), passed.landing.commit);
+  assert.equal(remoteGit('branch', '--list', 'meta-harness/*').trim(), '');
+  assert.equal(git('branch', '--list', passed.branch).trim(), '');
 });
 
 test('Codex review dispatch uses review/start before the goal check', { timeout: 10000 }, async t => {

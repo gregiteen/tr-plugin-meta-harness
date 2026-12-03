@@ -7,6 +7,7 @@ import crypto from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import { spawnSync } from 'node:child_process';
 import { spawnAgent, executeProcessTask, loadAgentState, updateAgentRecord, getAgentLogs, killAgent, buildRemoteSpawnCommand } from '../src/process-manager.mjs';
+import { attachTestRemote, approveReview } from './git-remote-fixture.mjs';
 
 function git(cwd, args) {
   const result = spawnSync('git', args, { cwd, encoding: 'utf8' });
@@ -47,11 +48,12 @@ test('managed read-only work reaches common dispatch with original context and e
   } finally { fs.rmSync(job.cwd, { recursive: true, force: true }); }
 });
 
-test('writing processes isolate changes and retain a real deliverable commit', async () => {
+test('writing processes isolate changes, publish the reviewed commit, and remove the job branch', async t => {
   const job = fixture(true);
+  const { remoteGit } = attachTestRemote(t, job.cwd);
   let directory;
   try {
-    const result = await executeProcessTask(job, { dispatch: async request => {
+    const result = await executeProcessTask(job, { reviewFn: approveReview, dispatch: async request => {
       directory = request.cwd;
       assert.notEqual(directory, job.cwd);
       assert.equal(request.isolated, true);
@@ -60,7 +62,8 @@ test('writing processes isolate changes and retain a real deliverable commit', a
     } });
     assert.equal(result.status, 'completed');
     assert.match(result.branch, /^meta-harness\/agent-/);
-    assert.equal(git(job.cwd, ['show', `${result.commit}:source.txt`]), 'agent change');
+    assert.equal(remoteGit('show', 'HEAD:source.txt'), 'agent change\n');
+    assert.equal(git(job.cwd, ['branch', '--list', 'meta-harness/*']), '');
     assert.equal(fs.readFileSync(path.join(job.cwd, 'source.txt'), 'utf8'), 'original\n');
     assert.equal(fs.existsSync(directory), false);
   } finally { fs.rmSync(job.cwd, { recursive: true, force: true }); }

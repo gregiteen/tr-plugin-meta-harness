@@ -148,19 +148,24 @@ for (const mode of ['pipeline', 'dispatch']) test(`${mode} cancellation keeps WI
   assert.equal(calls.length, mode === 'pipeline' ? 3 : 1, 'no verifier starts');
 });
 
-test('a background dispatch records its PID first and saves the terminal result', async () => {
+test('a background dispatch records its PID first and saves the terminal result', async t => {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'mh-background-no-git-'));
+  t.after(() => fs.rmSync(cwd, { recursive: true, force: true }));
+  const input = JSON.stringify({ agent: 'dsh', cwd, prompt: 'Write a fixture file.',
+    permissions: { read: true, write: true }, backgroundKey: '7'.repeat(32) });
   const execution = await runProcess(process.execPath, ['--input-type=module', '-e',
     `import {run} from ${JSON.stringify(cli)}; await run(['node','total-recall','meta-harness','dispatch','--stdin','--background','--json']);`],
-  { env: process.env, input: '{}' });
+  { env: process.env, input });
   assert.equal(execution.exitCode, 0, execution.stderr);
   const job = JSON.parse(execution.stdout);
   assert.equal(job.background, true);
-  await until(() => fs.readFileSync(job.log, 'utf8').trim().split('\n').length >= 2);
+  await until(() => !fs.existsSync(job.log.replace('.log', '.pid')) &&
+    fs.readFileSync(job.log, 'utf8').trim().split('\n').some(line => line.startsWith('{"ok":')));
   const lines = fs.readFileSync(job.log, 'utf8').trim().split('\n').filter(line => line.startsWith('{')).map(line => JSON.parse(line));
   assert.equal(lines[0].pid, job.pid);
   assert.equal(lines[0].job, job.job);
   assert.equal(lines.at(-1).ok, false);
-  assert.match(lines.at(-1).error, /Dispatch requires/);
+  assert.equal(lines.at(-1).failureKind, 'workspace');
   assert.equal(fs.existsSync(job.log.replace('.log', '.pid')), false);
 });
 
@@ -194,26 +199,26 @@ test('commitAll stages agent edits when node_modules exists and is ignored (A-11
   } finally { fsm.rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('a finished job pushes its own branch, and never a non-job branch (A-113)', async () => {
-  const { pushBranch } = await import('../src/worktree.mjs');
+test('closeout never deletes a non-job branch (A-113)', async () => {
+  const { closeOutJob } = await import('../src/closeout.mjs');
   const { execFileSync } = await import('node:child_process');
   const fsm = await import('node:fs'); const osm = await import('node:os'); const pathm = await import('node:path');
   const tmp = fsm.mkdtempSync(pathm.join(osm.tmpdir(), 'mh-a113-'));
-  const dir = pathm.join(tmp, 'repo'), remote = pathm.join(tmp, 'remote.git');
+  const dir = pathm.join(tmp, 'repo');
   fsm.mkdirSync(dir);
   const env = { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@example.com', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@example.com' };
   const g = (cwd, ...a) => execFileSync('git', a, { cwd, env, encoding: 'utf8' });
   try {
-    g(tmp, 'init', '-q', '--bare', remote);
     g(dir, 'init', '-q', '-b', 'main'); g(dir, 'config', 'commit.gpgsign', 'false');
     fsm.writeFileSync(pathm.join(dir, 'a'), '1'); g(dir, 'add', 'a'); g(dir, 'commit', '-qm', 'a');
-    assert.equal(pushBranch(dir, 'meta-harness/route-x-1-codex').reason, 'no origin remote');
-    g(dir, 'remote', 'add', 'origin', remote);
-    g(dir, 'branch', 'meta-harness/route-x-1-codex');
-    assert.deepEqual(pushBranch(dir, 'meta-harness/route-x-1-codex'), { pushed: true, remote: 'origin', branch: 'meta-harness/route-x-1-codex' });
-    assert.ok(g(remote, 'branch', '--list', 'meta-harness/route-x-1-codex').includes('meta-harness/route-x-1-codex'));
-    assert.equal(pushBranch(dir, 'main').pushed, false);
-    assert.equal(pushBranch(dir, 'production').pushed, false);
+    const baseCommit = g(dir, 'rev-parse', 'HEAD').trim();
+    for (const branch of ['main', 'production']) {
+      if (branch !== 'main') g(dir, 'branch', branch);
+      const result = await closeOutJob({ cwd: dir, branch, baseCommit });
+      assert.equal(result.ok, false);
+      assert.match(result.error, /requires a Metaharness job branch/);
+      assert.equal(g(dir, 'rev-parse', branch).trim(), baseCommit);
+    }
   } finally { fsm.rmSync(tmp, { recursive: true, force: true }); }
 });
 

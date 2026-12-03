@@ -228,12 +228,14 @@ total-recall meta-harness coordinate "describe the task" --mode pipeline --execu
 total-recall meta-harness review --staged --author <author-harness> --json
 ```
 
-Pipeline stages use isolated branches and independent verification. Council
-assessments run concurrently; race candidates require a passing deterministic
-gate. Failed stages stop subsequent work and clean failed checkouts. Deliverable
-branches remain available for review and are never merged automatically. Empty
-diffs return `NO_DIFF`; unreadable reviews never become approvals. Unknown login
-state requires explicit `--allow-unknown-auth`.
+Write jobs use isolated branches. The orchestrator gives the final verdict on
+the proposed landing commit. After approval, it pushes to the remote default
+branch, verifies the commit there, and removes the job branch. The result records
+the default-branch commit in `landing`. Resume and fork use that commit when the
+job branch has been removed. A failed review or push reports the job branch and
+the reason for recovery. Council assessments are read-only. Race candidates
+require a passing deterministic gate, and the orchestrator lands the winner.
+Unknown login state requires explicit `--allow-unknown-auth`.
 
 Single-agent remote commands use recorded mesh access and an explicit absolute
 workspace. Coordinated isolated work and gates reject unsupported remote placement;

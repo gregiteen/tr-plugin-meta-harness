@@ -85,7 +85,7 @@ test('an executing route returns its result by default, and a dispatch says whet
   }
   const notice = permissions => cli(['dispatch', '--stdin'], JSON.stringify({ agent: 'dsh', cwd: dir, prompt: 'x', ...(permissions ? { permissions } : {}) })).stderr;
   assert.match(notice(), /"edits":"discarded/);
-  assert.match(notice({ read: true, write: true }), /"edits":"kept on a branch"/);
+  assert.match(notice({ read: true, write: true }), /"edits":"reviewed and pushed to the default branch on success"/);
 });
 
 test('summarizeTaskTitle redacts secrets, distills project-prefixed titles, and activeSessions surfaces them', t => {
