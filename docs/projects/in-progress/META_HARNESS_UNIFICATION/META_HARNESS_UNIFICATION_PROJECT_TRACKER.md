@@ -771,3 +771,6 @@ Plan:
 - [x] Pin Active Tasks right at the top of `ui/home.js` with human-readable titles and Cancel buttons.
 - [x] Add 5-second automatic `active-sessions` polling in `connectedCallback()` / `disconnectedCallback()`.
 - [x] Verified: `record.mjs . --home --json` **24/24 PASS (0 fail, 0 warn)** and `test/job-truth.test.mjs` + `test/manifest.test.mjs` + `test/chat.test.mjs` **12/12 PASS**.
+
+- 2026-12-03T07:33Z — Codex, Metaharness checkout on the Mac mini. Traced the owner's three documentation decisions to the continuation drivers, velocity admission, result validator and command bootstrap. Recorded the audit, acceptance criteria, architecture and test plan. Scope is shipped documentation and patch metadata, with the harness owning the commit.
+- 2026-12-03T07:37Z — Codex, same checkout. Rewrote the skill and README in place and aligned all five version declarations at 0.5.31. `npm test` on the final shipped changes exited 0 with 595 passed and zero failures, skips or cancellations. Direct checks confirmed the parser's bare JSON and single-fence handling, schema rejection, and saved session ID retention when `watch` reports `lost` but the CLI continuation lacks a terminal job result. Diff whitespace and source-scope checks passed. Handed the working-tree patch to the harness for its commit.
