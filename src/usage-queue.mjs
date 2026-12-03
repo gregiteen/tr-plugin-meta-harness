@@ -33,10 +33,11 @@ function publicJob({ replay, task, ...job }) {
   return { ...job, task: task.slice(0, 160), canRetry: Boolean(replay) && !job.needsReview };
 }
 
-export async function queueIncludedJob(request, result, { role, replay, launchPrevented = false } = {}) {
+export async function queueIncludedJob(request, result, { role, replay, launchPrevented = false, includedUsageOnly = false } = {}) {
   const workspace = request.contextCwd || request.cwd;
-  const direct = !replay && role === 'Dispatch' && workspace === request.cwd;
-  if (direct) replay = { kind: 'dispatch', request: destinationDispatchRequest(request) };
+  const direct = !replay && role === 'Dispatch' && (includedUsageOnly || workspace === request.cwd);
+  if (direct) replay = { kind: 'dispatch', request: destinationDispatchRequest(request),
+    ...(includedUsageOnly ? { includedUsageOnly, contextCwd: workspace, contextLayer: request.contextLayer } : {}) };
   const job = {
     id: randomUUID(), status: 'waiting', agent: request.agent, workspace, role: role || 'Dispatch',
     task: String(request.contextTask || request.prompt).slice(0, direct ? 160 : 65536),
@@ -125,7 +126,9 @@ export async function retryIncludedJob(id, { dispatch, route, coordinate, now = 
   try {
     if (claimed.replay.kind === 'dispatch') {
       dispatch ??= (await import('./dispatch.mjs')).dispatchWithReceipt;
-      result = await dispatch(claimed.replay.request, { role: 'Dispatch', retryId: id });
+      const { request, includedUsageOnly, contextCwd, contextLayer } = claimed.replay;
+      result = await dispatch(includedUsageOnly ? { ...request, contextCwd, contextLayer } : request,
+        { role: 'Dispatch', retryId: id, ...(includedUsageOnly ? { includedUsageOnly } : {}) });
     } else if (claimed.replay.kind === 'route') {
       route ??= (await import('./cascade.mjs')).executeRoutedTask;
       result = await route(claimed.task, { ...claimed.replay.controls, cwd: claimed.workspace, gate: claimed.replay.gate, gateOptions: claimed.replay.gateOptions,

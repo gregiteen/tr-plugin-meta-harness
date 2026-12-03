@@ -384,3 +384,7 @@ Extend the existing suite with held-out CLI parsing and Lesson Review replay tes
 ## Route identity
 
 Parallel routes started in the same millisecond must get different durable branch and attempt identifiers. Existing saved job identifiers must remain readable.
+
+## VIBEBRAIN_REMOTE W2 (C2, A-002)
+
+C2 (A-002) requires scoped job creation, listing, detail, progress, reply, approval and cancellation. Accept prompt, node, brain, agent, model and cwd as specified by C2. Every stream frame has a job ID, sequence and timestamp. Refuse missing scopes, invalid jobs or inputs, inaccessible nodes and paid dispatch. Keep the CLI admission, metering and quota behavior.

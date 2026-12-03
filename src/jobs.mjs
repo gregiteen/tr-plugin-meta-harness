@@ -7,6 +7,7 @@ import { createProgress } from './worker.mjs';
 
 const jobsDir = () => path.join(configDir(), 'jobs');
 export const newJobId = () => `${Date.now().toString(36)}-${randomUUID().slice(0, 8)}`;
+export const validJobId = id => typeof id === 'string' && /^[a-z0-9-]{1,120}$/.test(id);
 
 export function startJob(operation, { id = newJobId() } = {}) {
   if (!/^[a-z0-9-]+$/.test(id)) throw new Error('Invalid job ID.');
@@ -15,10 +16,10 @@ export function startJob(operation, { id = newJobId() } = {}) {
   const log = path.join(directory, `${id}.log`);
   const pidFile = path.join(directory, `${id}.pid`);
   const record = { job: id, pid: process.pid, operation, startedAt: new Date().toISOString() };
-  fs.appendFileSync(log, `${JSON.stringify(record)}\n`, { mode: 0o600 });
   fs.writeFileSync(pidFile, `${process.pid}\n`, { mode: 0o600, flag: 'wx' });
   // The worker mirrors its live events into this file and owns the watchdog.
   const progress = createProgress({ file: path.join(directory, `${id}.events.jsonl`), harness: operation, watchdog: false, startFields: { record: 'job' } });
+  fs.appendFileSync(log, `${JSON.stringify(record)}\n`, { mode: 0o600 });
   return { ...record, log, finish(result) {
     progress.close(result);
     fs.appendFileSync(log, `${JSON.stringify(result)}\n`, { mode: 0o600 });
@@ -38,6 +39,30 @@ function readJob(log) {
     } catch { /* progress text */ }
   }
   return { record, result };
+}
+
+/** HTTP uses exact IDs. CLI prefixes, paths and attempt aliases remain CLI-only. */
+export function exactJob(id) {
+  if (!validJobId(id)) return null;
+  const log = path.join(jobsDir(), `${id}.log`);
+  let job;
+  try { job = readJob(log); }
+  catch (error) { if (error.code === 'ENOENT') return null; throw error; }
+  return job.record?.job === id ? { id, log, ...job } : null;
+}
+
+export function jobPage({ limit, offset }) {
+  const directory = jobsDir();
+  let names;
+  try { names = fs.readdirSync(directory); }
+  catch (error) { if (error.code === 'ENOENT') return []; throw error; }
+  return names.filter(name => name.endsWith('.log') && validJobId(name.slice(0, -4)))
+    .flatMap(name => {
+      try { return [{ id: name.slice(0, -4), at: fs.statSync(path.join(directory, name)).mtimeMs }]; }
+      catch (error) { if (error.code === 'ENOENT') return []; throw error; }
+    })
+    .sort((a, b) => b.at - a.at || b.id.localeCompare(a.id))
+    .slice(offset, offset + limit).map(({ id }) => id);
 }
 
 export function resolveJob(target) {
@@ -149,13 +174,14 @@ export function pruneJobs({ retentionDays = JOB_RETENTION_DAYS, now = Date.now()
   return { ok: true, removed, kept, freedBytes };
 }
 
-export async function cancelJob(target, { timeoutMs = 60_000, pollMs = 100 } = {}) {
-  const job = resolveJob(target);
+export async function cancelJob(target, { timeoutMs = 60_000, pollMs = 100, exact = false } = {}) {
+  const job = exact ? exactJob(target) : resolveJob(target);
+  if (!job) throw new Error('Job not found.');
   if (job.result) throw new Error(`Job ${job.id} has finished${job.result.cancelled ? ' (cancelled)' : ''}.`);
   const pidFile = path.join(jobsDir(), `${job.id}.pid`);
   let pid;
   try { pid = Number(fs.readFileSync(pidFile, 'utf8').trim()); } catch { /* stale or old job */ }
-  if (!Number.isSafeInteger(pid) || pid <= 1 || job.record?.pid !== pid || job.record?.job !== job.id) {
+  if (!Number.isSafeInteger(pid) || pid <= 1 || pid === process.pid || job.record?.pid !== pid || job.record?.job !== job.id) {
     throw new Error(`Job ${job.id} has no active PID record.`);
   }
   try { process.kill(pid, 'SIGTERM'); }

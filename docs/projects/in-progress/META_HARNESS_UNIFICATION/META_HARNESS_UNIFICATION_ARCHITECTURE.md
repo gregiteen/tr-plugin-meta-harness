@@ -503,3 +503,7 @@ Version the suite in the existing SSSS study recipe, preserve access to prior re
 ## Route identity allocation
 
 Use the job owner’s collision-resistant ID allocator for the route base ID. The branch and attempt record derive from that same base; escalation retains a base and varies the attempt number. Reads of historical records keep the current format handling.
+
+## VIBEBRAIN_REMOTE W2 (C2, A-002)
+
+Register a guarded Express router with host Auth. Use the existing dispatch and job lifecycle from a shared detached worker. The worker owns preflight, provider admission, process cancellation, and terminal receipts. Resolve peer actions through Mesh and the destination's installed owner module. Use the existing job event file as the SSE journal with resumable cursors. Resolve the selected brain and working directory on the execution node. References are the [HTML event stream standard](https://html.spec.whatwg.org/multipage/server-sent-events.html) and the [Express middleware guide](https://expressjs.com/en/guide/using-middleware/).

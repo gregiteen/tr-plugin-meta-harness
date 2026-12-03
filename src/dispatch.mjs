@@ -5,12 +5,16 @@ import { codexModelRefusal } from './codex-models.mjs';
 import { recordRunReceipt } from './learner.mjs';
 import { isGitRepo, createWorktree, removeWorktree, commitAll, deleteBranch, gitPointerProblem } from './worktree.mjs';
 import { randomUUID } from 'node:crypto';
-import { includedAdmission, openRouterAdmission, readIncludedPolicy } from './included-usage.mjs';
+import { INCLUDED_AGENTS, includedAdmission, openRouterAdmission, readIncludedPolicy } from './included-usage.mjs';
 import { queueIncludedJob } from './usage-queue.mjs';
 import { createModelValidator } from './model-selection.mjs';
 import { enforceVelocityCircuitBreaker } from './alerts.mjs';
 
-export async function dispatchWithReceipt(request, { dispatchFn, node = request.node || 'local', role, complexityScore, escalatedFrom,
+export function allowsIncludedDispatch(agent, policy) {
+  return policy.enabled && INCLUDED_AGENTS.includes(agent) && !Object.hasOwn(policy.openRouter ?? {}, agent);
+}
+
+export async function dispatchWithReceipt(request, { dispatchFn, node = request.node || 'local', role, complexityScore, escalatedFrom, includedUsageOnly = false,
   record = recordRunReceipt, replay, retryId, manageWrites = false, validateModel, usagePolicy = readIncludedPolicy, admit = includedAdmission, admitOpenRouter = openRouterAdmission, enforceBreaker = enforceVelocityCircuitBreaker } = {}) {
   const started = Date.now();
   if (cancellationResult()) return cancellationResult();
@@ -41,7 +45,10 @@ export async function dispatchWithReceipt(request, { dispatchFn, node = request.
     const policy = await usagePolicy();
     const openRouter = Object.hasOwn(policy.openRouter ?? {}, request.agent);
     const planOnly = request.includedPlanOnly === true;
-    if (planOnly && (!policy.enabled || node !== 'local' || openRouter)) {
+    if (includedUsageOnly && (node !== 'local' || !allowsIncludedDispatch(request.agent, policy))) {
+      result = { ok: false, failureKind: 'billing-policy', error: 'This job requires included usage on its execution node.' };
+      launchPrevented = true;
+    } else if (planOnly && (!policy.enabled || node !== 'local' || openRouter)) {
       result = { ok: false, failureKind: 'billing-policy', error: 'This reasoning task requires a verified local included plan.' };
       launchPrevented = true;
     } else if (policy.enabled && node === 'local') {
@@ -93,7 +100,7 @@ export async function dispatchWithReceipt(request, { dispatchFn, node = request.
     // Internal reasoning is an attempt within the caller's durable task.
     else if (!request.internalReasoning && request.queueIfExhausted !== false) {
       try {
-        const job = await queueIncludedJob(request, result, { role, replay, launchPrevented });
+        const job = await queueIncludedJob(request, result, { role, replay, launchPrevented, includedUsageOnly });
         result = { ...result, queued: true, queueId: job.id, needsReview: job.needsReview };
       } catch (error) {
         result = { ...result, queueError: error.message };

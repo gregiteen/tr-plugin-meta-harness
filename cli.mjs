@@ -1,6 +1,5 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { configDir } from './src/paths.mjs';
 import { inspectAgents, getActiveAdapters, getCustomAdaptersDirs, loadCustomAdapters, validateCustomAdapter, adapterPath } from './src/worker.mjs';
@@ -8,14 +7,13 @@ import { inspectNode, listTargets, executeCommand, executeOnNode, hostModule, re
 import { DOC_SOURCES } from './src/documentation.mjs';
 import { runDocumentationCommand } from './src/documentation-authority.mjs';
 import { manageRuntime, validateRuntimeOperation } from './src/runtime.mjs';
-import { validateDispatchRequest } from './src/dispatch-request.mjs';
+import { dispatchRequest, launchBackgroundDispatch, launchDetachedJob, runDispatch } from './src/background-dispatch.mjs';
 import { setupIntegrations } from './src/setup.mjs';
 import { maintainIntegrations } from './src/maintenance.mjs';
 import { inspectUpstreamFleet, getAgentChangelog } from './src/tracker.mjs';
 import { inspectQuotas, getBenchmarks, routeTask } from './src/router.mjs';
 import { coordinateTask } from './src/coordinator.mjs';
 import { executeRoutedTask } from './src/cascade.mjs';
-import { dispatchWithReceipt } from './src/dispatch.mjs';
 import { resolvePool } from './src/pool.mjs';
 import { checkAlerts, evaluateRunawayBreakers, notifyAlert, priorityCacheProjects } from './src/alerts.mjs';
 import { learnFromHistory, voidReceipts } from './src/learner.mjs';
@@ -25,7 +23,7 @@ import { readReviews } from './src/reviews.mjs';
 import { executeCodeReview } from './src/review.mjs';
 import { stopOnTermination, finishCancellation } from './src/termination.mjs';
 import { cancellationResult } from './src/worker.mjs';
-import { startJob, newJobId, cancelJob, resolveJob } from './src/jobs.mjs';
+import { startJob, cancelJob, resolveJob } from './src/jobs.mjs';
 import { appendCommand, waitingRequests } from './src/control.mjs';
 import { sessionOptions } from './src/session/run.mjs';
 import { continueJob } from './src/session-jobs.mjs';
@@ -121,36 +119,10 @@ export async function run(argv = [], { backgroundJobId } = {}) {
 
 /** Explicitly detached jobs report through the job log and thread. */
 async function detachRun(argv) {
-  const directory = path.join(configDir(), 'jobs');
-  fs.mkdirSync(directory, { recursive: true, mode: 0o700 });
-  const input = argv[3] === 'dispatch' ? fs.readFileSync(0, 'utf8') : null;
-  if (input !== null && Buffer.byteLength(input) > 65536) throw new Error('Task request too large');
-  const key = input === null ? undefined : JSON.parse(input)?.backgroundKey;
-  if (key !== undefined && (typeof key !== 'string' || !/^[a-f0-9]{32}$/.test(key))) throw new Error('Invalid dispatch backgroundKey');
-  const id = key ? `request-${key}` : newJobId();
-  const log = path.join(directory, `${id}.log`);
-  let output;
-  try { output = fs.openSync(log, key ? 'ax' : 'a', 0o600); }
-  catch (error) {
-    if (key && error.code === 'EEXIST') return { ok: true, background: true, job: id, log, reused: true };
-    throw error;
-  }
   const entry = new URL('./cli.mjs', import.meta.url).href;
-  const child = spawn(process.execPath, ['--input-type=module', '-e', `import(${JSON.stringify(entry)}).then(m=>m.run(${JSON.stringify([...withoutFlag(argv, '--background'),...(argv.includes('--execute') && !argv.includes('--wait') ? ['--wait'] : [])])}, {backgroundJobId:${JSON.stringify(id)}}))`], { cwd: process.cwd(), detached: true, stdio: [input === null ? 'ignore' : 'pipe', output, output], env: process.env });
-  if (input !== null) { child.stdin.on('error', () => {}); child.stdin.end(input); }
-  try {
-    await new Promise((resolve, reject) => { child.once('spawn', resolve); child.once('error', reject); });
-    const deadline = Date.now() + 10_000;
-    while (!fs.statSync(log).size) {
-      if (child.exitCode !== null || Date.now() > deadline) {
-        child.kill('SIGTERM');
-        throw new Error(`The background job did not record its PID. Log: ${log}`);
-      }
-      await new Promise(resolve => setTimeout(resolve, 20));
-    }
-    child.unref();
-  } finally { fs.closeSync(output); }
-  return { ok: true, background: true, job: id, pid: child.pid, log, follow: `The final JSON result is written to ${log}; a pipeline also records a thread.` };
+  const args = [...withoutFlag(argv, '--background'), ...(argv.includes('--execute') && !argv.includes('--wait') ? ['--wait'] : [])];
+  return launchDetachedJob(id => ['--input-type=module', '-e',
+    `import(${JSON.stringify(entry)}).then(m=>m.run(${JSON.stringify(args)}, {backgroundJobId:${JSON.stringify(id)}}))`]);
 }
 
 async function runOperation(argv, { background = false } = {}) {
@@ -170,7 +142,7 @@ async function runOperation(argv, { background = false } = {}) {
     for(const command of manifest.cli.subcommands)console.log(`  ${command.name} ${(command.args || []).map(arg=>arg.flag?(arg.type==='boolean'?`[${arg.flag}]`:`${arg.flag} <${arg.name}>`):`<${arg.name}>`).join(' ')} — ${command.description}`);
     return;
   }
-  if (taskMode(args).detached) return detachRun(argv);
+  if (operation !== 'dispatch' && taskMode(args).detached) return detachRun(argv);
   const controls = () => sessionOptions({ cwd: value('--cwd') || process.cwd(),
     ...(value('--result-schema-json') !== undefined ? { resultSchema: JSON.parse(value('--result-schema-json')) } : {}),
     ...Object.fromEntries([['goal', '--goal'], ['maxTurns', '--max-turns'], ['maxBudgetUsd', '--max-budget-usd'], ['maxTokens', '--max-tokens'],
@@ -572,13 +544,9 @@ async function runOperation(argv, { background = false } = {}) {
     if(!args.includes('--stdin'))throw new Error('Task requests must arrive through stdin: pass --stdin with JSON {agent, cwd, prompt}');
     const input=fs.readFileSync(0,'utf8');if(Buffer.byteLength(input)>65536)throw new Error('Task request too large');
     const body=JSON.parse(input);
-    if(value('--model')!==undefined && body?.model!==undefined && body.model!==value('--model'))throw new Error('--model and the request model differ; give the model once');
-    const request=validateDispatchRequest({...body,...controls(),...modelOption()},{background});
-    // A-107: a local dispatch streams its agent's events to a live log, announced before it starts.
-    const progressFile=(request.node||'local')==='local'?path.join(configDir(),'jobs',`${process.env.TR_METAHARNESS_JOB || `dispatch-${Date.now().toString(36)}-${request.agent}`}.events.jsonl`):undefined;
-    const edits=request.permissions?.write===true?'kept on a branch':'discarded; pass permissions {"read":true,"write":true}, or use route --execute, to keep them';
-    if(progressFile)console.error(JSON.stringify({progress:progressFile,agent:request.agent,edits}));
-    result=await dispatchWithReceipt(progressFile?{...request,progressFile}:request,{node:request.node || 'local',role:'Dispatch',manageWrites:true});
+    if (taskMode(args).detached) return launchBackgroundDispatch(body, { controls: controls(), model: value('--model') });
+    const request = dispatchRequest(body, controls(), value('--model'), { background });
+    result = await runDispatch(request, { jobId: process.env.TR_METAHARNESS_JOB });
     if(!result.ok)process.exitCode=1;
   }
   else if (operation === 'inspect') {

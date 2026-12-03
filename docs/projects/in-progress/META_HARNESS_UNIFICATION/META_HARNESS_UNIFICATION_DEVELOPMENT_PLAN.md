@@ -427,3 +427,7 @@ Freeze the new cases and control responses, verify both good and bad proposals o
 ## Route identity verification
 
 Exercise two routed attempts against distinct disposable repository fixtures with a fixed clock and one shared progress directory. The regression must distinguish both branches and event paths and reproduce the collision on the baseline.
+
+## VIBEBRAIN_REMOTE W2 (C2, A-002)
+
+Extract the shared detached dispatch worker. Register the scoped C2 router and native mesh operations. Read progress through job storage and delegate inbox and cancel actions to their owners. Exercise authenticated and refused requests with the declared host, verify SSE lifecycle and replay, run the full local suite, and record the results.

@@ -8,12 +8,16 @@ import { readIncludedPolicy } from './included-usage.mjs';
 
 export { DEFAULT_PERMISSIONS, commandPermissions } from './dispatch-request.mjs';
 
-export async function hostModule(name) {
+export function hostPackageRoot() {
   const selected = process.env.TR_PACKAGE_ROOT;
   if (!selected || !path.isAbsolute(selected)) throw new Error('Verified native Total Recall host required');
   const root = fs.realpathSync(selected);
   if (JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).name !== 'total-recall-brain') throw new Error('Host package identity mismatch');
-  return import(pathToFileURL(path.join(root, 'src/core', `${name}.mjs`)).href);
+  return root;
+}
+
+export async function hostModule(name) {
+  return import(pathToFileURL(path.join(hostPackageRoot(), 'src/core', `${name}.mjs`)).href);
 }
 
 export async function listTargets() {

@@ -591,7 +591,8 @@ export async function totalRecallBootstrap(request, { probe = runProcess, env = 
   const actions = request.permissions?.write ? 'read,edit,test' : 'read';
   const task = String(request.contextTask || request.prompt).slice(0, 2000);
   const ruleArgs = request.includedPlanOnly === true ? ['--rules-only'] : [];
-  const capsule = JSON.parse(await invoke(['context', task, '--action', actions, '--format', 'json', ...ruleArgs]));
+  const layerArgs = request.contextLayer === 'global' ? ['--global'] : [];
+  const capsule = JSON.parse(await invoke(['context', task, '--action', actions, '--format', 'json', ...ruleArgs, ...layerArgs]));
   if (capsule.ready !== true || typeof capsule.context !== 'string') throw notReady('Required Total Recall context is not ready');
   const evidenceStart = capsule.evidence_start;
   const hasEvidence = evidenceStart !== undefined;
@@ -1071,7 +1072,11 @@ export function createProgress({ file, harness, watchdog = true, stallMs = STALL
       if (entry.kind === 'step-end') { status.in_progress = Math.max(0, status.in_progress - 1); if (!status.in_progress) status.step_started_at = null; }
       if (['step-start', 'message', 'edit', 'plan', 'search'].includes(entry.kind)) status.current = entry.text;
       // A new event after a stall means the agent is working again.
-      if (stalled && status.state === 'stalled') { stalled = false; status.state = 'running'; }
+      if (stalled && status.state === 'stalled') {
+        stalled = false;
+        status.state = 'running';
+        write('resume', 'Agent activity resumed');
+      }
       write(entry.kind, entry.text, entry);
       saveStatus();
     },
@@ -1101,7 +1106,7 @@ function processAlive(pid) {
   try { process.kill(pid, 0); return true; } catch (error) { return error.code !== 'ESRCH'; }
 }
 
-export function readProgress(file, tail = 20) {
+export function readProgressStatus(file) {
   const statusFile = file.replace(/\.events\.jsonl$/, '') + '.status.json';
   let status = null;
   try { status = JSON.parse(fs.readFileSync(statusFile, 'utf8')); } catch { /* not started or not a job */ }
@@ -1109,6 +1114,11 @@ export function readProgress(file, tail = 20) {
   if (status && ['running', 'stalled'].includes(status.state) && !processAlive(status.pid)) {
     status = { ...status, state: 'failed', in_progress: 0, result: { ok: false, error: 'The job process ended without a result.', failureKind: 'lost' } };
   }
+  return status;
+}
+
+export function readProgress(file, tail = 20) {
+  const status = readProgressStatus(file);
   let events = [];
   try { events = fs.readFileSync(file, 'utf8').trim().split('\n').filter(Boolean).slice(-tail).map(line => JSON.parse(line)); } catch { /* none yet */ }
   return { status, events };
