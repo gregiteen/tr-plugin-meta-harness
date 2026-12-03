@@ -544,7 +544,7 @@ class MetaharnessHome extends HTMLElement {
     }
 
     list.replaceChildren(...sessions.map(s => {
-      const id = s.jobId || s.id || s.sessionId || 'unknown';
+      const id = s.job || s.jobId || s.id || s.sessionId || 'unknown';
       const cancelBtn = el('button', { type: 'button', class: 'sm', text: 'Cancel' });
       cancelBtn.addEventListener('click', async () => {
         cancelBtn.disabled = true;
@@ -558,12 +558,15 @@ class MetaharnessHome extends HTMLElement {
         }
       });
 
+      const started = s.startedAt ? `Started ${new Date(s.startedAt).toLocaleTimeString()}` : '';
+      const metaParts = [s.status || 'running', started, s.cwd || s.task].filter(Boolean);
+
       return el('div', { class: 'item' },
         el('div', { class: 'row' },
-          el('strong', { text: `${s.agent || s.harness || 'harness'} · ${String(id).slice(0, 12)}` }),
+          el('strong', { text: `${s.agent || s.harness || 'harness'} · ${String(id)}` }),
           cancelBtn,
         ),
-        el('div', { class: 'subtle mono', text: s.cwd || s.task || s.status || 'Running' }),
+        el('div', { class: 'subtle mono', text: metaParts.join(' · ') }),
       );
     }));
   }
