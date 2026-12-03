@@ -11,11 +11,14 @@ import { createModelValidator } from './model-selection.mjs';
 import { enforceVelocityCircuitBreaker } from './alerts.mjs';
 
 export async function dispatchWithReceipt(request, { dispatchFn, node = request.node || 'local', role, complexityScore, escalatedFrom,
-  record = recordRunReceipt, replay, retryId, manageWrites = false, validateModel, usagePolicy = readIncludedPolicy, admit = includedAdmission, admitOpenRouter = openRouterAdmission } = {}) {
+  record = recordRunReceipt, replay, retryId, manageWrites = false, validateModel, usagePolicy = readIncludedPolicy, admit = includedAdmission, admitOpenRouter = openRouterAdmission, enforceBreaker = enforceVelocityCircuitBreaker } = {}) {
   const started = Date.now();
   if (cancellationResult()) return cancellationResult();
-  try { await enforceVelocityCircuitBreaker({ kind: request.internalReasoning ? 'reasoning' : 'dispatch' }); } catch (error) {
-    return { ok: false, agent: request.agent, failureKind: 'circuit-breaker', error: error.message, launchPrevented: true, exitCode: null, durationMs: Date.now() - started };
+  // Normal operator/coding dispatches are never stopped by the background token breaker; only autonomous internal reasoning is gated here.
+  if (request.internalReasoning) {
+    try { await enforceBreaker({ kind: 'reasoning' }); } catch (error) {
+      return { ok: false, agent: request.agent, failureKind: 'circuit-breaker', error: error.message, launchPrevented: true, exitCode: null, durationMs: Date.now() - started };
+    }
   }
   if (request.agent === 'codex' && request.model === undefined && node === 'local') {
     const refused = codexModelRefusal();

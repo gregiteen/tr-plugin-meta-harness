@@ -83,3 +83,33 @@ test('plan-only dispatch excludes API-key evidence from included admission', asy
   assert.equal(result.failureKind, 'billing-policy');
   assert.equal(result.launchPrevented, true);
 });
+
+test('normal coding dispatches are never blocked by the background token breaker; internal reasoning stays gated', async () => {
+  const breakerError = Object.assign(new Error('Metaharness circuit breaker tripped: 1h background token burn (17,000,000) exceeded limit (15,000,000)'), {
+    code: 'CIRCUIT_BREAKER_TRIPPED',
+    failureKind: 'circuit-breaker',
+  });
+  let breakerCalls = 0;
+  const trippedBreaker = async () => {
+    breakerCalls += 1;
+    throw breakerError;
+  };
+  const normal = await dispatchWithReceipt({ ...request, node: 'local' }, {
+    enforceBreaker: trippedBreaker,
+    usagePolicy: async () => ({ enabled: false }),
+    dispatchFn: async () => ({ ok: true, response: 'done', exitCode: 0 }),
+    record: async () => 'run-normal',
+  });
+  assert.equal(normal.ok, true);
+  assert.equal(breakerCalls, 0, 'normal dispatches must not invoke the velocity circuit breaker');
+
+  const internal = await dispatchWithReceipt({ ...request, node: 'local', internalReasoning: true }, {
+    enforceBreaker: trippedBreaker,
+    usagePolicy: async () => ({ enabled: false }),
+    dispatchFn: () => assert.fail('tripped breaker must block internal reasoning'),
+  });
+  assert.equal(internal.ok, false);
+  assert.equal(internal.failureKind, 'circuit-breaker');
+  assert.equal(internal.launchPrevented, true);
+  assert.equal(breakerCalls, 1);
+});

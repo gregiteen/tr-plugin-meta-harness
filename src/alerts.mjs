@@ -38,7 +38,7 @@ export async function priorityCacheProjects({ add, remove } = {}, store) {
   return { ok: true, roots };
 }
 
-const usageTotal = usage => (Number(usage?.inputTokens) || 0) + (Number(usage?.outputTokens) || 0);
+const usageTotal = usage => Math.max(0, (Number(usage?.inputTokens) || 0) - (Number(usage?.cachedInputTokens ?? usage?.cachedTokens) || 0)) + (Number(usage?.outputTokens) || 0);
 
 /**
  * Metaharness job records are the authoritative list of background work on this machine. Each job

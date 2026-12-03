@@ -184,6 +184,18 @@ test('provider usage uses the attempt total, ignores mirror copies, and keeps en
   assert.equal(f.check().tripped, true);
 });
 
+test('unlogged job usage excludes cached input tokens from the hourly token burn', t => {
+  const f = breakerFixture(t);
+  const tstamp = new Date(f.now - 60_000).toISOString();
+  fs.writeFileSync(path.join(f.jobsDir, 'cached-job.events.jsonl'), [
+    { kind: 'start', t: tstamp },
+    { kind: 'finish', usage: { inputTokens: 16_000_000, cachedInputTokens: 15_900_000, outputTokens: 50_000 }, t: tstamp },
+  ].map(event => JSON.stringify(event)).join('\n'));
+  const result = f.check();
+  assert.equal(result.metrics.unloggedJobTokens1h, 150_000);
+  assert.equal(result.tripped, false);
+});
+
 test('an interactive session that reads or quotes the marker stays interactive', t => {
   const f = breakerFixture(t);
   const file = path.join(f.claudeHome, 'repo', 'reader.jsonl');
