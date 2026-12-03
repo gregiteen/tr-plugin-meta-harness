@@ -169,6 +169,16 @@ export function parseReviewVerdict(response) {
   return { verdict: 'NEEDS_DISCUSSION', parsed: false, riskScore: null, summary: text.slice(0, 300) || 'The reviewer returned nothing readable.', findings: [] };
 }
 
+/**
+ * A review with no verdict: the reviewer failed to run, or its reply did not parse. It says nothing
+ * about the work, so the author is not blamed and no other harness redoes the work (routes
+ * mx78jltr..mx78jonz, 2026-12-03). It still cannot clear a push.
+ */
+export function reviewUnavailable(result) {
+  if (result?.verdict === 'NO_DIFF') return false;
+  return !result?.review || result.review.parsed === false;
+}
+
 export function reviewBlocksPush(result) {
   if (result?.ok !== true) return true;
   if (result.verdict === 'NO_DIFF') return false;

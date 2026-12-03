@@ -452,3 +452,8 @@ Extract the shared detached dispatch worker. Register the scoped C2 router and n
 1. Add `src/brief-paths.mjs` and the `allowMissingPaths` field; call the check from `runDispatch()` and before the detached launch in `cli.mjs`.
 2. Add `test/brief-paths.test.mjs` with a real temporary Git repository: the recorded failing brief is refused, a correct brief passes, a deleted file passes at its parent, and writing, override and non-repository requests are skipped. Remove the check and confirm the test fails.
 3. Run the focused test and the full `npm test` on the Mac mini. Document the field in the skill and README.
+
+## 2026-12-03 — Review-Unavailable Plan
+1. Add `reviewUnavailable()` to `src/review.mjs`; use it in `executeRoutedTask()` to stop without escalation and report the branch for landing.
+2. Add cascade tests: a reviewer that fails, a review that throws and an unreadable review each stop after one dispatch with one branch; a blocking finding still escalates. Restore the old behavior once to see the new test fail.
+3. Run `test/cascade.test.mjs` and `test/review.test.mjs`; record the result in the tracker. Document `review-unavailable` in the skill.

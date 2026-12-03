@@ -15,7 +15,7 @@ import { queueIncludedJob } from './usage-queue.mjs';
 import { configDir } from './paths.mjs';
 import path from 'node:path';
 import { cancellationResult, getActiveAdapters } from './worker.mjs';
-import { executeCodeReview, reviewBlocksPush } from './review.mjs';
+import { executeCodeReview, reviewBlocksPush, reviewUnavailable } from './review.mjs';
 import { sessionOptions } from './session/run.mjs';
 import fs from 'node:fs';
 import { jobPaths } from './control.mjs';
@@ -124,11 +124,21 @@ export async function executeRoutedTask(task, options = {}) {
         attempt.ok = attempt.gate.passed;
       }
       if (attempt.ok && attempt.commit && !cancellationResult()) {
-        attempt.review = await (options.reviewFn || executeCodeReview)({ cwd, author: harness, task,
-          evidence: reviewEvidence(options.jobId || process.env.TR_METAHARNESS_JOB, attempt),
-          target: `HEAD...${attempt.commit}`, dispatchFn: options.dispatchFn, reviewer: options.reviewer,
-          allowUnknownAuth: options.allowUnknownAuth === true, availableHarnesses: options.availableHarnesses });
-        if (reviewBlocksPush(attempt.review)) {
+        try {
+          attempt.review = await (options.reviewFn || executeCodeReview)({ cwd, author: harness, task,
+            evidence: reviewEvidence(options.jobId || process.env.TR_METAHARNESS_JOB, attempt),
+            target: `HEAD...${attempt.commit}`, dispatchFn: options.dispatchFn, reviewer: options.reviewer,
+            allowUnknownAuth: options.allowUnknownAuth === true, availableHarnesses: options.availableHarnesses });
+        } catch (error) { attempt.review = { ok: false, error: String(error.message), failureKind: 'review-unavailable' }; }
+        // A review with no verdict says nothing about this agent's work, so it does not escalate:
+        // the finished work stays on its one branch, unpushed, for a person to review and land.
+        if (reviewUnavailable(attempt.review) && !cancellationResult()) {
+          const why = attempt.review.error || attempt.review.review?.summary || 'The reviewer gave no verdict.';
+          attempt.ok = false; attempt.failureKind = 'review-unavailable'; attempt.needsLanding = true;
+          attempt.error = `${harness} finished and its work is committed on ${branch} (${attempt.commit.slice(0, 12)}), but it is unreviewed: ${attempt.review.reviewer ? `the reviewer ${attempt.review.reviewer} gave no verdict` : 'no review ran'} (${String(why).slice(0, 300)}). Review and land this branch; nothing was pushed.`;
+          stopped = { ok: false, failureKind: 'review-unavailable', needsLanding: true, error: attempt.error,
+            goalCheck: attempt.goalCheck, gateApplied: Boolean(options.gate), branch, commit: attempt.commit, harness };
+        } else if (reviewBlocksPush(attempt.review)) {
           attempt.ok = false; attempt.failureKind = 'review';
           attempt.error = attempt.review.error || JSON.stringify(attempt.review.review?.findings || []) || 'Review blocked the push.';
         }

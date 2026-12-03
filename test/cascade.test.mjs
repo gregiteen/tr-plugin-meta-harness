@@ -182,3 +182,46 @@ test('an explicit valid goal is preserved for a long routed task', async t => {
     dispatchFn: async req => { assert.equal(req.goal, goal); return { ok: true, response: 'done' }; } });
   assert.equal(result.ok, true);
 });
+
+// Routes mx78jltr..mx78jonz (2026-12-03): the reviewer returned nothing, the finished author was
+// blamed, and the escalation left a second identical branch.
+for (const [name, reviewFn, pattern] of [
+  ['a reviewer that fails to run', async () => ({ ok: false, reviewer: 'agy', error: 'Agent returned no completed result.', failureKind: 'agent' }), /reviewer agy gave no verdict \(Agent returned no completed result\.\)/],
+  ['a review that throws', async () => { throw new Error('No independent reviewer can take work right now'); }, /no review ran \(No independent reviewer/],
+  ['an unreadable review', async () => ({ ok: true, review: { verdict: 'NEEDS_DISCUSSION', parsed: false, summary: 'garbled', findings: [], reviewer: 'agy' } }), /unreviewed/],
+]) {
+  test(`${name} stops the route with the finished work on one branch, and never escalates`, async t => {
+    const { cwd, git } = repo(t);
+    let dispatches = 0;
+    const result = await execute('task', { cwd, route, pool: ['dsh', 'codex', 'agy'], reviewFn, push: false,
+      dispatchFn: async req => { dispatches += 1; return { ...(await write(req)), goalCheck: { met: true, evidence: ['wrote the file'], remaining: [] } }; } });
+    assert.equal(dispatches, 1, 'no other harness redoes finished work');
+    assert.equal(result.ok, false);
+    assert.equal(result.failureKind, 'review-unavailable');
+    assert.equal(result.needsLanding, true);
+    assert.match(result.error, pattern);
+    assert.match(result.error, /Review and land this branch/);
+    assert.equal(result.harness, 'dsh');
+    assert.equal(result.goalCheck.met, true);
+    assert.equal(result.attempts.length, 1);
+    assert.equal(result.attempts[0].needsLanding, true);
+    assert.deepEqual(result.alerts, []);
+    assert.deepEqual(git('branch', '--list', 'meta-harness/*').trim().split('\n').map(line => line.trim()), [result.branch]);
+    assert.equal(git('rev-parse', result.branch).trim(), result.commit);
+    assert.equal(git('show', `${result.branch}:dsh.txt`), 'x');
+    assert.equal(git('worktree', 'list').trim().split('\n').length, 1);
+  });
+}
+
+test('a blocking review finding still escalates to another harness', async t => {
+  const { cwd } = repo(t);
+  const reviews = [{ ok: true, review: { verdict: 'REQUEST_CHANGES', parsed: true, findings: [{ severity: 'critical', issue: 'drops the lock' }] } },
+    { ok: true, review: { verdict: 'APPROVE', parsed: true, findings: [] } }];
+  const seen = [];
+  const result = await execute('task', { cwd, route, pool: ['dsh', 'codex'], push: false, reviewFn: async () => reviews.shift(),
+    dispatchFn: async req => { seen.push(req); return write(req); } });
+  assert.equal(seen.length, 2);
+  assert.ok(seen[1].prompt.includes('drops the lock'));
+  assert.equal(result.ok, true);
+  assert.equal(result.attempts[0].failureKind, 'review');
+});
