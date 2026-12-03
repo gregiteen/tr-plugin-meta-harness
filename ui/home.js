@@ -558,12 +558,13 @@ class MetaharnessHome extends HTMLElement {
         }
       });
 
+      const headline = s.title || s.task || `${s.agent || s.harness || 'harness'} · ${String(id)}`;
       const started = s.startedAt ? `Started ${new Date(s.startedAt).toLocaleTimeString()}` : '';
-      const metaParts = [s.status || 'running', started, s.cwd || s.task].filter(Boolean);
+      const metaParts = [s.agent || s.harness || 'starting', s.repo, s.status || 'running', started].filter(Boolean);
 
       return el('div', { class: 'item' },
         el('div', { class: 'row' },
-          el('strong', { text: `${s.agent || s.harness || 'harness'} · ${String(id)}` }),
+          el('strong', { text: headline }),
           cancelBtn,
         ),
         el('div', { class: 'subtle mono', text: metaParts.join(' · ') }),

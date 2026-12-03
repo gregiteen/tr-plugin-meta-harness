@@ -93,7 +93,14 @@ export async function run(argv = [], { backgroundJobId } = {}) {
     const args = argv.slice(3), operation = args[0];
     const { executes, detached } = taskMode(args);
     if (executes && !detached && !args.includes('--help') && !args.includes('-h')) {
-      job = startJob(operation, backgroundJobId ? { id: backgroundJobId } : {});
+      let title, task, cwd;
+      try {
+        const parsed = parseArguments(args);
+        title = parsed.value('--title');
+        cwd = parsed.value('--cwd') || process.cwd();
+        task = parsed.positional.join(' ');
+      } catch { /* let runOperation report flag errors */ }
+      job = startJob(operation, { ...(backgroundJobId ? { id: backgroundJobId } : {}), title, task, cwd });
       process.env.TR_METAHARNESS_JOB = job.job;
     }
     result = await runOperation(argv, { background: Boolean(backgroundJobId) });

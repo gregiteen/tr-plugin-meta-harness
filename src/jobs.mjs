@@ -9,13 +9,50 @@ const jobsDir = () => path.join(configDir(), 'jobs');
 export const newJobId = () => `${Date.now().toString(36)}-${randomUUID().slice(0, 8)}`;
 export const validJobId = id => typeof id === 'string' && /^[a-z0-9-]{1,120}$/.test(id);
 
-export function startJob(operation, { id = newJobId() } = {}) {
+const SECRET_PATTERNS = [
+  /\bBearer\s+[A-Za-z0-9._~+/=-]{8,}/gi,
+  /\b(?:sk|pk|rk|ghp|gho|ghu|ghs|xox[baprs]|AIza)[A-Za-z0-9_-]{12,}/g,
+  /\b(?:token|secret|password|passwd|api[_-]?key)\s*[:=]\s*\S+/gi,
+];
+
+/** Build a concise, redacted single-line task title for active-sessions and remote UIs. */
+export function summarizeTaskTitle(raw, { repo = null, operation = 'task' } = {}) {
+  let text = typeof raw === 'string' ? raw : '';
+  text = text.replace(/```[\s\S]*?```/g, ' ').replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim();
+  for (const pattern of SECRET_PATTERNS) text = text.replace(pattern, '[redacted]');
+  text = text.replace(/^["'`#\-\s*]+/, '').trim();
+  if (!text) return repo ? `${operation} · ${repo}` : operation;
+  const firstSentence = text.split(/(?<=[.!?])\s+/)[0] || text;
+  const candidate = firstSentence.length >= 16 ? firstSentence : text;
+  if (candidate.length <= 76) return candidate;
+  const cut = candidate.slice(0, 75);
+  const lastSpace = cut.lastIndexOf(' ');
+  return `${(lastSpace > 40 ? cut.slice(0, lastSpace) : cut).trimEnd()}…`;
+}
+
+function repoLabel(cwd) {
+  if (typeof cwd !== 'string' || !cwd.trim()) return null;
+  const base = path.basename(path.resolve(cwd));
+  if (!base || base === '/' || base === process.env.USER) return null;
+  return base;
+}
+
+export function startJob(operation, { id = newJobId(), title, task, cwd } = {}) {
   if (!/^[a-z0-9-]+$/.test(id)) throw new Error('Invalid job ID.');
   const directory = jobsDir();
   fs.mkdirSync(directory, { recursive: true, mode: 0o700 });
   const log = path.join(directory, `${id}.log`);
   const pidFile = path.join(directory, `${id}.pid`);
-  const record = { job: id, pid: process.pid, operation, startedAt: new Date().toISOString() };
+  const repo = repoLabel(cwd);
+  const resolvedTitle = summarizeTaskTitle(title || task, { repo, operation });
+  const record = {
+    job: id,
+    pid: process.pid,
+    operation,
+    startedAt: new Date().toISOString(),
+    title: resolvedTitle,
+    ...(repo ? { repo } : {}),
+  };
   fs.writeFileSync(pidFile, `${process.pid}\n`, { mode: 0o600, flag: 'wx' });
   // The worker mirrors its live events into this file and owns the watchdog.
   const progress = createProgress({ file: path.join(directory, `${id}.events.jsonl`), harness: operation, watchdog: false, startFields: { record: 'job' } });
@@ -108,8 +145,21 @@ export function activeSessions({ directory = jobsDir(), isAlive = pidAlive } = {
       if (!Number.isSafeInteger(pid) || pid <= 1 || !isAlive(pid)) continue;
       const info = JSON.parse(fs.readFileSync(path.join(directory, job + '.status.json'), 'utf8'));
       if (info.pid !== pid || !['running', 'stalled'].includes(info.state)) continue;
-      sessions.push({ job, harness: info.session_id ? info.harness : null, status: info.session_id ? info.state : 'starting',
-        startedAt: info.started_at, observedAt: info.last_event_at || info.started_at });
+      let header = null;
+      try {
+        const firstLine = fs.readFileSync(path.join(directory, `${job}.log`), 'utf8').split('\n', 1)[0];
+        if (firstLine) header = JSON.parse(firstLine);
+      } catch { /* log header optional */ }
+      sessions.push({
+        job,
+        title: typeof header?.title === 'string' ? header.title : null,
+        repo: typeof header?.repo === 'string' ? header.repo : null,
+        operation: typeof header?.operation === 'string' ? header.operation : null,
+        harness: info.session_id ? info.harness : null,
+        status: info.session_id ? info.state : 'starting',
+        startedAt: info.started_at,
+        observedAt: info.last_event_at || info.started_at,
+      });
     } catch (error) {
       if (error.code !== 'ENOENT' && !(error instanceof SyntaxError)) throw error;
     }

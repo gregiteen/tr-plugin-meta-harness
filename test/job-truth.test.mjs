@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { readProgress } from '../src/worker.mjs';
+import { summarizeTaskTitle, activeSessions } from '../src/jobs.mjs';
 import { codexModelRefusal } from '../src/codex-models.mjs';
 import { createModelValidator } from '../src/model-selection.mjs';
 import { resolvePool } from '../src/pool.mjs';
@@ -85,4 +86,24 @@ test('an executing route returns its result by default, and a dispatch says whet
   const notice = permissions => cli(['dispatch', '--stdin'], JSON.stringify({ agent: 'dsh', cwd: dir, prompt: 'x', ...(permissions ? { permissions } : {}) })).stderr;
   assert.match(notice(), /"edits":"discarded/);
   assert.match(notice({ read: true, write: true }), /"edits":"kept on a branch"/);
+});
+
+test('summarizeTaskTitle redacts secrets and activeSessions surfaces job title and repo', t => {
+  assert.equal(
+    summarizeTaskTitle('Upgrade tr-plugin-dsh Home UI. Use token=secret1234567890 and Bearer abcdefghij12345.'),
+    'Upgrade tr-plugin-dsh Home UI.',
+  );
+  assert.match(
+    summarizeTaskTitle('Fix auth with sk-1234567890abcdef12345 in headers'),
+    /\[redacted\]/,
+  );
+  const dir = tmp(t);
+  fs.writeFileSync(path.join(dir, 'job-1.pid'), `${process.pid}\n`);
+  fs.writeFileSync(path.join(dir, 'job-1.log'), `${JSON.stringify({ job: 'job-1', pid: process.pid, operation: 'route', startedAt: '2026-12-03T06:00:00Z', title: 'Upgrade DSH Home console', repo: 'tr-plugin-dsh' })}\n`);
+  fs.writeFileSync(path.join(dir, 'job-1.status.json'), JSON.stringify({ pid: process.pid, state: 'running', harness: 'codex', session_id: 's1', started_at: '2026-12-03T06:00:00Z', last_event_at: '2026-12-03T06:01:00Z' }));
+  const { sessions } = activeSessions({ directory: dir, isAlive: () => true });
+  assert.equal(sessions.length, 1);
+  assert.equal(sessions[0].title, 'Upgrade DSH Home console');
+  assert.equal(sessions[0].repo, 'tr-plugin-dsh');
+  assert.equal(sessions[0].operation, 'route');
 });
