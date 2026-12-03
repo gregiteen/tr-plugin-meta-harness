@@ -1,0 +1,181 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {
+  parseOrchestrationPlan,
+  buildExecutionWaves,
+  recoverSubtask,
+  landReviewedBranch,
+  orchestrateGoal,
+} from '../src/orchestrator.mjs';
+import { activeSessions, recentJobs } from '../src/jobs.mjs';
+
+const tmp = t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mh-orch-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  return dir;
+};
+
+test('parseOrchestrationPlan parses titled subtasks, filters invalid deps, and falls back on empty output', t => {
+  const dir = tmp(t);
+  const raw = JSON.stringify({
+    title: 'Upgrade plugin Homes',
+    subtasks: [
+      { id: 'a', title: 'DSH: Upgrade Home console', cwd: dir, task: 'Upgrade DSH Home', dependsOn: ['missing', 'a'] },
+      { id: 'b', title: 'Alerts: Add live feed', cwd: dir, task: 'Upgrade Alerts Home', dependsOn: ['a'] },
+    ],
+  });
+  const parsed = parseOrchestrationPlan(`Here is the plan:\n\`\`\`json\n${raw}\n\`\`\``, dir, 'Upgrade Homes');
+  assert.equal(parsed.parsed, true);
+  assert.equal(parsed.title, 'Upgrade plugin Homes');
+  assert.equal(parsed.subtasks.length, 2);
+  assert.deepEqual(parsed.subtasks[0].dependsOn, []);
+  assert.deepEqual(parsed.subtasks[1].dependsOn, ['a']);
+
+  const fallback = parseOrchestrationPlan('No JSON here', dir, 'Fix login timeout');
+  assert.equal(fallback.parsed, false);
+  assert.equal(fallback.subtasks.length, 1);
+  assert.match(fallback.subtasks[0].title, /Fix login timeout/);
+});
+
+test('buildExecutionWaves groups independent subtasks in parallel and breaks cycles safely', () => {
+  const waves = buildExecutionWaves([
+    { id: 'a', dependsOn: [] },
+    { id: 'b', dependsOn: [] },
+    { id: 'c', dependsOn: ['a', 'b'] },
+  ]);
+  assert.deepEqual(waves.map(w => w.map(s => s.id)), [['a', 'b'], ['c']]);
+
+  const cyclic = buildExecutionWaves([
+    { id: 'x', dependsOn: ['y'] },
+    { id: 'y', dependsOn: ['x'] },
+  ]);
+  assert.equal(cyclic.length, 1);
+  assert.deepEqual(cyclic[0].map(s => s.id), ['x', 'y']);
+});
+
+test('recoverSubtask resumes saved session first and fails over on quota without session', async () => {
+  const resumedCalls = [];
+  const res1 = await recoverSubtask(
+    { id: 't1', title: 'DSH: Upgrade Home', cwd: '/tmp', task: 'Upgrade DSH' },
+    { ok: false, job: 'job-1', sessionId: 'sess-1', failureKind: 'agent', error: 'Agent returned no completed result.', attempts: [{ harness: 'codex', sessionId: 'sess-1' }] },
+    {
+      readyHarnesses: ['codex', 'agy'],
+      resumeFn: async (job, prompt) => { resumedCalls.push({ job, prompt }); return { ok: true, branch: 'b1' }; },
+      routeFn: async () => { throw new Error('should not failover when resume works'); },
+    },
+  );
+  assert.equal(res1.recovered, true);
+  assert.equal(res1.strategy, 'resume');
+  assert.equal(resumedCalls.length, 1);
+  assert.equal(resumedCalls[0].job, 'job-1');
+
+  const routed = [];
+  const res2 = await recoverSubtask(
+    { id: 't2', title: 'Alerts: Upgrade Home', cwd: '/tmp', task: 'Upgrade Alerts' },
+    { ok: false, failureKind: 'quota', error: 'out of quota', attempts: [{ harness: 'claude' }] },
+    {
+      readyHarnesses: ['claude', 'codex'],
+      routeFn: async (task, opts) => { routed.push({ task, agent: opts.agent }); return { ok: true, branch: 'b2' }; },
+    },
+  );
+  assert.equal(res2.recovered, true);
+  assert.equal(res2.strategy, 'failover');
+  assert.equal(routed[0].agent, 'codex');
+});
+
+test('landReviewedBranch refuses dirty checkouts and blocking reviews, and merges clean branches', () => {
+  const dirty = landReviewedBranch('/repo', 'meta-harness/b1', {
+    checkRepo: () => true,
+    checkDirty: () => true,
+  });
+  assert.equal(dirty.landed, false);
+  assert.match(dirty.reason, /uncommitted changes/);
+
+  const blocked = landReviewedBranch('/repo', 'meta-harness/b1', {
+    checkRepo: () => true,
+    checkDirty: () => false,
+    review: { verdict: 'BLOCK', findings: [{ severity: 'high', message: 'bug' }] },
+  });
+  assert.equal(blocked.landed, false);
+  assert.match(blocked.reason, /blocking findings/);
+
+  const gitCalls = [];
+  const clean = landReviewedBranch('/repo', 'meta-harness/b1', {
+    checkRepo: () => true,
+    checkDirty: () => false,
+    execGit: (_cwd, args) => { gitCalls.push(args); return ''; },
+    getHead: () => 'abc1234',
+  });
+  assert.equal(clean.landed, true);
+  assert.equal(clean.commit, 'abc1234');
+  assert.deepEqual(gitCalls[0], ['merge', '--no-ff', '--no-edit', 'meta-harness/b1']);
+});
+
+test('orchestrateGoal decomposes, executes waves in parallel, and recovers failed subtasks', async t => {
+  const dir = tmp(t);
+  const executed = [];
+  const out = await orchestrateGoal('Upgrade two plugins in parallel', {
+    cwd: dir,
+    execute: true,
+    notify: false,
+    poolInfo: { ready: [{ id: 'codex', tier: 'frontier' }, { id: 'agy', tier: 'frontier' }], excluded: [] },
+    dispatchFn: async () => ({
+      ok: true,
+      response: JSON.stringify({
+        title: 'Upgrade DSH and Alerts Homes',
+        subtasks: [
+          { id: 't1', title: 'DSH: Upgrade Home', cwd: dir, task: 'Upgrade DSH', dependsOn: [] },
+          { id: 't2', title: 'Alerts: Upgrade Home', cwd: dir, task: 'Upgrade Alerts', dependsOn: [] },
+        ],
+      }),
+    }),
+    routeFn: async (task, opts) => {
+      executed.push({ task, agent: opts.agent || 'auto' });
+      if (task === 'Upgrade Alerts' && !opts.agent) {
+        return { ok: false, failureKind: 'quota', error: 'quota hit', attempts: [{ harness: 'codex' }] };
+      }
+      return { ok: true, branch: `meta-harness/${task.toLowerCase().replace(/\s+/g, '-')}`, commit: 'deadbeef' };
+    },
+  });
+
+  assert.equal(out.ok, true);
+  assert.equal(out.title, 'Upgrade DSH and Alerts Homes');
+  assert.equal(out.subtasks.length, 2);
+  assert.equal(out.subtasks[0].ok, true);
+  assert.equal(out.subtasks[1].ok, true);
+  assert.equal(out.subtasks[1].recovery.strategy, 'failover');
+  assert.equal(executed.length, 3);
+});
+
+test('recentJobs and activeSessions surface completed, failed, and resumable runs without duplicates', t => {
+  const dir = tmp(t);
+  // Active job
+  fs.writeFileSync(path.join(dir, 'live-1.pid'), `${process.pid}\n`);
+  fs.writeFileSync(path.join(dir, 'live-1.log'), `${JSON.stringify({ job: 'live-1', pid: process.pid, operation: 'route', startedAt: '2026-12-03T10:00:00Z', title: 'DSH: Live run', repo: 'tr-plugin-dsh' })}\n`);
+  fs.writeFileSync(path.join(dir, 'live-1.status.json'), JSON.stringify({ pid: process.pid, state: 'running', harness: 'codex', session_id: 's1', started_at: '2026-12-03T10:00:00Z' }));
+  // Completed job
+  fs.writeFileSync(path.join(dir, 'done-1.log'), [
+    JSON.stringify({ job: 'done-1', pid: 99, operation: 'route', startedAt: '2026-12-03T09:00:00Z', title: 'Alerts: Upgrade Home', repo: 'tr-plugin-operator-alerts' }),
+    JSON.stringify({ ok: true, attempts: [{ harness: 'codex', branch: 'meta-harness/b1', commit: '111aaa' }] }),
+  ].join('\n') + '\n');
+  // Failed resumable job
+  fs.writeFileSync(path.join(dir, 'fail-1.log'), [
+    JSON.stringify({ job: 'fail-1', pid: 98, operation: 'route', startedAt: '2026-12-03T09:30:00Z', title: 'OpenClaw: Update docs', repo: 'tr-plugin-openclaw' }),
+    JSON.stringify({ ok: false, error: 'Agent returned no completed result.', attempts: [{ harness: 'codex', sessionId: 'sess-9' }] }),
+  ].join('\n') + '\n');
+
+  const res = activeSessions({ directory: dir, isAlive: () => true });
+  assert.equal(res.sessions.length, 1);
+  assert.equal(res.recent.length, 2);
+  assert.ok(res.recent.every(r => r.job !== 'live-1'));
+  const failed = res.recent.find(r => r.job === 'fail-1');
+  const done = res.recent.find(r => r.job === 'done-1');
+  assert.equal(failed.status, 'failed');
+  assert.equal(failed.canResume, true);
+  assert.equal(done.status, 'completed');
+  assert.equal(done.canResume, false);
+  assert.equal(recentJobs({ directory: dir, limit: 1 }).length, 1);
+});

@@ -791,3 +791,10 @@ Plan:
 - 2026-12-03 14:00 MST — Codex. Full Code Quality run `2eaeb536-d46d-4928-a9e7-ac6d1ec7df7b` ran on clean source and exposed two deadline fixtures that inherited the host plugin timeout. Isolated the variable in the test bootstrap. All 15 deadline and flag cases passed when launched with the host timeout set explicitly.
 
 - 2026-12-03 14:11 MST — Codex. Verified publication of 0.5.32 and recorded the Core package blocker in the owner audit. The corrected owner source and package checks are pending. Evidence: Core shipped-path run `91d9bada-0246-464f-8408-72620d2a1037`.
+
+## 2026-12-03 — Hybrid Orchestrator & Recent Tasks Implementation
+- [x] Add `recentJobs()` and `recent` field in `activeSessions()` (`src/jobs.mjs`).
+- [x] Implement `src/orchestrator.mjs` (agent decomposition, parallel waves, resume-first failure recovery, clean reviewed-branch landing) and wire `orchestrate` in `cli.mjs`.
+- [x] Add unit tests in `test/orchestrator.test.mjs` and `test/job-truth.test.mjs`.
+- [x] Upgrade `ui/home.js` with Recent Tasks + Resume button right beneath Active Tasks.
+- [x] Verified: **36/36** unit tests (`orchestrator.test.mjs`, `job-truth.test.mjs`, `coordinator.test.mjs`, `manifest.test.mjs`), **24/24** `record.mjs --home` (0 fail, 0 warn), and VibeBrain Remote release build + live relaunch.

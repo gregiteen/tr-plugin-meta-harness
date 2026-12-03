@@ -775,3 +775,7 @@ Audit Status: Complete. The skill told readers to rerun a lost job, allowed fenc
 ## Orchestrator landing and branch closeout (2026-12-03)
 
 `dispatchWithReceipt` commits edits before removing the job checkout. Routed jobs review the diff and push a job branch. Pipeline, race, and continuation jobs can return a commit without publishing the accepted changes. Core treats a successful Metaharness receipt as completion. The Total Recall checkout reported 23 unmerged local branches, with 21 from Metaharness. The list contains duplicated attempts, job artifacts, and fixes that landed under different commits. The missing ownership is the transition from an accepted job commit to the verified remote default branch and job-ref cleanup.
+
+## 2026-12-03 — Hybrid Orchestrator & Recent Tasks Audit
+- **Finding 1 (No Agent-Led Orchestrator)**: `cli.mjs` aliased `orchestrate` directly to `coordinateTask()` (static 4-stage pipeline), with no agent-driven goal decomposition into parallel titled subtasks and no automatic failure-recovery or reviewed-branch landing supervisor.
+- **Finding 2 (Silent Job Disappearance)**: `activeSessions()` returned only live `.pid` runs; completed, failed, and cancelled jobs vanished from Metaharness Home and VibeBrain Remote with no one-click Resume path for failed runs.

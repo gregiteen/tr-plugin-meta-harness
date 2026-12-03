@@ -315,13 +315,25 @@ async function runOperation(argv, { background = false } = {}) {
     const pool = await resolvePool({ allowUnknownAuth: has('--allow-unknown-auth') });
     result = { ...decomposeTask(task, { availableHarnesses: pool.ready.map(h => h.id) }), excluded: pool.excluded };
   }
-  else if (operation === 'coordinate' || operation === 'orchestrate') {
+  else if (operation === 'coordinate') {
     const task = positional.join(' ');
     if (!task) throw new Error(`${operation} requires a task description`);
     result = await coordinateTask(task, {
       ...controls(), mode: value('--mode') || 'pipeline', execute: has('--execute'), orchestrator: value('--orchestrator'), explorer: value('--explorer'), architect: value('--architect'), implementer: value('--implementer'), verifier: value('--verifier'),
       branch: value('--branch'), subagents: !has('--no-subagents'), autoReview: has('--auto-review'), gate: has('--gate'), gateOptions: { tier: value('--tier') || 'fast' }, allowSameFamily: has('--allow-same-family'), reviewer: value('--reviewer'),
       node: value('--node') || 'local', cwd: value('--cwd'), allowUnknownAuth: has('--allow-unknown-auth'), ...modelOption(), ...remoteTimeout(),
+    });
+    if (!result.ok) process.exitCode = 1;
+  }
+  else if (operation === 'orchestrate') {
+    const task = positional.join(' ');
+    if (!task) throw new Error('orchestrate requires a task description');
+    const { orchestrateGoal } = await import('./src/orchestrator.mjs');
+    result = await orchestrateGoal(task, {
+      ...controls(), execute: has('--execute'), orchestrator: value('--orchestrator'),
+      autoReview: has('--auto-review'), gate: has('--gate'), gateOptions: { tier: value('--tier') || 'fast' },
+      allowSameFamily: has('--allow-same-family'), node: value('--node') || 'local', cwd: value('--cwd'),
+      allowUnknownAuth: has('--allow-unknown-auth'), ...modelOption(), ...remoteTimeout(),
     });
     if (!result.ok) process.exitCode = 1;
   }

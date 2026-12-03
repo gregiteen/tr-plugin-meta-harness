@@ -467,3 +467,10 @@ Extract the shared detached dispatch worker. Register the scoped C2 router and n
 1. Reuse the Git worktree helpers and independent review in one closeout routine.
 2. Connect each successful write entry point and route failures to a recoverable receipt. Send only the winning race entry to closeout.
 3. Prove success, review rejection, conflicting changes, and cleanup ordering against real Git remotes in isolated test fixtures. Run the owner suite and check the final branch inventory.
+
+## 2026-12-03 — Hybrid Orchestrator Development Plan
+1. Extend `src/jobs.mjs` with `recentJobs()` and include `recent` in `activeSessions()`.
+2. Create `src/orchestrator.mjs` implementing agent-driven goal decomposition, wave-based parallel execution, event-driven failure recovery (resume-first), and safe reviewed-branch landing; wire `orchestrate` in `cli.mjs`.
+3. Add comprehensive unit tests in `test/orchestrator.test.mjs` and `test/job-truth.test.mjs`.
+4. Upgrade `ui/home.js` to display **Recent Tasks** with status badges and one-click **Resume** right beneath **Active Tasks**.
+5. Update `tr-plugin-vibebrain-remote` (`VIBEBRAIN_REMOTE` five-file docs + `RemoteViewModel.swift` + `ContentView.swift`) to show Recent Tasks alongside Active Tasks, rebuild `/Applications/VibeBrainRemote.app`, verify all tests + `record.mjs --home`, and commit.

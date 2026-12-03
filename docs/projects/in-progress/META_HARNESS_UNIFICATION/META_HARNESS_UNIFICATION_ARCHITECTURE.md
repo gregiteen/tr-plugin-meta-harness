@@ -536,3 +536,11 @@ Register a guarded Express router with host Auth. Use the existing dispatch and 
 ## Orchestrator landing and branch closeout (2026-12-03)
 
 Share one closeout routine among managed dispatch, route, pipeline, race, and session continuation. Construct the job's patch from immutable commits and apply it to the fetched remote default in an isolated checkout. Use Metaharness's independent review for the exact integration candidate. Push with fast-forward Git semantics, verify reachability on the remote default, and then delete the job ref only at its expected tip. Keep the landing commit in the job result so continuation can start from it. Leave the operator's checked-out files and independent commits alone.
+
+## 2026-12-03 — Hybrid Orchestrator Architecture
+- **`src/jobs.mjs`**: Add `recentJobs({ limit = 8, directory, activeIds })` reading recent finished `.log` files (sorted by mtime desc), extracting terminal `ok`/`cancelled`/`error`/`branch`/`commit`/`sessionId`/`harness` fields, and returning `recent` alongside `sessions` in `activeSessions()`.
+- **`src/orchestrator.mjs`**:
+  - `parseOrchestrationPlan(text, defaultCwd)`: parses structured JSON subtask plans (`[{ id, title, cwd, task, dependsOn }]`) with fallback to a single scoped task when the goal is already atomic.
+  - `orchestrateGoal(goal, options)`: invokes a read-only frontier orchestrator agent via `dispatchWithReceipt` to decompose the goal into titled subtasks, executes dependency waves in parallel via `executeRoutedTask`, applies event-driven recovery (`recoverSubtask`: resumes saved session on stall/incomplete output or fails over to next ready harness), optionally lands clean reviewed branches (`landReviewedBranch`), and returns a consolidated summary.
+- **`cli.mjs`**: Route `orchestrate` to `orchestrateGoal()` (preserving `coordinate` for static pipeline/council/race modes), forwarding `--cwd`, `--node`, `--orchestrator`, `--auto-review`, `--gate`, `--model`, `--timeout-ms`, and `--allow-unknown-auth`.
+- **`ui/home.js` & VibeBrain Remote**: Render **Active Tasks** and **Recent Tasks** (with `Done` / `Failed` / `Cancelled` pills, 1-line error detail, and **Resume** action calling `resume <job> "Continue from saved session and finish the task."` when `canResume` is true).
