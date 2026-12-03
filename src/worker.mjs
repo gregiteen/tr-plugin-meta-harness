@@ -225,16 +225,56 @@ export function agentEnvironment(source = process.env) {
   return Object.fromEntries(allowed.filter(key => typeof source[key] === 'string').map(key => [key, source[key]]));
 }
 
-export function findBinary(name, env = process.env) {
+function harnessPath(env) {
   const home = env.HOME || env.USERPROFILE || os.homedir();
   const installed = [path.dirname(process.execPath), path.join(home, '.local/bin'), path.join(home, '.npm-global/bin'), path.join(home, 'bin')];
   const versions = path.join(home, '.nvm/versions/node');
   try { for (const version of fs.readdirSync(versions).sort().reverse()) installed.push(path.join(versions, version, 'bin')); } catch {}
-  for (const dir of [...new Set([...(env.PATH || '').split(path.delimiter), ...installed].filter(Boolean))]) {
-    const file = path.join(dir, name);
+  // launchd starts the daemon without the login shell's Homebrew and app CLI directories.
+  if (process.platform === 'darwin') installed.push('/opt/homebrew/bin', '/usr/local/bin');
+  return [...new Set([...(env.PATH || '').split(path.delimiter), ...installed].filter(Boolean))];
+}
+
+export function harnessEnvironment(env = process.env) {
+  return { ...agentEnvironment(env), PATH: harnessPath(env).join(path.delimiter) };
+}
+
+export function findBinary(name, env = process.env) {
+  for (const dir of harnessPath(env)) {
+    const file = path.resolve(path.join(dir, name));
     try { if (fs.statSync(file).isFile()) { fs.accessSync(file, fs.constants.X_OK); return file; } } catch {}
   }
   return null;
+}
+
+export const HARNESS_VERSION_TIMEOUT_MS = 15_000;
+
+/** Read the executable's version without launching a session or triggering the Muse launcher update. */
+export async function probeInstalledVersion(id, binary, {
+  run = runProcess, env = process.env, timeoutMs = HARNESS_VERSION_TIMEOUT_MS, now = Date.now,
+} = {}) {
+  const versionEnv = harnessEnvironment(env);
+  if (id === 'muse') versionEnv.MUSE_NO_AUTO_UPDATE = '1';
+  if (id === 'openhands') versionEnv.OPENHANDS_SUPPRESS_BANNER = '1';
+  const cwd = versionEnv.HOME || versionEnv.USERPROFILE || os.homedir();
+  const read = async (limit) => {
+    const result = await run(binary, ['--version'], { cwd, env: versionEnv, timeoutMs: limit });
+    const lines = String(result.stdout || '').trim().split(/\r?\n/).concat(String(result.stderr || '').trim().split(/\r?\n/));
+    const pattern = id === 'openhands' ? /^OpenHands CLI\s+(\d+\.\d+(?:\.\d+)?)\b/i : /\bv?(\d+\.\d+(?:\.\d+)?)\b/i;
+    const line = lines.map(text => text.trim()).find(text => pattern.test(text));
+    const failure = result.reason || result.signal || (result.exitCode !== 0
+      ? (result.exitCode == null ? 'process did not start' : `exit ${result.exitCode}`)
+      : (!line ? 'no version in output' : null));
+    return { line: failure ? null : line, version: failure ? null : line.match(pattern)[1], failure };
+  };
+  if (id !== 'agy' || timeoutMs <= 6_000) return read(timeoutMs);
+  const deadline = now() + timeoutMs;
+  const first = await read(6_000);
+  const remaining = deadline - now();
+  if (remaining < 1 || !['timeout', 'no version in output'].includes(first.failure)) return first;
+  const retry = await read(remaining);
+  if (retry.failure) retry.failure = `${first.failure}; retry: ${retry.failure}`;
+  return retry;
 }
 
 /** Process groups this process started and has not finished, so termination can stop them. */
@@ -648,9 +688,12 @@ export async function inspectAgents({ probe = runProcess, env = process.env, ids
     const binary = findBinary(adapter.binary, env);
     const item = { id: adapter.id, name: adapter.name, installed: Boolean(binary), authenticated: binary ? 'unknown' : false, executionVerified: false, docs: adapter.docs };
     if (binary) {
-      const version = await probe(binary, ['--version'], { timeoutMs: 8000 });
-      item.version = version.exitCode === 0 ? (version.stdout || version.stderr).match(/\b\d+\.\d+(?:\.\d+)?\b/)?.[0] || null : null;
+      const observed = await probeInstalledVersion(adapter.id, binary, {
+        run: probe, env, timeoutMs: ['agy', 'openhands'].includes(adapter.id) ? HARNESS_VERSION_TIMEOUT_MS : 8_000,
+      });
+      item.version = observed.version;
       item.versionVerified = Boolean(item.version);
+      if (observed.failure) item.versionFailure = observed.failure;
       if (adapter.id === 'codex') {
         const auth = await probe(binary, ['login', 'status'], { timeoutMs: 15000 });
         item.authenticated = auth.exitCode === 0 && /Logged in using ChatGPT/i.test(auth.stdout + auth.stderr);
@@ -715,7 +758,7 @@ export async function dispatchAgent(request, { probe = runProcess, env = process
   if (billing && adapter.id === 'claude' && !claudePlan && !claudeKey && !claudeToken) throw notReady('Claude has no verified token in Total Recall Auth, Max login or included usage key.');
   const inspected = await inspectAgents({ probe, env, ids: [adapter.id], cwd: request.cwd, claudeKey, claudePlan, claudeToken, settingSources: request.settingSources });
   const state = inspected.agents.find(item => item.id === adapter.id);
-  if (!state.versionVerified) throw notReady(`${adapter.name} did not report a version`);
+  if (!state.versionVerified) throw notReady(`${adapter.name} did not report a version${state.versionFailure ? ` (${state.versionFailure})` : ''}`);
   if (state.authenticated === false) {
     return { agent: adapter.id, ok: false, failureKind: 'auth',
       error: claudeToken ? 'Claude did not accept the CLAUDE_CODE_OAUTH_TOKEN in Total Recall Auth; create a new one with claude setup-token and store it there.' :

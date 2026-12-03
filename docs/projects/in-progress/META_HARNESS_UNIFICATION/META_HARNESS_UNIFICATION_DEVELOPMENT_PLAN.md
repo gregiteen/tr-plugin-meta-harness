@@ -474,3 +474,9 @@ Extract the shared detached dispatch worker. Register the scoped C2 router and n
 3. Add comprehensive unit tests in `test/orchestrator.test.mjs` and `test/job-truth.test.mjs`.
 4. Upgrade `ui/home.js` to display **Recent Tasks** with status badges and one-click **Resume** right beneath **Active Tasks**.
 5. Update `tr-plugin-vibebrain-remote` (`VIBEBRAIN_REMOTE` five-file docs + `RemoteViewModel.swift` + `ContentView.swift`) to show Recent Tasks alongside Active Tasks, rebuild `/Applications/VibeBrainRemote.app`, verify all tests + `record.mjs --home`, and commit.
+
+## MH-MAINT-02 — Verification plan
+
+Record the actual daily receipt and node placement. Align the probe and add the five maintenance rows without touching routing or Decisions. Add focused coverage for retry, failure reporting, daemon discovery, uv provenance and busy handling, external owners and updater inventory parity. Run these tests in this checkout on the Mac mini. Run the candidate's real dry run and inventory under interactive and launchd-like environments, then submit one bounded read-only Antigravity dispatch through the existing included-usage path. Record the tested checkout and any open fleet gaps.
+
+Reproduce the one-turn false failure, verify one completed native reply with the Lesson Review controls, and regression-test refusal of a second invocation. Keep the change in the one-shot session driver.

@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { updateHarnesses, HARNESS_UPDATERS } from '../src/harness-updates.mjs';
+import { getActiveAdapters, inspectAgents } from '../src/worker.mjs';
 
 /** A harness command that reports the version in its state file, and bumps it on `update`. */
 function fakeHarness(dir, name, { version = '1.0.0', next = '1.1.0', body = '' } = {}) {
@@ -72,7 +73,7 @@ test('Hermes is asked first and left alone when no release is waiting, because i
 });
 
 test('a harness with no update command of its own is refused by name, and a spent budget is reported', async () => {
-  const refused = await updateHarnesses({ only: 'aider' });
+  const refused = await updateHarnesses({ only: 'unknown-harness' });
   assert.strictEqual(refused.ok, false);
   assert.strictEqual(refused.rows[0].status, 'unsupported');
   let clock = 0;
@@ -113,8 +114,79 @@ test('a successful install with missing version output fails verification', asyn
     }),
   });
   assert.deepEqual(result, {
-    ok: false, rows: [{ harness: 'codex', before: 'codex 1.0.0', status: 'failed', detail: 'Could not verify the installed harness version.' }],
+    ok: false, rows: [{ harness: 'codex', before: 'codex 1.0.0', status: 'failed', detail: 'Could not verify the installed harness version (no version in output).' }],
   });
+});
+
+test('inventory and maintenance retry the same Antigravity version probe', async t => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-updates-agy-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  fakeHarness(home, 'agy');
+  const binary = path.join(home, 'agy');
+  const env = { HOME: home, PATH: home, GOOGLE_API_KEY: 'must not reach the probe' };
+  const probeInputs = [];
+  const run = async (file, args, options) => {
+    probeInputs.push({ file, args, cwd: options.cwd, env: options.env });
+    if (options.timeoutMs === 6_000) return { exitCode: null, reason: 'timeout' };
+    return { exitCode: 0, stdout: 'startup notice\n', stderr: '1.5.23\n' };
+  };
+  const inventory = (await inspectAgents({ ids: ['agy'], env, probe: run })).agents[0];
+  const updater = (await updateHarnesses({ only: 'agy', env, dryRun: true, run })).rows[0];
+  assert.strictEqual(inventory.version, '1.5.23');
+  assert.deepStrictEqual(updater, { harness: 'agy', before: '1.5.23', status: 'would-run' });
+  assert.strictEqual(probeInputs.length, 4);
+  assert.ok(probeInputs.every(input => input.file === binary && input.cwd === home && !input.env.GOOGLE_API_KEY));
+  assert.deepStrictEqual(probeInputs.slice(0, 2), probeInputs.slice(2));
+});
+
+test('every built-in adapter has a local maintenance outcome, including external owners', async () => {
+  assert.deepStrictEqual(new Set(Object.keys(HARNESS_UPDATERS)), new Set(getActiveAdapters().map(adapter => adapter.id)));
+  const probes = [];
+  const result = await updateHarnesses({
+    dryRun: true, find: name => ['muse', 'ollama'].includes(name) ? `/owner/${name}` : null,
+    run: async (binary, args, { env }) => {
+      if (binary.endsWith('/muse')) assert.strictEqual(env.MUSE_NO_AUTO_UPDATE, '1');
+      probes.push(args);
+      return { exitCode: 0, stdout: 'v1.0.0' };
+    },
+  });
+  assert.deepStrictEqual(probes, [['--version'], ['--version']]);
+  assert.deepStrictEqual(result.rows.filter(row => row.status !== 'not-present').map(row => [row.harness, row.status]),
+    [['muse', 'managed'], ['ollama', 'managed']]);
+});
+
+test('uv verifies the install owner and CLI version and leaves active tools alone', async t => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-updates-uv-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const toolRoot = path.join(home, 'uv-tools');
+  const packageDir = path.join(toolRoot, 'openhands');
+  const binary = path.join(packageDir, 'bin', 'openhands');
+  fs.mkdirSync(path.dirname(binary), { recursive: true });
+  fs.writeFileSync(binary, '', { mode: 0o755 });
+  fs.writeFileSync(path.join(packageDir, 'uv-receipt.toml'), '[tool]\n');
+  const uv = path.join(home, 'uv');
+  const commands = [];
+  let version = '1.16.0', reportedRoot = toolRoot;
+  const options = {
+    only: 'openhands', env: { HOME: home, UV_TOOL_DIR: toolRoot }, find: id => id === 'uv' ? uv : binary,
+    run: async (file, args, { env }) => {
+      commands.push([file, ...args]);
+      if (file === uv) assert.strictEqual(env.UV_TOOL_DIR, toolRoot);
+      if (args[1] === 'upgrade') version = '1.17.0';
+      return { exitCode: 0, stdout: args[1] === 'dir' ? reportedRoot : `OpenHands SDK v9.0.0\nOpenHands CLI ${version}` };
+    },
+  };
+  const busy = (await updateHarnesses({ ...options, processes: async () => ['openhands-acp --stdio'] })).rows[0];
+  assert.strictEqual(busy.status, 'busy');
+  assert.strictEqual(busy.before, 'OpenHands CLI 1.16.0');
+  assert.ok(!commands.some(command => command.includes('upgrade')));
+  const updated = (await updateHarnesses({ ...options, processes: async () => [] })).rows[0];
+  assert.deepStrictEqual(commands.find(command => command.includes('upgrade')), [uv, 'tool', 'upgrade', 'openhands']);
+  assert.deepStrictEqual(updated, { harness: 'openhands', before: 'OpenHands CLI 1.16.0', after: 'OpenHands CLI 1.17.0', status: 'updated' });
+  commands.length = 0;
+  reportedRoot = home;
+  assert.strictEqual((await updateHarnesses({ ...options, processes: async () => [] })).rows[0].status, 'failed');
+  assert.ok(!commands.some(command => command.includes('upgrade')));
 });
 
 test('the command line runs the updater and reports a dry run as JSON', () => {

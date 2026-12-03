@@ -423,3 +423,9 @@ The orchestrator owns the review and landing of completed write jobs. A successf
 - **REQ-ORCH-RECOVERY**: Add event-driven failure recovery (`recoverFailedJob` / automatic retry-or-resume inside orchestrated waves): when a subtask stalls or fails with a saved `sessionId`, resume the saved session (`continueJob`) per `invariants-13b086f9` rather than restarting from scratch; when a harness hits quota or exits without a session, fail over to the next ready harness and report a concise root-cause summary if recovery fails.
 - **REQ-ORCH-LAND**: Add safe reviewed-branch landing (`landReviewedBranch`) that verifies a clean target working tree and zero blocking cross-model review findings before merging, reporting exact conflicts without mutating dirty checkouts.
 - **REQ-RECENT-TASKS**: Extend `activeSessions()` with `recent` (bounded recent completed/failed/cancelled jobs including `title`, `repo`, `harness`, `status`, `branch`, `error`, `canResume`, `finishedAt`) and surface Recent Tasks with one-click Resume in both Metaharness Home and VibeBrain Remote.
+
+## MH-MAINT-02 — Readiness and update coverage
+
+Use consistent, bounded Antigravity version evidence in inventory, dispatch and local maintenance. Preserve the failure reason without leaking environment or command output. Report every built-in inventory adapter in local maintenance. Use the verified owner for each install, keep busy and pinned installs untouched, and explicitly report installations maintained outside the updater. Keep dry run free of installer execution. Report the observed node scope and the existing Automations change required for fleet coverage.
+
+The built-in Antigravity print driver must deliver its completed first response under a one-turn cap and refuse another native invocation after that allowance is used. Preserve the token, dollar and timeout limits and the other drivers' turn semantics.

@@ -33,7 +33,9 @@ function result(interrupted = false) {
     write({ type: 'agent_settled', aborted: interrupted });
   } else if (id === 'hermes') write({ type: 'result', session_id: session, exit_code: interrupted ? 130 : 0, text: 'Done', tokens: { input: 3, output: 2, total: 5 } });
   else if (['cursor', 'grok'].includes(id)) write({ type: 'result', subtype: 'success', result: 'Done', session_id: session, usage: { input_tokens: 3, output_tokens: 2 } });
-  else if (id === 'agy') process.stdout.write(JSON.stringify({ status: 'SUCCESS', response: 'Done', sessionId: session }, null, 2));
+  else if (id === 'agy') process.stdout.write(JSON.stringify({
+    status: 'SUCCESS', response: 'Done', sessionId: session, num_turns: 1, usage: { input_tokens: 3, output_tokens: 2 },
+  }, null, 2));
   else if (id === 'dsh') write({ type: 'final', text: 'Done' });
   else if (id === 'openclaw') write({ status: 'ok', result: { payloads: [{ text: 'Done' }], meta: { agentMeta: { sessionId: session, usage: { input: 3, output: 2 } } } } });
   else if (id === 'muse') write({ type: 'message', text: 'Done', session_id: session });
@@ -384,6 +386,19 @@ test('limits span resumed processes and a zero cap prevents a launch', async t =
   await zero.driver.start('Brief');
   assert.equal((await zero.driver.done).failureKind, 'limit');
   assert.equal(zero.children.length, 0);
+});
+
+test('Antigravity returns the last allowed print response and refuses another launch', async t => {
+  const { driver, launches, records } = setup(t, { harness: 'agy', mode: 'finish', options: { maxTurns: 1 } });
+  await driver.start('One prompt');
+  const result = await driver.done;
+  assert.equal(result.ok, true, result.error);
+  assert.equal(result.response, 'Done');
+  assert.equal(result.usage.inputTokens, 3);
+  assert.equal(launches.length, 1);
+  assert.ok(!records().some(record => record.kind === 'term'));
+  assert.equal((await driver.next('Do another turn')).failureKind, 'limit');
+  assert.equal(launches.length, 1);
 });
 
 test('missing usage stays unknown and process failures cannot pass as completed results', async t => {
