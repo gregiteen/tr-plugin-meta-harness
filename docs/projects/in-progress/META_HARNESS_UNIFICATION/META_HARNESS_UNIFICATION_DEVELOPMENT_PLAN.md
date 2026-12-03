@@ -1,5 +1,17 @@
 ## Gate launcher and harness update steps — 0.5.0, 2026-11-16
 
+## Repeated multilingual evaluation
+
+Run two locales with three repeats per setting. Check forecast coverage, threshold accuracy, Brier score, language totals and exact live Home output.
+
+## Per-model harness profiles
+
+Measure two settings for each available model, pair settings on the same inference node, reuse the pinned candidate on a separate grading process, and verify the saved report and Home projection.
+
+## Metaharness evaluation batch
+
+Implement the deterministic fixture runner, paired-case scoring and independent verification. Prove both source revisions on the Mac mini and the held-out set on a distinct recorded peer. Inspect the saved result and record run evidence.
+
 MH-MAINT-01. Add tests for a timed-out installer followed by another harness and for an update with missing version readback. Run the owner gates and repeat maintenance by the installed plugin.
 
 1. Launcher for Hermes; move existing entries; tests against a real spawned stand-in command (present, missing, crashing, returning mid-wait).
@@ -401,3 +413,17 @@ Reproduce the live failure in the internal reasoning suite with a full startup c
 ### Included-plan background dispatch
 
 Validate the dispatch field, verify policy refusal before a metered call, exercise replay serialization and run the owner tests.
+
+### Orchestration failover and usage accounting
+
+1. Cover the observed Antigravity receipt shape with the rolling usage regression. Verify that real over-limit usage still trips the monitor.
+2. Exercise provider quota and admission failover, verifier independence, shared holds and explicit terminal failures. Run the owner suite and SSSS validation.
+3. Verify the installed monitor and relaunch the original home-network orchestration through the operator’s included route.
+
+## Held-out failure detection
+
+Freeze the new cases and control responses, verify both good and bad proposals on the pinned candidate, run all six rounds, and independently tally the original forecast and grade pairs.
+
+## Route identity verification
+
+Exercise two routed attempts against distinct disposable repository fixtures with a fixed clock and one shared progress directory. The regression must distinguish both branches and event paths and reproduce the collision on the baseline.

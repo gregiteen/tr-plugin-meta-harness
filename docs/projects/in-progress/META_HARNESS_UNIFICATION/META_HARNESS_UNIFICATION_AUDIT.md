@@ -1,5 +1,17 @@
 ## Gate launcher and harness updates — 0.5.0, 2026-11-16
 
+## Repeated multilingual evaluation
+
+The existing predictive command runs one locale once and stores prospective Jev probabilities and real fixture outcomes. Prior results cannot establish a repeated or multilingual setting preference.
+
+## Per-model harness profiles
+
+The prior batch evaluates code behavior independently of inference. The held-out grader already seeds isolated queues and invokes the real CLI. The native included-plan dispatch supports a structured response and configurable reasoning effort.
+
+## Metaharness evaluation batch
+
+The benchmark uses the real Total Recall CLI and disposable transcript fixtures. The first pair is `a3e513c2` and `45cb9c73`, the published recovery change and its parent. Existing routing benchmarks measure retrieval and cannot verify Lesson Review.
+
 MH-MAINT-01. The daily receipt shows ENOSPC from multiple updaters. The live retry with recovered free space let Cursor spend the remaining nine-minute budget on a download that reached only 3.9%. Five subsequent harnesses were not checked. Codex also reported current with no post-update version.
 
 Audit Status: Complete. Two faults, both observed on the cloud node. (1) The Hermes and Cursor gate hooks named the Total Recall command directly and are fail-closed. `tr-update-3493` ran the global npm install at 19:51:37Z; the command was absent until 19:52:12.8Z and Hermes blocked four tool calls with its own text, "command not found". The gate never ran, so it could not say how to satisfy it. Every release reopens that window. (2) Nothing updated a harness. `src/tracker.mjs` compares versions for three harnesses, changes nothing and reports Hermes as current by construction; the node's Hermes sat at `cc6b1f2` (2026-10-19) with stable v0.23.1 waiting. Update commands were read from each installed binary's `--help`; DSH documents none and is an npm package; OpenClaw on the node is a pinned runtime under `tr-harness-runtimes`.
@@ -710,3 +722,15 @@ Two live Core rule backfills failed with Metaharness `failureKind: limit`. The i
 ### Included-plan background dispatch
 
 The Core lesson-fix executor used an attached route and a 120-second deadline. The detached dispatch path already returns job receipts, but its public request validator rejects the included-plan-only switch that the native admission code supports.
+
+### 2026-12-01 orchestration failover and usage accounting
+
+The home-network orchestration selected three admitted provider families, then stopped on the shared token breaker before its Explorer launched. The final status read “Failed: unknown.” Two unlogged Antigravity attempts contributed 8,568,175 and 5,271,862 tokens from cumulative parent-job snapshots. Their local terminal usage was 116,004 and 117,946. The shared monitor compared the wrong amounts to its limit. The pipeline also returns after a provider quota or admission failure without trying the alternatives it already discovered.
+
+## Held-out failure detection
+
+The first multilingual run reached a ceiling of 96 passing outcomes. Failure detection requires independently observed positive and negative outcomes. Retain the original study configuration and label any deliberately flawed control responses separately from model output.
+
+## Wave 1 route identity collision
+
+VibeBrain Remote W3 and W5 have distinct top-level receipts but shared `route-mx5evp6j-1-codex` across repositories. The cascade uses a timestamp alone for branch and attempt file names. W5 overwrote stored session ownership while W3 was still reporting progress into the same record.

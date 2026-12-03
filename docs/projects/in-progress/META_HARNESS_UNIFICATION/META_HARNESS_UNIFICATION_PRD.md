@@ -1,5 +1,17 @@
 ## Gate launcher and harness updates acceptance — 0.5.0, 2026-11-16
 
+## Repeated multilingual evaluation
+
+Run the same pinned four held-out cases in each configured locale, with matched repeats for each model and setting. Score only predictions paired with observed results. Report accuracy ties and missing runs.
+
+## Per-model harness profiles
+
+Register versioned SSSS profiles per harness and model. Compare two effective reasoning-effort variants on exactly the four existing verification cases. Mark incomplete coverage and equal scores explicitly.
+
+## Metaharness evaluation batch
+
+Run the same public CLI contracts and recovery cases for both pinned revisions. Provide separate verification cases on a different eligible Mesh node. Retain case evidence, source commits and infrastructure failures.
+
 MH-MAINT-01. A routine fleet pass must give later harnesses time to run. A successful update requires successful version readback. Preserve the longer deadline when the operator explicitly isolates one harness.
 
 A fail-closed harness hook must never leave an agent with "command not found". While the Total Recall command is missing or exits without a decision, the Hermes and Cursor hooks wait for it and otherwise answer in the harness's own denial shape, saying that an update is the usual cause and to repeat the call. A real decision (exit 0 or 2) passes through unchanged. Existing direct entries move on the next install; other hooks are kept; removal leaves no launcher behind. Every installed harness is kept on its own latest release by a daily task, with that harness's own update command. Hermes is updated only when its own check reports a release waiting. A harness whose update rewrites loaded files waits while a copy runs. DSH never moves backward. A pinned runtime is left to its installer. A changed harness has its gate reinstalled, and a missing gate is a failure. Each row reports before, after and status.
@@ -360,3 +372,15 @@ Included-plan reasoning must account for the complete startup capsule when bound
 ### Included-plan background dispatch
 
 Allow explicit included-plan-only background dispatch. Enforce the same switch when retrying a saved dispatch and refuse destinations the local contract cannot verify.
+
+### Orchestration failover and usage accounting
+
+Try another admitted provider when the current provider cannot finish its stage. Preserve model compatibility, worktree ownership and independent verification. Use each attempt’s own usage for the shared runaway monitor. If all eligible providers are temporarily unavailable, retain the task for retry where it can safely resume. Report the stage, provider and cause on failure and surface delivery errors.
+
+## Held-out failure detection
+
+Extend the existing suite with held-out CLI parsing and Lesson Review replay tests in English and Spanish. Keep the same models, effort levels and repeats. Forecast each response before grading and record all benchmark interactions.
+
+## Route identity
+
+Parallel routes started in the same millisecond must get different durable branch and attempt identifiers. Existing saved job identifiers must remain readable.

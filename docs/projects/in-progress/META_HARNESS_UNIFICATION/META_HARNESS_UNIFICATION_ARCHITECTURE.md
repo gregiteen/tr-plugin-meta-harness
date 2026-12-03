@@ -1,5 +1,17 @@
 ## Gate launcher and harness updates — 0.5.0, 2026-11-16
 
+## Repeated multilingual evaluation
+
+Use the registered Composable CLI as the study entry. Store an SSSS study plan and link the existing per-round receipts. Retain each model's node for both settings and alternate their order. Aggregate pass counts and paired forecast scores through the owner read operation.
+
+## Per-model harness profiles
+
+Use the native SSSS plugin store for profiles and batch receipts. Send fixed task briefs through included-plan Metaharness dispatch, and validate and replay proposed argv in the existing evaluator worker. Keep the evaluator and fixture values outside the model brief.
+
+## Metaharness evaluation batch
+
+Metaharness owns execution, comparison and the SSSS batch receipt. Use the existing Mesh direct execution transport, a caller-supplied source checkout on each node, and clean Git archives. Offer a declared, read-only latest-receipt operation.
+
 MH-MAINT-01. Keep installer operations sequential because some packages share an npm prefix. Cap an individual installer during a fleet pass, reserve time for version readback and leave the overall deadline unchanged. Verify the version command exited successfully before reporting current or updated.
 
 `src/gate-adapters/hook-files.mjs` owns `gateLauncherScript(cli, denial)` and `writeGateLauncher`: a POSIX sh file that keeps the payload, waits up to 15 s for the command (`TR_GATE_WAIT_SECONDS` overrides), runs it, passes exit 0 or 2 through, and otherwise prints the adapter's denial and exits 2. Adapters supply the denial shape. The launcher is written outside the Total Recall package and is named `total-recall` (`~/.hermes/agent-hooks/total-recall`, `~/.cursor/hooks/total-recall`), so the hook line still contains `total-recall preflight gate --harness <id>` for every reader, including the Hermes plugin's `hasNativeGate`. Hook timeout is 30 s to cover the wait and the gate. `src/harness-updates.mjs` holds one row per harness in `HARNESS_UPDATERS` and one function, `updateHarnesses`, reached by `maintenance --harnesses` and a daily task that `setup` places with the others. It is separate from the 15-minute `maintainIntegrations`. Builds are compared by version numbers and commit ids, not whole lines. One run has a nine-minute budget under the ten-minute task limit.
@@ -479,3 +491,15 @@ In the session owner, add a conservative allowance for the assembled startup tex
 ### Included-plan background dispatch
 
 Expose the existing includedPlanOnly admission flag on the validated JSON dispatch envelope. Use the dispatch owner’s existing receipt, quota wall and isolated worktree mechanisms.
+
+### Orchestration failover and usage accounting
+
+The coordinator owns stage alternatives from the admitted plugin pool and records each attempt. Keep job-wide budget totals separate from the current attempt’s usage. The existing runaway monitor reads attempt totals and excludes copies of the same events. Reuse the SSSS usage queue for replayable capacity holds and the Operator Alerts plugin for explicit terminal failure evidence.
+
+## Held-out failure detection
+
+Version the suite in the existing SSSS study recipe, preserve access to prior receipts, and transport the selected suite to the isolated grader. Store tested control outcomes separately in each receipt.
+
+## Route identity allocation
+
+Use the job owner’s collision-resistant ID allocator for the route base ID. The branch and attempt record derive from that same base; escalation retains a base and varies the attempt number. Reads of historical records keep the current format handling.
