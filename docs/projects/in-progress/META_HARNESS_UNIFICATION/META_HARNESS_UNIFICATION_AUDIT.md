@@ -738,3 +738,7 @@ VibeBrain Remote W3 and W5 have distinct top-level receipts but shared `route-mx
 ## VIBEBRAIN_REMOTE W2 (C2, A-002)
 
 The VIBEBRAIN_REMOTE audit finding A-002 identifies the missing HTTP job surface. This checkout has no router declaration. `cli.mjs` detaches dispatch, `src/dispatch.mjs` owns admission and receipts, and `src/jobs.mjs`, `src/worker.mjs`, and `src/control.mjs` own the job log, progress and inbox. The old mesh dispatch adapter invokes the peer CLI. The host loads `runtime.routers` and supplies Auth middleware. Preserve owner records and expose a native peer operation for HTTP. The Mac mini baseline failed the existing skill-version assertion because the manifest is 0.5.30 and the skill is 0.5.29. Audit status for W2 is complete.
+
+## 2026-12-03 — Active Tasks Top-of-Home & Auto-Refresh Audit
+- **Finding**: In `ui/home.js`, Active Managed Sessions lived inside the third tab (`Failover & Runs`) and only refreshed on manual clicks. Operators opening Metaharness Home in VibeBrain Remote (440 px) could not immediately see live running Metaharness tasks without switching tabs and clicking Refresh.
+- **Root Cause**: `sessions-list` was placed inside `[data-panel="reasoning"]` with no lifecycle polling timer (`connectedCallback` / `disconnectedCallback`).

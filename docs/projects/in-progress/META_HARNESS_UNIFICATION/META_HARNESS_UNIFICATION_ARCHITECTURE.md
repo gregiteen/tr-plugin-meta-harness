@@ -507,3 +507,8 @@ Use the job owner’s collision-resistant ID allocator for the route base ID. Th
 ## VIBEBRAIN_REMOTE W2 (C2, A-002)
 
 Register a guarded Express router with host Auth. Use the existing dispatch and job lifecycle from a shared detached worker. The worker owns preflight, provider admission, process cancellation, and terminal receipts. Resolve peer actions through Mesh and the destination's installed owner module. Use the existing job event file as the SSE journal with resumable cursors. Resolve the selected brain and working directory on the execution node. References are the [HTML event stream standard](https://html.spec.whatwg.org/multipage/server-sent-events.html) and the [Express middleware guide](https://expressjs.com/en/guide/using-middleware/).
+
+## 2026-12-03 — Active Tasks Top-of-Home Architecture
+- Move `#sessions-list` into a dedicated `.active-tasks` card placed directly beneath the KPI strip and above `.tabs` in `ui/home.js`.
+- Add `connectedCallback()` and `disconnectedCallback()` on `MetaharnessHome` to manage a 5-second `setInterval` calling `#loadSessions({ silent: true })` (guarded against overlapping polls via `#sessionsLoading`), updating `#sessions-updated` with the latest observation time.
+- Rename the third tab to **Failover** (`reasoning-config`) so Active Tasks are never duplicated or hidden inside a secondary tab.

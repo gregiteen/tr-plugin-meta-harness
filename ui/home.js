@@ -158,6 +158,22 @@ template.innerHTML = `
     .pill.warn { background: rgba(245, 158, 11, 0.15); border-color: rgba(245, 158, 11, 0.4); color: #fbbf24; }
     .pill.err { background: rgba(239, 68, 68, 0.15); border-color: rgba(239, 68, 68, 0.4); color: #f87171; }
     .pill.info { background: rgba(56, 189, 248, 0.15); border-color: rgba(56, 189, 248, 0.4); color: #38bdf8; }
+    .active-tasks {
+      background: var(--color-surface, #1e293b);
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      border-radius: 8px;
+      padding: 10px 12px;
+      display: grid;
+      gap: 8px;
+    }
+    .live-dot {
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+      background: var(--color-success, #10b981);
+      margin-right: 6px;
+    }
 
     .bar-track {
       height: 6px;
@@ -246,6 +262,21 @@ template.innerHTML = `
       <button type="button" id="refresh">Refresh</button>
     </header>
 
+    <div class="active-tasks" aria-label="Active tasks" aria-live="polite">
+      <div class="row">
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+          <span class="live-dot" aria-hidden="true"></span>
+          <h3>Active Tasks</h3>
+          <span class="pill ok" id="sessions-count">0</span>
+          <span class="subtle mono" id="sessions-updated">Auto-refresh 5s</span>
+        </div>
+        <button type="button" class="sm" id="reload-sessions">Refresh</button>
+      </div>
+      <div class="list" id="sessions-list">
+        <div class="subtle">Checking active tasks…</div>
+      </div>
+    </div>
+
     <div class="kpis" aria-label="Metaharness summary">
       <div class="kpi">
         <div class="label">Installed</div>
@@ -268,7 +299,7 @@ template.innerHTML = `
     <nav class="tabs" role="tablist" aria-label="Metaharness views">
       <button type="button" class="tab" role="tab" data-tab="fleet" aria-selected="true">Fleet</button>
       <button type="button" class="tab" role="tab" data-tab="quotas" aria-selected="false">Quotas &amp; Mesh</button>
-      <button type="button" class="tab" role="tab" data-tab="reasoning" aria-selected="false">Failover &amp; Runs</button>
+      <button type="button" class="tab" role="tab" data-tab="reasoning" aria-selected="false">Failover</button>
       <button type="button" class="tab" role="tab" data-tab="chat" aria-selected="false">Chat Default</button>
     </nav>
 
@@ -303,7 +334,7 @@ template.innerHTML = `
       </div>
     </div>
 
-    <!-- Reasoning Failover & Active Sessions Tab -->
+    <!-- Reasoning Failover Tab -->
     <div class="panel" data-panel="reasoning" hidden>
       <div class="card">
         <div class="row">
@@ -312,15 +343,6 @@ template.innerHTML = `
         </div>
         <div class="list" id="reasoning-list">
           <div class="subtle">Loading reasoning order…</div>
-        </div>
-      </div>
-      <div class="card">
-        <div class="row">
-          <h3>Active Managed Sessions</h3>
-          <button type="button" class="sm" id="reload-sessions">Refresh runs</button>
-        </div>
-        <div class="list" id="sessions-list">
-          <div class="subtle">Checking active sessions…</div>
         </div>
       </div>
     </div>
@@ -381,6 +403,8 @@ class MetaharnessHome extends HTMLElement {
   #working = false;
   #quotaLoaded = false;
   #quotaLoading = false;
+  #sessionsLoading = false;
+  #sessionsTimer = null;
   #activeTab = 'fleet';
 
   constructor() {
@@ -398,6 +422,24 @@ class MetaharnessHome extends HTMLElement {
     for (const tab of this.shadowRoot.querySelectorAll('.tab')) {
       tab.addEventListener('click', () => this.#selectTab(tab.dataset.tab));
     }
+  }
+
+  connectedCallback() {
+    this.#startAutoRefresh();
+  }
+
+  disconnectedCallback() {
+    if (this.#sessionsTimer !== null) {
+      clearInterval(this.#sessionsTimer);
+      this.#sessionsTimer = null;
+    }
+  }
+
+  #startAutoRefresh() {
+    if (this.#sessionsTimer !== null) return;
+    this.#sessionsTimer = setInterval(() => {
+      if (this.host?.run) void this.#loadSessions({ silent: true });
+    }, 5000);
   }
 
   #field(id) {
@@ -537,9 +579,19 @@ class MetaharnessHome extends HTMLElement {
   #renderSessions(data) {
     const sessions = Array.isArray(data?.sessions) ? data.sessions : [];
     this.#field('kpi-sessions').textContent = String(sessions.length);
+    const countPill = this.#field('sessions-count');
+    if (countPill) {
+      countPill.textContent = String(sessions.length);
+      countPill.className = `pill ${sessions.length ? 'ok' : 'info'}`;
+    }
+    const updated = this.#field('sessions-updated');
+    if (updated) {
+      const ts = data?.observedAt ? new Date(data.observedAt) : new Date();
+      updated.textContent = `Live · ${ts.toLocaleTimeString()}`;
+    }
     const list = this.#field('sessions-list');
     if (!sessions.length) {
-      list.replaceChildren(el('div', { class: 'subtle', text: 'No active managed harness sessions.' }));
+      list.replaceChildren(el('div', { class: 'subtle', text: 'No active tasks running right now.' }));
       return;
     }
 
@@ -645,15 +697,20 @@ class MetaharnessHome extends HTMLElement {
     }
   }
 
-  async #loadSessions() {
+  async #loadSessions({ silent = false } = {}) {
+    if (this.#sessionsLoading) return;
+    this.#sessionsLoading = true;
     const btn = this.#field('reload-sessions');
-    btn.disabled = true;
+    if (!silent && btn) btn.disabled = true;
     try {
       this.#renderSessions(await this.host.run('active-sessions'));
     } catch {
-      this.#field('sessions-list').replaceChildren(el('div', { class: 'subtle', text: 'Could not read active sessions.' }));
+      if (!silent) {
+        this.#field('sessions-list').replaceChildren(el('div', { class: 'subtle', text: 'Could not read active tasks.' }));
+      }
     } finally {
-      btn.disabled = false;
+      this.#sessionsLoading = false;
+      if (btn) btn.disabled = false;
     }
   }
 

@@ -388,3 +388,7 @@ Parallel routes started in the same millisecond must get different durable branc
 ## VIBEBRAIN_REMOTE W2 (C2, A-002)
 
 C2 (A-002) requires scoped job creation, listing, detail, progress, reply, approval and cancellation. Accept prompt, node, brain, agent, model and cwd as specified by C2. Every stream frame has a job ID, sequence and timestamp. Refuse missing scopes, invalid jobs or inputs, inaccessible nodes and paid dispatch. Keep the CLI admission, metering and quota behavior.
+
+## 2026-12-03 — Active Tasks Top-of-Home & Auto-Refresh Requirements
+- **REQ-HOME-ACTIVE-TOP**: Pin the **Active Tasks** panel directly at the top of Metaharness Home (above the tabs) so every running Metaharness task is visible immediately upon opening Home, displaying its human-readable title, harness, repo, status, start time, and Cancel action.
+- **REQ-HOME-AUTO-REFRESH**: Automatically poll `active-sessions` every 5 seconds while the Home element is connected to the DOM (without blocking other tabs or losing form state), show a live last-updated timestamp, and clean up the timer on `disconnectedCallback()`.

@@ -431,3 +431,8 @@ Exercise two routed attempts against distinct disposable repository fixtures wit
 ## VIBEBRAIN_REMOTE W2 (C2, A-002)
 
 Extract the shared detached dispatch worker. Register the scoped C2 router and native mesh operations. Read progress through job storage and delegate inbox and cancel actions to their owners. Exercise authenticated and refused requests with the declared host, verify SSE lifecycle and replay, run the full local suite, and record the results.
+
+## 2026-12-03 — Active Tasks Top-of-Home Plan
+1. Update `ui/home.js` template to place the live Active Tasks card directly at the top of Metaharness Home (above tabs) with a subtle live pulse indicator and Refresh button.
+2. Wire 5-second auto-refresh in `connectedCallback()` / `disconnectedCallback()` with re-entrancy guard (`#sessionsLoading`) so `active-sessions` updates seamlessly without resetting user input or active tab state.
+3. Verify `record.mjs . --home --json` (0 fail, 0 warn) and unit tests (`test/job-truth.test.mjs`, `test/manifest.test.mjs`), then record verification in `PROJECT_TRACKER`.
