@@ -138,7 +138,7 @@ test('a genuine velocity breach holds background reasoning without starting a pr
   }), { code: 'REASONING_DEFERRED', retryAfterMs: REASONING_HOLD_MS, cause: breaker });
 });
 
-test('approved Lesson Review passes only goal and measured size to Decision, then sends the full request to the chosen reviewer', async () => {
+test('approved Lesson Review runs the first admitted profile pair without Decision and sends the full request to it', async () => {
   const { callIncludedPlanRuntime } = await import('../src/reasoning.mjs');
   const prompt = 'Private transcript 😀 with private-tool-input and private-tool-response';
   const system = 'Private system context.';
@@ -147,37 +147,26 @@ test('approved Lesson Review passes only goal and measured size to Decision, the
     { name: 'codex', model: 'codex-fixture-model', priority: 1 },
     { name: 'claude', model: 'claude-fixture-model', priority: 2 },
   ] };
-  let context;
+  // The approved profile orders the choice: dsh is metered and excluded, so codex is the first admitted pair.
   const answer = await callIncludedPlanRuntime(prompt, system, config, {
     enforceBreaker: async () => {},
     readPolicy: async () => ({ enabled: true, claudePlan: { organization: 'fixture' }, openRouter: { dsh: {} } }),
     routing: {
       ...decisionFixture(['dsh', 'codex', 'claude', 'agy']),
       admit: async () => ({ ok: true }),
-      requestDecision: ({ state, questions }) => {
-        context = state.task;
-        assert.deepEqual(Object.keys(context), ['type', 'goal', 'size']);
-        assert.equal(context.type, 'lesson-review');
-        const request = JSON.stringify({ state, questions });
-        for (const sentinel of ['Private', 'private-tool-input', 'private-tool-response']) assert.ok(!request.includes(sentinel));
-        assert.deepEqual(Object.values(questions.selection.criteria), [
-          'codex with exact model codex-fixture-model', 'claude with exact model claude-fixture-model',
-        ]);
-        return choosePair(questions, 'claude', 'claude-fixture-model');
-      },
+      requestDecision: () => assert.fail('the approved Lesson Review profile already orders the admitted choice'),
     },
     dispatch: async (agent, text, options) => {
-      assert.equal(agent, 'claude');
-      assert.equal(options.model, 'claude-fixture-model');
+      assert.equal(agent, 'codex');
+      assert.equal(options.model, 'codex-fixture-model');
       assert.equal(options.node, 'local');
       assert.equal(options.allowUnknownAuth, false);
       assert.equal(options.includedPlanOnly, true);
       assert.equal(options.maxTurns, 1);
       assert.equal(options.write, false);
-      assert.equal(Buffer.byteLength(text, 'utf8'), context.size.inputBytes);
       assert.ok(text.includes(prompt) && text.includes(system));
       assert.equal(options.selection.model, options.model);
-      assert.equal(options.contextTask, context.goal);
+      assert.equal(options.contextTask, 'Review the session for durable lessons, rule violations and skill gaps.');
       return { ok: true, response: 'done' };
     },
   });
