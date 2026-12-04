@@ -2,6 +2,15 @@
 
 Remove the alias, verify a generic CRM repository label and existing plugin labels, then gate and publish the owner patch. Regenerate Core's bundle through its pinned sync and rerun its shipped-path check.
 
+## Two-fault remediation revalidation (R56) — execution plan, 2026-12-04
+
+1. Re-read audit A-144/A-145, R56, the architecture boundary, and the existing append-only action log. Preserve baseline commits `2f2a02fa97323ea0fcbfd0f83f1bff5d4521a4cf` and `81dc58ed2f24ac15fd4af01937844f2aafb223aa`, and preserve unrelated work.
+2. Audit the current owner source and focused tests: `hermesAdapter.install/verify`, `cursorAdapter.install/verify`, `gateLauncherScript`, `writeGateLauncher`, `installAll`, `HARNESS_UPDATERS`, and `updateHarnesses`. Treat `inspectUpstreamFleet` as observation only. The source already includes the planned launcher and updater, so identify a concrete remaining gap before changing either path.
+3. Read the installed plugin's current maintenance, version, and adoption receipts for the selected reachable nodes. Confirm the actual Hermes and Cursor hook configuration, launcher presence, and process reload state. Keep source behavior, installed package state, and remote rollout as separate findings. Do not perform an install, real update, gateway restart, or deployment as part of the read-only audit.
+4. If runtime evidence reveals a source defect, make the smallest owner-path correction only after updating this five-file plan. Add or adjust focused tests for the demonstrated failure while preserving each harness's payload and native denial contract, updater-specific ownership, bounded deadlines, successful version readback, and per-row outcomes.
+5. Run the focused suites and declared repository gates on the Mac mini against integrated source, then verify the real entry points: the two installed hook adapters and `maintenance --harnesses`/`upstream`. Compare receipts before and after; a dry run, fixture, or source check cannot prove a real update or rollout.
+6. Obtain independent review and hand the completed changes to the controlling orchestration for its authorized landing. Verify its terminal evidence, exact commit and clean worktree. Do not commit, push, publish, or modify another repository from this checkout.
+
 ## Gate launcher and harness update steps — 0.5.0, 2026-11-16
 
 ## Repeated multilingual evaluation

@@ -2,6 +2,14 @@
 
 The owner job formatter applies casing to generic slug segments. It retains the existing declared plugin display names.
 
+## Gate and updater remediation ownership (R56; audit A-144/A-145)
+
+The gate adapter owns harness-specific configuration and response encoding. Hermes and Cursor must point fail-closed hooks at stable launcher files outside the replaceable Total Recall package. `src/gate-adapters/hook-files.mjs` owns the shared bounded wait, payload forwarding, decision pass-through, denial callback, and atomic launcher write. `src/gate-adapters/hermes.mjs` and `src/gate-adapters/cursor.mjs` own launcher location, native denial shape, hook install/remove, and verification; `src/gate-adapters/index.mjs:installAll` coordinates installation after an update. Preserve unrelated hook entries. Updater status must not imply that a missing launcher is installed.
+
+Upstream observation (`src/tracker.mjs:inspectUpstreamFleet`) and update execution (`src/harness-updates.mjs:updateHarnesses`) are separate owners. The updater uses `HARNESS_UPDATERS` for install-specific commands and ownership, performs sequential bounded work, reserves time for a verified version readback, and reinstalls a changed harness's gate. Pinned runtimes and externally managed installs remain with their installer; idle-only updates remain idle-only; DSH uses its verified package prefix and forward-only version comparison. Each row records the observed result rather than treating an unimplemented updater as current.
+
+Deployment proof is separate from code proof. The installed plugin's maintenance receipt is authoritative for an update attempt; node adoption and a running harness's reload/restart state are separate evidence. A source tree or passing fixture does not establish that remote hook configuration moved or that a running process loaded it. This work leaves CLI ownership and scheduler placement unchanged unless a live receipt demonstrates a gap.
+
 ## Gate launcher and harness updates — 0.5.0, 2026-11-16
 
 ## Repeated multilingual evaluation

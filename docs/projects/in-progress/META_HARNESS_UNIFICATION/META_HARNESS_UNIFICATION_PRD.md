@@ -2,6 +2,16 @@
 
 Job labels must display ordinary repository slugs and uppercase common acronyms without baking private project names into the package.
 
+## Two-fault remediation revalidation (R56, 2026-12-04; audit A-144, A-145)
+
+### R56 — Keep fail-closed gates usable during updates and make update outcomes truthful
+
+- Hermes and Cursor fail-closed hooks must invoke a launcher that remains available while an update replaces the `total-recall` executable. The launcher must preserve the incoming payload, pass a real gate decision through unchanged, and return a clear harness-native denial when it cannot obtain a decision within its bounded wait. Install and verification must detect a missing launcher and preserve unrelated hooks.
+- Harness maintenance must be separate from upstream status reporting. `src/tracker.mjs` may report versions; `src/harness-updates.mjs` owns update execution. For each installed harness, report the observed pre-update version and outcome. Report `updated` only after a successful version readback confirms the changed build; a failed or missing readback must not be called current or updated.
+- Keep per-harness ownership constraints visible in the outcome: sequential bounded installers with reserved readback time; skip or report busy installations when updating in-use files is unsafe; leave pinned runtimes and externally managed installs to their owners; update DSH only through its verified npm package prefix and never downgrade; and report unsupported or absent installations explicitly.
+- Verify rollout from the installed plugin and each selected reachable node, including gate adoption after updates. A source-level implementation, passing fixtures, dry run, or historical receipt alone does not prove current fleet deployment. Preserve per-node and per-harness receipts and identify offline, denied, unsupported, timed-out, and failed outcomes separately.
+- Existing source already contains the launcher and update owner described in audit A-144/A-145. Audit current installed behavior and receipts first; change source only for a verified gap, within those owner paths and their focused tests.
+
 ## Gate launcher and harness updates acceptance — 0.5.0, 2026-11-16
 
 ## Repeated multilingual evaluation
