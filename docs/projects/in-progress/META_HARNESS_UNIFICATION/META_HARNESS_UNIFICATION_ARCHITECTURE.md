@@ -633,6 +633,32 @@ The existing queue and daemon own retry admission. Reconcile the Auth-specific r
 
 The landed R57 transport timeout remains in the Metaharness caller. The adjacent quota patch removes the reset-time veto at the same claim boundary where Auth recovery adds replay validation. Integration must retain live route admission and the Auth fingerprint guard. The installed queue batches use current capacity and the existing daemon placement.
 
+## R55 native failure and continuation ownership
+
+The portable worker and native Claude driver share failure and reset parsing. Claude associates typed native retry evidence with the session result. Dispatch and the existing usage queue own quota holds and keep safe write state. Closeout passes the parent retry identity to independent review, which keeps the same source snapshot during reviewer re-selection. The orchestrator checkpoint carries planner usage and launch evidence across retries. Lesson Fix and VibeBrain Remote owners retain their workflow-specific receipt and completion checks.
+
+## R55 gate and review boundaries
+
+Node's test runner bounds file concurrency inside the existing `npm run test` gate. The Code Quality configuration, global lock, test selection, and SSSS gate stay with Code Quality. The HTTP fixture retains the production router, authentication, and stream protocol. Decision Auth owns the fixture patch. Its subscription is cancelled by test cleanup and uses separate deadlines for opening and collecting the terminal result.
+
+Metaharness retains native failure and reset evidence when an alternate reviewer ceases to be eligible. A quota-held review keeps the gated candidate and completed stages in the orchestration checkpoint. Quota refusals do not consume the allowance for reviews that run without a verdict. The queue availability and scheduler policy changes belong to `mx8kp2p1-0e3f9d9f`. Fleet activation, installed identity and daemon observations belong to the existing fleet release and node owners.
+
+## Included usage replay and capacity recovery (R57; audit A-146)
+
+The usage queue owns durable replay identity and atomic retry claims. Eligibility must not be gated solely by a historical `resetsAt`; the drain selects a replayable hold and invokes its original operation, where route selection and included-plan admission are re-evaluated against live capacity. Keep the one-retry-per-workspace guard. A manual retry follows the same path. On a fresh provider quota response, update the same row and retain the replay; on `circuit-breaker`, retain `reason: shared-capacity` and the missing/available reset evidence without translating it to provider quota.
+
+Quota walls are derived from scoped receipts. The scope includes billing route/provider, exact model where known, and provider limit ID/window (or the observed duration). A current native Codex account response is compared only with the matching Codex account scope. It may supersede stale evidence in that scope; a different model/bucket/window cannot erase a still-active wall. Keep transport frame/output limits and transport errors outside quota-wall folding. Backfill unknown legacy quota scope conservatively until its reported reset expires.
+
+Orchestration state remains checkpointed under the original ID. Results already marked successful stay complete; a saved worker session resumes with the original constraints; `pendingLanding` re-enters review/landing without dispatching the completed worker. A safe quota/capacity hold leaves the parent and thread waiting/held, and reports the earliest relevant reset or no timestamp when capacity evidence supplies none. A human-required verification hold keeps `needsReview` true, the evidence and branch/session reference, and no replay launch. Explicit cancel/completion clears replay; legacy reasoning without a caller-owned replay stays archived and failed.
+
+The original controls and observed usage remain in the durable checkpoint. Before resuming a capped operation, compute the remaining caller budget from same-operation cumulative measured usage. Pass the reduced limits to planner, worker continuation, goal check and independent reviewer as applicable. If all relevant usage receipts are complete, bounded replay proceeds; if any required usage is missing or cannot be tied to the original cap, mark an explicit verification hold without starting another worker. Persist queue/ledger writes before returning a provider interruption as safely replayable. If the queue write fails, surface a storage/verification blocker with the pre-existing orchestration ID when one exists; direct dispatch failures must return an explicit non-replayable verification blocker rather than only `queueError`.
+
+The integrated queue retains the legacy quota successor field from R55 and the latest typed hold reason from `67738d8`. Eligibility and atomic claims call the existing workflow operation to recheck current capacity. Source integration does not alter any live queue row or policy.
+
+Use one queue claim for both recovery paths. The Decision Auth path validates its armed checkpoint inside that claim. Both paths use live admission and retain the included-only policy, saved controls and workspace ownership.
+
+Load the Mesh Auth middleware at module initialization. Defer the live Mesh roster read to the authenticated maintenance request. Keep the existing claim, deadline and recorded-peer checks.
+
 ## MH-STASH-01 ownership boundaries
 
 Metaharness owns workspace claims and exposes the versioned inventory to System Monitor. System Monitor owns removal and checks ownership at the point of removal. The portable worker bundle must include any module that local dispatch imports. Keep branch inspection within the existing maintenance path and review any landing behavior against the existing closeout path. Compare the stored quota evidence, live admission and retry scheduler as one path before changing quota expiry.

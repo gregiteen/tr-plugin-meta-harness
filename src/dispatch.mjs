@@ -134,7 +134,7 @@ export async function dispatchWithReceipt(request, { dispatchFn, reviewFn, node 
   if (ownWrites && branch && result.ok) {
     const closeout = await closeOutJob({ cwd: request.cwd, branch, baseCommit, commit: result.commit, author: request.agent,
       task: request.contextTask || request.prompt, evidence: { goalCheck: result.goalCheck }, dispatchFn, reviewFn,
-      allowUnknownAuth: request.allowUnknownAuth === true, includedUsageOnly: includedUsageOnly || request.includedPlanOnly === true });
+      allowUnknownAuth: request.allowUnknownAuth === true, includedUsageOnly: includedUsageOnly || request.includedPlanOnly === true, retryId });
     result = { ...result, ...closeout };
   }
   const durationMs = Date.now() - started;

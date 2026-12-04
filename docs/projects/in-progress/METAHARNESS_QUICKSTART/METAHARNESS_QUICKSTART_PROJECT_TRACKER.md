@@ -1,5 +1,7 @@
 # METAHARNESS_QUICKSTART — Project Tracker
 
+> **Project status**: On hold for Project Manager dispatch. Development and verification continue directly under the Total Recall rule `metaharness-work-direct-only`.
+
 > **Project Prefix**: `METAHARNESS_QUICKSTART`
 > **Kanban State**: 🏗️ In Progress
 > **Author**: Codex

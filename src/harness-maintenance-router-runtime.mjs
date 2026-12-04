@@ -6,9 +6,9 @@ import { dispatchLocalMaintenance } from './harness-fleet.mjs';
 import { createHarnessMaintenanceRouter } from './harness-maintenance-router.mjs';
 
 const { Router } = createRequire(path.join(hostPackageRoot(), 'package.json'))('express');
-const [meshAuth, mesh] = await Promise.all([hostModule('mesh-auth'), hostModule('mesh', { liveMesh: false })]);
+const meshAuth = await hostModule('mesh-auth');
 const ownerDir = fileURLToPath(new URL('../', import.meta.url));
 
-export default createHarnessMaintenanceRouter({ Router, meshAuth, mesh,
+export default createHarnessMaintenanceRouter({ Router, meshAuth, loadMesh: () => hostModule('mesh'),
   dispatchLocal: options => dispatchLocalMaintenance(options, ownerDir),
 });

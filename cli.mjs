@@ -24,8 +24,8 @@ import { listThreads, getThread, createThread, updateThread, closeThread, delete
 import { readReviews } from './src/reviews.mjs';
 import { executeCodeReview } from './src/review.mjs';
 import { stopOnTermination, finishCancellation } from './src/termination.mjs';
-import { cancellationResult } from './src/worker.mjs';
-import { startJob, cancelJob, exactJob, resolveJob, jobForBranch, jobSummary } from './src/jobs.mjs';
+import { cancellationResult, readProgressStatus } from './src/worker.mjs';
+import { startJob, cancelJob, exactJob, resolveJob, jobForBranch, jobSuccessors, jobSummary } from './src/jobs.mjs';
 import { appendCommand, waitingRequests } from './src/control.mjs';
 import { sessionOptions } from './src/session/run.mjs';
 import { continueJob } from './src/session-jobs.mjs';
@@ -36,8 +36,9 @@ const VALUE_FLAGS = ['--result-schema-json', '--goal', '--max-turns', '--max-bud
 VALUE_FLAGS.push('--k', '--repeats', '--catalog-samples', '--corpus', '--baseline', '--min-recall', '--min-mrr', '--max-p95-ms', '--max-recall-drop', '--core-root');
 VALUE_FLAGS.push('--enable', '--disable', '--max-usage-percent');
 VALUE_FLAGS.push('--configuration');
-VALUE_FLAGS.push('--ids', '--fingerprint');
+VALUE_FLAGS.push('--ids', '--fingerprint', '--resets-at');
 VALUE_FLAGS.push('--peer-workspaces', '--sandbox-workspace');
+VALUE_FLAGS.push('--root', '--repo', '--missing', '--land');
 const EVALUATION_FLAGS = ['--baseline', '--candidate', '--node', '--source', '--verify-node', '--verify-source'];
 VALUE_FLAGS.push(...EVALUATION_FLAGS.filter(flag => !VALUE_FLAGS.includes(flag)));
 const BOOLEAN_VALUES = ['true', 'false'];
@@ -116,7 +117,8 @@ export async function run(argv = [], { backgroundJobId } = {}) {
         cwd = parsed.value('--cwd') || process.cwd();
         task = parsed.positional.join(' ');
       } catch { /* let runOperation report flag errors */ }
-      job = startJob(operation, { ...(backgroundJobId ? { id: backgroundJobId } : {}), title, task, cwd });
+      const parentJob = ['resume', 'fork', 'usage-retry'].includes(operation) ? parseArguments(args).positional[0] : undefined;
+      job = startJob(operation, { ...(backgroundJobId ? { id: backgroundJobId } : {}), title, task, cwd, parentJob });
       process.env.TR_METAHARNESS_JOB = job.job;
     }
     result = await runOperation(argv, { background: Boolean(backgroundJobId) });
@@ -325,7 +327,15 @@ async function runOperation(argv, { background = false } = {}) {
     }
     else result = { user: await users.readAgentUser(), required: users.agentUserRequired() };
   }
-  else if (['usage-queue', 'usage-retry', 'usage-cancel', 'usage-reconcile', 'usage-drain', 'usage-auth-preview', 'usage-auth-rearm'].includes(operation)) {
+  else if (operation === 'successors') {
+    const original = exactJob(positional[0]);
+    if (!original) throw new Error('No local job matches that exact ID.');
+    const status = readProgressStatus(original.log.replace(/\.log$/, '.events.jsonl'));
+    result = { ok: true, original: original.id, sessionId: status?.session_id || null,
+      successors: jobSuccessors(original.id, original.record.startedAt, status?.session_id) };
+  }
+  else if (['usage-queue', 'usage-retry', 'usage-recover', 'usage-cancel', 'usage-reconcile', 'usage-drain',
+    'usage-auth-preview', 'usage-auth-rearm'].includes(operation)) {
     const queue = await import('./src/usage-queue.mjs');
     if (operation === 'usage-queue') result = { ok: true, jobs: await queue.listIncludedJobs() };
     else if (operation === 'usage-drain') {
@@ -336,7 +346,7 @@ async function runOperation(argv, { background = false } = {}) {
         const { readIncludedPolicy } = await import('./src/included-usage.mjs');
         if (!(await readIncludedPolicy()).enabled) result = { ok: false, error: 'Queued pipelines need included usage enabled.' };
         else {
-          // Every held job past its reset starts in this pass; jobs in one workspace go one at a time.
+          // Every settled hold gets a live admission retry; jobs in one workspace go one at a time.
           const started = [];
           for (const next of eligible) started.push({ ...await detachRun([...argv.slice(0, 3), 'usage-retry', next, '--background', '--json']), queueId: next });
           result = { ...started[0], started };
@@ -350,8 +360,9 @@ async function runOperation(argv, { background = false } = {}) {
         apply: operation === 'usage-auth-rearm' });
     }
     else if (!positional[0]) throw new Error('Choose a queued job ID.');
+    else if (operation === 'usage-recover') result = await queue.recoverLegacyQuota(positional[0], { resetsAt: value('--resets-at'), apply: has('--apply') });
     else if (operation === 'usage-cancel') result = { ok: true, job: await queue.cancelIncludedJob(positional[0]) };
-    else result = await queue.retryIncludedJob(positional[0]);
+    else result = await queue.retryIncludedJob(positional[0], { retryJobId: process.env.TR_METAHARNESS_JOB });
     if (!result.ok) process.exitCode = 1;
   }
   else if (operation === 'benchmarks') result = await getBenchmarks();
@@ -514,7 +525,35 @@ async function runOperation(argv, { background = false } = {}) {
     if (selected>=0 && (!args[selected+1] || args[selected+1].startsWith('-'))) throw new Error('--agent requires an adapter identifier');
     const options = selected>=0 ? {agent:args[selected+1]} : {};
     if(operation==='maintenance') {
-      if (has('--models')) {
+      if (args.includes('--branches')) {
+        const allowed = new Set(['--branches', '--apply', '--dry-run', '--root', '--repo', '--detail', '--table', '--missing', '--land', '--json']);
+        if (!has('--branches') || positional.length || args.slice(1).some(arg => arg.startsWith('--') && !allowed.has(arg))) {
+          throw new Error('Use only the declared branch maintenance flags.');
+        }
+        const root = value('--root');
+        const repo = value('--repo');
+        const missing = value('--missing');
+        const land = value('--land');
+        const apply = has('--apply');
+        if ((root && (repo || missing || land)) || (missing && (land || apply)) || (apply && has('--dry-run'))) {
+          throw new Error('Choose a sweep scope or one branch action. Apply and dry run are mutually exclusive.');
+        }
+        const cwd = path.resolve(repo || process.cwd());
+        const { inspectJobBranch, landJobBranch, maintainJobBranches, sweepRepositories } = await import('./src/job-branches.mjs');
+        if (land) result = await landJobBranch(cwd, land, { apply });
+        else if (missing) result = inspectJobBranch(cwd, missing);
+        else {
+          const detail = has('--detail') || has('--table');
+          result = root ? sweepRepositories(path.resolve(root), { apply, detail }) : maintainJobBranches(cwd, { apply, detail });
+          if (has('--table') && !has('--json') && result.ok) {
+            const rows = result.repositories || [{ repository: path.basename(cwd), kept: result.kept }];
+            for (const row of rows) {
+              for (const item of row.kept || []) console.log([row.repository, item.branch, item.commit, item.reason].join('\t'));
+            }
+            return;
+          }
+        }
+      } else if (has('--models')) {
         const { syncModelCatalog } = await import('./src/model-catalog.mjs');
         result = await syncModelCatalog();
       } else if (has('--harnesses')) {

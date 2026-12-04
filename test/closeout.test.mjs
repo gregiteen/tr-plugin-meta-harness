@@ -65,6 +65,18 @@ test('managed dispatch publishes only the reviewed patch to the remote default b
   assert.equal(fs.existsSync(path.join(cwd, 'job.txt')), false);
 });
 
+test('closeout passes the original parent ID to automatic reviewer dispatch', async t => {
+  const fixture = repo(t);
+  const job = changedJob(fixture);
+  let seenRetryId;
+  const result = await closeOutJob({ ...job, retryId: 'original-orchestration-id', reviewFn: async request => {
+    seenRetryId = request.retryId;
+    return approveReview();
+  } });
+  assert.equal(result.ok, true, result.error);
+  assert.equal(seenRetryId, 'original-orchestration-id');
+});
+
 test('a rejected or absent verdict preserves the recoverable job branch and remote history', async t => {
   const fixture = repo(t);
   const job = changedJob(fixture);
@@ -81,6 +93,21 @@ test('a rejected or absent verdict preserves the recoverable job branch and remo
     assert.equal(fixture.git('rev-parse', job.branch).trim(), job.commit);
     assert.equal(fixture.remoteGit('rev-parse', 'HEAD').trim(), before);
   }
+});
+
+test('manual closeout gates the integrated candidate before review or publication', async t => {
+  const fixture = repo(t);
+  const job = changedJob(fixture);
+  const before = fixture.remoteGit('rev-parse', 'HEAD').trim();
+  const result = await closeOutJob({ ...job, verifyCandidate: async directory => {
+    assert.equal(fs.readFileSync(path.join(directory, 'job.txt'), 'utf8'), 'job work\n');
+    assert.equal(fixture.remoteGit('rev-parse', 'HEAD').trim(), before);
+    return { passed: false, summary: 'fixture gate failed' };
+  }, reviewFn: () => assert.fail('review started after a failed candidate gate') });
+  assert.equal(result.failureKind, 'gate');
+  assert.equal(result.needsLanding, true);
+  assert.equal(fixture.git('rev-parse', job.branch).trim(), job.commit);
+  assert.equal(fixture.remoteGit('rev-parse', 'HEAD').trim(), before);
 });
 
 test('a stale remote branch cannot be overwritten after the review', async t => {

@@ -60,8 +60,8 @@ async function removeJobBranch(cwd, branch, expected, { remote = true, protected
   if (exists && localJobRef(cwd, branch, expected).exists) checkedGit(cwd, ['update-ref', '-d', ref, expected], 'Removing the local job branch');
 }
 
-export async function closeOutJob({ cwd, branch, baseCommit, commit = baseCommit, author, task, evidence, threadId,
-  dispatchFn, reviewer, availableHarnesses, allowUnknownAuth, includedUsageOnly, reviewFn, superseded = [] }) {
+export async function closeOutJob({ cwd, branch, baseCommit, commit = baseCommit, author, task, evidence, threadId, verifyCandidate,
+  dispatchFn, reviewer, availableHarnesses, allowUnknownAuth, includedUsageOnly, retryId, reviewFn, superseded = [] }) {
   let directory, review, landing;
   let phase = 'landing';
   try {
@@ -88,10 +88,17 @@ export async function closeOutJob({ cwd, branch, baseCommit, commit = baseCommit
       candidate = commitAll(directory, `Metaharness: ${String(task || 'reviewed job').replace(/\s+/g, ' ').trim().slice(0, 80)}`);
       if (!candidate) throw new Error('The job patch did not produce a landing commit.');
 
+      if (verifyCandidate) {
+        phase = 'gate';
+        const gate = await verifyCandidate(directory);
+        if (!gate.passed) return { ok: false, failureKind: 'gate', needsLanding: true, error: gate.summary, gate };
+        evidence = { ...evidence, gate };
+      }
+
       phase = 'review-unavailable';
       const { executeCodeReview, reviewUnavailable, reviewBlocksPush } = await import('./review.mjs');
       review = await (reviewFn || executeCodeReview)({ cwd, author, task, evidence, threadId,
-        target: `${target.commit}...${candidate}`, dispatchFn, reviewer, availableHarnesses, allowUnknownAuth, includedUsageOnly });
+        target: `${target.commit}...${candidate}`, dispatchFn, reviewer, availableHarnesses, allowUnknownAuth, includedUsageOnly, retryId });
       if (review?.ok !== true || reviewUnavailable(review)) {
         throw new Error(review?.error || review?.reviewStoreError || review?.review?.summary || 'The reviewer gave no verdict.');
       }

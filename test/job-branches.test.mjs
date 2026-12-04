@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { sweepJobBranches } from '../src/job-branches.mjs';
+import { inspectJobBranch, landJobBranch, maintainJobBranches, sweepJobBranches } from '../src/job-branches.mjs';
 
 function git(cwd, ...args) {
   const result = spawnSync('git', args, { cwd, encoding: 'utf8' });
@@ -75,4 +75,22 @@ test('a branch checked out by a running job is never swept', () => {
     fs.rmSync(checkout, { recursive: true, force: true });
     fs.rmSync(cwd, { recursive: true, force: true });
   }
+});
+
+test('branch maintenance previews exact changes and preserves work without a matching job receipt', async t => {
+  const cwd = repository();
+  t.after(() => fs.rmSync(cwd, { recursive: true, force: true }));
+  const branch = 'meta-harness/dispatch-unique-work';
+  const tip = commitOn(cwd, branch, 'unique.txt', 'saved work\n');
+  const details = maintainJobBranches(cwd, { detail: true });
+  assert.equal(details.applied, false);
+  assert.deepEqual(details.kept[0].changes, ['unique.txt']);
+  assert.equal(details.kept[0].merges, true);
+  assert.equal(inspectJobBranch(cwd, branch).alreadyLanded, false);
+  assert.equal((await landJobBranch(cwd, branch)).applied, false);
+  const result = await landJobBranch(cwd, branch, { apply: true });
+  assert.equal(result.ok, false);
+  assert.match(result.error, /finished job receipt/);
+  assert.equal(git(cwd, 'rev-parse', branch), tip);
+  assert.equal(fs.existsSync(path.join(cwd, 'unique.txt')), false);
 });

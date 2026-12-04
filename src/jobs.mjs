@@ -91,7 +91,7 @@ function repoLabel(cwd) {
   return base;
 }
 
-export function startJob(operation, { id = newJobId(), title, task, cwd } = {}) {
+export function startJob(operation, { id = newJobId(), title, task, cwd, parentJob } = {}) {
   if (!/^[a-z0-9-]+$/.test(id)) throw new Error('Invalid job ID.');
   const directory = jobsDir();
   fs.mkdirSync(directory, { recursive: true, mode: 0o700 });
@@ -108,6 +108,7 @@ export function startJob(operation, { id = newJobId(), title, task, cwd } = {}) 
     title: resolvedTitle,
     ...(explicitTitle ? { explicitTitle: true } : {}),
     ...(repo ? { repo } : {}),
+    ...(validJobId(parentJob) ? { parentJob } : {}),
   };
   fs.writeFileSync(pidFile, `${process.pid}\n`, { mode: 0o600, flag: 'wx' });
   // The worker mirrors its live events into this file and owns the watchdog.
@@ -142,6 +143,34 @@ export function exactJob(id) {
   try { job = readJob(log); }
   catch (error) { if (error.code === 'ENOENT') return null; throw error; }
   return job.record?.job === id ? { id, log, ...job } : null;
+}
+
+/** Find newer local receipts linked by an explicit parent or the retained native session. */
+export function jobSuccessors(id, startedAt, sessionId) {
+  const directory = jobsDir();
+  const since = Date.parse(startedAt);
+  const successors = [];
+  for (const name of fs.readdirSync(directory)) {
+    if (!name.endsWith('.log')) continue;
+    const candidate = name.slice(0, -4);
+    if (candidate === id || !validJobId(candidate)) continue;
+    try {
+      const log = path.join(directory, name);
+      if (fs.statSync(log).mtimeMs < since) continue;
+      const { record, result } = readJob(log);
+      if (!record || !(Date.parse(record.startedAt) > since)) continue;
+      let continuedSession;
+      if (sessionId && !['resume', 'fork', 'usage-retry'].includes(record.operation) && !record.parentJob && !result?.parentJob) continue;
+      if (sessionId) {
+        try { continuedSession = JSON.parse(fs.readFileSync(path.join(directory, `${candidate}.status.json`), 'utf8')).session_id; }
+        catch (error) { if (error.code !== 'ENOENT') throw error; }
+      }
+      if (record.parentJob !== id && result?.parentJob !== id && (!sessionId || continuedSession !== sessionId)) continue;
+      successors.push({ id: candidate, operation: record.operation, startedAt: record.startedAt,
+        finished: Boolean(result), ...(result ? { ok: result.ok, failureKind: result.failureKind } : {}) });
+    } catch (error) { if (error.code !== 'ENOENT') throw error; }
+  }
+  return successors.sort((left, right) => right.startedAt.localeCompare(left.startedAt));
 }
 
 export function jobPage({ limit, offset }) {

@@ -1,7 +1,7 @@
 {
   "id": "meta-harness",
   "name": "Metaharness",
-  "version": "0.5.33",
+  "version": "0.5.34",
   "description": "Discover, configure, document, track, and run coding agent harnesses through Total Recall across mesh nodes.",
   "skills": [
     {
@@ -859,6 +859,26 @@
         ]
       },
       {
+        "name": "successors",
+        "description": "Find newer local job receipts linked to an exact original job",
+        "effect": "read",
+        "output": "json",
+        "args": [
+          { "name": "job", "type": "string", "label": "Original job ID", "required": true, "positional": true }
+        ]
+      },
+      {
+        "name": "usage-recover",
+        "description": "Preview or register a saved native Claude quota failure under its original job ID",
+        "effect": "write",
+        "output": "json",
+        "args": [
+          { "name": "job", "type": "string", "label": "Original job ID", "required": true, "positional": true },
+          { "name": "resetsAt", "type": "string", "label": "Recorded UTC reset", "flag": "--resets-at", "required": true },
+          { "name": "apply", "type": "boolean", "label": "Register for quota retry", "flag": "--apply" }
+        ]
+      },
+      {
         "name": "usage-queue",
         "description": "List jobs waiting for included usage and their reset evidence",
         "effect": "read",
@@ -1000,10 +1020,18 @@
       },
       {
         "name": "maintenance",
-        "description": "Daemon maintenance: official documentation and integration surfaces, the model catalog with --models, or each harness's own update with --harnesses",
+        "description": "Maintain documentation, models, harnesses, or job branches",
         "effect": "write",
         "output": "json",
         "args": [
+          { "name": "branches", "flag": "--branches", "type": "boolean", "label": "Inspect job branches and safely sweep redundant branches with --apply" },
+          { "name": "root", "flag": "--root", "type": "string", "label": "Check repositories directly inside this directory" },
+          { "name": "repo", "flag": "--repo", "type": "string", "label": "Check one repository" },
+          { "name": "detail", "flag": "--detail", "type": "boolean", "label": "Report changed files and merge status" },
+          { "name": "table", "flag": "--table", "type": "boolean", "label": "Print kept branches as a table" },
+          { "name": "missing", "flag": "--missing", "type": "string", "label": "Inspect the exact branch and its merge status" },
+          { "name": "land", "flag": "--land", "type": "string", "label": "Preview landing a branch that has an exact job receipt" },
+          { "name": "apply", "flag": "--apply", "type": "boolean", "label": "Apply a branch sweep or run verified branch closeout" },
           {
             "name": "models",
             "flag": "--models",
@@ -1020,7 +1048,7 @@
             "name": "dryRun",
             "flag": "--dry-run",
             "type": "boolean",
-            "label": "With --harnesses: report what would be updated and change nothing"
+            "label": "Preview harness updates or branch maintenance"
           },
           {
             "name": "localOnly",
