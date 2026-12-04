@@ -294,10 +294,6 @@ export async function routeTask(taskDescription, options = {}) {
     skipMetered: policy.enabled || !pool.ready.some(h => METERED_HARNESSES.has(h.id)),
   });
   const validator = options.modelValidator || createModelValidator({ catalog: () => catalog, exact: true });
-  const account = pool.agents.some(agent => agent.id === 'codex' && agent.installed)
-    ? (options.codexModels
-        ? { ids: options.codexModels() ?? [], source: 'Codex account model list' }
-        : codexAccountInventory()) : null;
   const harnesses = await Promise.all(pool.agents.map(async agent => {
     const harness = agent.id;
     const quota = quotaReport.quotas[harness];
@@ -336,8 +332,14 @@ export async function routeTask(taskDescription, options = {}) {
         }
       }
     }
-    const native = harness === 'codex' ? account : harness === 'claude' && !excluded
-      ? await (options.claudeModels || readClaudeAccountModels)({ cwd: options.cwd, admission, settingSources: options.settingSources }) : null;
+    // The account admission probe can refresh the native model cache.
+    let native;
+    if (harness === 'codex' && agent.installed) {
+      native = options.codexModels
+        ? { ids: options.codexModels() ?? [], source: 'Codex account model list' } : codexAccountInventory();
+    } else if (harness === 'claude' && !excluded) {
+      native = await (options.claudeModels || readClaudeAccountModels)({ cwd: options.cwd, admission, settingSources: options.settingSources });
+    }
     const observedModels = [...new Set(pool.entries.filter(row => row.harness === harness && row.model).map(row => row.model))];
     const previouslySuccessful = new Set(pool.entries.filter(row => row.harness === harness && row.success && row.model).map(row => row.model));
     const models = new Map(discoveredModels(agent, catalog, native, agy).map(row => [row.id, row]));
@@ -477,7 +479,7 @@ export async function routeTask(taskDescription, options = {}) {
   } else if (quotaFallback && policy.enabled) {
     const codexModels = harnesses.find(row => row.harness === 'codex')?.eligibleModels ?? [];
     const eligible = id => codexModels.some(model => model.id === id);
-    const light = account?.ids.find(id => /^gpt-[\d.]+-luna$/.test(id) && eligible(id));
+    const light = codexModels.find(model => /^gpt-[\d.]+-luna$/.test(model.id))?.id;
     const preferred = light || codexDefaultModel();
     if (eligible(preferred)) policySelection = { harness: 'codex', model: preferred,
       reason: 'Selected a verified included Codex model after a quota refusal.' };

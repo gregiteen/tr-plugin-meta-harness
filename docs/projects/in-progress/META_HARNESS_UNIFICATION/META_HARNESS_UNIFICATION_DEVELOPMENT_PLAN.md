@@ -4,6 +4,7 @@
 2. Cover a fresh review route after a quota refusal, Fable exclusion for Lesson Review, and a set of held siblings taking turns under the workspace claim.
 3. Verify Mac mini gates and inspect the installed runtime and original job receipts.
 4. Record the stated discretionary reset count through the owner CLI. Verify source, timestamp and all provider-reset fields in both command surfaces without resetting an account.
+5. Verify cold Codex inventory is resolved after admission in the same route.
 
 ## Verify Claude model selection
 

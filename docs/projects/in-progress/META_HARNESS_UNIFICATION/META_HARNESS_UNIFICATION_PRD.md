@@ -2,6 +2,8 @@
 
 Show provider reset timestamps and timestamped operator-reported discretionary reset counts in Metaharness and AI Models. Keep the report informational. It never spends a reset or affects admission.
 
+Use the exact Codex inventory available after the account admission probe in the same routing pass.
+
 On a quota refusal, continue the same job on an authenticated, billing-approved harness and a model verified for that harness. Prefer the affordable included Codex model for work carried forward from Claude when it is eligible. Choose an exact model from the new harness's inventory and honor the approved Lesson Review pairs. Preserve the original job, branch ancestry, completed work and independent review. Recheck actual admission before holding any parent and give waiting siblings a turn without overlapping workspace ownership.
 
 ## Claude model selection

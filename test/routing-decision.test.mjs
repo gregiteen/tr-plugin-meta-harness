@@ -110,11 +110,15 @@ test('review routing admits Opus when Haiku is absent and refuses Fable before d
 });
 
 test('a quota fallback uses the exact affordable Codex model before the configured default', async () => {
+  let inventoryReady = false;
   const fixture = {
     ...decisionFixture(['codex']),
     policy: { enabled: true },
-    admit: async () => ({ ok: true }),
-    codexModels: () => ['gpt-6.2-sol', 'gpt-6-luna', 'gpt-5.6-luna'],
+    admit: async () => {
+      inventoryReady = true;
+      return { ok: true };
+    },
+    codexModels: () => inventoryReady ? ['gpt-6.2-sol', 'gpt-6-luna', 'gpt-5.6-luna'] : null,
     stageContext: { previousAttempt: { harness: 'claude', model: 'claude-haiku-5-5', failureKind: 'quota' } },
     requestDecision: () => assert.fail('the verified included fallback needs no provider Decision'),
   };
