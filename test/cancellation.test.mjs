@@ -64,7 +64,7 @@ async function runningJob(t, mode = 'route') {
       cwd:${JSON.stringify(cwd)}, route:{selected:'codex'}, pool:['codex','claude'], dispatchFn
     });
     else if (${JSON.stringify(mode)} === 'pipeline') result = await coordinateTask('cancel pipeline', {
-      cwd:${JSON.stringify(cwd)}, execute:true, availableHarnesses:['claude','codex'], dispatchFn
+      cwd:${JSON.stringify(cwd)}, execute:true, availableHarnesses:['claude','codex'], notify: async alert => ({ok:true,recorded:true,testSink:true,eventId:alert.eventId}), dispatchFn
     });
     else result = await dispatchWithReceipt({agent:'codex', cwd:${JSON.stringify(cwd)}, prompt:'cancel dispatch', permissions:{read:true,write:true}}, {dispatchFn, manageWrites:true});
     result = finishCancellation(result);

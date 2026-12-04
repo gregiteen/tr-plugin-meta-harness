@@ -259,7 +259,7 @@ async function executeLocalReview(options, selection) {
     } catch (error) { threadError = error.message; }
   }
   if (review.verdict === 'REQUEST_CHANGES' || review.riskScore >= 7) {
-    await notifyAlert({ title: `Code review: changes requested by ${review.reviewerName}`, message: `Risk ${review.riskScore ?? 'not stated'}/10 on ${diffResult.target}: ${String(review.summary || '').slice(0, 120)}`, severity: 'warning' });
+    await (options.notify || notifyAlert)({ title: `Code review: changes requested by ${review.reviewerName}`, message: `Risk ${review.riskScore ?? 'not stated'}/10 on ${diffResult.target}: ${String(review.summary || '').slice(0, 120)}`, severity: 'warning' });
   }
   return { ok: true, review, ...(route ? { selection: { harness: route.selected, model: route.model, stateHash: route.stateHash, decisionId: route.decisionId,
     decisionModel: route.decisionModel, observedModel: result.model ?? null, receiptId: result.receiptId ?? null } } : {}), ...(threadError ? { threadError } : {}) };

@@ -8,10 +8,12 @@ import { execFileSync } from 'node:child_process';
 import { selectAdversarialReviewer, buildReviewPrompt, parseReviewVerdict, extractGitDiff, executeCodeReview as runCodeReview } from '../src/review.mjs';
 import { readReviews, recordReview } from '../src/reviews.mjs';
 import { createThread, getThread, deleteThread } from '../src/threads.mjs';
+import { createAlertRecorder } from './alert-fixture.mjs';
 
 const executeCodeReview = options => runCodeReview({
   ...decisionFixture(options.availableHarnesses || ['codex', 'agy', 'claude']),
   modelValidator: () => ({ ok: true, source: 'catalog' }),
+  notify: createAlertRecorder().notify,
   ...options,
 });
 

@@ -21,6 +21,7 @@ const coordinateTask = (task, options) => runCoordinate(task, {
     const row = ready.find(row => row.harness === preferred) || ready[0];
     return choosePair(questions, row.harness, row.eligibleModels[0].id);
   },
+  notify: async alert => ({ ok: true, recorded: true, testSink: true, eventId: alert.eventId }),
   ...options,
 });
 
@@ -63,6 +64,7 @@ test('pipeline writes on its own branch, and the Verifier sees that commit from 
   const calls = [];
   const result = await coordinateTask('Implement token bucket', { execute: true, cwd, availableHarnesses: pool, dispatchFn: scripted('PASS', calls) });
   assert.equal(result.ok, true);
+  assert.equal(result.alert.testSink, true, 'synthetic pipeline completion is recorded by the fixture sink');
   assert.deepEqual(calls.map(call => call.permissions.write), [false, false, true, false]);
   assert.equal(result.stages.at(-1).commit, result.landing.commit, 'the final orchestrator reviewed the pushed candidate');
   const implementerDir = calls[2].cwd, verifierDir = calls[3].cwd;

@@ -106,6 +106,16 @@ export const DEFAULT_BREAKER_LIMITS = Object.freeze({
 });
 
 export async function notifyAlert({ title = 'Metaharness', message = '', severity = 'info', eventId, dryRun = false, failure = false } = {}) {
+  const testSink = process.env.TR_META_HARNESS_ALERT_TEST_SINK;
+  if (process.env.TR_META_HARNESS_TEST_MODE === '1' && !testSink) {
+    return { ok: false, title, blocked: true, delivered: false, error: 'Test alert sink is missing; outbound alert delivery is disabled.' };
+  }
+  if (testSink) {
+    fs.mkdirSync(path.dirname(testSink), { recursive: true, mode: 0o700 });
+    fs.appendFileSync(testSink, `${JSON.stringify({ timestamp: new Date().toISOString(), title, message, severity, eventId, dryRun, failure })}\n`, { mode: 0o600 });
+    try { fs.chmodSync(testSink, 0o600); } catch { /* a sink permission failure is surfaced by the append above */ }
+    return { ok: true, title, recorded: true, testSink: true, delivered: false, receipts: [{ channel: 'test-sink', status: 'recorded' }] };
+  }
   const args = ['alerts', 'send', '--title', title, '--message', message, '--severity', SEVERITY[severity] || 'info', '--source', 'meta-harness', '--json'];
   if (eventId) args.push('--event-id', eventId);
   if (dryRun) args.push('--dry-run');

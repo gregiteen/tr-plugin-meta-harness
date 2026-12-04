@@ -441,3 +441,11 @@ Generic included-plan reasoning retains its configured route. Lesson Review opts
 Send available observational model, price and benchmark evidence for excluded harnesses and models, with the reason each is ineligible.
 
 A candidate whose allowance probe fails stays excluded. A fresh typed choice is permitted within the same route only before any worker launch and under the original billing constraints. Operator billing denials remain terminal.
+
+### REQ-TEST-ALERT-ISOLATION (R54)
+Synthetic coordinator and hardening tests must record alert events in an isolated sink and never deliver them to operator channels. The sink must remain effective when fixtures change the Total Recall executable. A separate fake-CLI test must prove that, without the sink, the production notifier still forwards title, severity, and event identity to the configured alerts command.
+
+Apply fixture-level recording notifiers to every selected synthetic test path that can alert, including escalation, review-change, MCP, and cancellation fixtures. Production routing stays unchanged outside the explicit sink and notifier injection seams.
+### R54 — Isolate synthetic test notifications
+
+All synthetic coordinator, cascade, routing, review, MCP and dispatch-admission fixtures must record notifications locally. In test mode, an absent sink is a hard delivery block at the outbound notifier boundary, including spawned MCP processes. Preserve normal production alert routing when test mode is absent and prove it using a disposable CLI sink.

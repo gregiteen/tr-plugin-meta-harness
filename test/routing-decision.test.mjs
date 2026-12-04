@@ -11,6 +11,7 @@ import { dispatchAgent } from '../src/worker.mjs';
 import { dispatchWithReceipt } from '../src/dispatch.mjs';
 import { readReceipts } from '../src/learner.mjs';
 import { choosePair, decisionFixture, readyAgent } from './decision-fixture.mjs';
+import { createAlertRecorder } from './alert-fixture.mjs';
 
 const brief = 'Implement the approved cache migration. Preserve existing grants, then verify the old and new checkout paths.';
 const fetchedAt = '2026-11-15T03:00:00.000Z';
@@ -52,6 +53,7 @@ fi
   let wire, actualLaunch;
   const seen = [];
   const outcome = await executeRoutedTask(brief, {
+    notify: createAlertRecorder().notify,
     cwd, progressDir: false, maxAttempts: 1, availableHarnesses: ['codex', 'agy', 'claude', 'ollama'],
     policy: { enabled: true, agy: { plan: 'fixture-included-plan' } }, role: 'Implementer', priority: 'high',
     stageContext: { verifiedArchitectSummary: 'Preserve existing grants.' },

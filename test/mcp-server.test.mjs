@@ -8,9 +8,31 @@ import { createInterface } from 'node:readline';
 import { setTimeout as delay } from 'node:timers/promises';
 import { configDir, brainDir } from '../src/paths.mjs';
 import { appendCommand, jobPaths, tailInbox, waitingRequests } from '../src/control.mjs';
-import { mcpConfigFor, NO_ANSWER, QUESTION_TIMEOUT_MS } from '../src/mcp-server.mjs';
+import { deliverMcpAlert, mcpConfigFor, NO_ANSWER, QUESTION_TIMEOUT_MS } from '../src/mcp-server.mjs';
 
 const rows = file => fs.existsSync(file) ? fs.readFileSync(file, 'utf8').trim().split('\n').filter(Boolean).map(line => JSON.parse(line)) : [];
+
+test('MCP outbound alerts fail closed in test mode when the sink is absent', async t => {
+  const previousMode = process.env.TR_META_HARNESS_TEST_MODE;
+  const previousSink = process.env.TR_META_HARNESS_ALERT_TEST_SINK;
+  const previousBin = process.env.TOTAL_RECALL_BIN;
+  let calls = 0;
+  process.env.TR_META_HARNESS_TEST_MODE = '1';
+  delete process.env.TR_META_HARNESS_ALERT_TEST_SINK;
+  process.env.TOTAL_RECALL_BIN = '/forbidden/live-alert-cli';
+  t.after(() => {
+    if (previousMode === undefined) delete process.env.TR_META_HARNESS_TEST_MODE;
+    else process.env.TR_META_HARNESS_TEST_MODE = previousMode;
+    if (previousSink === undefined) delete process.env.TR_META_HARNESS_ALERT_TEST_SINK;
+    else process.env.TR_META_HARNESS_ALERT_TEST_SINK = previousSink;
+    if (previousBin === undefined) delete process.env.TOTAL_RECALL_BIN;
+    else process.env.TOTAL_RECALL_BIN = previousBin;
+  });
+  const receipt = await deliverMcpAlert({ kind: 'synthetic', text: 'fixture event' }, { job: 'fixture', run: async () => { calls += 1; } });
+  assert.equal(receipt.blocked, true);
+  assert.equal(receipt.delivered, false);
+  assert.equal(calls, 0);
+});
 async function until(check) {
   const deadline = Date.now() + 5000;
   while (!check()) { if (Date.now() > deadline) throw new Error('Timed out waiting for MCP'); await delay(10); }
@@ -190,6 +212,8 @@ test('configuration carries job and store to both harnesses and enables the Clau
   assert.equal(server.command, process.execPath);
   assert.equal(server.env.TR_METAHARNESS_JOB, job.id);
   assert.equal(server.env.TR_SECRETS_BRAIN, brainDir());
+  assert.equal(server.env.TR_META_HARNESS_ALERT_TEST_SINK, process.env.TR_META_HARNESS_ALERT_TEST_SINK);
+  assert.equal(server.env.TR_META_HARNESS_TEST_MODE, process.env.TR_META_HARNESS_TEST_MODE);
   assert.deepEqual(server.args.slice(1), ['--approvals', 'operator', '--question-timeout-ms', '500']);
   assert.equal(config.claudeArgs[0], '--mcp-config');
   assert.deepEqual(JSON.parse(config.claudeArgs[1]), config.claude);

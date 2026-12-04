@@ -495,3 +495,13 @@ Reproduce the one-turn false failure, verify one completed native reply with the
 6. Capture priced benchmark evidence for an excluded installed harness at the serialized Decision boundary and prove its model is absent from the Choice options.
 
 7. Replay the fleet symptom in an isolated regression: initial decision selects Codex, launch admission times out with zero worker launches, and exactly one fresh choice can select the other admitted included harness. Check terminal behavior for a billing-policy denial or a failure after a worker starts. Do not replay the historical job or repeat the live preview.
+8. R54: add the explicit test sink at the notifier boundary; default synthetic coordinator fixtures to recording; test normal CLI forwarding with a disposable fake executable; rerun only coordinator, hardening, cancellation and related notifier regressions with the isolated sink.
+9. After the first seven-suite target produced external receipts, add direct fixture recorders for every notification-producing suite in that target. Re-run only alert-sink, coordinator, hardening, cascade, MCP and review fixtures. Exclude the unrelated base cancellation readiness test from the final pass; do not run broad tests or live alert flows.
+10. Propagate the test sink into MCP child config and assert its forwarding; inject in-memory recording notifiers into cascade, review, and cancellation fixtures before any further test run.
+### R54 — Alert fixture isolation
+
+1. Add a fail-closed test-mode guard at `notifyAlert` and propagate its environment through MCP child configuration.
+2. Inject recording notifiers in coordinator, cascade, routing-decision, review, and alert-capable fixtures; assert configuration forwarding.
+3. Verify the blocked path cannot invoke a CLI, the explicit sink records, and production mode forwards to a disposable fake CLI.
+4. Run only the guarded no-delivery regression suites and compare the operator alert ledger before and after.
+5. Exercise the MCP outbound callback with test mode set and the sink missing; verify that its CLI adapter is never invoked.

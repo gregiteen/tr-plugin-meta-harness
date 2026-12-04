@@ -562,3 +562,12 @@ The existing `reasoning-runtime` module accepts `lessonReview: true` in the incl
 Each discovered harness retains distinct eligible and ineligible model records. Both carry the same evidence fields. Only eligible IDs produce typed Choice options.
 
 The account probe reports `admission-unavailable` for a failed query. Admission continues to use `billing-policy` for denied or unverifiable billing controls in a returned account snapshot. Cascade may refresh the choice after a recorded prelaunch probe failure, carrying the diagnostic and excluding the attempted harnesses. Ordinary routed closeout still requires independent review of any patch. Hybrid implementation applies its explicit independent-verifier constraint during selection.
+
+For R54, `notifyAlert` checks an explicit test-only JSONL sink before invoking the alerts CLI. The coordinator fixture defaults to a recording notifier; explicitly supplied notifier tests retain control. Other Metaharness alert senders use the same owner boundary or honor the configured test sink. With no sink, the existing production CLI behavior remains unchanged. Verify the ordinary path with a disposable fake executable, never the live alert service.
+
+The targeted suite also injects recorders directly into cascade, review, MCP, and cancellation fixtures so a lost child-process environment cannot reach a live channel. Review accepts an optional notifier callback defaulting to `notifyAlert`; MCP retains its existing `alertFn` injection point. Test callbacks record in memory and never invoke a CLI.
+
+Propagate the test sink path through `mcpConfigFor()` only when the parent explicitly sets it. This preserves the child server's normal alert behavior outside tests and closes the discovered config allowlist gap.
+### R54 — Test notification boundary
+
+`notifyAlert` checks explicit test mode before any external CLI call. With test mode enabled, it records to the explicit private JSONL sink or returns a blocked receipt if that sink is absent. MCP child configuration forwards both test mode and sink settings. Fixture entry points inject in-memory recorders. With test mode absent, the existing Total Recall alert CLI path remains intact.

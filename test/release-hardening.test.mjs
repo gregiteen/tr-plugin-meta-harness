@@ -71,7 +71,8 @@ test('a long Architect reply is bounded before it reaches later prompts', async 
   attachTestRemote(t, cwd);
   const prompts = {};
   const result = await coordinateTask('bounded blueprint', { execute: true, cwd, availableHarnesses: ['claude', 'agy', 'codex'], ...decisionFixture(['claude', 'agy', 'codex']),
-    modelValidator: () => ({ ok: true, source: 'catalog' }), subagents: false, dispatchFn: async req => {
+    modelValidator: () => ({ ok: true, source: 'catalog' }), subagents: false,
+    notify: async alert => ({ ok: true, recorded: true, testSink: true, eventId: alert.eventId }), dispatchFn: async req => {
     const role = req.prompt.match(/\[ROLE: ([A-Z ]+)\]/)?.[1];
     prompts[role] = req.prompt;
     if (role === 'ARCHITECT') return { ok: true, response: 'b'.repeat(80000) };
@@ -79,6 +80,7 @@ test('a long Architect reply is bounded before it reaches later prompts', async 
     return { ok: true, response: '{"verdict":"PASS","findings":[]}' };
   } });
   assert.equal(result.ok, true);
+  assert.equal(result.alert.testSink, true, 'synthetic release-hardening pipeline uses the recording notifier');
   assert.ok(prompts.IMPLEMENTER.length < 25000);
   assert.ok(prompts['INDEPENDENT VERIFIER'].length < 60000);
   assert.match(prompts.IMPLEMENTER, /Blueprint shortened/);

@@ -4,12 +4,15 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { executeRoutedTask as execute } from '../src/cascade.mjs';
+import { executeRoutedTask as runRoutedTask } from '../src/cascade.mjs';
 import { readReceipts } from '../src/learner.mjs';
 import { listIncludedJobs } from '../src/usage-queue.mjs';
 import { evaluateCodexAllowance, readCodexAllowance } from '../src/included-usage.mjs';
 import { choosePair, decisionFixture } from './decision-fixture.mjs';
 import { attachTestRemote, approveReview } from './git-remote-fixture.mjs';
+import { createAlertRecorder } from './alert-fixture.mjs';
+
+const execute = (task, options = {}) => runRoutedTask(task, { notify: createAlertRecorder().notify, ...options });
 
 function repo(t) {
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'cascade-repo-'));

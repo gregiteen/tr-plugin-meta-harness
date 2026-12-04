@@ -5,6 +5,7 @@ import path from 'node:path';
 import { spawn, execFileSync } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import { randomUUID } from 'node:crypto';
+import { notifyAlert } from './alerts.mjs';
 
 /** These adapters can be told not to write. Any other runs read-only work only inside a disposable checkout. */
 export const READ_ONLY_ADAPTERS = ['codex', 'claude', 'agy', 'muse', 'pi'];
@@ -1170,7 +1171,5 @@ export function readProgress(file, tail = 20) {
 
 /** Raise an operator alert without importing alerts.mjs, so remote workers can send it too. */
 function sendStallAlert(title, message) {
-  try {
-    execFileSync(process.env.TOTAL_RECALL_BIN || 'total-recall', ['alerts', 'send', '--title', title, '--message', message, '--severity', 'warning', '--source', 'meta-harness'], { stdio: 'pipe', timeout: 15000 });
-  } catch { /* an unavailable alert channel never stops the run */ }
+  void notifyAlert({ title, message, severity: 'warning' }).catch(() => {});
 }
