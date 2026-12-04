@@ -16,7 +16,9 @@ Read supported adapter IDs and the available permission categories from the cata
 
 ### Practical workflow
 
-Start `total-recall meta-harness orchestrate "<task>" --execute --json` with the calling harness's native background function. The tracked command exits with the completed orchestration result. Executed routes and coordination runs also return the final result by default. Use `--background` to explicitly detach and get a job ID. `watch <job-id> --json` is available for an on-demand status check.
+Start `total-recall meta-harness orchestrate "<task>" --execute --json` with the calling harness's native background function. The command returns the verified result or a recovery hold with the original job ID. Use `watch <job-id> --json` to follow that ID through retry and completion. The daemon retries eligible holds after the provider reset and retains completed subtasks. A write with uncertain state stays queued for verification.
+
+Executed routes and coordination runs return the final result by default. Use `--background` to explicitly detach and get a job ID.
 
 Run `total-recall meta-harness router-benchmark --json` from a Total Recall source checkout, or use `--core-root /path/to/total-recall` when running from another repository. Read the retrieval metrics, labels and readiness scenarios in the result. Omit `--save` to avoid creating a report record. This benchmark does not execute an agent or call a provider.
 

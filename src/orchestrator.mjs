@@ -21,8 +21,12 @@ import { summarizeTaskTitle } from './jobs.mjs';
 import { createThread, appendThreadTurn, updateThread } from './threads.mjs';
 import { notifyAlert } from './alerts.mjs';
 import { cancellationResult } from './worker.mjs';
+import { sessionOptions } from './session/run.mjs';
+import { startOrchestrationJob, checkpointOrchestrationJob, finishOrchestrationJob } from './usage-queue.mjs';
 
-const PLANNER_TIMEOUT_MS = 180_000;
+const PLAN_GOAL = 'Return a valid task plan with titled subtasks and dependency IDs. The orchestrator will execute the plan.';
+const RETRYABLE_PLANNING = new Set(['admission-unavailable', 'agent', 'circuit-breaker', 'goal', 'lost', 'not-ready', 'process', 'quota', 'schema']);
+const LIMIT_FIELDS = ['maxBudgetUsd', 'maxTokens', 'maxTurns'];
 const MAX_SUBTASKS = 12;
 
 function defaultExecGit(cwd, args) {
@@ -175,18 +179,23 @@ export async function recoverSubtask(subtask, failedResult, {
   const attempts = Array.isArray(failedResult?.attempts) ? failedResult.attempts : [];
   const lastAttempt = attempts[attempts.length - 1] || {};
   const sessionId = failedResult?.sessionId || lastAttempt.sessionId || null;
-  const jobId = failedResult?.job || null;
+  const recordedAttempt = lastAttempt.progressFile && lastAttempt.sessionId && lastAttempt.branch && !lastAttempt.keptWorktree
+    ? { progressFile: lastAttempt.progressFile, sessionId: lastAttempt.sessionId, branch: lastAttempt.branch,
+      baseCommit: failedResult.baseCommit, workspace: subtask.cwd } : null;
+  const jobId = failedResult?.job || (recordedAttempt && routeOptions.retryId) || null;
   const failureKind = failedResult?.failureKind || lastAttempt.failureKind || 'agent';
   const triedHarnesses = new Set(attempts.map(a => a.harness).filter(Boolean));
   if (failedResult?.route?.selected) triedHarnesses.add(failedResult.route.selected);
 
   // Strategy 1: Resume saved session when available and failure is recoverable on that harness.
-  if (sessionId && jobId && !failedResult?.needsLanding && !failedResult?.queued && !['quota', 'billing-policy', 'auth', 'model', 'limit', 'decision'].includes(failureKind)) {
+  if (sessionId && jobId && !failedResult?.needsLanding && !failedResult?.queued &&
+      !['quota', 'billing-policy', 'auth', 'model', 'limit', 'decision', 'interrupted', 'security'].includes(failureKind)) {
     try {
       const resumed = await resumeFn(
         jobId,
         `Continue from the saved session and finish "${subtask.title}". Verify all tests pass before completing.`,
-        { ...(routeOptions.timeoutMs ? { deadlineMs: routeOptions.timeoutMs } : {}) },
+        { ...(recordedAttempt ? { recordedAttempt, gate: routeOptions.gate, gateOptions: routeOptions.gateOptions } : {}),
+          ...(routeOptions.timeoutMs ? { deadlineMs: routeOptions.timeoutMs } : {}) },
       );
       if (resumed?.ok) {
         return { recovered: true, strategy: 'resume', result: resumed, diagnosis: `Resumed saved session for ${subtask.title}` };
@@ -244,6 +253,7 @@ function buildPlannerPrompt(goal, cwd) {
     '- Give every subtask a crisp human title (4-8 words, prefixed with project name if multi-repo).',
     '- Keep atomic single-repo requests as 1 subtask; split independent modules or repos into parallel subtasks.',
     '- Use dependsOn only when one subtask genuinely requires another to finish first.',
+    '- Return the plan directly. Do not perform the subtasks or wait for workers.',
     '- Return ONLY valid JSON with keys: {"title":"...","subtasks":[{"id":"t1","title":"...","cwd":"...","task":"...","dependsOn":[]}]}',
     '',
     `Goal:\n${goal}`,
@@ -257,33 +267,74 @@ function buildPlannerPrompt(goal, cwd) {
  * 3. Runs event-driven recovery on failed subtasks and optional safe branch landing.
  */
 export async function orchestrateGoal(goal, options = {}) {
+  const id = options.orchestrationId;
+  if (!id || options.execute !== true) return runOrchestration(goal, options);
+  if (!options.retry) {
+    const { cwd, node, timeoutMs, gate, gateOptions, allowUnknownAuth, allowSameFamily, autoReview, model, orchestrator } = options;
+    await startOrchestrationJob(id, goal, path.resolve(cwd || process.cwd()), {
+      ...sessionOptions(options), node, timeoutMs, gate, gateOptions, allowUnknownAuth, allowSameFamily, autoReview, model, orchestrator,
+    });
+  }
+  let result;
+  try {
+    result = await runOrchestration(goal, options, checkpoint => checkpointOrchestrationJob(id, checkpoint));
+  } catch (error) {
+    result = { ok: false, mode: 'orchestrate', failureKind: 'execution', error: error.message };
+  }
+  result = { ...result, ...cancellationResult(), job: id };
+  // A later process has no reliable remaining allowance for an explicit cap.
+  if (LIMIT_FIELDS.some(key => options[key] !== undefined) && !result.launchPrevented) result.recoverable = false;
+  const recovery = await finishOrchestrationJob(id, result);
+  return { ...result, ...(recovery.status === 'waiting'
+    ? { queued: true, queueId: id, needsReview: recovery.needsReview } : {}) };
+}
+
+async function runOrchestration(goal, options, save = async () => {}) {
   if (cancellationResult()) return cancellationResult();
   const started = Date.now();
-  const cwd = options.cwd || process.cwd();
-  const node = localExecutionNode(options);
-  const timeoutMs = Math.min(options.timeoutMs || PLANNER_TIMEOUT_MS, PLANNER_TIMEOUT_MS);
-  const permissions = { read: true, write: false };
-  const planner = await routeTask(goal, {
-    ...options, node, cwd, goal, role: 'Orchestrator', permissions, timeoutMs, model: undefined,
-    agent: options.orchestrator,
-  });
-  if (!planner.ok) return { ...planner, mode: 'orchestrate', durationMs: Date.now() - started };
+  const cwd = path.resolve(options.cwd || process.cwd());
+  const limits = Object.fromEntries([...LIMIT_FIELDS, 'approvalPolicy', 'questionTimeoutMs']
+    .filter(key => options[key] !== undefined).map(key => [key, options[key]]));
+  let { plan, plannerReceipt, threadId, outcomes: savedOutcomes = [] } = options.checkpoint || {};
+  if (!plan) {
+    const node = localExecutionNode(options);
+    const timeoutMs = options.timeoutMs;
+    const permissions = { read: true, write: false };
+    const plannerOptions = {
+      ...options, node, cwd, goal: PLAN_GOAL, role: 'Orchestrator', permissions, timeoutMs, model: undefined,
+      agent: options.orchestrator,
+    };
+    const prior = options.checkpoint?.plannerFailure;
+    const alternate = prior && !options.orchestrator
+      ? await routeTask(goal, { ...plannerOptions, excludeHarnesses: [...(options.excludeHarnesses || []), prior.harness],
+        stageContext: { previousFailure: prior.kind } })
+      : null;
+    const planner = alternate?.ok ? alternate : await routeTask(goal, plannerOptions);
+    if (!planner.ok) {
+      const failureKind = planner.failureKind || planner.deferred?.failureKind;
+      return { ...planner, failureKind, resetsAt: planner.deferred?.resetsAt, mode: 'orchestrate',
+        recoverable: RETRYABLE_PLANNING.has(failureKind), durationMs: Date.now() - started };
+    }
 
-  const planResult = await dispatchWithReceipt({
-    agent: planner.selected,
-    ...(planner.model !== null ? { model: planner.model } : {}),
-    node, cwd, contextCwd: cwd, contextTask: goal,
-    prompt: buildPlannerPrompt(goal, cwd),
-    permissions, timeoutMs, allowUnknownAuth: options.allowUnknownAuth === true,
-  }, { node, role: 'Orchestrator', manageWrites: false, dispatchFn: options.dispatchFn, validateModel: options.modelValidator,
-    usagePolicy: options.policy ? async () => options.policy : undefined, admit: options.admit,
-    selection: planner, includedUsageOnly: planner.requiresIncludedUsage === true });
-  if (!planResult.ok) return { ...planResult, mode: 'orchestrate', durationMs: Date.now() - started };
-  const plannerReceipt = { harness: planner.selected, model: planner.model, decisionId: planner.decisionId ?? null,
-    stateHash: planner.stateHash ?? null, decisionModel: planner.decisionModel ?? null,
-    observedModel: planResult.model ?? null, receiptId: planResult.receiptId ?? null };
-
-  const plan = parseOrchestrationPlan(planResult?.response || '', cwd, goal);
+    const prompt = buildPlannerPrompt(goal, cwd);
+    const planResult = await dispatchWithReceipt({
+      agent: planner.selected, ...(planner.model !== null ? { model: planner.model } : {}),
+      node, cwd, contextCwd: cwd, contextTask: prompt, prompt, goal: PLAN_GOAL,
+      ...limits,
+      permissions, timeoutMs, allowUnknownAuth: options.allowUnknownAuth === true,
+    }, { node, role: 'Orchestrator', manageWrites: false, dispatchFn: options.dispatchFn, validateModel: options.modelValidator,
+      usagePolicy: options.policy ? async () => options.policy : undefined, admit: options.admit, retryId: options.orchestrationId,
+      selection: planner, includedUsageOnly: planner.requiresIncludedUsage === true });
+    if (!planResult.ok) {
+      await save({ phase: 'planning', plannerFailure: { harness: planner.selected, kind: planResult.failureKind } });
+      return { ...planResult, mode: 'orchestrate', durationMs: Date.now() - started,
+        recoverable: RETRYABLE_PLANNING.has(planResult.failureKind) };
+    }
+    plannerReceipt = { harness: planner.selected, model: planner.model, decisionId: planner.decisionId ?? null,
+      stateHash: planner.stateHash ?? null, decisionModel: planner.decisionModel ?? null,
+      observedModel: planResult.model ?? null, receiptId: planResult.receiptId ?? null };
+    plan = parseOrchestrationPlan(planResult.response || '', cwd, goal);
+  }
   const waves = buildExecutionWaves(plan.subtasks);
 
   if (options.execute !== true) {
@@ -291,7 +342,7 @@ export async function orchestrateGoal(goal, options = {}) {
       ok: true,
       mode: 'orchestrate',
       executed: false,
-      orchestrator: planner.selected, plannerReceipt,
+      orchestrator: plannerReceipt.harness, plannerReceipt,
       title: plan.title,
       plannerParsed: plan.parsed,
       subtasks: plan.subtasks,
@@ -300,22 +351,32 @@ export async function orchestrateGoal(goal, options = {}) {
     };
   }
 
-  let thread = null;
-  try {
-    thread = createThread({ title: plan.title, platform: 'meta-harness', branch: null });
-    appendThreadTurn(thread.id, { role: 'orchestrator', agent: planner.selected, summary: `Planned ${plan.subtasks.length} subtask(s) in ${waves.length} wave(s).` });
-  } catch { /* thread tracking must not block execution */ }
+  if (!threadId) {
+    try {
+      threadId = createThread({ title: plan.title, platform: 'meta-harness', branch: null }).id;
+      appendThreadTurn(threadId, { role: 'orchestrator', agent: plannerReceipt.harness, summary: `Planned ${plan.subtasks.length} subtask(s) in ${waves.length} wave(s).` });
+    } catch { /* thread tracking must not block execution */ }
+  }
 
   const routeFn = options.routeFn || executeRoutedTask;
   const resumeFn = options.resumeFn || continueJob;
   const landFn = options.landFn || landReviewedBranch;
-  const outcomes = new Map();
+  const outcomes = new Map(savedOutcomes.map(entry => [entry.id, entry]));
+  const inFlight = new Set();
+  let writing = Promise.resolve();
+  const checkpoint = phase => {
+    writing = writing.then(() => save({ phase, plan, plannerReceipt, threadId, outcomes: [...outcomes.values()], inFlight: [...inFlight] }));
+    return writing;
+  };
+  await checkpoint('between-steps');
   const results = [];
 
   for (let w = 0; w < waves.length; w += 1) {
     if (cancellationResult()) break;
     const wave = waves[w];
     const waveResults = await Promise.all(wave.map(async subtask => {
+      const saved = outcomes.get(subtask.id);
+      if (saved?.ok || (saved && !saved.recoverable && !saved.skipped)) return saved;
       const blockedDep = (subtask.dependsOn || []).find(dep => outcomes.get(dep)?.ok !== true);
       if (blockedDep) {
         const skipped = {
@@ -331,27 +392,37 @@ export async function orchestrateGoal(goal, options = {}) {
       }
 
       const routeOpts = {
+        ...limits,
         cwd: subtask.cwd,
         node: options.node,
         gate: options.gate === true,
         gateOptions: options.gateOptions,
         model: options.model,
         timeoutMs: options.timeoutMs,
+        orchestration: true,
+        retryId: options.orchestrationId,
         allowUnknownAuth: options.allowUnknownAuth === true,
         availableHarnesses: options.availableHarnesses, role: 'Subtask Implementer',
         requireIndependentVerifier: options.allowSameFamily !== true,
         stageContext: { parentGoal: goal, title: subtask.title, dependencies: subtask.dependsOn },
       };
 
+      inFlight.add(subtask.id);
+      await checkpoint('executing');
       let runResult;
       try {
-        runResult = await routeFn(subtask.task, routeOpts);
+        runResult = saved?.continuation
+          ? await resumeFn(options.orchestrationId, `Continue the saved work and verify completion of "${subtask.title}". Prior failure: ${saved.error}`, {
+            recordedAttempt: saved.continuation, gate: routeOpts.gate, gateOptions: routeOpts.gateOptions,
+            ...(routeOpts.timeoutMs ? { deadlineMs: routeOpts.timeoutMs } : {}),
+          })
+          : await routeFn(subtask.task, routeOpts);
       } catch (error) {
         runResult = { ok: false, error: String(error?.message || error), failureKind: 'agent', attempts: [] };
       }
 
       let recovery = null;
-      if (!runResult?.ok && !runResult?.cancelled && !cancellationResult()) {
+      if (!saved?.continuation && !runResult?.ok && !runResult?.cancelled && !cancellationResult()) {
         recovery = await recoverSubtask(subtask, runResult, {
           resumeFn,
           routeFn,
@@ -359,6 +430,8 @@ export async function orchestrateGoal(goal, options = {}) {
         });
         if (recovery.recovered && recovery.result) {
           runResult = recovery.result;
+        } else if (recovery.strategy === 'resume' && recovery.result && recovery.result !== runResult) {
+          runResult = { ...runResult, ...recovery.result, attempts: runResult.attempts, baseCommit: runResult.baseCommit };
         }
       }
 
@@ -372,6 +445,15 @@ export async function orchestrateGoal(goal, options = {}) {
         landing = landFn(subtask.cwd, branch, { review });
       }
 
+      const failureKind = runResult?.failureKind || lastAttempt?.failureKind || null;
+      const progressFile = runResult?.progressFile || lastAttempt?.progressFile;
+      const sessionId = runResult?.sessionId || lastAttempt?.sessionId;
+      const continuation = !runResult?.ok && progressFile && sessionId && branch && !runResult?.needsLanding &&
+        !runResult?.keptWorktree && !lastAttempt?.keptWorktree
+        ? { progressFile, sessionId, branch, workspace: subtask.cwd,
+          baseCommit: runResult.baseCommit || saved?.continuation?.baseCommit } : saved?.continuation;
+      const recoverable = !runResult?.ok && (continuation && (RETRYABLE_PLANNING.has(failureKind) || failureKind === 'gate') ||
+        (!branch && (runResult?.queued || (runResult?.launchPrevented && RETRYABLE_PLANNING.has(failureKind)))));
       const entry = {
         id: subtask.id,
         title: subtask.title,
@@ -379,21 +461,30 @@ export async function orchestrateGoal(goal, options = {}) {
         ok: runResult?.ok === true,
         branch,
         commit: landing?.commit || runResult?.commit || lastAttempt?.commit || null,
+        ...(runResult?.goalCheck || lastAttempt?.goalCheck ? { goalCheck: runResult?.goalCheck || lastAttempt.goalCheck } : {}),
+        ...(runResult?.gate || lastAttempt?.gate ? { gate: runResult?.gate || lastAttempt.gate } : {}),
+        ...(review ? { review } : {}),
         ...(recovery ? { recovery: { recovered: recovery.recovered, strategy: recovery.strategy, diagnosis: recovery.diagnosis } } : {}),
-        ...(landing ? { landing } : {}),
-        ...(runResult?.ok ? {} : { error: runResult?.error || recovery?.diagnosis || 'Subtask failed.' }),
+        ...(landing || runResult?.landing ? { landing: landing || runResult.landing } : {}),
+        ...(runResult?.ok ? {} : { error: runResult?.error || recovery?.diagnosis || 'Subtask failed.', failureKind,
+          recoverable: Boolean(recoverable), ...(continuation ? { continuation } : {}),
+          ...(runResult?.resetsAt ? { resetsAt: runResult.resetsAt } : {}) }),
       };
       outcomes.set(subtask.id, entry);
+      inFlight.delete(subtask.id);
+      await checkpoint('executing');
       return entry;
     }));
     results.push(...waveResults);
+    await checkpoint('between-steps');
   }
 
-  const allOk = results.length > 0 && results.every(r => r.ok);
+  const allOk = results.length === plan.subtasks.length && results.every(r => r.ok);
   const failed = results.filter(r => !r.ok);
-  if (thread) {
+  const pending = failed.filter(r => r.recoverable);
+  if (threadId) {
     try {
-      updateThread(thread.id, {
+      updateThread(threadId, {
         status: allOk ? 'completed' : 'failed',
         summary: allOk
           ? `Completed ${results.length}/${results.length} subtasks.`
@@ -415,11 +506,14 @@ export async function orchestrateGoal(goal, options = {}) {
     ok: allOk,
     mode: 'orchestrate',
     executed: true,
-    orchestrator: planner.selected, plannerReceipt,
+    orchestrator: plannerReceipt.harness, plannerReceipt,
     title: plan.title,
-    threadId: thread?.id || null,
+    threadId: threadId || null,
     subtasks: results,
     waves: waves.map(w => w.map(s => s.id)),
+    ...(failed.length ? { error: failed.find(r => !r.skipped)?.error || failed[0].error,
+      failureKind: failed.find(r => !r.skipped)?.failureKind || 'execution', recoverable: pending.length > 0,
+      ...(pending.some(r => r.resetsAt) ? { resetsAt: pending.map(r => r.resetsAt).filter(Boolean).sort().at(-1) } : {}) } : {}),
     durationMs: Date.now() - started,
   };
 }

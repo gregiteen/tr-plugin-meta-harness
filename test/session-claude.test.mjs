@@ -56,6 +56,11 @@ if (process.env.MODE === 'early-exit') {
     }
     if (text === 'flush') { out(same); same = null; }
     out(frame); // --replay-user-messages preserves the client UUID.
+    if (text === 'session limit') {
+      result({ subtype: 'error_during_execution', is_error: true,
+        result: "You've hit your session limit · resets 10:10pm (UTC)" });
+      return;
+    }
     if (text === 'approval') {
       out({ type: 'control_request', request_id: 'approval-1', request: { subtype: 'can_use_tool', tool_name: 'Bash', input: { command: 'pwd' } } });
     }
@@ -167,6 +172,15 @@ test('Claude launch passes the brief on stdin and forwards the session options',
   assert.deepEqual(f.driver.capabilities, { reply: 'native', interrupt: 'native', answer: 'metaharness',
     fork: 'native', goal: 'metaharness', limits: 'native', schema: 'native', review: 'metaharness' });
   assert.deepEqual(f.events.find(e => e.kind === 'session').nativeCapabilities, ['interrupt_receipt_v1', 'future_feature']);
+});
+
+test('a native Claude session limit is a quota failure', { timeout: 5000 }, async t => {
+  const { driver } = await fixture(t);
+  await driver.start('session limit');
+  const failed = await driver.done;
+  assert.equal(failed.ok, false);
+  assert.equal(failed.failureKind, 'quota');
+  assert.match(failed.error, /resets 10:10pm/);
 });
 
 test('send waits for the main-thread replay, not a tool result or subagent prompt', { timeout: 5000 }, async t => {

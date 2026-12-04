@@ -162,7 +162,7 @@ export async function runSession({ request, adapter, binary, args, env, prompt, 
       ...(options.maxBudgetUsd !== undefined && usage.costUsd !== null ? { maxBudgetUsd: Math.max(0, options.maxBudgetUsd - totals().costUsd) } : {}) }));
   };
   try {
-    timer = setTimeout(() => stop('process', 'Session timeout.'), request.timeoutMs || 900000);
+    if (request.timeoutMs > 0) timer = setTimeout(() => stop('process', 'Session timeout.'), request.timeoutMs);
     if (options.maxTurns !== undefined && used.turns >= options.maxTurns || options.maxTokens !== undefined && used.inputTokens + used.outputTokens >= options.maxTokens || options.maxBudgetUsd !== undefined && used.costUsd >= options.maxBudgetUsd) {
       return { ok: false, failureKind: 'limit', error: 'Job limit reached before launch.', usage, turns };
     }

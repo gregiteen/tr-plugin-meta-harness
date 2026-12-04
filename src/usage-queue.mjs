@@ -1,4 +1,4 @@
-/** SSSS-backed queue for work deferred by included usage limits. */
+/** SSSS-backed queue for capacity holds and orchestration recovery. */
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { configDir } from './paths.mjs';
@@ -33,6 +33,72 @@ function publicJob({ replay, task, ...job }) {
   return { ...job, task: task.slice(0, 160), canRetry: Boolean(replay) && !job.needsReview };
 }
 
+export async function startOrchestrationJob(id, task, workspace, controls) {
+  return mutateQueue(jobs => {
+    if (jobs.some(job => job.id === id)) throw new Error('Orchestration job already exists.');
+    jobs.push({ id, task, workspace, role: 'Orchestrator', status: 'running', attempts: 0,
+      ownerPid: process.pid, queuedAt: new Date().toISOString(),
+      replay: { kind: 'orchestrate', controls, checkpoint: { phase: 'planning' } } });
+  });
+}
+
+export async function checkpointOrchestrationJob(id, checkpoint) {
+  await mutateQueue(jobs => updateJob(jobs, id, job => {
+    if (job.status !== 'running' || job.ownerPid !== process.pid) throw new Error('Orchestration lost its claim.');
+    return { ...job, replay: { ...job.replay, checkpoint } };
+  }));
+}
+
+export async function finishOrchestrationJob(id, result) {
+  return mutateQueue(jobs => publicJob(updateJob(jobs, id, job => {
+    if (job.status !== 'running' || job.ownerPid !== process.pid) throw new Error('Orchestration lost its claim.');
+    return { ...job, ownerPid: null, status: result.cancelled ? 'cancelled' : result.ok ? 'completed' : 'waiting',
+      reason: result.failureKind || null, lastError: result.error || null, resetsAt: result.resetsAt || null,
+      needsReview: !result.ok && !result.cancelled && result.recoverable !== true,
+      finishedAt: new Date().toISOString(), subtasks: result.subtasks || [],
+      replay: result.ok || result.cancelled ? null : job.replay };
+  })));
+}
+
+export async function orchestrationJob(id) {
+  const job = readRows(await queueStore()).find(row => row.id === id && row.role === 'Orchestrator');
+  return job ? publicJob(job) : null;
+}
+
+export function orchestrationResult(job) {
+  return { ok: job.status === 'completed', job: job.id, mode: 'orchestrate',
+    ...(job.status === 'waiting' ? { queued: true, queueId: job.id, needsReview: job.needsReview } : {}),
+    ...(job.status === 'cancelled' ? { cancelled: true } : {}),
+    error: job.lastError || null, failureKind: job.reason || null, subtasks: job.subtasks || [] };
+}
+
+function processIsAlive(pid) {
+  if (!Number.isInteger(pid) || pid < 1) return false;
+  try { process.kill(pid, 0); return true; }
+  catch (error) { return error.code !== 'ESRCH'; }
+}
+
+async function recoverAbandonedJobs(jobs, now) {
+  const abandoned = job => job.status === 'running' && job.ownerPid != null && !processIsAlive(job.ownerPid);
+  if (!jobs.some(abandoned)) return jobs;
+  return mutateQueue(rows => {
+    for (const job of rows.filter(abandoned)) {
+      const checkpoint = job.replay?.checkpoint;
+      const executionUncertain = job.replay?.kind !== 'orchestrate' ||
+        (checkpoint?.phase === 'executing' && checkpoint.inFlight?.length !== 0);
+      updateJob(rows, job.id, current => ({ ...current, status: 'waiting', ownerPid: null, reason: 'lost',
+        needsReview: executionUncertain, finishedAt: new Date(now).toISOString(),
+        lastError: executionUncertain ? 'Worker execution was interrupted. Verify the saved attempt before replay.'
+          : 'The orchestration process stopped before completion.' }));
+    }
+    return rows;
+  });
+}
+
+function retryInProgress(job) {
+  return job.status === 'running' && job.ownerPid != null && (job.role !== 'Orchestrator' || job.attempts > 0);
+}
+
 export async function queueIncludedJob(request, result, { role, replay, launchPrevented = false, includedUsageOnly = false } = {}) {
   const workspace = request.contextCwd || request.cwd;
   const direct = !replay && role === 'Dispatch' && (includedUsageOnly || workspace === request.cwd);
@@ -49,7 +115,7 @@ export async function queueIncludedJob(request, result, { role, replay, launchPr
   };
   return mutateQueue(jobs => {
     if (jobs.filter(item => ['waiting', 'running'].includes(item.status)).length >= 200) throw new Error('Included usage queue is full.');
-    const history = jobs.filter(item => !['waiting', 'running'].includes(item.status)).slice(0, -50);
+    const history = jobs.filter(item => item.role !== 'Orchestrator' && !['waiting', 'running'].includes(item.status)).slice(0, -50);
     for (const item of history) jobs.splice(jobs.indexOf(item), 1);
     jobs.push(job);
     if (Buffer.byteLength(JSON.stringify(jobs)) > 4 * 1024 * 1024) throw new Error('Included usage queue exceeds its storage bound.');
@@ -62,11 +128,11 @@ export async function listIncludedJobs() {
   return jobs.map(publicJob);
 }
 
-/** The scheduler starts at most one eligible pipeline retry on each node. */
+/** The scheduler starts at most one eligible retry on each pass. */
 export async function nextPipelineRetry(now = Date.now()) {
-  const jobs = readRows(await queueStore());
-  if (jobs.some(job => job.status === 'running' && job.replay?.kind === 'coordinate')) return null;
-  return jobs.find(job => job.status === 'waiting' && job.replay?.kind === 'coordinate' && !job.needsReview &&
+  const jobs = await recoverAbandonedJobs(readRows(await queueStore()), now);
+  if (jobs.some(retryInProgress)) return null;
+  return jobs.find(job => job.status === 'waiting' && job.replay && !job.needsReview &&
     !(Date.parse(job.resetsAt) > now) && !(Date.parse(job.finishedAt) > now - 5 * 60_000))?.id || null;
 }
 
@@ -111,17 +177,23 @@ export async function cancelIncludedJob(id) {
 }
 
 /** Claim atomically before retry, so two callers cannot start the same job. */
-export async function retryIncludedJob(id, { dispatch, route, coordinate, now = Date.now() } = {}) {
+export async function retryIncludedJob(id, { dispatch, route, coordinate, orchestrate, now = Date.now() } = {}) {
   if (!(await readIncludedPolicy()).enabled) throw new Error('Included usage policy must be enabled to retry.');
   const claimed = await mutateQueue(jobs => updateJob(jobs, id, job => {
     if (job.status !== 'waiting') throw new Error('Only a waiting job can be retried.');
     if (job.needsReview || !job.replay) throw new Error('Review the prior attempt and resubmit this task from its original workspace.');
-    if (job.replay.kind === 'coordinate' && jobs.some(row => row.status === 'running' && row.replay?.kind === 'coordinate')) {
-      throw new Error('Another pipeline retry is already running on this node.');
+    if (jobs.some(retryInProgress)) {
+      throw new Error('Another retry is already running on this node.');
     }
     if (Date.parse(job.resetsAt) > now) throw new Error('The provider-reported reset time has not arrived.');
-    return { ...job, status: 'running', attempts: job.attempts + 1, startedAt: new Date(now).toISOString() };
+    return { ...job, status: 'running', ownerPid: process.pid, attempts: job.attempts + 1,
+      startedAt: new Date(now).toISOString() };
   }));
+  if (claimed.replay.kind === 'orchestrate') {
+    orchestrate ??= (await import('./orchestrator.mjs')).orchestrateGoal;
+    return orchestrate(claimed.task, { ...claimed.replay.controls, cwd: claimed.workspace, execute: true,
+      orchestrationId: id, checkpoint: claimed.replay.checkpoint, retry: true });
+  }
   let result;
   try {
     if (claimed.replay.kind === 'dispatch') {
@@ -143,7 +215,7 @@ export async function retryIncludedJob(id, { dispatch, route, coordinate, now = 
   const held = claimed.replay.kind === 'coordinate' ? result.queued === true : ['quota', 'billing-policy', 'auth'].includes(result.failureKind);
   const updated = await mutateQueue(jobs => updateJob(jobs, id, job => {
     if (job.status !== 'running') throw new Error('Included usage job lost its claim.');
-    return { ...job, status: result.ok ? 'completed' : held ? 'waiting' : 'failed',
+    return { ...job, ownerPid: null, status: result.ok ? 'completed' : held ? 'waiting' : 'failed',
       resetsAt: held && Number.isFinite(Date.parse(result.resetsAt)) ? result.resetsAt : null,
       needsReview: job.needsReview || result.needsReview === true ||
         (held && !result.launchPrevented && (job.replay.kind === 'route' || job.replay.request?.permissions?.write === true)),

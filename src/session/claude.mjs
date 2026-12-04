@@ -14,7 +14,7 @@ const ownedSwitches = new Set(['-p', '--print', '--verbose', '--replay-user-mess
 const textOf = content => typeof content === 'string' ? content : Array.isArray(content)
   ? content.filter(block => block.type === 'text').map(block => block.text).join('\n') : '';
 const failureKind = (text, subtype) => /error_max_(turns|budget_usd)/.test(subtype || '') ? 'limit'
-  : /quota|rate.?limit|usage limit|credit|\b429\b/i.test(text) ? 'quota'
+  : /quota|rate.?limit|usage limit|session limit|credit|\b429\b/i.test(text) ? 'quota'
   : /not (?:logged|signed) in|authenticat|invalid api key|\b401\b/i.test(text) ? 'auth' : 'agent';
 
 /** Own one Claude stream-json process. Only Node built-ins are used on remote nodes. */

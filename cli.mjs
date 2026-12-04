@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { setTimeout as delay } from 'node:timers/promises';
 import { configDir } from './src/paths.mjs';
 import { inspectAgents, getActiveAdapters, getCustomAdaptersDirs, loadCustomAdapters, validateCustomAdapter, adapterPath } from './src/worker.mjs';
 import { inspectNode, listTargets, executeCommand, executeOnNode, hostModule, readPeerMetaHarness } from './src/executor.mjs';
@@ -24,7 +25,7 @@ import { readReviews } from './src/reviews.mjs';
 import { executeCodeReview } from './src/review.mjs';
 import { stopOnTermination, finishCancellation } from './src/termination.mjs';
 import { cancellationResult } from './src/worker.mjs';
-import { startJob, cancelJob, resolveJob, jobForBranch, jobSummary } from './src/jobs.mjs';
+import { startJob, cancelJob, exactJob, resolveJob, jobForBranch, jobSummary } from './src/jobs.mjs';
 import { appendCommand, waitingRequests } from './src/control.mjs';
 import { sessionOptions } from './src/session/run.mjs';
 import { continueJob } from './src/session-jobs.mjs';
@@ -87,6 +88,17 @@ export async function run(argv = [], { backgroundJobId } = {}) {
     catch (error) { console.error(`Metaharness MCP: ${error.message}`); process.exitCode = 1; }
     return;
   }
+  const args = argv.slice(3);
+  if (!backgroundJobId && args[0] === 'orchestrate' && flagOn(args, '--execute') &&
+      !flagOn(args, '--background') && !args.some(arg => arg === '--help' || arg === '-h') &&
+      parseArguments(args).positional.length > 0) {
+    let result;
+    try { result = await observeOrchestration(await detachRun(argv)); }
+    catch (error) { result = { ok: false, failureKind: 'process', error: error.message }; }
+    if (!result.ok) process.exitCode = 1;
+    console.log(JSON.stringify(result));
+    return;
+  }
   stopOnTermination();
   let job, result;
   const previousJob = process.env.TR_METAHARNESS_JOB;
@@ -131,6 +143,23 @@ async function detachRun(argv) {
   const args = [...withoutFlag(argv, '--background'), ...(argv.includes('--execute') && !argv.includes('--wait') ? ['--wait'] : [])];
   return launchDetachedJob(id => ['--input-type=module', '-e',
     `import(${JSON.stringify(entry)}).then(m=>m.run(${JSON.stringify(args)}, {backgroundJobId:${JSON.stringify(id)}}))`]);
+}
+
+async function observeOrchestration(launch) {
+  console.error(JSON.stringify({ job: launch.job, progress: launch.log }));
+  for (;;) {
+    const record = exactJob(launch.job);
+    if (record?.result) return record.result;
+    try { process.kill(launch.pid, 0); }
+    catch (error) {
+      if (error.code !== 'ESRCH') throw error;
+      const { orchestrationJob } = await import('./src/usage-queue.mjs');
+      const owned = await orchestrationJob(launch.job);
+      return { ok: false, job: launch.job, failureKind: 'lost', error: 'The orchestration process stopped before reporting a result.',
+        ...(owned ? { queued: true, queueId: launch.job } : {}) };
+    }
+    await delay(500);
+  }
 }
 
 async function runOperation(argv, { background = false } = {}) {
@@ -242,8 +271,16 @@ async function runOperation(argv, { background = false } = {}) {
   }
   else if (operation === 'nodes') result = await listTargets();
   else if (operation === 'active-sessions') {
-    const { activeSessions } = await import('./src/jobs.mjs');
+    const { activeSessions, redactSecrets } = await import('./src/jobs.mjs');
+    const { listIncludedJobs } = await import('./src/usage-queue.mjs');
     result = activeSessions();
+    const orchestration = new Map((await listIncludedJobs()).filter(job => job.role === 'Orchestrator').map(job => [job.id, job]));
+    result.recent = result.recent.map(row => {
+      const job = orchestration.get(row.job);
+      return job ? { ...row, status: job.status === 'waiting' ? 'queued' : job.status,
+        canResume: job.status === 'waiting' && job.canRetry,
+        error: job.lastError ? redactSecrets(job.lastError).replace(/\s+/g, ' ').slice(0, 140) : null } : row;
+    });
   }
   else if (operation === 'adoption') {
     const node = value('--node');
@@ -331,6 +368,7 @@ async function runOperation(argv, { background = false } = {}) {
     const { orchestrateGoal } = await import('./src/orchestrator.mjs');
     result = await orchestrateGoal(task, {
       ...controls(), execute: has('--execute'), orchestrator: value('--orchestrator'),
+      orchestrationId: process.env.TR_METAHARNESS_JOB,
       autoReview: has('--auto-review'), gate: has('--gate'), gateOptions: { tier: value('--tier') || 'fast' },
       allowSameFamily: has('--allow-same-family'), node: value('--node') || 'local', cwd: value('--cwd'),
       allowUnknownAuth: has('--allow-unknown-auth'), ...modelOption(), ...remoteTimeout(),
@@ -569,6 +607,17 @@ async function runOperation(argv, { background = false } = {}) {
     }
     const { readProgress } = await import('./src/worker.mjs');
     result = { ok: true, file, job: jobSummary(path.basename(file, '.events.jsonl')), ...readProgress(file, Number(value('--tail') || 20)), waiting: waitingRequests(file) };
+    if (result.job.operation === 'orchestrate') {
+      const { orchestrationJob, orchestrationResult } = await import('./src/usage-queue.mjs');
+      const job = await orchestrationJob(result.job.id);
+      if (job) {
+        const finished = ['completed', 'cancelled'].includes(job.status);
+        result.job = { ...result.job, finished, ok: job.status === 'completed' };
+        result.orchestration = job;
+        result.status = { ...result.status, state: { waiting: 'queued', completed: 'finished' }[job.status] || job.status,
+          result: job.status === 'running' ? null : orchestrationResult(job) };
+      }
+    }
   }
   else if(operation==='dispatch') {
     if(!args.includes('--stdin'))throw new Error('Task requests must arrive through stdin: pass --stdin with JSON {agent, cwd, prompt}');

@@ -12,6 +12,10 @@ import {
   orchestrateGoal,
 } from '../src/orchestrator.mjs';
 import { activeSessions, recentJobs } from '../src/jobs.mjs';
+import { cancelIncludedJob, nextPipelineRetry, orchestrationJob, retryIncludedJob } from '../src/usage-queue.mjs';
+import { enforceIncludedUsage } from '../src/included-usage.mjs';
+import { configDir } from '../src/paths.mjs';
+import { PluginStateStore } from '../src/ssss-store.mjs';
 
 const tmp = t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mh-orch-'));
@@ -151,6 +155,84 @@ test('orchestrateGoal decomposes, executes waves in parallel, and recovers faile
   assert.equal(out.subtasks[1].recovery.strategy, 'failover');
   assert.equal(executed.length, 3);
   assert.equal(out.plannerReceipt.model, 'codex-fixture-model');
+});
+
+test('the same orchestration job recovers from a planner timeout and a worker quota hold', async t => {
+  const cwd = tmp(t);
+  const id = 'recover-orchestration';
+  const goal = 'Publish three verified changes';
+  const work = [];
+  let plans = 0;
+  const reset = Date.now() + 60_000;
+  const fixtures = {
+    ...decisionFixture(['codex']),
+    policy: { enabled: false },
+    modelValidator: () => ({ ok: true, source: 'catalog' }),
+    notify: false,
+    dispatchFn: async request => {
+      assert.match(request.goal, /^Return a valid task plan/);
+      assert.match(request.prompt, /Publish three verified changes/);
+      plans++;
+      if (plans === 1) return { ok: false, failureKind: 'process', error: 'Session timeout.' };
+      assert.equal(plans, 2, 'a saved plan must survive worker retry');
+      return { ok: true, response: JSON.stringify({ subtasks: [
+        { id: 'a', task: 'First change' },
+        { id: 'b', task: 'Second change', dependsOn: ['a'] },
+        { id: 'c', task: 'Third change', dependsOn: ['b'] },
+      ] }) };
+    },
+    routeFn: async (task, options) => {
+      assert.equal(options.retryId, id);
+      work.push(task);
+      if (task === 'Second change') return { ok: false, failureKind: 'quota', error: 'Session limit.',
+        resetsAt: new Date(reset).toISOString(), attempts: [{ branch: 'meta-harness/saved', sessionId: 'saved-session',
+          progressFile: '/fixture/saved.events.jsonl' }], baseCommit: 'original-base' };
+      return { ok: true };
+    },
+    resumeFn: async (target, _message, { recordedAttempt }) => {
+      assert.equal(target, id);
+      assert.equal(recordedAttempt.sessionId, 'saved-session');
+      assert.equal(recordedAttempt.baseCommit, 'original-base');
+      work.push('Resumed second change');
+      return { ok: true, landing: { commit: 'verified-commit' } };
+    },
+  };
+  await enforceIncludedUsage();
+  const first = await orchestrateGoal(goal, { cwd, execute: true, orchestrationId: id, ...fixtures });
+  assert.equal(first.queueId, id);
+  assert.equal(first.failureKind, 'process');
+  assert.equal((await orchestrationJob(id)).status, 'waiting');
+  const retry = now => retryIncludedJob(id, { now, orchestrate: (task, options) => orchestrateGoal(task, { ...options, ...fixtures }) });
+  const second = await retry(Date.now());
+  assert.equal(second.queueId, id);
+  assert.equal(second.failureKind, 'quota');
+  assert.deepEqual(work, ['First change', 'Second change']);
+  assert.equal(await nextPipelineRetry(reset - 1), null);
+  const afterHold = Date.parse((await orchestrationJob(id)).finishedAt) + 300_001;
+  assert.equal(await nextPipelineRetry(afterHold), id);
+  const completed = await retry(afterHold);
+  assert.equal(completed.ok, true);
+  assert.equal(completed.job, id);
+  assert.equal((await orchestrationJob(id)).status, 'completed');
+  assert.equal(completed.subtasks[1].landing.commit, 'verified-commit');
+  assert.deepEqual(work, ['First change', 'Second change', 'Resumed second change', 'Third change']);
+});
+
+test('the scheduler recovers a lost planner and holds uncertain writes under their original IDs', async t => {
+  const now = Date.now();
+  const cwd = tmp(t);
+  const store = new PluginStateStore(path.join(configDir(), 'usage-queue.json'), 'meta-harness');
+  const base = { task: 'Original objective', workspace: cwd, role: 'Orchestrator', status: 'running', ownerPid: 0, attempts: 0 };
+  store.write([...store.read([]),
+    { ...base, id: 'lost-planner', replay: { kind: 'orchestrate', checkpoint: { phase: 'planning' } } },
+    { ...base, id: 'lost-writer', replay: { kind: 'orchestrate', checkpoint: { phase: 'executing', inFlight: ['a'] } } },
+  ]);
+  assert.equal(await nextPipelineRetry(now), null);
+  assert.equal((await orchestrationJob('lost-planner')).status, 'waiting');
+  assert.equal((await orchestrationJob('lost-writer')).needsReview, true);
+  assert.equal(await nextPipelineRetry(now + 300_001), 'lost-planner');
+  await cancelIncludedJob('lost-planner');
+  assert.equal(await nextPipelineRetry(now + 300_001), null);
 });
 
 test('recentJobs and activeSessions surface completed, failed, and resumable runs without duplicates', t => {

@@ -934,6 +934,9 @@ export async function dispatchAgent(request, { probe = runProcess, env = process
       ...(account ? { runAs: { uid: account.uid, gid: account.gid } } : {}), prompt, progress: liveProgress, onFrame: captureFrame,
       register: stop => { const id = Symbol('session'); ACTIVE_GROUPS.set(id, stop); return () => ACTIVE_GROUPS.delete(id); } });
     if (cancellationResult()) parsed = { ...parsed, ...cancellationResult() };
+    if (parsed.failureKind === 'quota' && !parsed.resetsAt) {
+      parsed.resetsAt = parseResetTime(parsed.error || '');
+    }
     if (frames.length) Object.assign(parsed, toolEvidence(nativeToolResults(adapter.id, frames)));
     if (openClawSession && parsed.execution) {
       const evidence = await readOpenClawResult(parsed.execution, { binary, cwd: request.cwd, env: agentEnvironment(env), probe, sessionId: openClawSession });

@@ -18,6 +18,7 @@ import { cancellationResult, getActiveAdapters } from './worker.mjs';
 import { sessionOptions } from './session/run.mjs';
 import fs from 'node:fs';
 import { jobPaths } from './control.mjs';
+import { newJobId } from './jobs.mjs';
 
 // A routed attempt gets time in proportion to the work the route measured (A-101); --timeout-ms overrides.
 export const ROUTED_TIMEOUT_MS = { local: 15 * 60_000, budget: 30 * 60_000, frontier: 90 * 60_000 };
@@ -73,12 +74,12 @@ export async function executeRoutedTask(task, options = {}) {
     error: route.error || 'No harness can take this task right now.' };
   const node = localExecutionNode(options, route.placement);
   const maxAttempts = chosen ? 1 : options.maxAttempts || 3;
-  const id = `route-${Date.now().toString(36)}`;
+  const id = `route-${newJobId()}`;
   const attempts = [];
   const alerts = [];
   const tried = new Set();
   let selection = route, diagnostic = null, previous = null, carried = null, selectionFailure = null;
-  const timeoutMs = options.timeoutMs || ROUTED_TIMEOUT_MS[route.tier] || ROUTED_TIMEOUT_MS.budget;
+  const timeoutMs = options.timeoutMs ?? (options.orchestration ? undefined : ROUTED_TIMEOUT_MS[route.tier] || ROUTED_TIMEOUT_MS.budget);
 
   for (let index = 1; index <= maxAttempts && selection.selected; index += 1) {
     if (cancellationResult()) return { route, attempts, alerts, ...cancellationResult() };

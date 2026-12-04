@@ -11,10 +11,12 @@ import { createWorktree, removeWorktree, commitAll, gitPointerProblem, isDirty, 
 import { dispatchWithReceipt } from './dispatch.mjs';
 import { closeOutJob } from './closeout.mjs';
 import { continuationTimeoutMs } from './dispatch-request.mjs';
+import { runQualityGate } from './gate.mjs';
 
 export async function continueJob(target, text, { fork = false, atTurn, dispatchFn, reviewFn, execFileFn = promisify(execFile), timeoutMs = 30000,
-  deadlineMs, background = false } = {}) {
-  const job = resolveJob(target);
+  deadlineMs, background = false, recordedAttempt, gate = false, gateOptions } = {}) {
+  const job = recordedAttempt ? { id: target, result: recordedAttempt } : resolveJob(target);
+  const retryId = recordedAttempt ? target : undefined;
   if (!fork && !job.result) throw new Error('Resume requires a finished job; use reply for a running job.');
   if (typeof text !== 'string' || !text.trim()) throw new Error('A continuation message is required.');
   const owner = job.result?.execution?.node || job.record?.node;
@@ -33,8 +35,13 @@ export async function continueJob(target, text, { fork = false, atTurn, dispatch
     saved = JSON.parse(fs.readFileSync(file.replace('.events.jsonl', '.session.json'), 'utf8'));
     status = JSON.parse(fs.readFileSync(file.replace('.events.jsonl', '.status.json'), 'utf8'));
   } catch { throw new Error('This job has no stored session.'); }
+  if (recordedAttempt && (saved.workspace !== recordedAttempt.workspace ||
+      saved.branch !== recordedAttempt.branch || status.session_id !== recordedAttempt.sessionId)) {
+    throw new Error('The saved session does not match the orchestration attempt.');
+  }
   saved.request = { ...saved.request,
-    timeoutMs: continuationTimeoutMs({ override: deadlineMs, saved: saved.request?.timeoutMs, background }) };
+    timeoutMs: recordedAttempt ? deadlineMs ?? saved.request?.timeoutMs
+      : continuationTimeoutMs({ override: deadlineMs, saved: saved.request?.timeoutMs, background }) };
   let sessionId = attempt?.sessionId || status.session_id;
   if (!sessionId) throw new Error('This job has no resumable session ID.');
   if (fork && !job.result) {
@@ -58,7 +65,7 @@ export async function continueJob(target, text, { fork = false, atTurn, dispatch
     if (!saved.workspace) throw new Error('This job has no saved job branch or workspace.');
     const result = await dispatchWithReceipt({ ...saved.request, sessionId, cwd: saved.workspace, contextCwd: saved.workspace,
       contextTask: text, prompt: text, permissions: saved.request?.permissions || { read: true, write: true } },
-      { dispatchFn, reviewFn, role: 'Resume', manageWrites: true });
+      { dispatchFn, reviewFn, role: 'Resume', manageWrites: true, retryId });
     return { ...result, parentJob: job.id, workspace: saved.workspace };
   }
   const cwd = saved.workspace;
@@ -74,9 +81,17 @@ export async function continueJob(target, text, { fork = false, atTurn, dispatch
   let result, keep = false;
   try {
     provideDependencies(cwd, directory);
-    result = await dispatchWithReceipt({ ...saved.request, sessionId, forkSession: fork && Boolean(job.result), atTurn,
+    const progressFile = recordedAttempt ? path.join(path.dirname(file), `resume-${randomUUID()}.events.jsonl`) : undefined;
+    result = await dispatchWithReceipt({ ...saved.request, sessionId, forkSession: fork && Boolean(job.result), atTurn, branch,
       cwd: directory, contextCwd: cwd, contextTask: text, prompt: text, isolated: true,
-      permissions: { read: true, write: true } }, { dispatchFn, role: fork ? 'Fork' : 'Resume' });
+      ...(progressFile ? { progressFile } : {}),
+      permissions: { read: true, write: true } }, { dispatchFn, role: fork ? 'Fork' : 'Resume', retryId });
+    if (result.ok && gate) {
+      const verification = await runQualityGate(directory, gateOptions);
+      result = { ...result, gate: verification, ...(verification.passed ? {} : {
+        ok: false, failureKind: 'gate', error: verification.summary || 'The quality gate did not pass.',
+      }) };
+    }
     const commit = commitAll(directory, `meta-harness: ${fork ? 'fork' : 'resume'} ${job.id}`) || headCommit(directory);
     result = { ...result, parentJob: job.id, branch, baseCommit,
       ...(result.ok ? { commit } : commit !== startCommit ? { wip: commit } : {}) };
@@ -86,6 +101,6 @@ export async function continueJob(target, text, { fork = false, atTurn, dispatch
   } finally { if (!keep) removeWorktree(cwd, directory); }
   if (!result.ok) return result;
   const closeout = await closeOutJob({ cwd, branch, baseCommit, commit: result.commit, author: saved.request.agent, task: text,
-    evidence: { goalCheck: result.goalCheck }, dispatchFn, reviewFn, allowUnknownAuth: saved.request.allowUnknownAuth === true });
+    evidence: { goalCheck: result.goalCheck, gate: result.gate }, dispatchFn, reviewFn, allowUnknownAuth: saved.request.allowUnknownAuth === true });
   return { ...result, ...closeout };
 }

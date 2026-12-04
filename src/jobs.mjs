@@ -37,7 +37,7 @@ export function humanizeRepo(repo) {
     .join(' ');
 }
 
-function redactSecrets(text) {
+export function redactSecrets(text) {
   let out = text;
   for (const pattern of SECRET_PATTERNS) out = out.replace(pattern, '[redacted]');
   return out;
@@ -260,7 +260,7 @@ export function recentJobs({ directory = jobsDir(), limit = 8, activeIds = new S
       const branch = result.branch || lastAttempt?.branch || null;
       const commit = result.commit || lastAttempt?.commit || null;
       const sessionId = result.sessionId || lastAttempt?.sessionId || null;
-      const status = result.cancelled ? 'cancelled' : result.ok ? 'completed' : 'failed';
+      const status = result.cancelled ? 'cancelled' : result.ok ? 'completed' : result.queued ? 'queued' : 'failed';
       const errorText = !result.ok && typeof result.error === 'string'
         ? redactSecrets(result.error).replace(/\s+/g, ' ').trim().slice(0, 140)
         : null;

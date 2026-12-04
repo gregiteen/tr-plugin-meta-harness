@@ -7,7 +7,7 @@ import path from 'node:path';
 import { bindClaudeIncludedKey, bindClaudeMaxPlan, bindOpenRouter, enforceIncludedUsage, evaluateCodexAllowance, includedAdmission, openRouterAdmission, readIncludedPolicy } from '../src/included-usage.mjs';
 import { dispatchWithReceipt } from '../src/dispatch.mjs';
 import { resolvePool } from '../src/pool.mjs';
-import { archiveUnreplayableReasoning, listIncludedJobs, retryIncludedJob, queueIncludedJob, nextPipelineRetry } from '../src/usage-queue.mjs';
+import { archiveUnreplayableReasoning, cancelIncludedJob, listIncludedJobs, retryIncludedJob, queueIncludedJob, nextPipelineRetry } from '../src/usage-queue.mjs';
 import { configDir } from '../src/paths.mjs';
 import { PluginStateStore } from '../src/ssss-store.mjs';
 import { classifyFailure, INCLUDED_BILLING } from '../src/worker.mjs';
@@ -59,6 +59,8 @@ test('reconciliation archives unreplayable reasoning and preserves replayable or
   assert.equal(jobs.find(job => job.id === untouched.id).status, 'waiting');
   assert.equal(jobs.find(job => job.id === replayable.id).canRetry, true);
   assert.deepEqual(await archiveUnreplayableReasoning({ apply: true, now }), { ok: true, eligible: 0, archived: 0 });
+  assert.equal(await nextPipelineRetry(now), replayable.id);
+  await cancelIncludedJob(replayable.id);
 });
 const validAccount = { account: { type: 'chatgpt', planType: 'prolite' } };
 const noPaid = { hasCredits: false, unlimited: false, balance: '0.00' };
