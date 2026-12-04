@@ -63,6 +63,16 @@ async function resolveSelection(brain, cwd) {
   return { cwd: workspace(project.path) };
 }
 
+function recoveryReason(recovery) {
+  if (recovery?.failureKind !== 'host-capacity') return null;
+  const reasons = recovery.capacity?.reasons ?? [];
+  const descriptions = [];
+  if (reasons.includes('load-per-core-limit')) descriptions.push('The selected node is under heavy load.');
+  if (reasons.includes('managed-job-limit')) descriptions.push('The selected node is already running its maximum number of jobs.');
+  if (reasons.some(reason => reason.endsWith('-unavailable'))) descriptions.push('The selected node’s capacity could not be measured.');
+  return descriptions.length ? descriptions.join(' ') : 'The selected node has reached its capacity limit.';
+}
+
 export async function createDispatchJob(body, { launch = launchBackgroundDispatch, resolve = resolveSelection, usagePolicy = readIncludedPolicy } = {}) {
   const { prompt, brain, agent = 'codex', model, cwd } = jobBody(body, ['prompt', 'brain', 'agent', 'model', 'cwd']);
   jobText(prompt, 'prompt');
@@ -79,8 +89,9 @@ export async function createDispatchJob(body, { launch = launchBackgroundDispatc
     approvalPolicy: 'operator',
   }, { background: true });
   const launchResult = await launch(request, { selection });
-  return { job_id: launchResult.job, ...(launchResult.held
-    ? { state: 'queued', recovery: heldForCapacity(launchResult.job, launchResult.capacity) } : {}) };
+  if (!launchResult.held) return { job_id: launchResult.job };
+  const recovery = heldForCapacity(launchResult.job, launchResult.capacity);
+  return { job_id: launchResult.job, state: 'queued', recovery, hold_reason: recoveryReason(recovery) };
 }
 
 /** In-process owner operation for durable, scoped Lesson Review follow-ups. */
@@ -117,7 +128,7 @@ async function loadJob(id, job = exactJob(id)) {
   const orchestration = job?.record.operation === 'orchestrate' || (!job && possibleLesson)
     ? await orchestrationJob(id) : null;
   if (!job && orchestration?.lesson) {
-    job = { record: { operation: 'orchestrate', startedAt: orchestration.queuedAt } };
+    job = { id, record: { operation: 'orchestrate', startedAt: orchestration.queuedAt } };
   }
   if (!job) throw jobError(404, 'Job not found.');
   const status = readProgressStatus(jobPaths(id).events);
@@ -150,6 +161,11 @@ function summary({ job, status, state }) {
     last_event_at: status?.last_event_at ?? null,
     agent: status?.harness === job.record.operation ? null : status?.harness ?? null,
   };
+}
+
+function jobSnapshot(snapshot) {
+  const { job, state, recovery } = snapshot;
+  return { job_id: job.id, state, hold_reason: state === 'queued' ? recoveryReason(recovery) : null };
 }
 
 const EVENT_BATCH_BYTES = 256 * 1024;
@@ -188,7 +204,8 @@ function readJournal(file, cursor) {
   } finally { fs.closeSync(fd); }
 }
 
-function eventBatch({ job, status, result, state }, cursor) {
+function eventBatch(snapshot, cursor) {
+  const { job, status, result, state } = snapshot;
   const { events, end, size = 0 } = readJournal(jobPaths(job.id).events, cursor);
   if (cursor > size + (result ? 2 : 0)) throw jobError(400, 'Invalid job event cursor.');
   const timestamp = status?.last_event_at || job.record.startedAt;
@@ -211,7 +228,7 @@ function eventBatch({ job, status, result, state }, cursor) {
     if (cursor < size + 1) frames.push(frame('status', size + 1, { state }));
     if (cursor < size + 2) frames.push(frame('result', size + 2, { result }));
   }
-  return { frames, more: !end, done: end && Boolean(result) };
+  return { frames, more: !end, done: end && Boolean(result), snapshot: jobSnapshot(snapshot) };
 }
 
 /** This exact owner operation runs locally and on a selected Mesh peer. */
@@ -229,13 +246,15 @@ export async function runJobAction(action, args) {
   const snapshot = await loadJob(args.id);
   switch (action) {
     case 'get':
-      return { ...summary(snapshot), result: snapshot.result, waiting: snapshot.result ? [] : waitingRequests(snapshot.attemptId || args.id),
+      return { ...summary(snapshot), ...jobSnapshot(snapshot), result: snapshot.result, waiting: snapshot.result ? [] : waitingRequests(snapshot.attemptId || args.id),
         ...(snapshot.state === 'queued' ? { recovery: snapshot.recovery || orchestrationResult(snapshot.orchestration) } : {}) };
     case 'events': {
       // A short destination-side wait avoids opening an SSH session on every idle tick.
       const deadline = Date.now() + (args.waitMs === 8000 ? args.waitMs : 0);
       let batch = eventBatch(snapshot, args.cursor);
-      while (!batch.frames.length && !batch.done && !batch.more && Date.now() < deadline) {
+      while (!batch.frames.length && !batch.done && !batch.more &&
+          batch.snapshot.state === args.knownState && batch.snapshot.hold_reason === args.knownHoldReason &&
+          Date.now() < deadline) {
         await delay(250);
         batch = eventBatch(await loadJob(args.id), args.cursor);
       }

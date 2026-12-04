@@ -652,3 +652,8 @@ Re-run the concurrency fixture with a Code Quality parent environment and explic
 ## Capacity verification follow-up — 2026-12-04
 
 Implement durable remote receipts and bounded observation, then verify disconnect and reconnection through the real runner. Use Project Manager to execute the two owners' fast tiers in sequence on the Mac mini. Exercise hold and replay in interactive Chat, record matching job IDs and reasons, and record joined receipts in both trackers.
+
+
+## Capacity-held prompt verification — 2026-12-04
+
+Update the Jobs owner and Remote prompt client. Verify in a real browser through the mounted Jobs service and authenticated stream. Run an isolated actual Automations scheduler on the Mac mini through consecutive due slots with a high then lower measured load. Record the hold, scheduler receipt, worker start count and public ID in both owner trackers.

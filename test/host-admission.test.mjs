@@ -7,11 +7,15 @@ import { test } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
+import { createRequire } from 'node:module';
+import { once } from 'node:events';
+import { pathToFileURL } from 'node:url';
 import { hostModule, quoteArgument } from '../src/executor.mjs';
 import { readManagedJobCount } from '../src/capacity.mjs';
 
 const checkout = fileURLToPath(new URL('../', import.meta.url));
 const command = promisify(execFile);
+const scheduledPrompt = process.env.MH_VERIFY_SCHEDULED_PROMPT === '1';
 
 function runNode(program, env) {
   return new Promise((resolve, reject) => {
@@ -58,7 +62,7 @@ test('simultaneous processes in different brain scopes share the node reservatio
 
 const systemMonitor = process.env.MH_SYSTEM_MONITOR_SOURCE || path.resolve(checkout, '../tr-plugin-system-monitor');
 test('the real runner holds at high load and drains the same request after load recovers', {
-  skip: !fs.existsSync(path.join(systemMonitor, 'capacity.mjs')), timeout: 40_000,
+  skip: !fs.existsSync(path.join(systemMonitor, 'capacity.mjs')), timeout: scheduledPrompt ? 430_000 : 40_000,
 }, async t => {
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'mh-live-capacity-'));
   t.after(() => fs.rmSync(cwd, { recursive: true, force: true }));
@@ -94,6 +98,8 @@ test('the real runner holds at high load and drains the same request after load 
     createInterface({ input: process.stdin }).on('line', line => {
       const frame = JSON.parse(line);
       if (frame.method === 'initialize') out({id:frame.id,result:{userAgent:'fixture'}});
+      else if (frame.method === 'account/read') out({id:frame.id,result:{account:{type:'chatgpt',planType:'pro'}}});
+      else if (frame.method === 'account/rateLimits/read') out({id:frame.id,result:{rateLimits:{primary:{usedPercent:0},credits:{hasCredits:false,unlimited:false}}}});
       else if (frame.method === 'thread/start') out({id:frame.id,result:{thread:{id:'fixture-thread'}}});
       else if (frame.method === 'turn/start') {
         const prompt = frame.params.input[0].text;
@@ -105,7 +111,7 @@ test('the real runner holds at high load and drains the same request after load 
           out({method:'item/completed',params:{threadId:'fixture-thread',item:{type:'agentMessage',id:'item-'+id,phase:'final_answer',text}}});
           out({method:'turn/completed',params:{threadId:'fixture-thread',turn:{id,status:'completed'}}});
         }
-        if (turn === 1 && prompt.includes('Hold the active remote fixture')) {
+        if (turn === 1 && (prompt.includes('Hold the active remote fixture') || prompt.includes('Verify the scheduled prompt recovery'))) {
           const timer = setInterval(() => {
             if (!fs.existsSync(${JSON.stringify(release)})) return;
             clearInterval(timer);
@@ -139,6 +145,10 @@ test('the real runner holds at high load and drains the same request after load 
   assert.equal(high.body.saturated, true);
   assert.equal(high.body.runningManagedJobs, 0);
   assert.equal(high.body.verdict, 'hold');
+  if (scheduledPrompt) {
+    await verifyScheduledPrompt(t, { cwd, plugin, run, load, release, marker });
+    return;
+  }
   const prompt = 'Verify the original host-capacity request.';
   const held = await run('dispatch', [], { cwd, agent: 'codex', prompt, allowUnknownAuth: true });
   assert.equal(held.code, 75, JSON.stringify(held));
@@ -295,3 +305,119 @@ test('the real runner holds at high load and drains the same request after load 
     }
   }
 });
+
+async function verifyScheduledPrompt(t, { cwd, plugin, run, load, release, marker }) {
+  const remote = path.resolve(checkout, '../tr-plugin-vibebrain-remote');
+  const automations = path.resolve(checkout, '../tr-plugin-automations');
+  const packageRoot = process.env.TR_PACKAGE_ROOT;
+  const host = file => import(pathToFileURL(path.join(packageRoot, 'src', file)).href);
+  const { start, loadCore, minuteSlot } = await import(pathToFileURL(path.join(automations, 'scheduler.mjs')).href);
+  const { createJobsRouter } = await import('../src/jobs-router.mjs');
+  const { createJobTransport } = await import('../src/jobs-mesh.mjs');
+  const { configDir } = await import('../src/paths.mjs');
+  const { PluginStateStore } = await import('../src/ssss-store.mjs');
+  const { default: remoteRouter } = await import(pathToFileURL(path.join(remote, 'router.mjs')).href);
+  const { requireAuth, requireScope, enforceLogin } = await host('server/auth.mjs');
+  const { issueKey } = await host('server/keys.mjs');
+  const express = createRequire(path.join(packageRoot, 'package.json'))('express');
+  const { chromium } = createRequire(path.join(remote, 'package.json'))('playwright');
+  const policy = new PluginStateStore(path.join(configDir(), 'included-usage.json'), 'meta-harness');
+  policy.write({ version: 1, enabled: true, claude: null, openRouter: {} });
+  enforceLogin();
+  const key = issueKey('capacity-fixture', { scopes: ['jobs:read', 'jobs:write', 'config:read', 'health:read'] }).token;
+  const actions = createJobTransport();
+  const transport = async (...args) => {
+    try { return await actions(...args); }
+    catch (error) { t.diagnostic(`Jobs ${args[0]} failed: ${error.message}`); throw error; }
+  };
+  const app = express().use(express.json(), remoteRouter, createJobsRouter({ Router: express.Router,
+    requireAuth, requireScope, pollMs: 75, transport }));
+  const server = app.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  const readJob = async id => (await fetch(`${origin}/api/meta-harness/jobs/${id}`, {
+    headers: { Authorization: `Bearer ${key}` },
+  })).json();
+  let stop, browser, original;
+  try {
+    browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' });
+    const page = await browser.newPage();
+    await page.addInitScript(({ token }) => localStorage.setItem('vibebrain-remote:device-credential', JSON.stringify({ key: token })), { token: key });
+    const ready = page.waitForResponse(response => new URL(response.url()).pathname === '/api/vibebrain-remote/status', { timeout: 30_000 });
+    await page.goto(`${origin}/remote/`);
+    await ready;
+    await page.locator('[data-screen="prompt"]').click();
+    await page.locator('#chip-brain').fill('');
+    const prompt = 'Verify the scheduled prompt recovery.';
+    await page.locator('#prompt-input').fill(prompt);
+    const submitted = page.waitForResponse(response => response.request().method() === 'POST' &&
+      new URL(response.url()).pathname === '/api/meta-harness/jobs', { timeout: 8000 });
+    await page.locator('#send-prompt').click();
+    const response = await submitted;
+    const created = await response.json();
+    assert.equal(response.status(), 202, JSON.stringify(created));
+    assert.equal(created.state, 'queued', JSON.stringify(created));
+    original = created.job_id;
+    await page.locator('.job-card').getByText('The selected node is under heavy load.', { exact: true }).waitFor();
+    const card = page.locator('.job-card');
+    assert.equal(await card.locator('strong.mono').textContent(), original);
+    assert.ok(original);
+    await card.getByText('queued', { exact: true }).waitFor();
+    assert.deepEqual((await readJob(original)).recovery.capacity.reasons, ['load-per-core-limit']);
+    assert.equal(fs.existsSync(marker), false);
+
+    const core = await loadCore(packageRoot);
+    const scheduled = plugin.manifest.tasks.find(task => task.command === 'usage-drain');
+    assert.ok(scheduled);
+    const slots = [];
+    const receive = async (...args) => {
+      const receipt = await core.appendVfsEvent(...args);
+      if (args[1].command === 'usage-drain') slots.push(args[1]);
+      return receipt;
+    };
+    await core.patchPluginRecord(plugin, {
+      task_runs: { 'usage-drain': minuteSlot(new Date(Date.now() - 6 * 60_000)) },
+    });
+    stop = await start({ projectRoot: cwd, core: { ...core, appendVfsEvent: receive,
+      discoverPlugins: () => [{ ...plugin, manifest: { ...plugin.manifest, tasks: [scheduled] } }] } });
+    await waitForRecord(() => slots[0], 15_000);
+    assert.match(slots[0].output_tail, /"status":"held"/);
+    assert.equal(slots[0].exit_code, 0);
+    assert.equal(fs.existsSync(marker), false);
+    fs.writeFileSync(load, '0');
+    const resumed = await waitForRecord(() => slots.find(slot => slot.output_tail.includes('"status":"started"')), 365_000);
+    assert.equal(resumed.exit_code, 0);
+    const replay = JSON.parse(resumed.output_tail.trim()).started;
+    assert.deepEqual(replay.map(entry => entry.queueId), [original]);
+    await card.getByText('running', { exact: true }).waitFor();
+    assert.equal(await card.locator('strong.mono').textContent(), original);
+    await card.getByText('Previous hold: The selected node is under heavy load.', { exact: true }).waitFor();
+    await waitForRecord(() => fs.existsSync(marker), 15_000);
+    assert.deepEqual(fs.readFileSync(marker, 'utf8').trim().split('\n').map(line => JSON.parse(line).job), [replay[0].job]);
+    fs.writeFileSync(release, '');
+    await card.getByText('finished', { exact: true }).waitFor();
+    assert.equal(await card.locator('strong.mono').textContent(), original);
+    assert.equal((await readJob(original)).result.ok, true);
+    t.diagnostic(`Real scheduled slots ${slots[0].slot} (hold) and ${resumed.slot} (start) kept browser prompt ${original}; replay ${replay[0].job} started once and the browser showed finished with the original ID.`);
+  } finally {
+    stop?.();
+    if (original) {
+      fs.writeFileSync(release, '');
+      if (!(await readJob(original)).result) await run('cancel', [original]);
+    }
+    await browser?.close();
+    server.closeAllConnections();
+    await new Promise(resolve => server.close(resolve));
+    policy.write({ version: 1, enabled: false, claude: null, openRouter: {} });
+  }
+}
+
+async function waitForRecord(read, timeout) {
+  const deadline = Date.now() + timeout;
+  for (;;) {
+    const record = read();
+    if (record) return record;
+    assert.ok(Date.now() < deadline, 'Timed out waiting for the verification receipt.');
+    await delay(100);
+  }
+}

@@ -581,3 +581,8 @@ Metaharness must gate each executing orchestration, route, coordination, dispatc
 ## Capacity verification follow-up — 2026-12-04
 
 Executing remote work must register its durable node and ID before waiting, preserve destination admission and stall detection, and keep explicit execution limits. Transport disruption must expose a recovery reference. Project Manager must execute scoped focused checks sequentially. Verify and show the hold reason and unchanged public ID in the operator's interactive Chat.
+
+
+## Capacity-held prompt verification — 2026-12-04
+
+The interactive prompt must show the hold reason and keep the original public ID through running and completion. A scheduled slot must start the persisted request after host capacity recovers without a direct drain command.

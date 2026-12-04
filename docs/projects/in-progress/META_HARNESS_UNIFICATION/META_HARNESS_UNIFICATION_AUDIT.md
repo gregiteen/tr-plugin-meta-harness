@@ -991,3 +991,8 @@ The first complete concurrency evidence must use a node-wide reservation store. 
 ## Capacity verification follow-up — 2026-12-04
 
 Audit Status: Complete for the capacity acceptance follow-up. In `src/remote-operation.mjs` and `src/executor.mjs`, executing remote operations wait for a final reply within an SSH deadline. The destination can outlive a failed transport, but the caller has no reliable receipt. Project Manager can inspect the project but cannot coordinate direct verification. The Jobs HTTP receipt proves a hold but leaves the operator's interactive Chat presentation unverified.
+
+
+## Capacity-held prompt verification — 2026-12-04
+
+Audit Status: Complete for final capacity acceptance. The Jobs service returns capacity hold information on creation and GET. The original journal stays fixed through a replay and the SSE response only projects that journal plus a terminal result, so an open client can miss the queued-to-running transition. The installed Automations receipt at 14:12:11Z confirms the configured Mac mini task ran, but does not tie that slot to a specific capacity replay.

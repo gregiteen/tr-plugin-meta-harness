@@ -689,3 +689,8 @@ Keep the SSSS admission reservation document under the node's global agent state
 ## Capacity verification follow-up — 2026-12-04
 
 Use the destination's detached launch and exact job record. Bound each transport exchange, preserve a stable launch key, and observe through exact destination reads. Surface a lost observation as recoverable. Keep previews synchronous. Project Manager selects documented owner checkouts and invokes their configured Code Quality fast tier. Use the installed Metaharness CLI with an isolated real-runner workload for operator evidence.
+
+
+## Capacity-held prompt verification — 2026-12-04
+
+Send an authoritative, unnumbered SSE status snapshot alongside the existing numbered journal. Project an operator-readable capacity reason from the System Monitor verdict. Keep the journal cursor and peer job ID contract. Verify autonomous recovery with the real Automations scheduler, Metaharness plugin runner, and System Monitor capacity interface.

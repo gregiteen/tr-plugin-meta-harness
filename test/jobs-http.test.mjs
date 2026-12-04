@@ -204,6 +204,12 @@ test('the live stream delivers status, activity, question, approval and cancella
   const { body, error } = await streamStep('Jobs stream did not finish after cancellation', () => payload);
   if (error) throw error;
   const frames = readFrames(body);
+  const snapshots = body.split('\n\n').filter(chunk => chunk.startsWith('event: snapshot\n'))
+    .map(chunk => JSON.parse(chunk.split('\n')[1].slice(6)));
+  assert.deepEqual(snapshots, [
+    { job_id: id, state: 'running', hold_reason: null },
+    { job_id: id, state: 'cancelled', hold_reason: null },
+  ]);
   assert.ok(['status', 'event', 'question', 'approval', 'result'].every(type => frames.some(frame => frame.type === type)));
   assert.ok(frames.every(({ id: seq, data }, i) => data.job_id === id && data.seq === seq &&
     Date.parse(data.timestamp) > 0 && (i === 0 || seq > frames[i - 1].id)));
@@ -252,7 +258,9 @@ test('Mesh qualifies peer IDs, forwards controls to the installed owner, and ref
     assert.notEqual(created.job_id, job.job);
     const id = created.job_id;
     assert.equal((await transport('get', { id })).job_id, id);
-    assert.equal((await transport('events', { id, cursor: 0 })).frames.at(-1).data.job_id, id);
+    const batch = await transport('events', { id, cursor: 0 });
+    assert.equal(batch.frames.at(-1).data.job_id, id);
+    assert.deepEqual(batch.snapshot, { job_id: id, node: 'peer-a', state: 'running', hold_reason: null });
     assert.equal((await transport('reply', { id, command: { requestId: 'peer-question', text: 'Peer answer' } })).ok, true);
     assert.equal((await transport('list', { limit: 100, offset: 0 }, 'peer-a')).jobs.find(row => row.job_id === id).node, 'peer-a');
     await assert.rejects(transport('create', { prompt: 'Start on the peer' }, 'offline'), { status: 503 });
