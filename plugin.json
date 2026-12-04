@@ -913,6 +913,16 @@
         "args": []
       },
       {
+        "name": "usage-reset-report",
+        "description": "Record an operator-reported count of discretionary subscription resets remaining",
+        "effect": "write",
+        "output": "json",
+        "args": [
+          { "name": "harness", "type": "string", "label": "Included harness", "required": true, "positional": true },
+          { "name": "remaining", "type": "number", "label": "Discretionary resets remaining", "required": true, "positional": true }
+        ]
+      },
+      {
         "name": "usage-drain",
         "description": "Start one eligible capacity-held pipeline on this node",
         "effect": "write",

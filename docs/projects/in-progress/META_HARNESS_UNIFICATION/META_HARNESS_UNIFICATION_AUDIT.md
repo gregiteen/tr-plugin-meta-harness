@@ -1,3 +1,9 @@
+## Saved-work quota fallback, December 4, 2026
+
+The installed Lesson Review profile stopped Codex at 80 percent, while the live provider showed the weekly window at exactly 80 percent and still admitted Codex. Clearing the stale global Lesson Review hold left 252 pending and zero active. The cloud queue is separate and reported zero pending. AI Models copied the percentages from Metaharness but dropped the provider reset timestamps and window data. The operator reported one OpenAI discretionary reset remaining. The Codex account probe does not report discretionary reset count.
+
+The live Mac mini reported Codex ready while Claude reported a quota wall. Original Hermes Card parent `mx8rsl0z-68919f09` still held a Claude session and branch. The replay path asks that same provider to resume and exits on a quota refusal. The orchestration does not offer the saved work to another admitted harness. The review fallback also uses the previous admission snapshot to decide whether to recheck, and the queue can select the same older parent ahead of unattempted siblings on every drain. Lesson Review supplies the role `Lesson Review`, which the shared model guard did not recognize. The authenticated Codex inventory labels `gpt-6-luna` fast and affordable and lists `gpt-6.2-sol` as the configured default. The current Antigravity route fails admission.
+
 ## Claude quota incident, December 4, 2026
 
 Mac mini records show 17 Fable 5.2 sessions after the 02:40 Mountain reset. Six Project Manager jobs for Hermes Card explicitly selected Fable and accounted for 22,903,497 cache-read tokens. The recorded five-hour limit rejection was at 02:59 Mountain. Automatic routing offered Fable with other initial choices. The explicit Claude reviewer path omitted a model and inherited the client default. The independent review receipts show Opus 5.5. The Project Manager repository owns duplicate admission.

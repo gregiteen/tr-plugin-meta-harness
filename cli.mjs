@@ -412,7 +412,18 @@ async function runOperation(argv, { background = false, preparedDispatch, origin
     result = has('--all') || (node && node !== 'local') ? await inspectFleetAdoption({ node }) : await inspectLocalAdoption();
     if (!result.ok) process.exitCode = 1;
   }
-  else if (operation === 'quota') result = await inspectQuotas({ node: value('--node') || 'local' });
+  else if (operation === 'quota') {
+    const node = value('--node') || 'local';
+    const { operatorUsageResets } = await import('./src/included-usage.mjs');
+    result = await inspectQuotas({ node, ...(node === 'local' ? { operatorResets: await operatorUsageResets() } : {}) });
+  }
+  else if (operation === 'usage-reset-report') {
+    if (positional.length !== 2 || !/^\d+$/.test(positional[1]) || args.slice(1).some(arg => arg.startsWith('-') && arg !== '--json')) {
+      throw new Error('Usage: total-recall meta-harness usage-reset-report <harness> <remaining> --json');
+    }
+    const { recordOperatorUsageResets } = await import('./src/included-usage.mjs');
+    result = await recordOperatorUsageResets(positional[0], Number(positional[1]));
+  }
   else if (operation === 'openrouter-bind') {
     const { bindOpenRouter } = await import('./src/included-usage.mjs');
     result = await bindOpenRouter(positional[0], positional[1], value('--model'));
@@ -471,6 +482,8 @@ async function runOperation(argv, { background = false, preparedDispatch, origin
             else started.push({ ...attempt, queueId: next });
           } catch (error) {
             failures.push({ queueId: next, error: error.message });
+            try { await queue.recordDrainLaunchFailure(next); }
+            catch (stateError) { failures.at(-1).queueError = stateError.message; }
           }
         }
         result = { ok: failures.length === 0, status: started.length ? 'started' : failures.length ? 'failed'

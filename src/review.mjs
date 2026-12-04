@@ -235,12 +235,13 @@ async function executeLocalReview(options, selection) {
   selection.commit = snapshot.commit;
   let result, reviewer, independence;
   const exhaustedHarnesses = new Set();
+  const resets = new Set();
   try {
     for (;;) {
       const available = route.ok ? { id: route.selected, name: route.selectedName, family: route.selectedFamily } : null;
       const excluded = route.excluded ?? [];
-      if (!available && result?.failureKind === 'quota') break;
       if (!available && ['decision', 'model'].includes(route.failureKind)) return { ok: false, target: diffResult.target, ...route };
+      if (!available && result?.failureKind === 'quota') break;
       // A reviewer held only by its usage allowance reviews after the reset; the finished work waits.
       if (!available && route.deferred) return { ok: false, target: diffResult.target, failureKind: 'quota',
         error: 'The independent reviewer is waiting for included usage.', resetsAt: route.deferred.resetsAt ?? null, excluded };
@@ -264,9 +265,9 @@ async function executeLocalReview(options, selection) {
       if (result.ok || result.failureKind !== 'quota' || options.reviewer) break;
 
       exhaustedHarnesses.add(reviewer.id);
+      if (Number.isFinite(Date.parse(result.resetsAt))) resets.add(result.resetsAt);
       // Re-query Decision against current admission. Every alternate must use an exact
       // admitted model on a harness whose usage allowance has not already been exhausted.
-      if (!(route.candidates || []).some(pair => !exhaustedHarnesses.has(pair.harness))) break;
       const previousRoute = route;
       route = await routeTask(task, {
         ...reviewRouteOptions,
@@ -278,8 +279,10 @@ async function executeLocalReview(options, selection) {
     }
   } finally { removeWorktree(cwd, snapshot.directory); }
   const excluded = route.excluded ?? [];
+  if (Number.isFinite(Date.parse(route.deferred?.resetsAt))) resets.add(route.deferred.resetsAt);
+  const resetsAt = [...resets].sort()[0] ?? result?.resetsAt;
   if (!result?.ok) return { ok: false, target: diffResult.target, reviewer: reviewer?.id, error: result?.error,
-    failureKind: result?.failureKind, ...(result?.resetsAt ? { resetsAt: result.resetsAt } : {}), excluded };
+    failureKind: result?.failureKind, ...(result?.failureKind === 'quota' && resetsAt ? { resetsAt } : {}), excluded };
 
   const review = { ...parseReviewVerdict(result.response), reviewer: reviewer.id, reviewerName: reviewer.name || reviewer.id, author, target: diffResult.target, snapshotCommit: snapshot.commit, truncated, independence, node: 'local', workspace: cwd, ...(options.threadId ? { threadId: options.threadId } : {}), timestamp: new Date().toISOString() };
   let threadError;

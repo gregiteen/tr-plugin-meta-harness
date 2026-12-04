@@ -1,3 +1,9 @@
+## Saved-work handoff
+
+The Metaharness quota operation reads a local plan reset report from its existing SSSS plugin-state storage and exposes the provider windows separately. AI Models carries the same fields from the quota response.
+
+Native continuation yields the refusing harness, exact model and verified branch tip on quota failure. The existing cascade starts from that tip with the original review base and routes to another admitted harness. It gives the new worker the original task and the recovery diagnostic. For quota fallback, prefer the first eligible Luna ID in account inventory order, then the eligible Codex default. The current account lists `gpt-6-luna` before `gpt-5.6-luna`. Read-only review checks fresh admission after quota and Lesson Review shares the model guard. Replay prioritizes least recently attempted parents within the existing workspace lock.
+
 ## Claude review and Fable routing
 
 Apply model-family rules to the exact admitted model IDs before Decision sees candidate pairs. Reuse the same route when the operator chooses a review harness to avoid inheriting its native default. At dispatch, reject forbidden review targets and fallbacks before reaching the provider. Keep independent-family, account inventory and billing checks in force.

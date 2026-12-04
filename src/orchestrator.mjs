@@ -440,7 +440,9 @@ async function runOrchestration(goal, options, save = async () => {}) {
         planResult = { ...planResult, failureKind: 'limit', error: 'The explicit planner job limit is exhausted.', recoverable: false };
         break;
       }
-      planner = await routeTask(goal, { ...plannerOptions, ...(currentLimits || {}), stageContext: { previousFailure: 'quota' } });
+      planner = await routeTask(goal, { ...plannerOptions, ...(currentLimits || {}), stageContext: {
+        previousAttempt: { harness: planner.selected, model: planner.model, failureKind: 'quota' },
+      } });
     }
     if (!planResult.ok) {
       await save({ phase: 'planning', plannerUsage, plannerLaunched,
@@ -532,6 +534,7 @@ async function runOrchestration(goal, options, save = async () => {}) {
       inFlight.add(subtask.id);
       await checkpoint('executing');
       let runResult;
+      let recovery = null;
       const waitingReview = saved?.pendingLanding;
       let resumedContinuation = Boolean(saved?.continuation && !waitingReview);
       try {
@@ -548,8 +551,26 @@ async function runOrchestration(goal, options, save = async () => {}) {
         } else if (saved?.continuation) {
           runResult = await resumeFn(options.orchestrationId, `Continue the saved work and verify completion of "${subtask.title}". Prior failure: ${saved.error}`, {
             recordedAttempt: saved.continuation, gate: routeOpts.gate, gateOptions: routeOpts.gateOptions,
+            dispatchFn: options.dispatchFn,
             ...(routeOpts.timeoutMs ? { deadlineMs: routeOpts.timeoutMs } : {}),
           });
+          const checkpoint = runResult.quotaCheckpoint;
+          if (checkpoint && !cancellationResult()) {
+            const fallback = await routeFn(subtask.task, {
+              ...routeOpts,
+              quotaCheckpoint: checkpoint,
+              excludeHarnesses: [checkpoint.harness],
+              stageContext: { ...routeOpts.stageContext, previousAttempt: {
+                harness: checkpoint.harness, model: checkpoint.model, failureKind: 'quota',
+              } },
+            });
+            const settled = fallback.ok || fallback.attempts?.length || fallback.needsLanding;
+            const blocked = ['decision', 'continuation-needs-review', 'security'].includes(fallback.failureKind);
+            if (settled || blocked) runResult = fallback;
+            resumedContinuation = !settled && !blocked;
+            recovery = { recovered: fallback.ok === true, strategy: 'quota-failover',
+              diagnosis: fallback.ok ? `Continued the saved work on ${fallback.harness}.` : fallback.error };
+          }
         } else {
           runResult = await routeFn(subtask.task, routeOpts);
         }
@@ -557,7 +578,6 @@ async function runOrchestration(goal, options, save = async () => {}) {
         runResult = { ok: false, error: String(error?.message || error), failureKind: 'agent', attempts: [] };
       }
 
-      let recovery = null;
       if (!options.lesson && !saved?.continuation && !saved?.pendingLanding && !runResult?.ok && !runResult?.cancelled && !cancellationResult()) {
         recovery = await recoverSubtask(subtask, runResult, {
           resumeFn,

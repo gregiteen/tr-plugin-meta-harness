@@ -50,6 +50,27 @@ function requireOperator() {
   if (process.env.TR_META_HARNESS_RUN) throw new Error('Only the operator may change the included usage policy.');
 }
 
+async function resetReportStore() {
+  const { PluginStateStore } = await import('./ssss-store.mjs');
+  return new PluginStateStore(path.join(configDir(), 'operator-usage-resets.json'), 'meta-harness');
+}
+
+export async function operatorUsageResets() {
+  return (await resetReportStore()).read({});
+}
+
+export async function recordOperatorUsageResets(harness, remaining, { now = Date.now() } = {}) {
+  requireOperator();
+  if (!INCLUDED_AGENTS.includes(harness) || !Number.isSafeInteger(remaining) || remaining < 0) {
+    throw new Error('Select an included harness and a nonnegative integer reset count.');
+  }
+  const store = await resetReportStore();
+  const reports = store.read({});
+  const report = { remaining, reportedAt: new Date(now).toISOString(), source: 'operator' };
+  store.write({ ...reports, [harness]: report });
+  return { ok: true, harness, report };
+}
+
 export async function enforceIncludedUsage() {
   requireOperator();
   const store = await policyStore();

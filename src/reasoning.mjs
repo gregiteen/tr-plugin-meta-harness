@@ -234,12 +234,14 @@ async function runApprovedLessonReview(text, config, dependencies) {
   // Its quota receipt may not be written yet, so exclusion is explicit rather than left to routing.
   const exhausted = [];
   let pairs = approvedPairs;
+  let previousAttempt;
   while (pairs.length) {
     const selection = await route(goal, {
       ...dependencies.routing, policy,
       cwd, role: 'Lesson Review', reviewContext: { type: 'lesson-review', goal, size: { inputBytes: Buffer.byteLength(text, 'utf8') } },
       approvedPairs: pairs, availableHarnesses: pairs.map(pair => pair.harness),
       includedPlanOnly: true, permissions, maxTurns: 1, maxTokens, timeoutMs, maxUsagePercent: config.maxUsagePercent,
+      ...(previousAttempt ? { stageContext: { previousAttempt } } : {}),
     });
     if (selection.deferred) {
       exhausted.push({ reason: selection.deferred.reason, resetsAt: selection.deferred.resetsAt });
@@ -254,6 +256,7 @@ async function runApprovedLessonReview(text, config, dependencies) {
     if (result.failureKind === 'circuit-breaker') deferLessonReview([{ reason: result.error, resetsAt: result.resetsAt }]);
     if (result.failureKind === 'quota') {
       exhausted.push({ reason: `${selection.selected}: ${result.error || 'included usage exhausted'}`, resetsAt: result.resetsAt });
+      previousAttempt = { harness: selection.selected, model: selection.model, failureKind: 'quota' };
       pairs = pairs.filter(pair => pair.harness !== selection.selected);
       continue;
     }

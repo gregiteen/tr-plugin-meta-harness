@@ -1,3 +1,9 @@
+## Continue work across usage limits
+
+Show provider reset timestamps and timestamped operator-reported discretionary reset counts in Metaharness and AI Models. Keep the report informational. It never spends a reset or affects admission.
+
+On a quota refusal, continue the same job on an authenticated, billing-approved harness and a model verified for that harness. Prefer the affordable included Codex model for work carried forward from Claude when it is eligible. Choose an exact model from the new harness's inventory and honor the approved Lesson Review pairs. Preserve the original job, branch ancestry, completed work and independent review. Recheck actual admission before holding any parent and give waiting siblings a turn without overlapping workspace ownership.
+
 ## Claude model selection
 
 Prefer Haiku for Claude reviews. Allow Opus when an eligible Haiku model is unavailable or the caller explicitly requests Opus. Exclude Fable from reviews and verifier stages on all harnesses. Outside review, allow an explicit Fable choice and reserve automatic Fable selection for a fallback after a different model was attempted.

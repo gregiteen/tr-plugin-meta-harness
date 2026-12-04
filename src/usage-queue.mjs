@@ -296,15 +296,24 @@ export async function eligibleRetries(now = Date.now()) {
   const jobs = await recoverAbandonedJobs(readRows(await queueStore()), now);
   const busy = new Set(jobs.filter(retryInProgress).map(retryWorkspace));
   const eligible = [];
-  for (const job of jobs) {
+  const lastAttempt = job => Math.max(Date.parse(job.startedAt) || 0, Date.parse(job.drainLaunchFailedAt) || 0);
+  for (const job of jobs.toSorted((a, b) => lastAttempt(a) - lastAttempt(b))) {
     const workspace = retryWorkspace(job);
     if (!mayRetry(job) || busy.has(workspace) ||
-        (job.lesson && Date.parse(job.resetsAt) > now) ||
         Date.parse(job.finishedAt) > now - 5 * 60_000) continue;
     busy.add(workspace);
     eligible.push(job.id);
   }
   return eligible;
+}
+
+export async function recordDrainLaunchFailure(id, now = Date.now()) {
+  return mutateQueue(jobs => {
+    const job = jobs.find(row => row.id === id);
+    if (!job || !mayRetry(job)) return false;
+    job.drainLaunchFailedAt = new Date(now).toISOString();
+    return true;
+  }, undefined, Boolean);
 }
 
 export async function nextPipelineRetry(now = Date.now()) {

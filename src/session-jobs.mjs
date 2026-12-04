@@ -101,6 +101,9 @@ export async function continueJob(target, text, { fork = false, atTurn, dispatch
     }
     const commit = commitAll(directory, `meta-harness: ${fork ? 'fork' : 'resume'} ${job.id}`) || headCommit(directory);
     result = { ...result, parentJob: job.id, branch, baseCommit,
+      ...(recordedAttempt && result.failureKind === 'quota' ? { quotaCheckpoint: {
+        branch, commit, baseCommit, harness: saved.request.agent, model: saved.request.model ?? null,
+      } } : {}),
       ...(result.ok ? { commit } : commit !== startCommit ? { wip: commit } : {}) };
   } catch (error) {
     keep = Boolean(gitPointerProblem(directory)) || isDirty(directory);

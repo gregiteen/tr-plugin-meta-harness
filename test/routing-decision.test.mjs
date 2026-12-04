@@ -92,6 +92,14 @@ test('review routing admits Opus when Haiku is absent and refuses Fable before d
   assert.equal(forbidden.ok, false);
   assert.deepEqual(forbidden.candidates, []);
 
+  const lesson = await routeTask(brief, { ...options, role: 'Lesson Review',
+    approvedPairs: [{ harness: 'claude', model: fable }, { harness: 'claude', model: opus }, { harness: 'claude', model: haiku }],
+    claudeModels: async () => ({ ids: [fable, opus, haiku], source: 'account test inventory' }),
+    requestDecision: () => assert.fail('the approved lesson profile already orders the admitted choice'),
+  });
+  assert.deepEqual(lesson.candidates, [{ harness: 'claude', model: haiku }]);
+  assert.equal(lesson.model, haiku);
+
   for (const request of [{ model: fable }, { model: opus, fallbackModel: fable }]) {
     const result = await dispatchWithReceipt({ agent: 'claude', cwd: process.cwd(), ...request }, {
       role: 'Reviewer', dispatchFn: () => assert.fail('Fable cannot reach the worker for a review'),
@@ -99,6 +107,25 @@ test('review routing admits Opus when Haiku is absent and refuses Fable before d
     assert.equal(result.launchPrevented, true);
     assert.match(result.error, /Fable is disabled/);
   }
+});
+
+test('a quota fallback uses the exact affordable Codex model before the configured default', async () => {
+  const fixture = {
+    ...decisionFixture(['codex']),
+    policy: { enabled: true },
+    admit: async () => ({ ok: true }),
+    codexModels: () => ['gpt-6.2-sol', 'gpt-6-luna', 'gpt-5.6-luna'],
+    stageContext: { previousAttempt: { harness: 'claude', model: 'claude-haiku-5-5', failureKind: 'quota' } },
+    requestDecision: () => assert.fail('the verified included fallback needs no provider Decision'),
+  };
+  const fallback = await routeTask(brief, fixture);
+  assert.equal(fallback.selected, 'codex');
+  assert.equal(fallback.model, 'gpt-6-luna');
+  assert.ok(fallback.candidates.some(pair => pair.harness === 'codex' && pair.model === fallback.model));
+
+  const outsideScope = await routeTask(brief, { ...fixture, approvedPairs: [{ harness: 'codex', model: 'unavailable' }] });
+  assert.equal(outsideScope.ok, false);
+  assert.deepEqual(outsideScope.candidates, []);
 });
 
 test('the configured Decision client serializes complete evidence and the selected pair reaches native launch', {

@@ -1,5 +1,13 @@
 # META_HARNESS_UNIFICATION — Project Tracker
 
+## Saved-work quota fallback (2026-12-04)
+
+- [x] Reproduce the saved Claude checkpoint holding despite live Codex availability.
+- [x] Confirm the Mac mini's signed-in Codex inventory lists `gpt-6-luna` as affordable. Verify the fallback carries that exact ID when admitted. Claude reviews prefer Haiku, allow Opus, and exclude Fable. The Lesson Review role must pass through the same guard.
+- [x] Route recovered work on an independently selected exact model, refresh review admission, and prevent earlier holds from starving later siblings. The focused Mac mini run passed all 24 selected checks, and SSSS validation exited zero.
+- [ ] Verify the installed Mac mini path and original parents.
+- [ ] Verify provider and operator-reported reset evidence in Metaharness and AI Models.
+
 ## Automated placement and closeout (2026-12-04)
 
 - [x] Verify the scheduled drain recovers after an early launch error. The native 12:00 local slot recovered the 11:50 failure at 19:03:33 UTC, and the 12:15 slot completed independently at 19:19:01 UTC. Automation `plugin-tasks:2d6b96989f14375975dc` recorded exit 0 for both.
@@ -1156,3 +1164,5 @@ R55 coordination boundary: the continuation owner retains native quota classific
 - 2026-12-04T15:45Z — Claude (Haiku 5.5, Metaharness job) recorded the Lesson Review usage-limit failover problem in AUDIT, PRD, ARCHITECTURE and DEVELOPMENT_PLAN before any source change. The Lesson Review session hit a 5-hour limit and waited for the reset instead of failing over to another approved harness with included usage. Worktree: `/Users/gregoryiteen/github/.worktrees/tr-plugin-meta-harness/lesson-review-usage-failover`, branch `fix/lesson-review-usage-failover`.
 - 2026-12-04T15:58Z — Claude (Haiku 5.5, Metaharness job) changed `runApprovedLessonReview` in `src/reasoning.mjs`: a `quota` dispatch failure drops that harness for the review and re-routes over the remaining approved exact pairs; `circuit-breaker` still defers at once; the review defers only to the earliest reset when no approved pair remains. `dependencies.route` is injectable. Added two focused tests to `test/reasoning.test.mjs`. On Gregorys-Mac-mini.local: `node --import ./test/isolate.mjs --test --test-concurrency=1 test/reasoning.test.mjs` exit 0, 13/13 pass; `test/internal-reasoning.test.mjs test/included-quota-wall.test.mjs test/included-usage.test.mjs` exit 0, 37/37 pass. The shared `node_modules` was linked into the worktree for the run and removed afterwards. Not done: rerunning the original post-mortem; its legacy jobs have `canRetry: false` and their transcripts are not in this repo.
 - 2026-12-04T18:09Z — Codex traced the stopped fallback and preserved the original parent records. The workspace route admitted models on both Codex and Claude. The CTO parent still reported Decision availability failure before a planner ran. Hunter Graham Band had a separate missing starting commit. Its owner added `06e3c5d` and the replacement entered the existing capacity queue.
+
+- 2026-12-04T19:44Z — Codex verified the saved-checkpoint quota failure and the separate Lesson Review cutoff. Set the local background reasoning cutoff from 80 to 100 through `reasoning-config` and cleared the expired reason through `lessons resume --global`. The live profile kept Haiku then Codex Luna. The queue remained at 252 pending with zero active at the 19:43:48Z read. Focused quota and review checks passed 24 of 24. The Codex plan probe at 19:42:56Z reported 81 percent weekly use and a December 11 08:16:24Z reset. The operator reported one discretionary reset remaining. No reset was spent.

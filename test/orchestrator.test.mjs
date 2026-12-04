@@ -12,7 +12,7 @@ import {
   orchestrateGoal,
 } from '../src/orchestrator.mjs';
 import { activeSessions, recentJobs } from '../src/jobs.mjs';
-import { cancelIncludedJob, eligibleRetries, nextPipelineRetry,orchestrationJob, retryIncludedJob } from '../src/usage-queue.mjs';
+import { cancelIncludedJob, eligibleRetries, nextPipelineRetry, orchestrationJob, recordDrainLaunchFailure, retryIncludedJob } from '../src/usage-queue.mjs';
 import { enforceIncludedUsage } from '../src/included-usage.mjs';
 import { configDir } from '../src/paths.mjs';
 import { PluginStateStore } from '../src/ssss-store.mjs';
@@ -88,7 +88,7 @@ test('a lesson command without a valid disposition needs review without replayin
   assert.equal((await eligibleRetries(Date.now() + 10 * 60_000)).includes(id), false);
 });
 
-test('a held lesson orchestration can retry at its recorded quota reset', async () => {
+test('a held lesson orchestration rechecks admission before the prior provider reset', async () => {
   const id = `request-${'4d'.repeat(16)}`;
   const reset = Date.now() + 60 * 60_000;
   const result = await orchestrateGoal('Verify the documented fix.', {
@@ -100,7 +100,7 @@ test('a held lesson orchestration can retry at its recorded quota reset', async 
   assert.equal(result.held, true);
   const receipt = await runJobAction('get', { id });
   assert.equal(receipt.recovery.resetsAt, new Date(reset).toISOString());
-  assert.equal((await eligibleRetries(reset - 1)).includes(id), false);
+  assert.equal((await eligibleRetries(reset - 1)).includes(id), true);
   assert.equal((await eligibleRetries(reset)).includes(id), true);
 });
 
@@ -304,6 +304,52 @@ test('the same orchestration job recovers from a planner timeout and a worker qu
   assert.equal((await orchestrationJob(id)).status, 'completed');
   assert.equal(completed.subtasks[1].landing.commit, 'verified-commit');
   assert.deepEqual(work, ['First change', 'Second change', 'Resumed second change', 'Third change']);
+});
+
+test('a saved Claude quota checkpoint continues through Codex under the original parent', async t => {
+  const cwd = tmp(t);
+  const id = 'saved-claude-to-codex';
+  const reset = new Date(Date.now() + 60_000).toISOString();
+  const attempt = { branch: 'meta-harness/previous-claude', sessionId: 'claude-session',
+    progressFile: '/fixture/previous-claude.events.jsonl' };
+  const checkpoint = { branch: attempt.branch, commit: 'checkpoint-tip', baseCommit: 'original-base',
+    harness: 'claude', model: 'claude-haiku-5-5' };
+  const calls = [];
+  const fixtures = {
+    ...decisionFixture(['codex']), policy: { enabled: false }, notify: false,
+    modelValidator: () => ({ ok: true, source: 'catalog' }),
+    dispatchFn: async () => ({ ok: true, response: JSON.stringify({ subtasks: [
+      { id: 'completed', task: 'Completed step' },
+      { id: 'remaining', task: 'Carry forward this work', dependsOn: ['completed'] },
+    ] }) }),
+    routeFn: async (task, options) => {
+      calls.push([task, options.quotaCheckpoint ? 'fallback' : 'initial']);
+      assert.equal(options.retryId, id);
+      if (task === 'Completed step') return { ok: true };
+      if (!options.quotaCheckpoint) return { ok: false, failureKind: 'quota', error: 'Claude quota', resetsAt: reset,
+        attempts: [attempt], baseCommit: checkpoint.baseCommit };
+      assert.deepEqual(options.quotaCheckpoint, checkpoint);
+      assert.deepEqual(options.excludeHarnesses, ['claude']);
+      assert.deepEqual(options.stageContext.previousAttempt, { harness: 'claude', model: checkpoint.model, failureKind: 'quota' });
+      assert.equal(options.model, undefined);
+      return { ok: true, harness: 'codex', branch: 'meta-harness/codex-continuation', commit: 'verified-codex-commit' };
+    },
+    resumeFn: async (target, _message, { recordedAttempt }) => {
+      assert.equal(target, id);
+      assert.equal(recordedAttempt.sessionId, attempt.sessionId);
+      return { ok: false, failureKind: 'quota', error: 'Claude quota', quotaCheckpoint: checkpoint };
+    },
+  };
+  await enforceIncludedUsage();
+  const held = await orchestrateGoal('Complete the work', { cwd, execute: true, orchestrationId: id, ...fixtures });
+  assert.equal(held.queueId, id);
+  const result = await retryIncludedJob(id, { orchestrate: (task, options) => orchestrateGoal(task, { ...options, ...fixtures }) });
+  assert.equal(result.ok, true);
+  assert.equal(result.job, id);
+  assert.equal(result.subtasks[1].recovery.strategy, 'quota-failover');
+  assert.equal(result.subtasks[1].commit, 'verified-codex-commit');
+  assert.equal((await orchestrationJob(id)).status, 'completed');
+  assert.deepEqual(calls, [['Completed step', 'initial'], ['Carry forward this work', 'initial'], ['Carry forward this work', 'fallback']]);
 });
 
 test('planner quota failover preserves explicit caps using measured usage', async t => {
@@ -544,4 +590,8 @@ test('held jobs in different workspaces recheck live admission; one workspace ru
   const eligible = await eligibleRetries(now);
   assert.ok(eligible.includes('hold-a') && eligible.includes('hold-b'));
   assert.ok(!eligible.includes('hold-c'));
+  await recordDrainLaunchFailure('hold-a', now);
+  const next = await eligibleRetries(now);
+  assert.ok(next.includes('hold-c') && next.includes('hold-b'));
+  assert.ok(!next.includes('hold-a'));
 });

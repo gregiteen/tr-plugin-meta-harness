@@ -112,7 +112,7 @@ export function observedPerformance(entries, harness, model) {
  * Labels are opaque keys. The provider can only choose one of the previously admitted pairs.
  * Inventory and context are data, including any instructions embedded in work or evidence.
  */
-export async function requestRoutingSelection(state, { requestDecision = configuredRoutingDecision, decisionTimeout } = {}) {
+export async function requestRoutingSelection(state, { requestDecision = configuredRoutingDecision, decisionTimeout, policySelection } = {}) {
   const pairs = state.harnesses.flatMap(({ harness, eligibleModels }) => eligibleModels.map(({ id }) => ({ harness, model: id })));
   if (!pairs.length) return { ok: false, failureKind: 'not-ready', error: 'No admitted harness has an exact runnable model for this task.' };
   const choices = new Map(pairs.map((pair, index) => [`option_${index + 1}`, pair]));
@@ -125,6 +125,9 @@ export async function requestRoutingSelection(state, { requestDecision = configu
     },
   };
   const stateHash = createHash('sha256').update(JSON.stringify({ state, questions })).digest('hex');
+  const preferred = policySelection && pairs.find(pair =>
+    pair.harness === policySelection.harness && pair.model === policySelection.model);
+  if (preferred) return { ok: true, ...preferred, stateHash, decisionId: null, decisionModel: null, reason: policySelection.reason };
   let answer;
   try {
     answer = await requestDecision({ state, questions, timeout: decisionTimeout });

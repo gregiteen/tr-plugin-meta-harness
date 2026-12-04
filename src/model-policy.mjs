@@ -5,7 +5,7 @@ export const isHaiku = model => modelWords(model).includes('haiku');
 const isOpus = model => modelWords(model).includes('opus');
 
 export function isReviewRole(role) {
-  return ['review', 'reviewer', 'verifier'].includes(String(role).toLowerCase());
+  return ['review', 'reviewer', 'verifier', 'lesson review'].includes(String(role).toLowerCase());
 }
 
 export function reviewModelRefusal(harness, model, role) {

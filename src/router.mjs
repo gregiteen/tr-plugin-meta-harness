@@ -24,7 +24,7 @@ import { readCodexRateLimits, measuredWalls, codexWindowsByLength } from './tele
 import { claudeProofCurrent, claudeTokenCurrent, INCLUDED_AGENTS, readIncludedPolicy, includedAdmission } from './included-usage.mjs';
 import { derivedDir } from './paths.mjs';
 import { createModelValidator } from './model-selection.mjs';
-import { codexAccountInventory } from './codex-models.mjs';
+import { codexAccountInventory, codexDefaultModel } from './codex-models.mjs';
 import { getActiveAdapters, modelRefusal, readClaudeAccountModels } from './worker.mjs';
 import { forwardRemoteOperation } from './remote-operation.mjs';
 import { modelEvidence, observedPerformance, requestRoutingSelection } from './routing-decision.mjs';
@@ -183,6 +183,7 @@ export async function inspectQuotas(options = {}) {
       quotaSource: 'none', quotaNote: reason || (canRecheck ? 'The last quota refusal is old enough for an admission recheck' : 'No usage figure is available from this harness'), status,
       ...(explicitOpenRouter ? { explicitOpenRouter: true } : {}),
       ...(wall ? { resetsAt: wall.until, wallMessage: wall.message } : {}),
+      ...(options.operatorResets?.[agent.id] ? { operatorResets: options.operatorResets[agent.id] } : {}),
     };
     if (agent.id === 'codex' && codexLimits) {
       const { fiveHour, weekly } = codexWindowsByLength(codexLimits);
@@ -467,7 +468,21 @@ export async function routeTask(taskDescription, options = {}) {
     catalogSources: catalog.sources ?? {},
     harnesses,
   };
-  const selection = await requestRoutingSelection(state, options);
+  const quotaFallback = options.stageContext?.previousAttempt?.failureKind === 'quota';
+  let policySelection;
+  if (String(options.role).toLowerCase() === 'lesson review' && options.approvedPairs) {
+    const first = options.approvedPairs.find(pair => harnesses.some(row =>
+      row.harness === pair.harness && row.eligibleModels.some(model => model.id === pair.model)));
+    if (first) policySelection = { ...first, reason: 'Selected the first currently admitted pair in the Lesson Review profile.' };
+  } else if (quotaFallback && policy.enabled) {
+    const codexModels = harnesses.find(row => row.harness === 'codex')?.eligibleModels ?? [];
+    const eligible = id => codexModels.some(model => model.id === id);
+    const light = account?.ids.find(id => /^gpt-[\d.]+-luna$/.test(id) && eligible(id));
+    const preferred = light || codexDefaultModel();
+    if (eligible(preferred)) policySelection = { harness: 'codex', model: preferred,
+      reason: 'Selected a verified included Codex model after a quota refusal.' };
+  }
+  const selection = await requestRoutingSelection(state, { ...options, policySelection });
   const excluded = harnesses.flatMap(row => row.exclusion ? [row.exclusion] : []);
   const selectedHarness = harnesses.find(row => row.harness === selection.harness);
   const usage = selectedHarness?.usage;

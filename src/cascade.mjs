@@ -8,7 +8,7 @@ import { recordRunReceipt } from './learner.mjs';
 import { localExecutionNode } from './pool.mjs';
 import { routeTask } from './router.mjs';
 import { runQualityGate } from './gate.mjs';
-import { isGitRepo, isDirty, gitPointerProblem, createWorktree, removeWorktree, commitAll, linkDependencies, deleteBranch, provideDependencies, headCommit } from './worktree.mjs';
+import { isGitRepo, isDirty, gitPointerProblem, createWorktree, removeWorktree, commitAll, linkDependencies, deleteBranch, provideDependencies, headCommit, runWorktreeGit } from './worktree.mjs';
 import { closeOutJob } from './closeout.mjs';
 import { sweepAfterJob } from './job-branches.mjs';
 import { forwardRemoteOperation } from './remote-operation.mjs';
@@ -47,7 +47,15 @@ export async function executeRoutedTask(task, options = {}) {
   const controls = { ...sessionOptions({ ...options, cwd }), ...(options.model !== undefined ? { model: options.model } : {}) };
   if (!isGitRepo(cwd)) throw new Error('Routed execution writes on its own branch, so it must run inside a git repository');
   let baseCommit;
-  try { baseCommit = headCommit(cwd); }
+  const checkpoint = options.quotaCheckpoint;
+  if (checkpoint && (!checkpoint.branch?.startsWith('meta-harness/') ||
+      !/^[0-9a-f]{40,64}$/.test(checkpoint.commit) || !/^[0-9a-f]{40,64}$/.test(checkpoint.baseCommit) ||
+      runWorktreeGit(cwd, ['rev-parse', '--verify', `refs/heads/${checkpoint.branch}^{commit}`]).stdout?.trim() !== checkpoint.commit ||
+      runWorktreeGit(cwd, ['merge-base', '--is-ancestor', checkpoint.baseCommit, checkpoint.commit]).status !== 0)) {
+    return { ok: false, failureKind: 'continuation-needs-review', launchPrevented: true,
+      error: 'The saved branch no longer matches its verified quota checkpoint.' };
+  }
+  try { baseCommit = checkpoint?.baseCommit || headCommit(cwd); }
   catch (error) {
     if (!String(error.message).includes("ambiguous argument 'HEAD'")) throw error;
     return { ok: false, failureKind: 'workspace-unborn', launchPrevented: true, attempts: [],
@@ -80,7 +88,7 @@ export async function executeRoutedTask(task, options = {}) {
     ...(route.decisionAuth ? { decisionAuth: route.decisionAuth } : {}),
     ...(route.decisionUnavailable ? { decisionUnavailable: route.decisionUnavailable } : {}) };
   const node = localExecutionNode(options, route.placement);
-  const maxAttempts = chosen ? 1 : options.maxAttempts || 3;
+  const maxAttempts = options.maxAttempts ?? 3;
   const id = `route-${newJobId()}`;
   const attempts = [];
   const alerts = [];
@@ -97,10 +105,12 @@ export async function executeRoutedTask(task, options = {}) {
       return { ...blocked, queued: true, queueId: job.id, needsReview: job.needsReview };
     } catch (error) { return { ...blocked, queueError: error.message }; }
   };
-  let selection = route, diagnostic = null, previous = null, carried = null, selectionFailure = null;
+  let selection = route, diagnostic = checkpoint ? 'Continue the saved branch from the previous attempt and verify its prior effects.' : null,
+    previous = checkpoint?.harness ?? null, carried = checkpoint?.commit ?? null, selectionFailure = null;
+  let nonQuotaFailures = 0;
   const { timeoutMs } = options;
 
-  for (let index = 1; index <= maxAttempts && selection.selected; index += 1) {
+  for (let index = 1; selection.selected && !tried.has(selection.selected); index += 1) {
     if (cancellationResult()) return { route, attempts, alerts, ...cancellationResult() };
     const harness = selection.selected;
     const model = selection.model ?? options.model;
@@ -203,6 +213,7 @@ export async function executeRoutedTask(task, options = {}) {
     if (attempt.ok) {
       const superseded = attempts.slice(0, -1).filter(prior => prior.branch && !prior.keptWorktree)
         .map(prior => ({ branch: prior.branch, commit: prior.commit || prior.wip || prior.startCommit }));
+      if (checkpoint) superseded.unshift({ branch: checkpoint.branch, commit: checkpoint.commit });
       const closeout = await closeOutJob({ cwd, branch, baseCommit, commit: attempt.commit || baseCommit, author: harness, task,
         evidence: reviewEvidence(options.jobId || process.env.TR_METAHARNESS_JOB, attempt), superseded,
         dispatchFn: options.dispatchFn, reviewFn: options.reviewFn, reviewer: options.reviewer,
@@ -224,7 +235,8 @@ export async function executeRoutedTask(task, options = {}) {
         branch: attempt.branch, commit: attempt.commit, baseCommit, harness };
     }
 
-    if (index === maxAttempts) break;
+    if (chosen || (options.maxAttempts !== undefined ? index >= maxAttempts
+      : attempt.failureKind !== 'quota' && ++nonQuotaFailures >= maxAttempts)) break;
     diagnostic = attempt.gate?.summary || attempt.error || 'The previous attempt failed.';
     previous = harness;
     selection = await select(task, { ...routeOptions,

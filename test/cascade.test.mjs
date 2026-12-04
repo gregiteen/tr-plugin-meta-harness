@@ -43,6 +43,42 @@ test('a route awaiting capacity on replay retains its existing quota hold withou
   assert.deepEqual(await listIncludedJobs(), before);
 });
 
+test('a Codex quota fallback receives the saved Git work and its own exact model', async t => {
+  const { cwd, git } = repo(t);
+  const baseCommit = git('rev-parse', 'HEAD').trim();
+  const branch = 'meta-harness/earlier-claude';
+  git('switch', '-c', branch);
+  fs.writeFileSync(path.join(cwd, 'previous.txt'), 'retained work\n');
+  git('add', 'previous.txt');
+  git('commit', '-m', 'previous work');
+  const commit = git('rev-parse', 'HEAD').trim();
+  git('switch', 'main');
+  const quotaCheckpoint = { branch, commit, baseCommit, harness: 'claude', model: 'claude-sonnet-5-5' };
+  const calls = [];
+  const options = {
+    ...decisionFixture(['codex']), cwd, progressDir: false, reviewFn: approveReview,
+    quotaCheckpoint, excludeHarnesses: ['claude'],
+    stageContext: { previousAttempt: { harness: 'claude', model: quotaCheckpoint.model, failureKind: 'quota' } },
+    codexModels: () => ['gpt-6.2-sol', 'gpt-6-luna'],
+    policy: { enabled: true }, admit: async () => ({ ok: true, plan: 'pro' }),
+    modelValidator: () => ({ ok: true, source: 'catalog' }),
+    dispatchFn: async request => {
+      calls.push([request.agent, request.model, request.exactModel]);
+      assert.equal(fs.readFileSync(path.join(request.cwd, 'previous.txt'), 'utf8'), 'retained work\n');
+      fs.writeFileSync(path.join(request.cwd, 'new.txt'), 'new work\n');
+      return { ok: true, response: 'done', model: request.model };
+    },
+  };
+  const stale = await execute('Continue the existing work', { ...options, quotaCheckpoint: { ...quotaCheckpoint, commit: baseCommit } });
+  assert.equal(stale.failureKind, 'continuation-needs-review');
+  assert.deepEqual(calls, []);
+  const result = await execute('Continue the existing work', options);
+  assert.equal(result.ok, true, JSON.stringify(result));
+  assert.equal(result.baseCommit, baseCommit);
+  assert.equal(result.attempts[0].startCommit, commit);
+  assert.deepEqual(calls, [['codex', 'gpt-6-luna', 'gpt-6-luna']]);
+});
+
 test('a Codex allowance timeout before launch permits one fresh Decision for another included pair', async t => {
   const { cwd, git } = repo(t);
   const model = 'codex-fixture-model';

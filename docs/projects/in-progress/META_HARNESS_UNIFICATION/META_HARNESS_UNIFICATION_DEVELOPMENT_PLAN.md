@@ -1,3 +1,10 @@
+## Verify saved-work quota failover
+
+1. Cover a saved Claude session hitting quota and an authenticated Codex route selecting its own exact model. Assert the original parent and Git base and checkpoint survive.
+2. Cover a fresh review route after a quota refusal, Fable exclusion for Lesson Review, and a set of held siblings taking turns under the workspace claim.
+3. Verify Mac mini gates and inspect the installed runtime and original job receipts.
+4. Record the stated discretionary reset count through the owner CLI. Verify source, timestamp and all provider-reset fields in both command surfaces without resetting an account.
+
 ## Verify Claude model selection
 
 1. Cover Haiku preference, Opus admission and Fable exclusion at review selection and dispatch.
