@@ -248,6 +248,72 @@ test('planner quota failover preserves explicit caps using measured usage', asyn
   assert.equal(plannerCalls, 2);
 });
 
+for (const initialFailure of ['agent', 'quota']) {
+  test(`a saved turn without a result requires review after a prior ${initialFailure} failure`, async t => {
+    const cwd = tmp(t);
+    const id = `stalled-continuation-${initialFailure}`;
+    const calls = [];
+    const branch = 'meta-harness/saved-stage';
+    const sessionId = 'saved-native-session';
+    const baseCommit = 'original-base';
+    const progressFile = '/fixture/saved.events.jsonl';
+    const resumedProgressFile = '/fixture/resumed.events.jsonl';
+    const options = {
+      cwd,
+      execute: true,
+      orchestrationId: id,
+      ...decisionFixture(['codex']),
+      policy: { enabled: false },
+      modelValidator: () => ({ ok: true, source: 'catalog' }),
+      notify: false,
+      dispatchFn: async () => ({
+        ok: true,
+        response: JSON.stringify({ subtasks: [
+          { id: 'a', task: 'Finish the first stage' },
+          { id: 'b', task: 'Finish the saved stage', dependsOn: ['a'] },
+        ] }),
+      }),
+      routeFn: async task => {
+        calls.push(task);
+        if (task === 'Finish the first stage') return { ok: true };
+        return {
+          ok: false, job: id, failureKind: initialFailure, error: 'Initial failure.',
+          baseCommit, branch, attempts: [{ harness: 'agy', sessionId, branch, progressFile }],
+        };
+      },
+      resumeFn: async (target, _message, { recordedAttempt }) => {
+        assert.equal(target, id);
+        assert.equal(recordedAttempt.sessionId, sessionId);
+        calls.push('resume');
+        return {
+          ok: false, failureKind: 'agent', error: 'Agent returned no completed result.',
+          progressFile: resumedProgressFile, sessionId, branch,
+        };
+      },
+    };
+    const retry = () => retryIncludedJob(id, {
+      orchestrate: (task, retryOptions) => orchestrateGoal(task, { ...options, ...retryOptions }),
+    });
+    await enforceIncludedUsage();
+    const first = await orchestrateGoal('Complete both stages', options);
+    const result = initialFailure === 'quota' ? await retry() : first;
+
+    assert.equal(result.job, id);
+    assert.equal(result.failureKind, 'continuation-needs-review');
+    assert.equal(result.needsReview, true);
+    assert.equal(result.subtasks[0].ok, true);
+    assert.match(result.subtasks[1].error, /Review the retained attempt and prior effects/);
+    assert.deepEqual(result.subtasks[1].continuation, {
+      progressFile: resumedProgressFile, sessionId, branch, workspace: cwd, baseCommit,
+    });
+    const queued = await orchestrationJob(id);
+    assert.equal(queued.canRetry, false);
+    assert.equal(await nextPipelineRetry(Date.now() + 360_000), null);
+    await assert.rejects(retry(), /Review the prior attempt/);
+    assert.deepEqual(calls, ['Finish the first stage', 'Finish the saved stage', 'resume']);
+  });
+}
+
 test('the scheduler recovers a lost planner and holds uncertain writes under their original IDs', async t => {
   const now = Date.now();
   const cwd = tmp(t);

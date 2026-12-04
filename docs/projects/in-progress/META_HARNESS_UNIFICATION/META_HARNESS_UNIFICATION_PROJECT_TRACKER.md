@@ -1,5 +1,13 @@
 # META_HARNESS_UNIFICATION — Project Tracker
 
+## Saved-session retry verification
+
+- [x] Reproduce the duplicate resume from the original job and its durable retry receipts.
+- [x] Verify a failed resumed turn leaves the original job in owner review with its evidence.
+- [x] Verify existing quota and successful-resume behavior.
+
+The focused orchestration and included-usage suites passed 24 tests on the Mac mini. Both new regressions failed with the exhausted-session classification disabled. The implementation and tests leave an uncertain attempt in the existing owner-review state.
+
 ## Managed Decision Auth recovery
 
 - [x] Recover the cancelled checkpoint, its four owner patches and original evidence. Compare current owner heads and the adjacent quota work.

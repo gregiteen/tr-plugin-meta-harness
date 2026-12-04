@@ -27,6 +27,7 @@ import { startOrchestrationJob, checkpointOrchestrationJob, finishOrchestrationJ
 
 const PLAN_GOAL = 'Return a valid task plan with titled subtasks and dependency IDs. The orchestrator will execute the plan.';
 const RETRYABLE_PLANNING = new Set(['admission-unavailable', 'agent', 'circuit-breaker', 'goal', 'lost', 'not-ready', 'process', 'quota', 'schema']);
+const NO_COMPLETED_RESULT = 'Agent returned no completed result.';
 const LIMIT_FIELDS = ['maxBudgetUsd', 'maxTokens', 'maxTurns'];
 const MAX_SUBTASKS = 12;
 const MAX_LANDING_REVIEWS = 5;
@@ -479,9 +480,10 @@ async function runOrchestration(goal, options, save = async () => {}) {
       inFlight.add(subtask.id);
       await checkpoint('executing');
       let runResult;
+      const waitingReview = saved?.pendingLanding;
+      let resumedContinuation = Boolean(saved?.continuation && !waitingReview);
       try {
         // Finished work that only lacked its review is reviewed and landed; the agent does not run again.
-        const waitingReview = saved?.pendingLanding;
         runResult = waitingReview
           ? { ...await closeFn({ cwd: subtask.cwd, branch: waitingReview.branch, baseCommit: waitingReview.baseCommit,
             commit: waitingReview.commit, author: waitingReview.author, task: subtask.task, threadId,
@@ -510,6 +512,7 @@ async function runOrchestration(goal, options, save = async () => {}) {
         if (recovery.recovered && recovery.result) {
           runResult = recovery.result;
         } else if (recovery.strategy === 'resume' && recovery.result && recovery.result !== runResult) {
+          resumedContinuation = true;
           runResult = { ...runResult, ...recovery.result, attempts: runResult.attempts, baseCommit: runResult.baseCommit };
         }
       }
@@ -517,14 +520,17 @@ async function runOrchestration(goal, options, save = async () => {}) {
       const lastAttempt = Array.isArray(runResult?.attempts) && runResult.attempts.length
         ? runResult.attempts[runResult.attempts.length - 1]
         : null;
-      const branch = runResult?.branch || lastAttempt?.branch || null;
+      const branch = runResult?.branch || lastAttempt?.branch || saved?.continuation?.branch || null;
       const review = runResult?.review || lastAttempt?.review || null;
       let landing = null;
       if (runResult?.ok && options.autoMerge === true && branch) {
         landing = landFn(subtask.cwd, branch, { review });
       }
 
-      const failureKind = runResult?.failureKind || lastAttempt?.failureKind || null;
+      const runFailureKind = runResult?.failureKind || lastAttempt?.failureKind || null;
+      const stalledContinuation = !runResult?.ok && resumedContinuation && runFailureKind === 'agent' &&
+        runResult?.error === NO_COMPLETED_RESULT;
+      const failureKind = stalledContinuation ? 'continuation-needs-review' : runFailureKind;
       const progressFile = runResult?.progressFile || lastAttempt?.progressFile;
       const sessionId = runResult?.sessionId || lastAttempt?.sessionId;
       const continuation = !runResult?.ok && progressFile && sessionId && branch && !runResult?.needsLanding &&
@@ -539,7 +545,7 @@ async function runOrchestration(goal, options, save = async () => {}) {
       const pendingLanding = !runResult?.ok && failureKind === 'review-unavailable' && runResult?.needsLanding &&
         branch && landingCommit && landingBase && author && landingAttempts <= MAX_LANDING_REVIEWS
         ? { branch, commit: landingCommit, baseCommit: landingBase, author, attempts: landingAttempts } : null;
-      const recoverable = !runResult?.ok && (pendingLanding || continuation && (RETRYABLE_PLANNING.has(failureKind) || failureKind === 'gate') ||
+      const recoverable = !runResult?.ok && !stalledContinuation && (pendingLanding || continuation && (RETRYABLE_PLANNING.has(failureKind) || failureKind === 'gate') ||
         (!branch && (runResult?.queued || (runResult?.launchPrevented && RETRYABLE_PLANNING.has(failureKind)))));
       const entry = {
         id: subtask.id,
@@ -553,7 +559,10 @@ async function runOrchestration(goal, options, save = async () => {}) {
         ...(review ? { review } : {}),
         ...(recovery ? { recovery: { recovered: recovery.recovered, strategy: recovery.strategy, diagnosis: recovery.diagnosis } } : {}),
         ...(landing || runResult?.landing ? { landing: landing || runResult.landing } : {}),
-        ...(runResult?.ok ? {} : { error: runResult?.error || recovery?.diagnosis || 'Subtask failed.', failureKind,
+        ...(runResult?.ok ? {} : {
+          error: stalledContinuation ? 'The saved session returned no completed result after resuming. Review the retained attempt and prior effects before retrying.'
+            : runResult?.error || recovery?.diagnosis || 'Subtask failed.',
+          failureKind,
           ...(runResult?.decisionAuth && runResult.launchPrevented === true ? { decisionAuth: runResult.decisionAuth, launchPrevented: true } : {}),
           recoverable: Boolean(recoverable), ...(continuation ? { continuation } : {}),
           ...(pendingLanding ? { pendingLanding } : {}),

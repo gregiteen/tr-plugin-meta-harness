@@ -1,5 +1,9 @@
 ## Release gate fixture requirements
 
+## Saved-session retry requirements
+
+Stop automatic replay of a saved session when its resumed turn returns no completed result. Retain the failed attempt, branch and checkpoint and make the reason visible in the original job. Keep valid resumptions and quota holds eligible for their normal recovery paths.
+
 The pipeline cancellation test must exercise the real cancellation, WIP retention and checkout cleanup path with deterministic harness admission and Decision selection. The cascade review test must verify gate and review order, blocked publication and successful publication for its single candidate. Both cases must complete without consulting live harness capacity or provider credentials.
 
 ## Account model discovery and Decision provenance (R57, A-146–A-150)
