@@ -101,7 +101,10 @@ export async function closeOutJob({ cwd, branch, baseCommit, commit = baseCommit
     const target = remoteHead(cwd);
     fetchDefault(cwd, target.ref);
     directory = createWorktree(cwd, { ref: target.commit, prefix: 'meta-harness-landing-' });
-    const existing = runWorktreeGit(directory, ['apply', '--reverse', '--check', '--index', '-'], 30000, { input: patch }).status === 0;
+    // The job is already landed when its own commit is in the remote history (a worker that
+    // pushed its work itself, with later commits on top) or when the remote tip already holds the patch.
+    const existing = runWorktreeGit(cwd, ['merge-base', '--is-ancestor', commit, target.commit]).status === 0
+      || runWorktreeGit(directory, ['apply', '--reverse', '--check', '--index', '-'], 30000, { input: patch }).status === 0;
     let candidate = target.commit;
     if (!existing) {
       checkedGit(directory, ['apply', '--3way', '--index', '-'], 'Applying the job to the remote default branch', { input: patch });

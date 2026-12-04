@@ -180,3 +180,20 @@ test('retry recognizes a patch already on the remote and removes both copies of 
   assert.equal(fixture.git('branch', '--list', 'meta-harness/*').trim(), '');
   assert.equal(fixture.remoteGit('branch', '--list', 'meta-harness/*').trim(), '');
 });
+
+test('a job commit the worker pushed itself counts as landed after later commits edit the same file', async t => {
+  const fixture = repo(t);
+  const job = changedJob(fixture);
+  fixture.git('switch', '-q', '--detach', job.commit);
+  fs.writeFileSync(path.join(fixture.cwd, 'job.txt'), 'verified follow-up\n');
+  fixture.git('commit', '-qam', 'record verification');
+  const later = fixture.git('rev-parse', 'HEAD').trim();
+  fixture.git('push', 'origin', 'HEAD:refs/heads/trunk');
+  fixture.git('switch', '-q', 'local');
+  const result = await closeOutJob({ ...job, reviewFn: () => assert.fail('a landed job needs only proof and cleanup') });
+  assert.equal(result.ok, true, result.error);
+  assert.equal(result.landing.alreadyLanded, true);
+  assert.equal(result.landing.commit, later);
+  assert.equal(fixture.remoteGit('rev-parse', 'HEAD').trim(), later);
+  assert.equal(fixture.git('branch', '--list', 'meta-harness/*').trim(), '');
+});
