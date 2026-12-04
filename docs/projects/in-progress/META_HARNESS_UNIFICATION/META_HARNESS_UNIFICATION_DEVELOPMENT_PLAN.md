@@ -647,3 +647,8 @@ Integrate the prepared `8269a22` candidate with the stash reconciliation on loca
 3. Run a high-load then low-load test through the native runner on the Mini. Compare the held ID with the replay and observe worker start. Run each owner's focused checks and configured gates sequentially, preserving the machine-wide gate and recording the results in both trackers.
 
 Re-run the concurrency fixture with a Code Quality parent environment and explicit Metaharness ownership for the child configuration. Verify the cap across distinct scoped brains, then rerun the unchanged configured gate.
+
+
+## Capacity verification follow-up — 2026-12-04
+
+Implement durable remote receipts and bounded observation, then verify disconnect and reconnection through the real runner. Use Project Manager to execute the two owners' fast tiers in sequence on the Mac mini. Exercise hold and replay in interactive Chat, record matching job IDs and reasons, and record joined receipts in both trackers.

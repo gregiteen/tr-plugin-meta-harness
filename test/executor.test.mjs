@@ -4,8 +4,34 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { ADAPTERS, agentEnvironment, parseAgentResult, parseResetTime, inspectAgents, runProcess } from '../src/worker.mjs';
+import { ADAPTERS, agentEnvironment, parseAgentResult, parseResetTime, inspectAgents, runProcess, runWorker } from '../src/worker.mjs';
 import { commandPermissions, executeCommand, executeOnNode, workerProgram } from '../src/executor.mjs';
+
+test('the remote worker refuses to launch on a peer without exact receipt support', async t => {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'mh-remote-receipt-'));
+  const bin = path.join(cwd, 'total-recall');
+  const originalPath = process.env.PATH;
+  t.after(() => {
+    process.env.PATH = originalPath;
+    fs.rmSync(cwd, { recursive: true, force: true });
+  });
+  process.env.PATH = cwd + path.delimiter + originalPath;
+  const marker = path.join(cwd, 'launched');
+  function executable(help) {
+    fs.writeFileSync(bin, `#!${process.execPath}\nif (process.argv.includes('--help')) console.log(${JSON.stringify(help)});
+else require('node:fs').writeFileSync(${JSON.stringify(marker)}, 'launched');`, { mode: 0o700 });
+  }
+  const wire = { operation: 'direct', cwd, requireRemoteJobReceipt: true,
+    argv: ['total-recall', 'meta-harness', 'dispatch', '--background', '--json'] };
+  executable('  watch <job> — Show local or mesh job status');
+  const refused = await runWorker(wire);
+  assert.equal(refused.exitCode, 1);
+  assert.equal(JSON.parse(refused.output).launchPrevented, true);
+  assert.equal(fs.existsSync(marker), false);
+  executable('  watch [--result] <job> — Show local or mesh job status');
+  assert.equal((await runWorker(wire)).exitCode, 0);
+  assert.equal(fs.existsSync(marker), true);
+});
 
 test('all nine requested adapters expose primary documentation and avoid permission bypass', () => {
   assert.deepEqual(ADAPTERS.map(adapter => adapter.id), ['claude','codex','agy','cursor','dsh','grok','muse','pi','hermes']);

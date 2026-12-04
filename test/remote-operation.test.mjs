@@ -10,28 +10,36 @@ const workspace = '/explicit/remote/workspace';
 const forbidden = async () => { throw new Error('Local dispatch must never run for a remote job'); };
 
 for (const operation of ['coordinate', 'route', 'review']) test(`${operation} transports the whole job and preserves remote outcome/provenance`, async () => {
-  let observed;
+  const exchanges = [];
   const options = { node: 'remote-node', cwd: workspace, timeoutMs: 45000, execute: true, gate: true, allowUnknownAuth: true,
     mode: 'race', reviewer: 'codex', author: 'agy', threadId: 'remote-thread', target: 'main...HEAD',
     dispatchFn: forbidden, inspect: forbidden,
     executeOnNodeFn: async (node, request) => {
-      observed = { node, request };
-      return { ok: true, exitCode: 0, output: JSON.stringify({ ok: true, threadId: 'remote-thread', branch: 'meta-harness/result', commit: 'abc123', ...(operation === 'review' ? { review: { verdict: 'APPROVE' } } : {}) }) };
+      exchanges.push({ node, request });
+      const argv = exchanges[0].request.argv;
+      const job = `request-${argv[argv.indexOf('--background-key') + 1]}`;
+      const payload = exchanges.length === 1 ? { ok: true, background: true, job }
+        : { ok: true, job: { id: job }, outcome: { ok: true, threadId: 'remote-thread', branch: 'meta-harness/result', commit: 'abc123', ...(operation === 'review' ? { review: { verdict: 'APPROVE' } } : {}) } };
+      return { ok: true, exitCode: 0, output: JSON.stringify(payload) };
     },
   };
   const result = operation === 'coordinate' ? await coordinateTask(task, options) : operation === 'route' ? await executeRoutedTask(task, options) : await executeCodeReview(options);
   assert.equal(result.ok, true);
+  const [observed, watched] = exchanges;
   assert.equal(observed.node, 'remote-node');
   assert.equal(observed.request.operation, 'direct');
   assert.equal(observed.request.cwd, workspace);
-  assert.equal(observed.request.timeoutMs, 45000);
+  assert.equal(observed.request.timeoutMs, 30_000);
   const argv = observed.request.argv;
   assert.deepEqual(argv.slice(0, 3), ['total-recall', 'meta-harness', operation]);
   assert.equal(argv[argv.indexOf('--node') + 1], 'local', 'destination cannot forward again');
   assert.equal(argv[argv.indexOf('--cwd') + 1], workspace);
   assert.ok(argv.includes('--allow-unknown-auth'));
   assert.ok(argv.includes('--json'));
-  if (operation !== 'review') { assert.equal(argv[3], task); assert.ok(argv.includes('--execute')); assert.ok(argv.includes('--gate')); assert.ok(argv.includes('--wait')); }
+  assert.ok(argv.includes('--background'));
+  assert.equal(argv[argv.indexOf('--timeout-ms') + 1], '45000');
+  assert.deepEqual(watched.request.argv.slice(2, 4), ['watch', result.execution.remoteJob]);
+  if (operation !== 'review') { assert.equal(argv[3], task); assert.ok(argv.includes('--execute')); assert.ok(argv.includes('--gate')); }
   else { assert.equal(argv[3], 'main...HEAD'); assert.equal(argv[argv.indexOf('--thread') + 1], 'remote-thread'); assert.equal(result.review.node, 'remote-node'); }
   assert.deepEqual(result.deliverable, { node: 'remote-node', workspace, branch: 'meta-harness/result', commit: 'abc123' });
   assert.deepEqual(result.threadRef, { node: 'remote-node', workspace, id: 'remote-thread' });

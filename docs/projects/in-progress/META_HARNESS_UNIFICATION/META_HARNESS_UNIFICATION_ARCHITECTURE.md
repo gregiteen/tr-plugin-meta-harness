@@ -684,3 +684,8 @@ Expose a synchronous live admission function from System Monitor's declared `cap
 Take a native SSSS compare-and-swap reservation before a managed launch. Count distinct live owner IDs and pending reservations under the same revision. Ignore demonstrated dead owners and release the reservation when the process leaves its managed attempt. Hold and retry through the SSSS usage queue under the original public identity. An attempt may use a separate log and PID. Distinguish a capacity hold from provider exhaustion, avoid duplicate retries and retain orchestration checkpoints and uncertain-write safeguards. Add the same check to the native dispatch worker used by the CLI and Chat. A destination applies its own admission when it receives a forwarded job.
 
 Keep the SSSS admission reservation document under the node's global agent state. Scoped brain selections retain their own job records. Count their current local records and the global live records together with distinct, node-wide reservations. The SSSS version check serializes admissions across these scopes. The focused concurrency fixture sets the Metaharness configuration owner explicitly and submits simultaneously from four isolated brain scopes on a single node.
+
+
+## Capacity verification follow-up — 2026-12-04
+
+Use the destination's detached launch and exact job record. Bound each transport exchange, preserve a stable launch key, and observe through exact destination reads. Surface a lost observation as recoverable. Keep previews synchronous. Project Manager selects documented owner checkouts and invokes their configured Code Quality fast tier. Use the installed Metaharness CLI with an isolated real-runner workload for operator evidence.

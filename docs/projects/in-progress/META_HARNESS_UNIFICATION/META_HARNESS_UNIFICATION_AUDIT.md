@@ -986,3 +986,8 @@ The saved Metaharness revision `9ea67c9` verified the status command and compact
 Disk recovery job `mx8i5h9q-2efec04f` received coordination request `a4678c2d-2d18-4860-91b6-8e862d2abba6`, reported 117 passing tests and released its gate window. The job is now terminal. Its current System Monitor edits are still present, including the prior tracker entries. Project Manager's current plans show Metaharness marked on hold and System Monitor with seven unresolved attempts. Review the existing receipts before running one check at a time on the Mac mini.
 
 The first complete concurrency evidence must use a node-wide reservation store. `configDir()` follows the active `TR_SECRETS_BRAIN`, so it can select a different state document when a plugin invocation carries a scoped brain. The clean full gate `39e8c2e9-705d-4c96-ab90-45749ec35215` also exposed a fixture error. Its inherited Code Quality plugin identity made the Metaharness configuration loader ignore the test override of one job. The four arrivals used the actual default of four. The raw receipt identifies the extra arrivals through the exclusive winner marker.
+
+
+## Capacity verification follow-up — 2026-12-04
+
+Audit Status: Complete for the capacity acceptance follow-up. In `src/remote-operation.mjs` and `src/executor.mjs`, executing remote operations wait for a final reply within an SSH deadline. The destination can outlive a failed transport, but the caller has no reliable receipt. Project Manager can inspect the project but cannot coordinate direct verification. The Jobs HTTP receipt proves a hold but leaves the operator's interactive Chat presentation unverified.

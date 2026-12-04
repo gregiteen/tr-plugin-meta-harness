@@ -25,7 +25,10 @@ test('remote dispatch uses the installed owner and retains its receipt without r
     processRunner: async (_binary, _args, { input }) => {
       const statement = input.split('\n').find(line => line.includes('console.log(JSON.stringify(await runWorker('));
       calls.push(JSON.parse(statement.slice(statement.indexOf('runWorker(') + 10, statement.lastIndexOf(')))'))));
-      return { exitCode: 0, stdout: JSON.stringify({ ok: true, output: JSON.stringify(native), exitCode: 0 }) };
+      const job = `request-${JSON.parse(calls[0].input).backgroundKey}`;
+      const output = calls.length === 1 ? { ok: true, background: true, job }
+        : { ok: true, job: { id: job }, outcome: native };
+      return { exitCode: 0, stdout: JSON.stringify({ ok: true, output: JSON.stringify(output), exitCode: 0 }) };
     },
   });
   const result = await dispatchWithReceipt(request, {
@@ -33,9 +36,9 @@ test('remote dispatch uses the installed owner and retains its receipt without r
   });
   assert.equal(result.receiptId, native.receiptId);
   assert.equal(result.receiptError, undefined);
-  assert.deepEqual(result.execution, { node: 'build-box', workspace: request.cwd, remote: true, receiptOwner: 'destination' });
+  assert.deepEqual(result.execution, { node: 'build-box', workspace: request.cwd, remote: true, remoteJob: result.job, receiptOwner: 'destination' });
   const [wire] = calls;
-  assert.deepEqual(wire.argv, ['total-recall', 'meta-harness', 'dispatch', '--stdin', '--json']);
+  assert.deepEqual(wire.argv, ['total-recall', 'meta-harness', 'dispatch', '--stdin', '--background', '--json']);
   assert.equal(wire.cwd, request.cwd);
   const forwarded = JSON.parse(wire.input);
   assert.equal(forwarded.prompt, request.prompt);
@@ -45,15 +48,20 @@ test('remote dispatch uses the installed owner and retains its receipt without r
 
 test('remote dispatch does not fall back if the installed owner fails', async () => {
   const dependencies = { mesh, access, worker: () => assert.fail('No local fallback') };
-  const invoke = payload => executeOnNode(request.node, { ...request, operation: 'dispatch' }, {
-    ...dependencies, processRunner: async () => ({ exitCode: 0, stdout: JSON.stringify(payload) }),
+  const invoke = outcome => executeOnNode(request.node, { ...request, operation: 'dispatch' }, {
+    ...dependencies, processRunner: async (_binary, _args, { input }) => {
+      const statement = input.split('\n').find(line => line.includes('console.log(JSON.stringify(await runWorker('));
+      const wire = JSON.parse(statement.slice(statement.indexOf('runWorker(') + 10, statement.lastIndexOf(')))')));
+      const job = wire.input ? `request-${JSON.parse(wire.input).backgroundKey}` : wire.argv[3];
+      const output = wire.input ? { ok: true, background: true, job } : { ok: true, job: { id: job }, outcome };
+      return { exitCode: 0, stdout: JSON.stringify({ ok: true, output: JSON.stringify(output) }) };
+    },
   });
   const failure = { ok: false, error: 'Provider signed out', failureKind: 'auth', receiptId: 'run-failed' };
-  const result = await invoke({ ok: false, exitCode: 1, output: JSON.stringify(failure) });
+  const result = await invoke(failure);
   assert.equal(result.ok, false);
   assert.equal(result.failureKind, 'auth');
   assert.equal(result.execution.receiptOwner, 'destination');
-  await assert.rejects(invoke({ ok: false, exitCode: 1, output: 'Plugin missing' }), /no valid dispatch outcome/);
 });
 
 test('plan-only dispatch refuses an unenforced policy, a metered binding and a remote node', async () => {

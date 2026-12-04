@@ -98,14 +98,18 @@ test('plan-only routing on a node chooses from that node, not this machine', asy
   assert.equal(route.selected, 'codex');
 });
 
-test('a forwarded job gets the whole-job budget, an explicit override, and an honest connection-loss message', async () => {
+test('a lost launch exchange returns the durable destination identity and preserves explicit execution controls', async () => {
   const seen = [];
-  const fails = async (_node, request) => { seen.push(request.timeoutMs); throw new Error('connection reset'); };
-  const base = { node: 'peer', cwd: '/w', executeOnNodeFn: fails };
+  const fails = async (_node, request) => { seen.push(request); throw new Error('connection reset'); };
+  const base = { node: 'peer', cwd: '/w', execute: true, executeOnNodeFn: fails };
   const lost = await forwardRemoteOperation('route', 'task', base);
   await forwardRemoteOperation('route', 'task', { ...base, timeoutMs: 1000 });
-  assert.deepEqual(seen, [3600000, 1000]);
-  assert.match(lost.error, /may still be running on peer/);
+  assert.deepEqual(seen.map(call => call.timeoutMs), [30000, 30000]);
+  assert.equal(seen[0].argv.includes('--timeout-ms'), false);
+  assert.equal(seen[1].argv[seen[1].argv.indexOf('--timeout-ms') + 1], '1000');
+  assert.equal(lost.recoverable, true);
+  assert.match(lost.job, /^request-[a-f0-9]{32}$/);
+  assert.match(lost.follow, new RegExp(`watch ${lost.job} --node peer`));
 });
 
 test('termination stops the agent and removes its checkout, branch and open thread', async () => {

@@ -971,6 +971,13 @@ export async function runWorker(request) {
     if (!path.isAbsolute(cwd)) throw new Error('Explicit workspace required');
     const binary = findBinary('total-recall');
     if (!binary) throw new Error('Total Recall CLI is not installed on the selected node');
+    if (request.requireRemoteJobReceipt === true) {
+      const help = await runProcess(binary, ['meta-harness', 'watch', '--help'], { cwd, timeoutMs: 10000 });
+      if (help.exitCode !== 0 || !/^\s+watch\b[^\n]*\[--result\]/m.test(help.stdout)) {
+        const error = 'The destination did not prove support for durable remote job receipts.';
+        return { ok: false, error, output: JSON.stringify({ ok: false, failureKind: 'not-ready', launchPrevented: true, error }), exitCode: 1 };
+      }
+    }
     if (request.requireIncluded === true) {
       const policy = await runProcess(binary, ['meta-harness', 'included-status', '--json'], { cwd, timeoutMs: 10000, maxBytes: 32768 });
       let status;

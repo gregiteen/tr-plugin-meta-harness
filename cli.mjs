@@ -35,6 +35,7 @@ import { chatTarget, setChatDefault } from './src/chat.mjs';
 
 const VALUE_FLAGS = ['--result-schema-json', '--goal', '--max-turns', '--max-budget-usd', '--max-tokens', '--result-schema', '--at', '--node', '--mode', '--orchestrator', '--branch', '--reviewer', '--thread', '--status', '--platform', '--agent', '--url', '--query', '--tier', '--threshold', '--author', '--explorer', '--architect', '--implementer', '--verifier', '--title', '--summary', '--cwd', '--tools', '--setting-sources', '--model', '--name', '--tail', '--timeout-ms', '--void', '--reason', '--approvals', '--question-timeout-ms', '--brains'];
 VALUE_FLAGS.push('--k', '--repeats', '--catalog-samples', '--corpus', '--baseline', '--min-recall', '--min-mrr', '--max-p95-ms', '--max-recall-drop', '--core-root');
+VALUE_FLAGS.push('--background-key');
 VALUE_FLAGS.push('--enable', '--disable', '--max-usage-percent');
 VALUE_FLAGS.push('--configuration');
 VALUE_FLAGS.push('--ids', '--fingerprint', '--resets-at');
@@ -75,7 +76,7 @@ export function parseArguments(args) {
   return { positional, value, has: name => flagOn(args, name) };
 }
 
-const TASK_OPERATIONS = ['dispatch', 'fork', 'resume', 'usage-retry'];
+const TASK_OPERATIONS = ['dispatch', 'fork', 'resume', 'usage-retry', 'review'];
 const PLAN_OPERATIONS = ['route', 'coordinate', 'orchestrate'];
 
 function taskMode(args) {
@@ -105,7 +106,7 @@ export async function run(argv = [], { backgroundJobId } = {}) {
   const { executes, detached } = taskMode(args);
   if (!backgroundJobId && executes && !detached && !['fork', 'resume'].includes(command) &&
       !args.some(arg => arg === '--help' || arg === '-h') &&
-      (command === 'dispatch' || parseArguments(args).positional.length > 0)) {
+      (['dispatch', 'review'].includes(command) || parseArguments(args).positional.length > 0)) {
     let result;
     try {
       let launch;
@@ -196,9 +197,13 @@ export async function run(argv = [], { backgroundJobId } = {}) {
 /** Explicitly detached jobs report through the job log and thread. */
 async function detachRun(argv) {
   const entry = new URL('./cli.mjs', import.meta.url).href;
-  const args = [...withoutFlag(argv, '--background'), ...(argv.includes('--execute') && !argv.includes('--wait') ? ['--wait'] : [])];
+  const keyIndex = argv.indexOf('--background-key');
+  const key = keyIndex < 0 ? undefined : argv[keyIndex + 1];
+  if (keyIndex >= 0 && (!key || !argv.includes('--background'))) throw new Error('Supply --background-key only for a detached job.');
+  const command = keyIndex < 0 ? argv : argv.filter((_value, index) => index !== keyIndex && index !== keyIndex + 1);
+  const args = [...withoutFlag(command, '--background'), ...(command.includes('--execute') && !command.includes('--wait') ? ['--wait'] : [])];
   return launchDetachedJob(id => ['--input-type=module', '-e',
-    `import(${JSON.stringify(entry)}).then(m=>m.run(${JSON.stringify(args)}, {backgroundJobId:${JSON.stringify(id)}}))`]);
+    `import(${JSON.stringify(entry)}).then(m=>m.run(${JSON.stringify(args)}, {backgroundJobId:${JSON.stringify(id)}}))`], { key });
 }
 
 async function observeManagedJob(launch, operation) {
@@ -729,6 +734,7 @@ async function runOperation(argv, { background = false, preparedDispatch, origin
   else if (operation === 'watch') {
     // A-107: a dispatched agent's live status and latest events, by log path or job prefix.
     const target = positional[0];
+    if (has('--result') && !/^[a-z0-9-]{1,120}$/.test(target || '')) throw new Error('Result observation requires an exact job ID.');
     const selectedNode = value('--node');
     if (selectedNode && selectedNode !== 'local') {
       const mesh = await hostModule('mesh');
@@ -737,7 +743,7 @@ async function runOperation(argv, { background = false, preparedDispatch, origin
       if (!peer.self) {
         if (!/^[a-z0-9-]{3,120}$/.test(target || '')) throw new Error('Remote watch requires a job ID');
         const tail = value('--tail');
-        result = { ...await readPeerMetaHarness(peer, ['watch', target, ...(tail ? ['--tail', tail] : [])], { mesh }), node: peer.hostname };
+        result = { ...await readPeerMetaHarness(peer, ['watch', target, ...(tail ? ['--tail', tail] : []), ...(has('--result') ? ['--result'] : [])], { mesh }), node: peer.hostname };
         if (result.ok === false) process.exitCode = 1;
         return result;
       }
@@ -790,6 +796,17 @@ async function runOperation(argv, { background = false, preparedDispatch, origin
         result.status = { ...result.status, state,
           result: job.status === 'running' ? null : hostJob ? hostAdmissionResult(hostJob) : orchestrationResult(job) };
       }
+    }
+    if (has('--result')) {
+      const exact = exactJob(target);
+      if (!exact || exact.id !== result.job.id) throw new Error('Result observation requires an exact job ID.');
+      if (hostJob) {
+        result.outcome = hostJob.status === 'running' ? null : hostJob.status === 'completed'
+          ? exactJob(hostJob.attemptJobId)?.result ?? hostAdmissionResult(hostJob) : hostAdmissionResult(hostJob);
+      } else {
+        result.outcome = exact.result || (result.status?.result?.failureKind === 'lost' ? result.status.result : null);
+      }
+      if (result.outcome) result.outcome = { ...result.outcome, job: exact.id };
     }
   }
   else if(operation==='dispatch') {

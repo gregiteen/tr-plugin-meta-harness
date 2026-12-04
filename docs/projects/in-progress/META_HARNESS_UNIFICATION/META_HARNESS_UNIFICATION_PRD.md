@@ -576,3 +576,8 @@ Recheck settled original jobs through current admission. Preserve completed stag
 ## Live job admission — 2026-12-04
 
 Metaharness must gate each executing orchestration, route, coordination, dispatch and queue retry with the same configurable normalized-load and managed-job limits on each node. System Monitor supplies the live metrics, physical saturation and admission verdict in process. A hold preserves replay data, an ID and a reason, and reports the same ID to the operator. Recovery admits a held job once. Previously queued jobs and active work survive the transition. Active execution uses existing stall detection and explicit operator budgets.
+
+
+## Capacity verification follow-up — 2026-12-04
+
+Executing remote work must register its durable node and ID before waiting, preserve destination admission and stall detection, and keep explicit execution limits. Transport disruption must expose a recovery reference. Project Manager must execute scoped focused checks sequentially. Verify and show the hold reason and unchanged public ID in the operator's interactive Chat.

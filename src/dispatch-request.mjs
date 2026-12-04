@@ -52,7 +52,7 @@ export function validateDispatchRequest(request, { background = false } = {}) {
   }
   if (request.node !== undefined && (typeof request.node !== 'string' || !request.node.trim() || /[\0\r\n]/.test(request.node))) throw new Error('Invalid dispatch node');
   if (request.allowUnknownAuth !== undefined && typeof request.allowUnknownAuth !== 'boolean') throw new Error('allowUnknownAuth must be a boolean');
-  // Only a local job gets the background limit: a remote node runs the attempt as its own foreground dispatch.
+  // Keep the caller's explicit limit. A detached destination accepts the same validated request.
   const local = request.node === undefined || request.node === 'local';
   if (request.includedPlanOnly !== undefined && typeof request.includedPlanOnly !== 'boolean') throw new Error('includedPlanOnly must be a boolean');
   if (request.allowMissingPaths !== undefined && typeof request.allowMissingPaths !== 'boolean') throw new Error('allowMissingPaths must be a boolean');
@@ -72,7 +72,7 @@ export function validateDispatchRequest(request, { background = false } = {}) {
 }
 
 /** The installed destination starts from its own project context and decides containment itself. */
-export function destinationDispatchRequest(request) {
+export function destinationDispatchRequest(request, backgroundKey) {
   const fields = PUBLIC_FIELDS.filter(key => !['node', 'backgroundKey'].includes(key) && request[key] !== undefined);
-  return validateDispatchRequest(Object.fromEntries(fields.map(key => [key, request[key]])));
+  return validateDispatchRequest({ ...Object.fromEntries(fields.map(key => [key, request[key]])), backgroundKey }, { background: true });
 }

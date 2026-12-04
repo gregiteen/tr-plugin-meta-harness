@@ -136,18 +136,28 @@ export function startJob(operation, details) {
   } };
 }
 
+/** Keep the destination reference in the originating job log before contacting the peer. */
+export function recordRemoteJob(execution, follow) {
+  const owner = exactJob(process.env.TR_METAHARNESS_JOB);
+  if (owner?.record.pid !== process.pid) return;
+  fs.appendFileSync(owner.log, `${JSON.stringify({ remoteExecution: execution, follow })}\n`);
+}
+
 function readJob(log) {
   const lines = fs.readFileSync(log, 'utf8').trim().split('\n');
   let record;
   try { record = JSON.parse(lines[0]); } catch { /* old log without PID */ }
   let result = null;
+  let remote = null;
   for (const line of lines.slice(1).reverse()) {
     try {
       const value = JSON.parse(line);
-      if (typeof value.ok === 'boolean') { result = value; break; }
+      if (!result && typeof value.ok === 'boolean') result = value;
+      if (!remote && value.remoteExecution?.remoteJob) remote = value;
+      if (result && remote) break;
     } catch { /* progress text */ }
   }
-  return { record, result };
+  return { record, result, ...(remote ? { remote } : {}) };
 }
 
 /** HTTP uses exact IDs. CLI prefixes, paths and attempt aliases remain CLI-only. */
@@ -229,11 +239,11 @@ export function jobForBranch(target, { directory = jobsDir() } = {}) {
 
 /** What a job record says about itself: its task title, branch and whether it finished. */
 export function jobSummary(id, { directory = jobsDir() } = {}) {
-  let record = null, result = null, branch = null;
-  try { ({ record = null, result } = readJob(path.join(directory, `${id}.log`))); } catch { /* attempt or session without its own log */ }
+  let record = null, result = null, branch = null, remote;
+  try { ({ record = null, result, remote } = readJob(path.join(directory, `${id}.log`))); } catch { /* attempt or session without its own log */ }
   try { branch = JSON.parse(fs.readFileSync(path.join(directory, `${id}.session.json`), 'utf8')).branch || null; } catch { /* no saved session */ }
   return { id, title: record?.title ?? null, operation: record?.operation ?? null, repo: record?.repo ?? null, startedAt: record?.startedAt ?? null,
-    branch: result?.branch || branch, finished: Boolean(result), ...(result ? { ok: result.ok } : {}) };
+    branch: result?.branch || branch, finished: Boolean(result), ...(result ? { ok: result.ok } : {}), ...(remote || {}) };
 }
 
 export function resolveJob(target) {

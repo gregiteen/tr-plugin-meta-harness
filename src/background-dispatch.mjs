@@ -13,7 +13,7 @@ import { isLocalExecutionNode } from './pool.mjs';
 /** Reserve the familiar job log and wait only for the detached owner's PID receipt. */
 export async function launchDetachedJob(args, { input = null, key } = {}) {
   if (key !== undefined && (typeof key !== 'string' || !/^[a-f0-9]{32}$/.test(key))) {
-    throw new Error('Invalid dispatch backgroundKey');
+    throw new Error('Invalid background job key');
   }
   const directory = path.join(configDir(), 'jobs');
   fs.mkdirSync(directory, { recursive: true, mode: 0o700 });

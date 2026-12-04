@@ -751,6 +751,12 @@
         "output": "json",
         "args": [
           {
+            "name": "result",
+            "flag": "--result",
+            "type": "boolean",
+            "label": "Include the final result for an exact job ID"
+          },
+          {
             "name": "job",
             "type": "string",
             "label": "Job id prefix or event log path",
