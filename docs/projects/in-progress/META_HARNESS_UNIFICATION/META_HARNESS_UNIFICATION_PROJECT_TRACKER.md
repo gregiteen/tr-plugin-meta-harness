@@ -14,7 +14,8 @@ The focused orchestration and included-usage suites passed 24 tests on the Mac m
 
 - [x] Verify fresh Mesh discovery and remote lookup from the Mini.
 - [x] Execute an eligible read-only job on each mapped peer and check placement receipts.
-- [ ] Verify a contained Cloudroom sandbox job and cleanup. Run builds and quality gates on the Mini.
+- [x] Run the full Code Quality gate on the Mini.
+- [ ] Verify a successful Cloudroom response after the included-plan hold.
 
 The MacBook completed `mx8mwtqt-23eba1e0` and the droplet completed `mx8mwtqr-ea4d62f4`; destination receipts `run-mx8my18d-dpzmy8` and `run-mx8myky4-wqo87i` recorded their successful text responses. Cloudroom job `mx8mxytn-725d3168` started an authenticated session, reached Claude’s subscription limit at the provider, and verified closure of that exact session. A successful sandbox response still requires available included capacity.
 
@@ -1034,4 +1035,5 @@ R55 coordination boundary: the continuation owner retains native quota classific
 - 2026-12-04T07:05Z — Codex, Mac mini. Landed the Mesh fix at `7f17abf` and updated the installed plugins on the MacBook and droplet. Verified successful read-only receipts on both nodes, a live automatic placement and a Cloudroom start, quota hold and confirmed close. The included Claude quota prevents a successful live Cloudroom response before reset. Completed focused regressions on the Mini. A machine-wide quality gate blocked attempts to start a second full gate.
 
 - 2026-12-04T07:09Z — Codex, Mac mini. The full gate `edadc8d3-c16a-45fb-9551-8bb0a84ff714` exposed a maintenance router import when Mesh was unavailable. Restored router loading and made authenticated maintenance requests wait for live status before checking peer identity. Re-ran the isolated router, Mesh and executor tests.
+- 2026-12-04T07:14Z — Codex, Mac mini. The full test and SSSS gates passed with zero findings at `59e7d54`, receipt `a804d42c-6bfe-469c-8222-3cefa9bc0510`. The checkout also contained an unrelated Quickstart documentation edit. Verified the Cloudroom quota hold and closed-session readback. The held validation job remains eligible for automatic retry at reset.
 - 2026-12-04T07:16Z — The clean `4cacb2b` full gate passed both configured checks. The Mac mini receipt `0c8a9151-2ea3-4921-a183-c0542447db83` records 671 tests passing and the optional Decision client test skipped. The installed Decision client passed that boundary test in a separate targeted run. Reconciled the candidate with `59e7d54`, preserving the newly landed fleet placement and selected-model behavior alongside the authenticated maintenance fix. The resolved revision needs its own full gate and review.
