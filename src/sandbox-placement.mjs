@@ -128,12 +128,13 @@ async function followPrompt(client, session, request, { pause, cancelled, progre
       if (event.kind === 'state' && ['failed', 'closed', 'process_lost'].includes(data.state)) {
         return { ok: false, failureKind: 'agent', error: `Sandbox session entered ${data.state}.` };
       }
+      if (event.kind === 'secret_request') return { ok: false, failureKind: 'security', error: 'Sandbox job requested a credential.' };
+      if (event.kind === 'model_fallback') return { ok: false, failureKind: 'model', error: 'Sandbox provider switched away from the selected model.' };
       if (data.request_id !== request) continue;
       if (event.kind === 'usage_limited') return { ok: false, failureKind: 'quota', error: 'Sandbox subscription usage is exhausted.',
         ...(Number.isFinite(data.resets_at_ms) ? { resetsAt: new Date(data.resets_at_ms).toISOString() } : {}) };
-      if (event.kind === 'secret_request' || (['item_started', 'item_completed'].includes(event.kind) &&
-          /tool|command|mcp/i.test(data.item_type || data.item?.type || ''))) {
-        return { ok: false, failureKind: 'security', error: 'Sandbox job attempted a tool or credential operation.' };
+      if (['item_started', 'item_completed'].includes(event.kind) && /tool|command|mcp/i.test(data.item_type || data.item?.type || '')) {
+        return { ok: false, failureKind: 'security', error: 'Sandbox job attempted a tool operation.' };
       }
       if (event.kind === 'item_completed' && data.item_type === 'text' && typeof data.text === 'string') completedText.push(data.text);
       if (event.kind === 'item_completed' && data.item?.type === 'agentMessage' && typeof data.item.text === 'string') completedText.push(data.item.text);
