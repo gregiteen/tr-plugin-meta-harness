@@ -1,5 +1,9 @@
 ## Release gate fixture repair
 
+## Saved-session retry implementation
+
+Use the existing orchestration outcome and queue review state. Test both immediate resume and durable retry, and assert that the saved branch and earlier successful stages survive. Verify that a viable saved session and a quota hold still work.
+
 1. Apply isolated Decision fixtures to pipeline cancellation and restrict the cascade review fixture to its single candidate.
 2. Re-run the two reproduced cases and their owning test files on the Mini, then verify the integrated source through the full gate before activating the cloud plugin.
 

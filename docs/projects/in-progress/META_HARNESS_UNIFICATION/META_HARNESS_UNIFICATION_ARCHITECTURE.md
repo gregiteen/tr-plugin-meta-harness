@@ -1,5 +1,9 @@
 ## Release gate fixture dependencies
 
+## Saved-session retry design
+
+The orchestrator distinguishes an original incomplete run from an incomplete resumed turn. After a resumed turn returns no completed result, it retains the continuation evidence and places the original job in the existing owner-review state. The scheduler does not launch another worker while prior effects remain uncertain.
+
 Use the existing `decisionFixture` and model validator seam in the pipeline cancellation child process. Bound the cascade review fixture to one candidate using its existing attempt option. The test harness continues to exercise real worktree and publication operations.
 
 ## Account model discovery and Decision provenance (R57)

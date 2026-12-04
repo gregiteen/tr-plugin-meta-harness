@@ -1,5 +1,9 @@
 ## Release gate fixture failures
 
+## Saved-session retry loop
+
+The R57 activation job `mx8kymuq-36e2cbf6` and durable retry `mx8lrzi5-9a816cbc` resumed the same Antigravity session and got no completed result. The interrupted implementation is preserved at `05ffac4`. The saved continuation remains eligible even after the resumed turn returns the same terminal failure. Another launch can repeat work whose prior effects have not been verified.
+
 The clean full gate at `52114368fa33fe2df15045129c75f05ee4db99ea` recorded 649 passes, one failure, one cancellation and one skip (`5f28ccdf-5ec0-4aa1-8dd5-1b696ce90563`). SSSS validation passed. The pipeline cancellation fixture stalled before its fake worker initialized, and the cascade review fixture timed out after the blocking review entered unrelated escalation routing. Both failures repeated in a serial two-case run. The pipeline fixture lacks the isolated Decision dependencies used by the coordinator suite. The cascade case intends to test one candidate and leaves additional selection enabled.
 
 ## Account model discovery and Decision provenance, December 4, 2026
