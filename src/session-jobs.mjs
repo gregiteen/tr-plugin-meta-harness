@@ -71,11 +71,17 @@ export async function continueJob(target, text, { fork = false, atTurn, dispatch
   const cwd = saved.workspace;
   const newBranch = fork || Boolean(landed);
   const branch = newBranch ? `meta-harness/${fork ? 'fork' : 'resume'}-${randomUUID()}` : parentBranch;
-  const ref = landed || parentBranch || 'HEAD';
+  // A job-end sweep removes a saved branch that held nothing unlanded or that a later branch carries.
+  // Its commits remain, so the same branch name is recreated at the job's recorded commit.
+  const swept = !newBranch && Boolean(parentBranch) &&
+    runWorktreeGit(cwd, ['rev-parse', '-q', '--verify', `refs/heads/${parentBranch}^{commit}`]).status !== 0;
+  const sweptCommit = swept ? [job.result?.commit, job.result?.wip, attempt?.commit, attempt?.wip, job.result?.baseCommit]
+    .find(commit => commit && runWorktreeGit(cwd, ['cat-file', '-e', `${commit}^{commit}`]).status === 0) || 'HEAD' : null;
+  const ref = landed || sweptCommit || parentBranch || 'HEAD';
   const recordedBase = landed || job.result?.baseCommit;
   const legacyBase = !recordedBase && parentBranch ? runWorktreeGit(cwd, ['merge-base', 'HEAD', ref]) : null;
   if (legacyBase && legacyBase.status !== 0) throw new Error('The saved job branch has no common base with this checkout.');
-  const directory = createWorktree(cwd, { branch, existingBranch: !newBranch, ref });
+  const directory = createWorktree(cwd, { branch, existingBranch: !newBranch && !swept, ref });
   const baseCommit = recordedBase || legacyBase?.stdout.trim() || headCommit(directory);
   const startCommit = headCommit(directory);
   let result, keep = false;

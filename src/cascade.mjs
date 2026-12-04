@@ -10,6 +10,7 @@ import { routeTask } from './router.mjs';
 import { runQualityGate } from './gate.mjs';
 import { isGitRepo, isDirty, gitPointerProblem, createWorktree, removeWorktree, commitAll, linkDependencies, deleteBranch, provideDependencies, headCommit } from './worktree.mjs';
 import { closeOutJob } from './closeout.mjs';
+import { sweepAfterJob } from './job-branches.mjs';
 import { forwardRemoteOperation } from './remote-operation.mjs';
 import { queueIncludedJob } from './usage-queue.mjs';
 import { configDir } from './paths.mjs';
@@ -186,6 +187,8 @@ export async function executeRoutedTask(task, options = {}) {
       else {
         removeWorktree(cwd, directory);
         if (!attempt.ok && !attempt.wip && !attempt.commit && !attempt.sessionId) { deleteBranch(cwd, branch); attempt.branch = null; }
+        // An earlier attempt's branch is contained in this one once it carried the work forward; drop it now, whatever the route's outcome.
+        if (!attempt.ok) sweepAfterJob(cwd);
       }
     }
 

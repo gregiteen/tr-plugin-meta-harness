@@ -5,6 +5,7 @@ import { codexModelRefusal } from './codex-models.mjs';
 import { recordRunReceipt } from './learner.mjs';
 import { isGitRepo, createWorktree, removeWorktree, commitAll, deleteBranch, gitPointerProblem, headCommit } from './worktree.mjs';
 import { closeOutJob } from './closeout.mjs';
+import { sweepAfterJob } from './job-branches.mjs';
 import { randomUUID } from 'node:crypto';
 import { INCLUDED_AGENTS, includedAdmission, openRouterAdmission, readIncludedPolicy } from './included-usage.mjs';
 import { queueIncludedJob } from './usage-queue.mjs';
@@ -111,6 +112,7 @@ export async function dispatchWithReceipt(request, { dispatchFn, reviewFn, node 
         if (!keep) {
           removeWorktree(request.cwd, scratch);
           if (branch && !result?.branch) deleteBranch(request.cwd, branch);
+          if (branch && !result?.ok) sweepAfterJob(request.cwd);
         }
       }
     }

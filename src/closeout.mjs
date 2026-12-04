@@ -1,6 +1,7 @@
 /** The orchestrator owns review, publication and cleanup of completed write jobs. */
 import { commitAll, createWorktree, removeWorktree, runWorktreeGit } from './worktree.mjs';
 import { cancellationResult, runProcess } from './worker.mjs';
+import { sweepAfterJob } from './job-branches.mjs';
 
 const REMOTE = 'origin';
 const SHA = '(?:[0-9a-f]{40}|[0-9a-f]{64})';
@@ -123,5 +124,7 @@ export async function closeOutJob({ cwd, branch, baseCommit, commit = baseCommit
       ...(phase === 'review-unavailable' && review?.failureKind === 'quota' ? { resetsAt: review.resetsAt ?? null } : {}) };
   } finally {
     if (directory) removeWorktree(cwd, directory);
+    // Every job end clears branches that hold nothing unlanded, so none accumulate when a closeout fails.
+    sweepAfterJob(cwd);
   }
 }
