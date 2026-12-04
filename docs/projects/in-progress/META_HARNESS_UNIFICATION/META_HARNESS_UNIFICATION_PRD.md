@@ -572,3 +572,7 @@ Fleet status and peer admission must use live Mesh evidence on the first command
 Protect the checkout and its dependency source while managed setup or execution owns either path. Verify that System Monitor can read the ownership and respects it at cleanup time. Retain automatic job-branch sweeping and require the existing review, test and authorization checks for landing. Keep a repeated refusal from extending an old quota wall. Verify that any early recheck preserves the original job and its usage limits. Account for all 19 stash paths before retiring the saved copy.
 
 Recheck settled original jobs through current admission. Preserve completed stages, planner caps and Decision Auth replay validation. Keep stale provider observations visible as unverified until a fresh check or execution establishes current capacity.
+
+## Live job admission — 2026-12-04
+
+Metaharness must gate each executing orchestration, route, coordination, dispatch and queue retry with the same configurable normalized-load and managed-job limits on each node. System Monitor supplies the live metrics, physical saturation and admission verdict in process. A hold preserves replay data, an ID and a reason, and reports the same ID to the operator. Recovery admits a held job once. Previously queued jobs and active work survive the transition. Active execution uses existing stall detection and explicit operator budgets.

@@ -16,7 +16,7 @@ import { inspectUpstreamFleet, getAgentChangelog } from './src/tracker.mjs';
 import { inspectQuotas, getBenchmarks, routeTask } from './src/router.mjs';
 import { coordinateTask } from './src/coordinator.mjs';
 import { executeRoutedTask } from './src/cascade.mjs';
-import { resolvePool } from './src/pool.mjs';
+import { isLocalExecutionNode, resolvePool } from './src/pool.mjs';
 import { checkAlerts, evaluateRunawayBreakers, notifyAlert, priorityCacheProjects } from './src/alerts.mjs';
 import { learnFromHistory, voidReceipts } from './src/learner.mjs';
 import { decomposeTask } from './capability/index.mjs';
@@ -25,7 +25,8 @@ import { readReviews } from './src/reviews.mjs';
 import { executeCodeReview } from './src/review.mjs';
 import { stopOnTermination, finishCancellation } from './src/termination.mjs';
 import { cancellationResult, readProgressStatus } from './src/worker.mjs';
-import { startJob, cancelJob, exactJob, resolveJob, jobForBranch, jobSuccessors, jobSummary } from './src/jobs.mjs';
+import { startJob, recordHeldJob, newJobId, cancelJob, exactJob, resolveJob, jobForBranch, jobSuccessors, jobSummary } from './src/jobs.mjs';
+import { readCapacityStatus, readManagedJobCount, reserveCapacity } from './src/capacity.mjs';
 import { appendCommand, waitingRequests } from './src/control.mjs';
 import { sessionOptions } from './src/session/run.mjs';
 import { continueJob } from './src/session-jobs.mjs';
@@ -79,9 +80,17 @@ const PLAN_OPERATIONS = ['route', 'coordinate', 'orchestrate'];
 
 function taskMode(args) {
   const [operation] = args;
-  const executePlan = PLAN_OPERATIONS.includes(operation) && args.includes('--execute');
+  const executePlan = PLAN_OPERATIONS.includes(operation) && flagOn(args, '--execute');
   const executes = TASK_OPERATIONS.includes(operation) || executePlan;
   return { executes, detached: executes && flagOn(args, '--background') };
+}
+
+function replayArguments(args, workspace) {
+  const saved = [...args];
+  const cwdIndex = saved.indexOf('--cwd');
+  if (cwdIndex >= 0) saved[cwdIndex + 1] = workspace;
+  else saved.push('--cwd', workspace);
+  return saved;
 }
 
 export async function run(argv = [], { backgroundJobId } = {}) {
@@ -92,36 +101,71 @@ export async function run(argv = [], { backgroundJobId } = {}) {
     return;
   }
   const args = argv.slice(3);
-  if (!backgroundJobId && args[0] === 'orchestrate' && flagOn(args, '--execute') &&
-      !flagOn(args, '--background') && !args.some(arg => arg === '--help' || arg === '-h') &&
-      parseArguments(args).positional.length > 0) {
+  const [command] = args;
+  const { executes, detached } = taskMode(args);
+  if (!backgroundJobId && executes && !detached && !['fork', 'resume'].includes(command) &&
+      !args.some(arg => arg === '--help' || arg === '-h') &&
+      (command === 'dispatch' || parseArguments(args).positional.length > 0)) {
     let result;
-    try { result = await observeOrchestration(await detachRun(argv)); }
+    try {
+      let launch;
+      if (command === 'dispatch') {
+        const { value } = parseArguments(args);
+        const request = dispatchRequest(readDispatchBody(args), commandControls(value), value('--model'), { background: false });
+        const refusal = isLocalExecutionNode(request.node) ? briefPathRefusal(request) : null;
+        if (refusal) result = refusal;
+        else {
+          launch = await launchBackgroundDispatch(request);
+          if (!launch.held) console.error(JSON.stringify({ agent: request.agent,
+            edits: request.permissions.write ? 'reviewed and pushed to the default branch on success'
+              : 'discarded; pass permissions {"read":true,"write":true}, or use route --execute, to preserve them' }));
+        }
+      } else launch = await detachRun(argv);
+      if (launch) result = await observeManagedJob(launch, command);
+    }
     catch (error) { result = { ok: false, failureKind: 'process', error: error.message }; }
     // 75 (temporary failure) tells the caller the job is held and will resume, not that it failed.
-    if (!result.ok) process.exitCode = result.held ? 75 : 1;
+    if (!result.ok) process.exitCode = result.held ? 75 : result.cancelled ? result.exitCode || 130 : 1;
     console.log(JSON.stringify(result));
     return;
   }
   stopOnTermination();
-  let job, result;
+  let job, result, reservation, preparedDispatch;
   const previousJob = process.env.TR_METAHARNESS_JOB;
   try {
-    const args = argv.slice(3), operation = args[0];
+    const operation = args[0];
     const { executes, detached } = taskMode(args);
     if (executes && !detached && !args.includes('--help') && !args.includes('-h')) {
-      let title, task, cwd;
-      try {
-        const parsed = parseArguments(args);
-        title = parsed.value('--title');
-        cwd = parsed.value('--cwd') || process.cwd();
-        task = parsed.positional.join(' ');
-      } catch { /* let runOperation report flag errors */ }
-      const parentJob = ['resume', 'fork', 'usage-retry'].includes(operation) ? parseArguments(args).positional[0] : undefined;
-      job = startJob(operation, { ...(backgroundJobId ? { id: backgroundJobId } : {}), title, task, cwd, parentJob });
-      process.env.TR_METAHARNESS_JOB = job.job;
+      const { positional, value } = parseArguments(args);
+      if (operation === 'dispatch') {
+        preparedDispatch = dispatchRequest(readDispatchBody(args), commandControls(value), value('--model'),
+          { background: Boolean(backgroundJobId) });
+      }
+      const cwd = path.resolve(preparedDispatch?.cwd || value('--cwd') || process.cwd());
+      const task = preparedDispatch?.prompt || positional.join(' ');
+      const parentJob = ['resume', 'fork', 'usage-retry'].includes(operation) ? positional[0] : undefined;
+      const details = { id: backgroundJobId || newJobId(), title: preparedDispatch?.title || value('--title'), task, cwd, parentJob };
+      const local = isLocalExecutionNode(preparedDispatch?.node || value('--node') || 'local');
+      if (task && (operation === 'orchestrate' || operation === 'usage-retry' ||
+          local && (PLAN_OPERATIONS.includes(operation) || operation === 'dispatch'))) {
+        reservation = await reserveCapacity(details.id);
+        if (!reservation.release) {
+          const queue = await import('./src/usage-queue.mjs');
+          const replay = preparedDispatch ? { kind: 'host-dispatch', request: preparedDispatch }
+            : { kind: 'host-command', operation, argv: replayArguments(args, cwd) };
+          result = { ...(operation === 'usage-retry' ? await queue.holdHostRetry(parentJob, reservation.capacity)
+            : await queue.holdHostJob({ ...details, workspace: cwd, replay }, reservation.capacity)),
+            job: parentJob || details.id };
+          recordHeldJob(operation, details, result);
+          process.exitCode = 75;
+        }
+      }
+      if (!result) {
+        job = startJob(operation, details);
+        process.env.TR_METAHARNESS_JOB = job.job;
+      }
     }
-    result = await runOperation(argv, { background: Boolean(backgroundJobId) });
+    if (!result) result = await runOperation(argv, { background: Boolean(backgroundJobId), preparedDispatch });
   }
   catch (error) {
     const message = String(error?.message || error);
@@ -129,17 +173,23 @@ export async function run(argv = [], { backgroundJobId } = {}) {
     if (!argv.includes('--json')) console.error(`meta-harness: ${message}`);
     process.exitCode = 1;
   }
-  result = finishCancellation(result);
-  if (result !== undefined) {
-    if (job) {
-      if (result.execution?.remote && result.job && !result.execution.remoteJob) result.execution = { ...result.execution, remoteJob: result.job };
-      result = { ...result, job: job.job };
+  try {
+    result = finishCancellation(result);
+    if (result !== undefined) {
+      if (job) {
+        if (result.execution?.remote && result.job && !result.execution.remoteJob) result.execution = { ...result.execution, remoteJob: result.job };
+        result = { ...result, job: job.job };
+      }
+      job?.finish(result);
+      if (!backgroundJobId) console.log(JSON.stringify(result));
     }
-    job?.finish(result);
-    if (!backgroundJobId) console.log(JSON.stringify(result));
+  } finally {
+    try { await reservation?.release?.(); }
+    finally {
+      if (previousJob === undefined) delete process.env.TR_METAHARNESS_JOB;
+      else process.env.TR_METAHARNESS_JOB = previousJob;
+    }
   }
-  if (previousJob === undefined) delete process.env.TR_METAHARNESS_JOB;
-  else process.env.TR_METAHARNESS_JOB = previousJob;
 }
 
 /** Explicitly detached jobs report through the job log and thread. */
@@ -150,24 +200,48 @@ async function detachRun(argv) {
     `import(${JSON.stringify(entry)}).then(m=>m.run(${JSON.stringify(args)}, {backgroundJobId:${JSON.stringify(id)}}))`]);
 }
 
-async function observeOrchestration(launch) {
+async function observeManagedJob(launch, operation) {
+  if (launch.held) return launch;
   console.error(JSON.stringify({ job: launch.job, progress: launch.log }));
-  for (;;) {
-    const record = exactJob(launch.job);
-    if (record?.result) return record.result;
-    try { process.kill(launch.pid, 0); }
-    catch (error) {
-      if (error.code !== 'ESRCH') throw error;
-      const { orchestrationJob } = await import('./src/usage-queue.mjs');
-      const owned = await orchestrationJob(launch.job);
-      return { ok: false, job: launch.job, failureKind: 'lost', error: 'The orchestration process stopped before reporting a result.',
-        ...(owned ? { queued: true, queueId: launch.job } : {}) };
+  const interrupt = () => {
+    try { process.kill(launch.pid, 'SIGINT'); } catch { /* The job may have already stopped. */ }
+  };
+  process.on('SIGINT', interrupt);
+  try {
+    for (;;) {
+      const record = exactJob(launch.job);
+      if (record?.result) return record.result;
+      try { process.kill(launch.pid, 0); }
+      catch (error) {
+        if (error.code !== 'ESRCH') throw error;
+        const { orchestrationJob } = await import('./src/usage-queue.mjs');
+        const owned = operation === 'orchestrate' && await orchestrationJob(launch.job);
+        return { ok: false, job: launch.job, failureKind: 'lost', error: 'The managed process stopped before reporting a result.',
+          ...(owned ? { queued: true, queueId: launch.job } : {}) };
+      }
+      await delay(500);
     }
-    await delay(500);
+  } finally {
+    process.off('SIGINT', interrupt);
   }
 }
 
-async function runOperation(argv, { background = false } = {}) {
+function commandControls(value) {
+  return sessionOptions({ cwd: value('--cwd') || process.cwd(),
+    ...(value('--result-schema-json') !== undefined ? { resultSchema: JSON.parse(value('--result-schema-json')) } : {}),
+    ...Object.fromEntries([['goal', '--goal'], ['maxTurns', '--max-turns'], ['maxBudgetUsd', '--max-budget-usd'], ['maxTokens', '--max-tokens'],
+      ['resultSchema', '--result-schema'], ['approvalPolicy', '--approvals'], ['questionTimeoutMs', '--question-timeout-ms']]
+      .filter(([, flag]) => value(flag) !== undefined).map(([key, flag]) => [key, ['maxTurns', 'maxBudgetUsd', 'maxTokens', 'questionTimeoutMs'].includes(key) ? Number(value(flag)) : value(flag)])) });
+}
+
+function readDispatchBody(args) {
+  if (!args.includes('--stdin')) throw new Error('Task requests must arrive through stdin: pass --stdin with JSON {agent, cwd, prompt}');
+  const input = fs.readFileSync(0, 'utf8');
+  if (Buffer.byteLength(input) > 65536) throw new Error('Task request too large');
+  return JSON.parse(input);
+}
+
+async function runOperation(argv, { background = false, preparedDispatch, originalJobId } = {}) {
   const args = argv.slice(3); const operation = args[0] || 'status';
   const { positional, value, has } = parseArguments(args);
   const remoteTimeout = () => {
@@ -185,11 +259,7 @@ async function runOperation(argv, { background = false } = {}) {
     return;
   }
   if (operation !== 'dispatch' && taskMode(args).detached) return detachRun(argv);
-  const controls = () => sessionOptions({ cwd: value('--cwd') || process.cwd(),
-    ...(value('--result-schema-json') !== undefined ? { resultSchema: JSON.parse(value('--result-schema-json')) } : {}),
-    ...Object.fromEntries([['goal', '--goal'], ['maxTurns', '--max-turns'], ['maxBudgetUsd', '--max-budget-usd'], ['maxTokens', '--max-tokens'],
-      ['resultSchema', '--result-schema'], ['approvalPolicy', '--approvals'], ['questionTimeoutMs', '--question-timeout-ms']]
-      .filter(([, flag]) => value(flag) !== undefined).map(([key, flag]) => [key, ['maxTurns', 'maxBudgetUsd', 'maxTokens', 'questionTimeoutMs'].includes(key) ? Number(value(flag)) : value(flag)])) });
+  const controls = () => commandControls(value);
   const modelOption = () => (value('--model') === undefined ? {} : { model: value('--model') });
   let result;
   if (operation === 'router-benchmark') {
@@ -275,6 +345,12 @@ async function runOperation(argv, { background = false } = {}) {
       maxUsagePercent: percent === undefined ? undefined : Number(percent) });
   }
   else if (operation === 'nodes') result = await listTargets();
+  else if (operation === 'capacity-status') {
+    if (args.slice(1).some(arg => !['--count-only', '--json'].includes(arg))) {
+      throw new Error('capacity-status accepts --count-only and --json');
+    }
+    result = has('--count-only') ? await readManagedJobCount() : await readCapacityStatus();
+  }
   else if (operation === 'workspace-ownership') {
     if (args.slice(1).some(arg => arg !== '--json')) throw new Error('workspace-ownership accepts only --json');
     const { workspaceOwnership } = await import('./src/workspace-ownership.mjs');
@@ -341,15 +417,23 @@ async function runOperation(argv, { background = false } = {}) {
     else if (operation === 'usage-drain') {
       const eligible = await queue.eligibleRetries();
       if (!eligible.length) result = { ok: true, status: 'idle' };
-      else if (evaluateRunawayBreakers().tripped) result = { ok: true, status: 'in-progress', reason: 'shared-capacity' };
       else {
-        const { readIncludedPolicy } = await import('./src/included-usage.mjs');
-        if (!(await readIncludedPolicy()).enabled) result = { ok: false, error: 'Queued pipelines need included usage enabled.' };
+        const capacity = await readCapacityStatus();
+        if (capacity.verdict === 'hold') {
+          await queue.holdHostDrain(eligible, capacity);
+          result = { ok: true, status: 'held', capacity, started: [] };
+        }
+        else if (evaluateRunawayBreakers().tripped) result = { ok: true, status: 'in-progress', reason: 'shared-capacity' };
         else {
-          // Every settled hold gets a live admission retry; jobs in one workspace go one at a time.
           const started = [];
-          for (const next of eligible) started.push({ ...await detachRun([...argv.slice(0, 3), 'usage-retry', next, '--background', '--json']), queueId: next });
-          result = { ...started[0], started };
+          let blocked;
+          for (const next of await queue.drainableJobs(eligible)) {
+            const attempt = await detachRun([...argv.slice(0, 3), 'usage-retry', next, '--background', '--json']);
+            if (attempt.held) { blocked = attempt.capacity; break; }
+            started.push({ ...attempt, queueId: next });
+          }
+          result = { ok: true, status: started.length ? 'started' : blocked ? 'held' : 'idle', started,
+            ...(blocked ? { capacity: blocked } : {}) };
         }
       }
     }
@@ -362,7 +446,11 @@ async function runOperation(argv, { background = false } = {}) {
     else if (!positional[0]) throw new Error('Choose a queued job ID.');
     else if (operation === 'usage-recover') result = await queue.recoverLegacyQuota(positional[0], { resetsAt: value('--resets-at'), apply: has('--apply') });
     else if (operation === 'usage-cancel') result = { ok: true, job: await queue.cancelIncludedJob(positional[0]) };
-    else result = await queue.retryIncludedJob(positional[0], { retryJobId: process.env.TR_METAHARNESS_JOB });
+    else result = await queue.retryIncludedJob(positional[0], {
+      retryJobId: process.env.TR_METAHARNESS_JOB,
+      replayHostCommand: (saved, options) => runOperation([...argv.slice(0, 3), ...saved], options),
+      replayHostDispatch: (request, options) => runDispatch(request, { ...options, jobId: process.env.TR_METAHARNESS_JOB }),
+    });
     if (!result.ok) process.exitCode = 1;
   }
   else if (operation === 'benchmarks') result = await getBenchmarks();
@@ -372,7 +460,7 @@ async function runOperation(argv, { background = false } = {}) {
     const options = { ...controls(), jev: has('--jev'), preferLocal: has('--prefer-local'), preferFrontier: has('--prefer-frontier'), node: value('--node'), cwd: value('--cwd'), allowUnknownAuth: has('--allow-unknown-auth'), ...modelOption(), ...remoteTimeout() };
     const agent = value('--agent');
     if (agent !== undefined) options.agent = agent;
-    result = has('--execute') ? await executeRoutedTask(task, { ...options, gate: has('--gate'), gateOptions: { tier: value('--tier') || 'fast' } }) : await routeTask(task, options);
+    result = has('--execute') ? await executeRoutedTask(task, { ...options, retryId: originalJobId, gate: has('--gate'), gateOptions: { tier: value('--tier') || 'fast' } }) : await routeTask(task, options);
     if (!result.ok) process.exitCode = 1;
   }
   else if (operation === 'decompose') {
@@ -385,7 +473,7 @@ async function runOperation(argv, { background = false } = {}) {
     const task = positional.join(' ');
     if (!task) throw new Error(`${operation} requires a task description`);
     result = await coordinateTask(task, {
-      ...controls(), mode: value('--mode') || 'pipeline', execute: has('--execute'), orchestrator: value('--orchestrator'), explorer: value('--explorer'), architect: value('--architect'), implementer: value('--implementer'), verifier: value('--verifier'),
+      ...controls(), mode: value('--mode') || 'pipeline', execute: has('--execute'), retryId: originalJobId, orchestrator: value('--orchestrator'), explorer: value('--explorer'), architect: value('--architect'), implementer: value('--implementer'), verifier: value('--verifier'),
       branch: value('--branch'), subagents: !has('--no-subagents'), autoReview: has('--auto-review'), gate: has('--gate'), gateOptions: { tier: value('--tier') || 'fast' }, allowSameFamily: has('--allow-same-family'), reviewer: value('--reviewer'),
       node: value('--node') || 'local', cwd: value('--cwd'), allowUnknownAuth: has('--allow-unknown-auth'), ...modelOption(), ...remoteTimeout(),
     });
@@ -396,7 +484,7 @@ async function runOperation(argv, { background = false } = {}) {
     if (!task) throw new Error('orchestrate requires a task description');
     const options = {
       ...controls(), execute: has('--execute'), orchestrator: value('--orchestrator'),
-      orchestrationId: process.env.TR_METAHARNESS_JOB,
+      orchestrationId: originalJobId || process.env.TR_METAHARNESS_JOB,
       autoReview: has('--auto-review'), gate: has('--gate'), gateOptions: { tier: value('--tier') || 'fast' },
       allowSameFamily: has('--allow-same-family'), node: value('--node') || 'local', cwd: value('--cwd'),
       allowUnknownAuth: has('--allow-unknown-auth'), ...modelOption(), ...remoteTimeout(),
@@ -610,14 +698,22 @@ async function runOperation(argv, { background = false } = {}) {
     if (!result.ok) process.exitCode = 1;
   }
   else if (operation === 'cancel') {
-    result = await cancelJob(positional[0]);
+    const job = resolveJob(positional[0]);
+    const { hostAdmissionJob, cancelIncludedJob } = await import('./src/usage-queue.mjs');
+    const capacity = await hostAdmissionJob(job.id);
+    if (capacity?.status === 'waiting') result = { ok: true, cancelled: true, job: await cancelIncludedJob(job.id) };
+    else result = await cancelJob(capacity?.status === 'running' && capacity.attemptJobId || job.id, { exact: true });
   }
   else if (['reply', 'approve', 'interrupt', 'goal'].includes(operation)) {
     if (!positional[0]) throw new Error(`${operation} requires a job ID.`);
     if (positional.length !== (operation === 'approve' ? 3 : operation === 'interrupt' ? 1 : 2)) {
       throw new Error(`${operation}: supply a job${operation === 'approve' ? ', request ID, and allow or deny' : operation === 'interrupt' ? '' : ' and quoted text'}.`);
     }
-    result = await appendCommand(positional[0], { type: operation,
+    const local = exactJob(positional[0]);
+    const { hostAdmissionJob } = await import('./src/usage-queue.mjs');
+    const capacity = local && await hostAdmissionJob(local.id);
+    const target = capacity?.status === 'running' && capacity.attemptJobId || positional[0];
+    result = await appendCommand(target, { type: operation,
       ...(operation === 'approve' ? { requestId: positional[1], value: positional[2] } : operation === 'interrupt' ? {} : { text: positional[1] }) },
     { local: has('--local-delivery') });
   }
@@ -667,6 +763,18 @@ async function runOperation(argv, { background = false } = {}) {
     }
     const { readProgress } = await import('./src/worker.mjs');
     result = { ok: true, file, job: jobSummary(path.basename(file, '.events.jsonl')), ...readProgress(file, Number(value('--tail') || 20)), waiting: waitingRequests(file) };
+    const { hostAdmissionJob, hostAdmissionResult } = await import('./src/usage-queue.mjs');
+    const hostJob = await hostAdmissionJob(result.job.id);
+    if (hostJob) {
+      const state = { waiting: 'queued', completed: 'finished' }[hostJob.status] || hostJob.status;
+      const latest = hostJob.attemptJobId && readProgressStatus(path.join(jobs, `${hostJob.attemptJobId}.events.jsonl`));
+      const status = state === 'running' && latest?.state === 'stalled' ? 'stalled' : state;
+      result = { ...result, hostAdmission: hostJob,
+        job: { ...result.job, ok: hostJob.status === 'completed', finished: ['completed', 'cancelled', 'failed'].includes(hostJob.status) },
+        waiting: hostJob.status === 'running' && hostJob.attemptJobId ? waitingRequests(path.join(jobs, `${hostJob.attemptJobId}.events.jsonl`)) : result.waiting,
+        status: { ...(latest || result.status), state: status,
+          result: state === 'running' ? null : hostAdmissionResult(hostJob) } };
+    }
     if (result.job.operation === 'orchestrate') {
       const { orchestrationJob, orchestrationResult } = await import('./src/usage-queue.mjs');
       const job = await orchestrationJob(result.job.id);
@@ -674,22 +782,22 @@ async function runOperation(argv, { background = false } = {}) {
         const finished = ['completed', 'cancelled'].includes(job.status);
         result.job = { ...result.job, finished, ok: job.status === 'completed' };
         result.orchestration = job;
-        result.status = { ...result.status, state: { waiting: 'queued', completed: 'finished' }[job.status] || job.status,
-          result: job.status === 'running' ? null : orchestrationResult(job) };
+        const state = job.status === 'running' && result.status?.state === 'stalled' ? 'stalled'
+          : { waiting: 'queued', completed: 'finished' }[job.status] || job.status;
+        result.status = { ...result.status, state,
+          result: job.status === 'running' ? null : hostJob ? hostAdmissionResult(hostJob) : orchestrationResult(job) };
       }
     }
   }
   else if(operation==='dispatch') {
-    if(!args.includes('--stdin'))throw new Error('Task requests must arrive through stdin: pass --stdin with JSON {agent, cwd, prompt}');
-    const input=fs.readFileSync(0,'utf8');if(Buffer.byteLength(input)>65536)throw new Error('Task request too large');
-    const body=JSON.parse(input);
     if (taskMode(args).detached) {
+      const body = readDispatchBody(args);
       // Refuse a brief that names missing files here, so the caller reads it without opening the job log.
       const refusal = briefPathRefusal(dispatchRequest(body, controls(), value('--model'), { background: true }));
       if (refusal) { process.exitCode = 1; return refusal; }
       return launchBackgroundDispatch(body, { controls: controls(), model: value('--model') });
     }
-    const request = dispatchRequest(body, controls(), value('--model'), { background });
+    const request = preparedDispatch || dispatchRequest(readDispatchBody(args), controls(), value('--model'), { background });
     result = await runDispatch(request, { jobId: process.env.TR_METAHARNESS_JOB });
     if(!result.ok)process.exitCode=1;
   }

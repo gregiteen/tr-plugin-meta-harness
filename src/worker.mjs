@@ -1092,7 +1092,8 @@ export function createProgress({ file, harness, watchdog = true, stallMs = STALL
     status.events += 1; status.last_event_at = at;
   };
   // startFields marks a start that is not an agent launch (the job record, or a launch mirrored into its owner job's log).
-  write('start', `${harness} started`, startFields);
+  if (startFields.record === 'hold') write('hold', 'Job held for host capacity', startFields);
+  else write('start', `${harness} started`, startFields);
   saveStatus();
   let stalled = false;
   const check = () => {
@@ -1145,7 +1146,9 @@ export function createProgress({ file, harness, watchdog = true, stallMs = STALL
       status.step_started_at = null;
       status.result = { ok: result.ok === true, ...(result.cancelled ? { cancelled: true } : {}),
         ...(result.queued ? { queued: true, queueId: result.queueId } : {}), error: result.error || null, failureKind: result.failureKind || null };
-      write(result.cancelled ? 'cancel' : result.ok ? 'finish' : 'fail', result.cancelled ? 'Cancelled' : result.ok ? 'Finished' : `Failed: ${clip(result.error || 'unknown')}`);
+      if (result.queued) write('queued', clip(result.message || result.error || 'Job queued'));
+      else write(result.cancelled ? 'cancel' : result.ok ? 'finish' : 'fail',
+        result.cancelled ? 'Cancelled' : result.ok ? 'Finished' : `Failed: ${clip(result.error || 'unknown')}`);
       saveStatus();
     },
   };

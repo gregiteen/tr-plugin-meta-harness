@@ -3,6 +3,16 @@
   "name": "Metaharness",
   "version": "0.5.34",
   "description": "Discover, configure, document, track, and run coding agent harnesses through Total Recall across mesh nodes.",
+  "configuration": {
+    "fields": [
+      { "name": "maxLoadPerCore", "label": "Maximum one-minute load per core", "type": "number" },
+      { "name": "maxManagedJobs", "label": "Maximum active managed jobs", "type": "number" }
+    ]
+  },
+  "reuse": {
+    "commands": ["total-recall system-monitor capacity"],
+    "owned": "Managed harness admission, job state and replay."
+  },
   "skills": [
     {
       "id": "meta-harness",
@@ -364,6 +374,15 @@
         "effect": "read",
         "output": "json",
         "args": []
+      },
+      {
+        "name": "capacity-status",
+        "description": "Read normalized load, saturation, active managed jobs and the admission verdict",
+        "effect": "read",
+        "output": "json",
+        "args": [
+          { "name": "countOnly", "flag": "--count-only", "type": "boolean", "label": "Return only the active managed-job count" }
+        ]
       },
       {
         "name": "nodes",
@@ -1850,6 +1869,7 @@
       "harness-compat": "src/compat-harness.mjs",
       "reasoning-runtime": "src/reasoning.mjs",
       "background-dispatch": "src/jobs.mjs",
+      "capacity": "src/capacity.mjs",
       "jobs-service": "src/jobs-service.mjs",
       "process-manager": "src/process-manager.mjs",
       "gate-adapters": "src/gate-adapters/index.mjs"
@@ -1919,7 +1939,7 @@
       "timeout_ms": 60000
     },
     {
-      "intent": "Resume capacity-held pipelines without exceeding local usage limits",
+      "intent": "Resume held managed jobs when host capacity and included usage allow",
       "schedule": "*/5 * * * *",
       "command": "usage-drain",
       "timeout_ms": 60000

@@ -33,17 +33,10 @@ export function attachedTimeoutMaxMs(env = process.env) {
   if (!Number.isInteger(host) || host <= 60000) return FOREGROUND_TIMEOUT_MAX_MS;
   return Math.min(BACKGROUND_TIMEOUT_MAX_MS, Math.max(FOREGROUND_TIMEOUT_MAX_MS, host - 60000));
 }
-/** A detached local job is coding work, not a probe: five minutes stopped real jobs mid-implementation. */
-export const BACKGROUND_TIMEOUT_DEFAULT_MS = 3600000;
-export const FOREGROUND_TIMEOUT_DEFAULT_MS = 300000;
-
-export function defaultTimeoutMs({ background = false, local = true } = {}) {
-  return background && local ? BACKGROUND_TIMEOUT_DEFAULT_MS : FOREGROUND_TIMEOUT_DEFAULT_MS;
-}
-
-/** The deadline a resumed or forked job runs under: an explicit override, else the saved job's, else the default. */
+/** Preserve an explicit override or the saved job's explicit deadline. */
 export function continuationTimeoutMs({ override, saved, background = false } = {}) {
-  const timeoutMs = override ?? saved ?? defaultTimeoutMs({ background });
+  const timeoutMs = override ?? saved;
+  if (timeoutMs === undefined) return undefined;
   const max = background ? BACKGROUND_TIMEOUT_MAX_MS : attachedTimeoutMaxMs();
   if (!Number.isInteger(timeoutMs) || timeoutMs < 1) throw new Error('--timeout-ms must be a whole number of milliseconds');
   return Math.min(timeoutMs, max);
@@ -70,12 +63,12 @@ export function validateDispatchRequest(request, { background = false } = {}) {
   if (request.queueIfExhausted !== undefined && (typeof request.queueIfExhausted !== 'boolean' || (request.queueIfExhausted === false && !request.includedPlanOnly))) {
     throw new Error('Only included-plan callers may take ownership of an exhausted dispatch');
   }
-  const timeoutMs = request.timeoutMs === undefined ? defaultTimeoutMs({ background, local }) : request.timeoutMs;
+  const { timeoutMs } = request;
   const max = background && local ? BACKGROUND_TIMEOUT_MAX_MS : local ? attachedTimeoutMaxMs() : FOREGROUND_TIMEOUT_MAX_MS;
-  if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > max) {
+  if (timeoutMs !== undefined && (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > max)) {
     throw new Error(`Dispatch timeout must be 1..${FOREGROUND_TIMEOUT_MAX_MS} ms, or up to ${BACKGROUND_TIMEOUT_MAX_MS} ms for a local --background job`);
   }
-  return { ...request, ...sessionOptions(request), permissions: commandPermissions(request.permissions), timeoutMs };
+  return { ...request, ...sessionOptions(request), permissions: commandPermissions(request.permissions) };
 }
 
 /** The installed destination starts from its own project context and decides containment itself. */

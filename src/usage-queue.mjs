@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { configDir } from './paths.mjs';
 import { destinationDispatchRequest } from './dispatch-request.mjs';
 import { readIncludedPolicy } from './included-usage.mjs';
+import { heldForCapacity } from './capacity.mjs';
 import { decisionAuthDiagnostic } from './routing-decision.mjs';
 import { decisionAuthRecoveryPreview, inspectDecisionAuthParent } from './decision-auth-recovery.mjs';
 import { classifyFailure } from './failure-classification.mjs';
@@ -42,12 +43,71 @@ function publicJob({ replay, task, ...job }) {
 
 export async function startOrchestrationJob(id, task, workspace, controls) {
   return mutateQueue(jobs => {
-    if (jobs.some(job => job.id === id)) throw new Error('Orchestration job already exists.');
+    const prior = jobs.find(job => job.id === id);
+    const replay = { kind: 'orchestrate', controls, checkpoint: { phase: 'planning' } };
+    if (prior) {
+      if (prior.status !== 'running' || prior.ownerPid !== process.pid ||
+          prior.replay?.kind !== 'host-command' || prior.replay.operation !== 'orchestrate') {
+        throw new Error('Orchestration job already exists.');
+      }
+      Object.assign(prior, { role: 'Orchestrator', replay });
+      return;
+    }
     jobs.push({ id, task, workspace, role: 'Orchestrator', status: 'running', attempts: 0,
       ...(controls.lesson ? { lesson: controls.lesson } : {}),
       ownerPid: process.pid, queuedAt: new Date().toISOString(),
-      replay: { kind: 'orchestrate', controls, checkpoint: { phase: 'planning' } } });
+      replay });
   });
+}
+
+export async function holdHostJob({ id, task, workspace, replay, lesson }, capacity) {
+  const outcome = heldForCapacity(id, capacity);
+  return mutateQueue(jobs => {
+    if (jobs.some(job => job.id === id)) throw new Error('The held job already exists.');
+    jobs.push({ id, task, workspace, role: replay.kind === 'orchestrate' ? 'Orchestrator' : 'Capacity',
+      status: 'waiting', attempts: 0, needsReview: false, queuedAt: new Date().toISOString(),
+      reason: outcome.failureKind, lastError: outcome.message, hostCapacity: capacity, replay,
+      ...(lesson ? { lesson } : {}) });
+    return outcome;
+  });
+}
+
+export async function holdHostRetry(id, capacity) {
+  const outcome = heldForCapacity(id, capacity);
+  return mutateQueue(jobs => {
+    updateJob(jobs, id, job => {
+      if (job.status !== 'waiting' || !job.replay || job.needsReview) throw new Error('Only a replayable waiting job can be held.');
+      return { ...job, hostCapacity: capacity, hostCapacityPending: true };
+    });
+    return outcome;
+  });
+}
+
+export async function holdHostDrain(ids, capacity) {
+  const eligible = new Set(ids);
+  return mutateQueue(jobs => {
+    let changed = false;
+    for (const job of jobs) {
+      if (!eligible.has(job.id) || job.status !== 'waiting' || !job.replay || job.needsReview) continue;
+      Object.assign(job, { hostCapacity: capacity, hostCapacityPending: true });
+      changed = true;
+    }
+    return changed;
+  }, undefined, changed => changed);
+}
+
+export async function hostAdmissionJob(id) {
+  const job = readRows(await queueStore()).find(row => row.id === id && row.hostCapacity);
+  return job ? publicJob(job) : null;
+}
+
+export function hostAdmissionResult(job) {
+  if (job.status === 'waiting' && job.hostCapacity && (job.reason === 'host-capacity' || job.hostCapacityPending)) {
+    return heldForCapacity(job.id, job.hostCapacity);
+  }
+  return { ok: job.status === 'completed', job: job.id, error: job.lastError || null,
+    failureKind: job.reason || null, ...(job.status === 'cancelled' ? { cancelled: true } : {}),
+    ...(job.status === 'waiting' ? { queued: true, queueId: job.id, resetsAt: job.resetsAt || null } : {}) };
 }
 
 export async function checkpointOrchestrationJob(id, checkpoint) {
@@ -241,6 +301,12 @@ export async function nextPipelineRetry(now = Date.now()) {
   return (await eligibleRetries(now))[0] || null;
 }
 
+export async function drainableJobs(eligible) {
+  if ((await readIncludedPolicy()).enabled) return eligible;
+  const hostHeld = new Set(readRows(await queueStore()).filter(job => job.reason === 'host-capacity').map(job => job.id));
+  return eligible.filter(id => hostHeld.has(id));
+}
+
 /** Preserve legacy, non-replayable attempts before removing them from the waiting count. */
 export async function archiveUnreplayableReasoning({ apply = false, now = Date.now() } = {}) {
   const eligible = job => job.status === 'waiting' && job.role === 'Reasoning' && job.reason === 'included-usage-exhausted'
@@ -282,11 +348,13 @@ export async function cancelIncludedJob(id) {
 }
 
 /** Claim atomically before retry, so two callers cannot start the same job. */
-export async function retryIncludedJob(id, { dispatch, route, coordinate, orchestrate, resume, retryJobId, now = Date.now() } = {}) {
-  if (!(await readIncludedPolicy()).enabled) throw new Error('Included usage policy must be enabled to retry.');
+export async function retryIncludedJob(id, { dispatch, route, coordinate, orchestrate, resume,
+  replayHostCommand, replayHostDispatch, retryJobId, now = Date.now() } = {}) {
+  const included = (await readIncludedPolicy()).enabled;
   const claimed = await mutateQueue(jobs => updateJob(jobs, id, job => {
     if (job.status !== 'waiting') throw new Error('Only a waiting job can be retried.');
     if (job.needsReview || !job.replay) throw new Error('Review the prior attempt and resubmit this task from its original workspace.');
+    if (!included && job.reason !== 'host-capacity') throw new Error('Included usage policy must be enabled to retry.');
     if (jobs.some(row => retryInProgress(row) && row.workspace === job.workspace)) {
       throw new Error('Another retry is already running in this workspace.');
     }
@@ -297,7 +365,8 @@ export async function retryIncludedJob(id, { dispatch, route, coordinate, orches
         throw new Error('The armed Decision Auth parent changed. Review its current checkpoint before retrying.');
       }
     }
-    return { ...job, status: 'running', ownerPid: process.pid, attempts: job.attempts + 1,
+    return { ...job, status: 'running', ownerPid: process.pid, attempts: job.attempts + 1, hostCapacityPending: false,
+      ...(retryJobId ? { attemptJobId: retryJobId } : {}),
       startedAt: new Date(now).toISOString() };
   }));
   if (claimed.replay.kind === 'orchestrate') {
@@ -309,7 +378,12 @@ export async function retryIncludedJob(id, { dispatch, route, coordinate, orches
   }
   let result;
   try {
-    if (claimed.replay.kind === 'dispatch') {
+    if (claimed.replay.kind === 'host-command') {
+      result = await replayHostCommand(claimed.replay.argv, { originalJobId: id });
+      if (claimed.replay.operation === 'orchestrate' && await orchestrationJob(id)) return result;
+    } else if (claimed.replay.kind === 'host-dispatch') {
+      result = await replayHostDispatch(claimed.replay.request, { selection: claimed.replay.selection, retryId: id });
+    } else if (claimed.replay.kind === 'dispatch') {
       dispatch ??= (await import('./dispatch.mjs')).dispatchWithReceipt;
       const { request, includedUsageOnly, contextCwd, contextLayer } = claimed.replay;
       result = await dispatch(includedUsageOnly ? { ...request, contextCwd, contextLayer } : request,
@@ -331,11 +405,12 @@ export async function retryIncludedJob(id, { dispatch, route, coordinate, orches
   const held = claimed.replay.kind === 'coordinate' ? result.queued === true : ['quota', 'billing-policy', 'auth'].includes(result.failureKind);
   const updated = await mutateQueue(jobs => updateJob(jobs, id, job => {
     if (job.status !== 'running') throw new Error('Included usage job lost its claim.');
-    return { ...job, ownerPid: null, status: result.ok ? 'completed' : held ? 'waiting' : 'failed',
+    return { ...job, ownerPid: null, status: result.cancelled ? 'cancelled' : result.ok ? 'completed' : held ? 'waiting' : 'failed',
       reason: result.failureKind === 'circuit-breaker' ? 'shared-capacity' : result.failureKind || null,
       resetsAt: held && Number.isFinite(Date.parse(result.resetsAt)) ? result.resetsAt : null,
       needsReview: job.needsReview || result.needsReview === true ||
-        (held && !result.launchPrevented && (job.replay.kind === 'route' || job.replay.request?.permissions?.write === true)),
+        (held && !result.launchPrevented && (job.replay.kind === 'route' || job.replay.operation === 'route' ||
+          job.replay.request?.permissions?.write === true)),
       lastError: result.ok ? null : result.error,
       ...(job.replay.kind === 'legacy-quota' ? { successorJobId: retryJobId || result.job || null } : {}),
       replay: held ? job.replay : null, finishedAt: new Date().toISOString() };

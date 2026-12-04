@@ -639,3 +639,9 @@ Move fleet roster loading behind the maintenance route's authentication middlewa
 4. Run focused Mac mini checks for workspace ownership, cleanup, branch maintenance and quota admission. Record the disposition of each saved path and the result of the integration checks in the tracker.
 
 Integrate the prepared `8269a22` candidate with the stash reconciliation on local `main`. Retain the current fleet behavior and the independent Decision Auth safeguards. Verify the combined owner entry points, then run the configured Mac mini gate on the integrated source.
+
+## Live job admission continuation — 2026-12-04
+
+1. Preserve the disk repair edits and record the paired runtime changes before editing source.
+2. Extend the System Monitor runtime and port the saved Metaharness status command to the current owner source. Add reservation and queue handling to the managed entry points and preserve the existing usage and recovery behavior.
+3. Run a high-load then low-load test through the native runner on the Mini. Compare the held ID with the replay and observe worker start. Run each owner's focused checks and configured gates sequentially, preserving the machine-wide gate and recording the results in both trackers.

@@ -141,7 +141,7 @@ test('a timed-out attempt keeps its unfinished work and output, and the next att
     fs.writeFileSync(path.join(req.cwd, `${req.agent}.txt`), 'partial');
     return req.agent === 'dsh' ? { ok: false, error: 'timeout', failureKind: 'process', partialOutput: 'wrote dsh.txt, running tests', stderr: 'still running' } : { ok: true, response: 'done' };
   } });
-  assert.equal(seen[0].timeoutMs, 90 * 60_000, 'a frontier route gets the frontier time limit');
+  assert.equal(seen[0].timeoutMs, undefined, 'a route uses stall monitoring unless the operator sets a deadline');
   const [first] = result.attempts;
   assert.equal(first.ok, false);
   assert.ok(first.wip, 'the unfinished work is committed');

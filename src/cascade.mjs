@@ -21,9 +21,6 @@ import fs from 'node:fs';
 import { jobPaths } from './control.mjs';
 import { newJobId } from './jobs.mjs';
 
-// A routed attempt gets time in proportion to the work the route measured (A-101); --timeout-ms overrides.
-export const ROUTED_TIMEOUT_MS = { local: 15 * 60_000, budget: 30 * 60_000, frontier: 90 * 60_000 };
-
 /**
  * What Metaharness itself recorded about this job, for the reviewer (A-122): questions the agent
  * asked, the operator's replies, the goal check and the gate. The reviewer sees only the diff
@@ -93,7 +90,7 @@ export async function executeRoutedTask(task, options = {}) {
     } catch (error) { return { ...blocked, queueError: error.message }; }
   };
   let selection = route, diagnostic = null, previous = null, carried = null, selectionFailure = null;
-  const timeoutMs = options.timeoutMs ?? (options.orchestration ? undefined : ROUTED_TIMEOUT_MS[route.tier] || ROUTED_TIMEOUT_MS.budget);
+  const { timeoutMs } = options;
 
   for (let index = 1; index <= maxAttempts && selection.selected; index += 1) {
     if (cancellationResult()) return { route, attempts, alerts, ...cancellationResult() };

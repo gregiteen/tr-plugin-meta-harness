@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { parseArguments, flagOn, withoutFlag } from '../cli.mjs';
-import { validateDispatchRequest, continuationTimeoutMs, BACKGROUND_TIMEOUT_DEFAULT_MS, BACKGROUND_TIMEOUT_MAX_MS,
-  FOREGROUND_TIMEOUT_DEFAULT_MS, FOREGROUND_TIMEOUT_MAX_MS } from '../src/dispatch-request.mjs';
+import { validateDispatchRequest, continuationTimeoutMs, FOREGROUND_TIMEOUT_MAX_MS } from '../src/dispatch-request.mjs';
 
 test('an explicit boolean value is the flag value, never a positional, in either order', () => {
   for (const args of [
@@ -26,18 +25,18 @@ test('--background false stays attached and is removed with its value', () => {
 
 const request = { agent: 'codex', cwd: '/tmp', prompt: 'work' };
 
-test('a local detached dispatch defaults to the long deadline; attached and remote keep five minutes', () => {
-  assert.equal(validateDispatchRequest(request, { background: true }).timeoutMs, BACKGROUND_TIMEOUT_DEFAULT_MS);
-  assert.equal(validateDispatchRequest(request).timeoutMs, FOREGROUND_TIMEOUT_DEFAULT_MS);
-  assert.equal(validateDispatchRequest({ ...request, node: 'cloud' }, { background: true }).timeoutMs, FOREGROUND_TIMEOUT_DEFAULT_MS);
-  assert.ok(BACKGROUND_TIMEOUT_DEFAULT_MS <= BACKGROUND_TIMEOUT_MAX_MS);
+test('managed dispatch has no implicit execution deadline', () => {
+  assert.equal(validateDispatchRequest(request, { background: true }).timeoutMs, undefined);
+  assert.equal(validateDispatchRequest(request).timeoutMs, undefined);
+  assert.equal(validateDispatchRequest({ ...request, node: 'cloud' }, { background: true }).timeoutMs, undefined);
+  assert.equal(validateDispatchRequest({ ...request, timeoutMs: 1234 }).timeoutMs, 1234);
 });
 
 test('a continuation inherits the saved deadline, accepts an override and stays within its limit', () => {
   assert.equal(continuationTimeoutMs({ saved: 1800000, background: true }), 1800000);
   assert.equal(continuationTimeoutMs({ override: 600000, saved: 1800000, background: true }), 600000);
-  assert.equal(continuationTimeoutMs({ background: true }), BACKGROUND_TIMEOUT_DEFAULT_MS);
+  assert.equal(continuationTimeoutMs({ background: true }), undefined);
   assert.equal(continuationTimeoutMs({ saved: 1800000 }), FOREGROUND_TIMEOUT_MAX_MS);
-  assert.equal(continuationTimeoutMs({}), FOREGROUND_TIMEOUT_DEFAULT_MS);
+  assert.equal(continuationTimeoutMs({}), undefined);
   assert.throws(() => continuationTimeoutMs({ override: 0 }), /whole number/);
 });

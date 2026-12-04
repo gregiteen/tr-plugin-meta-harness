@@ -12,8 +12,9 @@ import { hostModule } from './executor.mjs';
 import { readIncludedPolicy } from './included-usage.mjs';
 import { cancelJob, exactJob, jobPage } from './jobs.mjs';
 import { readProgressStatus } from './worker.mjs';
-import { cancelIncludedJob, orchestrationJob, orchestrationResult } from './usage-queue.mjs';
+import { cancelIncludedJob, hostAdmissionJob, hostAdmissionResult, orchestrationJob, orchestrationResult } from './usage-queue.mjs';
 import { isGitRepo } from './worktree.mjs';
+import { heldForCapacity } from './capacity.mjs';
 
 export function jobError(status, message) {
   return Object.assign(new Error(message), { status });
@@ -77,8 +78,9 @@ export async function createDispatchJob(body, { launch = launchBackgroundDispatc
     prompt, agent, ...(model === undefined ? {} : { model }), cwd: cwd === undefined ? selection.cwd : workspace(cwd),
     approvalPolicy: 'operator',
   }, { background: true });
-  const { job } = await launch(request, { selection });
-  return { job_id: job };
+  const launchResult = await launch(request, { selection });
+  return { job_id: launchResult.job, ...(launchResult.held
+    ? { state: 'queued', recovery: heldForCapacity(launchResult.job, launchResult.capacity) } : {}) };
 }
 
 /** In-process owner operation for durable, scoped Lesson Review follow-ups. */
@@ -119,6 +121,17 @@ async function loadJob(id, job = exactJob(id)) {
   }
   if (!job) throw jobError(404, 'Job not found.');
   const status = readProgressStatus(jobPaths(id).events);
+  const hostJob = job.result?.held || orchestration?.hostCapacity ? await hostAdmissionJob(id) : null;
+  if (hostJob) {
+    const recovery = hostAdmissionResult(hostJob);
+    const state = { waiting: 'queued', completed: 'finished' }[hostJob.status] || hostJob.status;
+    const attempt = hostJob.attemptJobId && readProgressStatus(jobPaths(hostJob.attemptJobId).events);
+    const attemptResult = hostJob.attemptJobId && exactJob(hostJob.attemptJobId)?.result;
+    const result = ['finished', 'cancelled', 'failed'].includes(state)
+      ? { ...(attemptResult || {}), ...recovery } : null;
+    return { job, status: attempt || status, state: state === 'running' && attempt?.state === 'stalled' ? 'stalled' : state,
+      result, recovery, attemptId: hostJob.attemptJobId };
+  }
   if (orchestration) {
     const state = orchestration.lesson && orchestration.needsReview ? 'failed'
       : { waiting: 'queued', completed: 'finished' }[orchestration.status] || orchestration.status;
@@ -187,6 +200,8 @@ function eventBatch({ job, status, result, state }, cursor) {
       case 'start':
       case 'resume': return frame('status', seq, { ...entry, state: 'running' }, entry.t);
       case 'stall': return frame('status', seq, { ...entry, state: 'stalled' }, entry.t);
+      case 'hold':
+      case 'queued': return frame('status', seq, { ...entry, state: 'queued' }, entry.t);
       case 'question':
       case 'approval': return frame(entry.kind, seq, { ...entry, request_id: entry.requestId }, entry.t);
       default: return frame('event', seq, entry, entry.t);
@@ -214,8 +229,8 @@ export async function runJobAction(action, args) {
   const snapshot = await loadJob(args.id);
   switch (action) {
     case 'get':
-      return { ...summary(snapshot), result: snapshot.result, waiting: snapshot.result ? [] : waitingRequests(args.id),
-        ...(snapshot.state === 'queued' ? { recovery: orchestrationResult(snapshot.orchestration) } : {}) };
+      return { ...summary(snapshot), result: snapshot.result, waiting: snapshot.result ? [] : waitingRequests(snapshot.attemptId || args.id),
+        ...(snapshot.state === 'queued' ? { recovery: snapshot.recovery || orchestrationResult(snapshot.orchestration) } : {}) };
     case 'events': {
       // A short destination-side wait avoids opening an SSH session on every idle tick.
       const deadline = Date.now() + (args.waitMs === 8000 ? args.waitMs : 0);
@@ -233,10 +248,11 @@ export async function runJobAction(action, args) {
       try {
         if (action === 'cancel') {
           if (snapshot.state === 'queued') await cancelIncludedJob(args.id);
-          else await cancelJob(args.id, { exact: true });
+          else await cancelJob(snapshot.attemptId || args.id, { exact: true });
           return { ok: true, state: 'cancelled' };
         }
-        const { command } = await appendCommand(args.id, { ...args.command, type: action }, { local: true, exact: true });
+        const { command } = await appendCommand(snapshot.attemptId || args.id,
+          { ...args.command, type: action }, { local: true, exact: true });
         return { ok: true, command_id: command.id };
       } catch (error) {
         if (error.code) throw error;
