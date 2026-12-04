@@ -230,3 +230,20 @@ test('a review store failure is explicit and preserves the completed result', as
     else process.env.TR_SECRETS_BRAIN = previous;
   }
 });
+
+test('a reviewer held only by its usage limit is a quota result with the reset, and nothing is dispatched', async t => {
+  const { cwd } = repo(t);
+  fs.writeFileSync(path.join(cwd, 'a.txt'), 'finished work\n');
+  const resetsAt = new Date(Date.now() + 3600_000).toISOString();
+  const result = await executeCodeReview({ cwd, author: 'codex', availableHarnesses: ['codex', 'agy'], includedUsageOnly: true,
+    ...decisionFixture(['codex', 'agy']), policy: { enabled: true, agy: { plan: 'google-personal' } },
+    admit: async agent => agent === 'agy'
+      ? { ok: false, failureKind: 'quota', error: 'This harness is waiting for included usage.', resetsAt }
+      : { ok: true, plan: 'pro' },
+    dispatchFn: async () => assert.fail('must not dispatch a held reviewer') });
+  assert.equal(result.ok, false, JSON.stringify(result).slice(0, 800));
+  assert.equal(result.failureKind, 'quota');
+  assert.equal(result.resetsAt, resetsAt);
+  assert.match(result.error, /waiting for included usage/);
+  assert.equal(readReviews().find(row => row.id === result.reviewId).disposition, 'failed');
+});

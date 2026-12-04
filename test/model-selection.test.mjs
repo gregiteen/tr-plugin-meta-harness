@@ -63,7 +63,8 @@ test('each harness gets the model where its official CLI reads it, before the pr
 test('the worker launches the harness with its model flag or variable and refuses configured agy exclusions', async t => {
   const cwd = scratch(t);
   for (const name of ['agy', 'aider', 'goose', 'openhands']) fs.writeFileSync(path.join(cwd, name), '', { mode: 0o700 });
-  const probe = async () => ({ exitCode: 0, stdout: '1.2.3' });
+  // OpenHands is recognised only by its own version line.
+  const probe = async binary => ({ exitCode: 0, stdout: path.basename(binary) === 'openhands' ? 'OpenHands CLI 1.2.3' : '1.2.3' });
   const launches = [];
   const sessionRunner = async ({ args, env }) => { launches.push({ args, env }); return { ok: true, response: 'done' }; };
   const run = (agent, model, extraEnv = {}) => dispatchAgent({ agent, cwd, prompt: 'Inspect', model, permissions: { write: true }, allowUnknownAuth: true },

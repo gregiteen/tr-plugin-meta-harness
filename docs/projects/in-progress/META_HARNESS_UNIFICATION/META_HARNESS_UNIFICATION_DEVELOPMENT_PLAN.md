@@ -532,3 +532,12 @@ Correct native Claude quota classification and planner goal scope. Connect recov
 4. Orchestrator: planner failover on quota; replay only the closeout for a branch awaiting review; report holds as holds; no alert for a hold.
 5. Usage queue and `usage-drain`: start every eligible held job, one per workspace.
 6. Tests in `test/cascade.test.mjs`, `test/orchestrator.test.mjs` and `test/routing-decision.test.mjs`; run the focused suites and the repository gate on the Mac mini; update the skill; install and verify `mx8dkwiy-0273ee1f` resumes.
+
+## Contention under load — December 4, 2026
+
+1. Retry a busy guard in `src/ssss-store.mjs`; test with an injected failing write.
+2. Retry and reclassify busy Auth reads in `includedAdmission`; test.
+3. Set `GIT_OPTIONAL_LOCKS=0` in `src/worktree.mjs`.
+4. Add the deferred reviewer test to `test/review.test.mjs`.
+5. Recheck `model-selection` and `session-codex` tests alone; fix what is deterministic.
+6. Cancel the two superseded waiting jobs. Run focused suites and the fast gate on the Mac mini, commit, push.

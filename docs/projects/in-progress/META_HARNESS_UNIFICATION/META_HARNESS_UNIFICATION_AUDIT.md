@@ -852,3 +852,14 @@ Greg's requirement: a job must never fail because included usage is exhausted. E
 4. `src/usage-queue.mjs` blocks every waiting job while one retry runs, and `usage-drain` starts one job per pass. `mx8dkwiy-0273ee1f` stayed waiting after its 03:10Z reset.
 5. A held orchestration prints `ok:false` with the provider error and raises the "need attention" alert, so callers read a hold as a failure.
 6. The planner returns on a quota result without trying another included harness in the same pass.
+
+## Contention under load — December 4, 2026
+
+Measured on the Mac mini at 04:25Z to 04:31Z with six orchestrations running: load average 55 to 73, memory about 95% used.
+
+1. The host state guard waits five seconds at most (`total-recall/src/core/plugin-state-store.mjs`). A write that loses that wait throws "Plugin state mutation is busy; timed out waiting for the guard". No Metaharness store retries it, so a review ledger row, a queue update or a receipt is lost on one busy moment.
+2. `includedAdmission` in `src/included-usage.mjs` reads the Claude token through Auth and labels every error `auth`. The guard timeout in job `mx8f25a9-c3367cf1` was reported as an authentication failure of the reviewer for this reason.
+3. `total-recall context` took 2 minutes 35 seconds at load 73. Host preflight allows it 60 seconds (`total-recall/src/core/preflight-receipt.mjs`, `runSelf`), and prints "context exit=?". Four acknowledgements in a row failed this way. An agent session whose preflight fails runs no tools, which is how the manual Claude review of `818762a` ended. Owner: Total Recall core.
+4. `src/worktree.mjs` runs `git status` in the operator's checkout with optional locks on, so a background status takes `.git/index.lock`. An empty stale `index.lock` appeared twice in this checkout (20:55 and 21:14 MST) with no git process alive. The cause is not proven; git's documentation tells background tools to set `GIT_OPTIONAL_LOCKS=0`.
+5. Metaharness starts every submitted orchestration at once. Nothing admits work by machine load, and findings 1, 3 and 4 follow from that. Not changed here: it needs its own design.
+6. `test/model-selection.test.mjs:63` and `test/session-codex.test.mjs:480` failed in the full run at load 43; whether they fail on a quiet machine is to be checked.

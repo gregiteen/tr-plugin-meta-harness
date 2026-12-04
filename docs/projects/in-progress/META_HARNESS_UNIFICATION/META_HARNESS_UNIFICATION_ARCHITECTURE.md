@@ -591,3 +591,7 @@ Keep the planner goal scoped to the plan. Reuse the SSSS retry ledger and daemon
 ### Included usage holds — December 4, 2026
 
 `router.mjs` admits an implementer when its independent verifier is excluded only by a quota wall. `cascade.mjs` disables per-attempt queueing, continues selection after a quota result and returns one hold for the route when no included harness remains. `review.mjs` returns a `quota` result with `resetsAt` when the reviewer is deferred, and `closeout.mjs` passes that reset on. `orchestrator.mjs` saves `pendingLanding` (branch, commit, base, author) for a `review-unavailable` subtask and, on replay, runs only the closeout again, at most five times. `usage-queue.mjs` lists every eligible retry and blocks only a second retry in the same workspace; `usage-drain` starts each one.
+
+## Contention under load — December 4, 2026
+
+`src/ssss-store.mjs` stays the single binding to the host store. It now exports a `PluginStateStore` that extends the host class and retries `write`, `append` and `appendAsync` when the host reports its guard busy. The guard is taken before any mutation starts, so a retry cannot apply a write twice. `storeBusy(error)` is the one test for that error; `included-usage.mjs` uses it to retry the Auth reads and to answer `admission-unavailable`. `src/worktree.mjs` sets `GIT_OPTIONAL_LOCKS=0` for every git call it makes; commands that must write the index still lock it.

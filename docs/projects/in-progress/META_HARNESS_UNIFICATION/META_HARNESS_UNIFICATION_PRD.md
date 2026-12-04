@@ -475,3 +475,11 @@ An accepted orchestration owns recovery through verified completion. A failed pl
 - A hold keeps the original job ID, reports `held: true` with its reset time, raises no failure alert and resumes through the existing `usage-drain` placement.
 - Every eligible held job starts after its reset; only jobs in the same workspace wait for one another.
 - No job moves from a subscription to metered or paid use.
+
+## Contention under load — December 4, 2026
+
+- R-LOAD-1: a busy state guard never loses a Metaharness record. Every plugin store write retries a guard timeout for a bounded time before it fails.
+- R-LOAD-2: a busy store during admission is reported as `admission-unavailable`, never as `auth`.
+- R-LOAD-3: background git reads in the operator's checkout take no optional lock.
+- R-LOAD-4: the deferred reviewer path has its own test.
+- Out of scope, recorded for its owner: the 60 second context limit in host preflight, and admission of new orchestrations by machine load.
