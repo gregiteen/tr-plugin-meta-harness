@@ -6,7 +6,7 @@ import path from 'node:path';
 import { bindClaudeMaxPlan, includedAdmission, readIncludedPolicy } from '../src/included-usage.mjs';
 import { dispatchWithReceipt } from '../src/dispatch.mjs';
 import { listIncludedJobs } from '../src/usage-queue.mjs';
-import { includedBillingReceipts, readReceipts, recordRunReceipt } from '../src/learner.mjs';
+import { activeQuotaWalls, includedBillingReceipts, readReceipts, recordRunReceipt, STORED_QUOTA_MESSAGE } from '../src/learner.mjs';
 import { resolvePool } from '../src/pool.mjs';
 import { decisionFixture } from './decision-fixture.mjs';
 import { inspectQuotas, routeTask } from '../src/router.mjs';
@@ -154,6 +154,36 @@ test('with no included harness ready, a route selects none and defers to the quo
     assert.equal(route.deferred?.harness, 'codex');
     assert.equal(route.deferred?.failureKind, 'quota');
   }
+});
+
+test('stored quota refusals cannot renew a provider wall', async () => {
+  const policy = await enabledPolicy();
+  const now = Date.now();
+  const observed = quotaRefusal({ timestamp: new Date(now - 20 * 60_000).toISOString(), resetsAt: null });
+  const echo = quotaRefusal({ error: STORED_QUOTA_MESSAGE, resetsAt: null });
+  const receipts = async () => [observed, echo];
+  assert.equal(activeQuotaWalls(await receipts(), now).codex.observedAt, observed.timestamp);
+  assert.deepEqual(activeQuotaWalls(await receipts(), now + 60 * 60_000), {});
+  const admission = await includedAdmission('codex', cwd, policy, { receipts, codex: () => assert.fail('fresh wall was probed') });
+  assert.equal(admission.fromWall, true);
+  const result = await dispatchWithReceipt({ agent: 'codex', cwd, prompt: CODEX_TASK, permissions: { read: true }, internalReasoning: true }, {
+    role: 'Reasoning', record: () => assert.fail('stored refusal was recorded'), usagePolicy: async () => policy,
+    enforceBreaker: async () => {}, admit: async () => admission, dispatchFn: () => assert.fail('walled request launched'),
+  });
+  assert.equal(result.launchPrevented, true);
+});
+
+test('stale quota evidence permits new admission without claiming the provider recovered', async () => {
+  const policy = await enabledPolicy();
+  const receipts = async () => [quotaRefusal({ timestamp: new Date(Date.now() - 31 * 60_000).toISOString() })];
+  const { quotas } = await inspectQuotas({ policy, inspect, fleet, receipts });
+  assert.equal(quotas.codex.status, 'unverified');
+  assert.match(quotas.codex.quotaNote, /admission recheck/);
+  assert.ok((await resolvePool({ policy, inspect, receipts })).ready.some(agent => agent.id === 'codex'));
+  const allowed = await includedAdmission('codex', cwd, policy, { receipts, codex: async () => ({ ok: true }) });
+  assert.equal(allowed.ok, true);
+  const newRefusal = { ok: false, failureKind: 'quota', resetsAt: reset(), error: 'Verified quota is still exhausted.' };
+  assert.equal(await includedAdmission('codex', cwd, policy, { receipts, codex: async () => newRefusal }), newRefusal);
 });
 
 test('a later successful included run clears a legacy wall', async () => {

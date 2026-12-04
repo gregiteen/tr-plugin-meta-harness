@@ -273,6 +273,11 @@ async function runOperation(argv, { background = false } = {}) {
       maxUsagePercent: percent === undefined ? undefined : Number(percent) });
   }
   else if (operation === 'nodes') result = await listTargets();
+  else if (operation === 'workspace-ownership') {
+    if (args.slice(1).some(arg => arg !== '--json')) throw new Error('workspace-ownership accepts only --json');
+    const { workspaceOwnership } = await import('./src/workspace-ownership.mjs');
+    result = workspaceOwnership();
+  }
   else if (operation === 'active-sessions') {
     const { activeSessions, redactSecrets } = await import('./src/jobs.mjs');
     const { listIncludedJobs } = await import('./src/usage-queue.mjs');

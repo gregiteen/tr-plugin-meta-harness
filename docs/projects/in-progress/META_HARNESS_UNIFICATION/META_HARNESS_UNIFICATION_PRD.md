@@ -526,3 +526,5 @@ Fleet status and peer admission must use live Mesh evidence on the first command
 ### MH-STASH-01 acceptance
 
 Protect the checkout and its dependency source while managed setup or execution owns either path. Verify that System Monitor can read the ownership and respects it at cleanup time. Retain automatic job-branch sweeping and require the existing review, test and authorization checks for landing. Keep a repeated refusal from extending an old quota wall. Verify that any early recheck preserves the original job and its usage limits. Account for all 19 stash paths before retiring the saved copy.
+
+Recheck settled original jobs through current admission. Preserve completed stages, planner caps and Decision Auth replay validation. Keep stale provider observations visible as unverified until a fresh check or execution establishes current capacity.

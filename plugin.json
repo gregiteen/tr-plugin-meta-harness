@@ -352,6 +352,13 @@
         ]
       },
       {
+        "name": "workspace-ownership",
+        "description": "Read exact local workspace ownership during setup and execution",
+        "effect": "read",
+        "output": "json",
+        "args": []
+      },
+      {
         "name": "active-sessions",
         "description": "Read redacted active managed jobs on this node",
         "effect": "read",

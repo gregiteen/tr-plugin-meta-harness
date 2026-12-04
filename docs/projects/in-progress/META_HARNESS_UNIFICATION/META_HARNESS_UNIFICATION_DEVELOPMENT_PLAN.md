@@ -590,3 +590,5 @@ The source reconciliation, fixture repair and focused verification are recorded 
 2. Reconcile workspace claims with managed setup and the portable worker. Verify the versioned System Monitor contract and ownership at the removal boundary.
 3. Compare the saved branch maintenance commands with the automatic sweep and normal closeout. Compare the saved quota-wall changes with the retry branch ending at `e3ee53a` and preserve planner and usage accounting.
 4. Run focused Mac mini checks for workspace ownership, cleanup, branch maintenance and quota admission. Record the disposition of each saved path and the result of the integration checks in the tracker.
+
+Integrate the prepared `8269a22` candidate with the stash reconciliation on local `main`. Retain the current fleet behavior and the independent Decision Auth safeguards. Verify the combined owner entry points, then run the configured Mac mini gate on the integrated source.

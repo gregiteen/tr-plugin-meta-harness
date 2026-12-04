@@ -636,3 +636,5 @@ The landed R57 transport timeout remains in the Metaharness caller. The adjacent
 ## MH-STASH-01 ownership boundaries
 
 Metaharness owns workspace claims and exposes the versioned inventory to System Monitor. System Monitor owns removal and checks ownership at the point of removal. The portable worker bundle must include any module that local dispatch imports. Keep branch inspection within the existing maintenance path and review any landing behavior against the existing closeout path. Compare the stored quota evidence, live admission and retry scheduler as one path before changing quota expiry.
+
+Use the existing queue claim for early retries and preserve the Decision Auth fingerprint guard. The receipt ledger keeps provider observations. A refusal copied from that ledger creates no observation. After 30 minutes the admission path can recheck an included harness. The quota display keeps the last refusal and reported reset while that recheck remains unverified.
