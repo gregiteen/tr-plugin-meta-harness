@@ -698,3 +698,6 @@ Send an authoritative, unnumbered SSE status snapshot alongside the existing num
 ## Lesson Review usage-limit failover — 2026-12-04
 
 Decision: keep the approved pair list as the only candidate set. On a `quota` dispatch failure, add that harness to an excluded set, re-run `routeTask` restricted to the remaining approved pairs, and dispatch again. Exclusion is explicit so a receipt that has not yet been written cannot reselect the same harness. `routeTask` is injectable through `dependencies.route` so the failover is tested without a live pool. Circuit-breaker failures keep their current defer path.
+## Decision availability and original parent recovery (2026-12-04)
+
+The Decision client owns ordered fallback and Auth binding. Metaharness restricts transport to the official configured provider endpoints, validates the returned label, and tags temporary availability failures before launch. The existing usage queue makes safe parents eligible under the original ID. Historical pre-planner holds require an exact terminal decision receipt, a checkpoint without planner or worker effects, and a recheck under the queue claim.

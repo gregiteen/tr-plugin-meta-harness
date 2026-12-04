@@ -46,7 +46,13 @@ export async function executeRoutedTask(task, options = {}) {
   // The requested model travels with the controls, so every attempt and a queued replay run it.
   const controls = { ...sessionOptions({ ...options, cwd }), ...(options.model !== undefined ? { model: options.model } : {}) };
   if (!isGitRepo(cwd)) throw new Error('Routed execution writes on its own branch, so it must run inside a git repository');
-  const baseCommit = headCommit(cwd);
+  let baseCommit;
+  try { baseCommit = headCommit(cwd); }
+  catch (error) {
+    if (!String(error.message).includes("ambiguous argument 'HEAD'")) throw error;
+    return { ok: false, failureKind: 'workspace-unborn', launchPrevented: true, attempts: [],
+      error: 'The local checkout needs a starting commit before Metaharness can create a worktree.' };
+  }
   // A chosen harness is the operator's decision. Nothing else is tried after it, so a run can never move to
   // another harness's billing; dispatch still applies every admission check.
   if (options.agent !== undefined && !getActiveAdapters().some(adapter => adapter.id === options.agent)) throw new Error(`Unknown harness ${options.agent}`);
@@ -70,7 +76,9 @@ export async function executeRoutedTask(task, options = {}) {
   }
   if (!route.selected) return { ok: false, route, attempts: [], failureKind: route.failureKind || 'not-ready',
     error: route.error || 'No harness can take this task right now.',
-    ...(route.decisionAuth && route.launchPrevented === true ? { decisionAuth: route.decisionAuth, launchPrevented: true } : {}) };
+    ...(route.launchPrevented === true ? { launchPrevented: true } : {}),
+    ...(route.decisionAuth ? { decisionAuth: route.decisionAuth } : {}),
+    ...(route.decisionUnavailable ? { decisionUnavailable: route.decisionUnavailable } : {}) };
   const node = localExecutionNode(options, route.placement);
   const maxAttempts = chosen ? 1 : options.maxAttempts || 3;
   const id = `route-${newJobId()}`;

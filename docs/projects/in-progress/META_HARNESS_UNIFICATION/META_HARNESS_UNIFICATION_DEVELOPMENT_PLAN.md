@@ -663,3 +663,6 @@ Update the Jobs owner and Remote prompt client. Verify in a real browser through
 1. Change `runApprovedLessonReview` in `src/reasoning.mjs` to loop over approved pairs with an excluded-harness set and an injectable `dependencies.route`.
 2. Add a focused failover test to `test/reasoning.test.mjs`: quota on the first harness must dispatch the next approved pair and return its response; with no pair left, it must defer to the earliest reset.
 3. Run the focused test and the reasoning test file in the isolated checkout, then the repository gate on the Mac mini. Record receipts in the tracker.
+## Decision availability and original parent recovery (2026-12-04)
+
+Test ordered Decision transport fallback, fail-closed invalid selections, retryable prelaunch failure, and safe re-admission of historical parents. Run the existing owner gates on the Mini. Verify the original iiiii-holdco parent and both admitted subscription harnesses using installed routing and exact queue receipts.

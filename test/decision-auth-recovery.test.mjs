@@ -8,6 +8,7 @@ import { startJob } from '../src/jobs.mjs';
 import { orchestrateGoal } from '../src/orchestrator.mjs';
 import { configDir } from '../src/paths.mjs';
 import { requestRoutingSelection } from '../src/routing-decision.mjs';
+import { safeDecisionPlanningReplay } from '../src/decision-auth-recovery.mjs';
 import { PluginStateStore } from '../src/ssss-store.mjs';
 import { cancelIncludedJob, eligibleRetries, finishOrchestrationJob, recoverDecisionAuthParents, retryIncludedJob } from '../src/usage-queue.mjs';
 
@@ -62,6 +63,19 @@ test('typed routing failures publish only fixed pre-provider evidence', async ()
   } });
   assert.equal(invalid.decisionAuth, undefined);
   assert.equal(invalid.launchPrevented, undefined);
+});
+
+test('safe planning replay accepts only a verified original selection outage with no planner effects', () => {
+  const job = parent('existing-outage', { attempts: 1, lastError: 'The configured Decision selection request failed (profile_unavailable).' });
+  const terminal = { job: job.id, ok: false, selected: null, failureKind: 'decision', error: job.lastError,
+    stateHash: 'e'.repeat(64), candidates: [{ harness: 'codex', model: 'exact' }] };
+  const read = id => id === job.id ? { result: terminal } : null;
+  assert.equal(safeDecisionPlanningReplay(job, read), true);
+  assert.equal(safeDecisionPlanningReplay({ ...job, status: 'cancelled' }, read), false);
+  assert.equal(safeDecisionPlanningReplay({ ...job, replay: { ...job.replay, checkpoint: {
+    phase: 'planning', plannerLaunched: true,
+  } } }, read), false);
+  assert.equal(safeDecisionPlanningReplay(job, () => ({ result: { ...terminal, error: 'different result' } })), false);
 });
 
 test('preview and concurrent rearm preserve the original request, enforce approval and allow one claim', async () => {

@@ -17,6 +17,12 @@ const authStages = {
   credential_missing: ['credential_lookup'],
 };
 
+const unavailable = new Set([
+  'profile_unavailable', 'auth_unavailable', 'auth_store_locked', 'auth_carrier_unavailable',
+  'auth_audit_busy', 'auth_audit_unavailable', 'provider_timeout', 'provider_transport', 'provider_unusable_reply',
+]);
+export const isDecisionUnavailable = code => unavailable.has(code) || /^provider_http_(408|429|5\d\d)$/.test(code ?? '');
+
 export function decisionAuthDiagnostic(value) {
   const { code, stage, providerAttempted } = value || {};
   if (Object.hasOwn(authStages, code) && authStages[code].includes(stage) && providerAttempted === false) {
@@ -25,21 +31,27 @@ export function decisionAuthDiagnostic(value) {
   return null;
 }
 
-export async function configuredRoutingDecision(request) {
+async function loadDecisionClient() {
   const { loadPluginModule } = await hostModule('plugin-runtime');
-  const { requestConfiguredDecision, DEFAULT_ENDPOINT } = await loadPluginModule('decision', 'client', { activeRequired: true });
-  // The owner resolves the configured primary and its credential. A fallback needs its own approval.
+  return loadPluginModule('decision', 'client', { activeRequired: true });
+}
+
+export async function configuredRoutingDecision({ state, questions, timeout }, { loadClient = loadDecisionClient, fetchTarget = fetch } = {}) {
+  const { requestConfiguredDecision, DEFAULT_ENDPOINT, FALLBACK_ENDPOINT, OPENAI_DECISIONS_ENDPOINT } = await loadClient();
+  // Decision resolves the operator's ordered profile and credentials for each target.
   let failureCode, transportSignal;
-  const decision = await requestConfiguredDecision({ ...request, provider: 'openrouter', fallbackEndpoint: null,
+  const decision = await requestConfiguredDecision({ state, questions, timeout,
     fetchFn: async (url, init) => {
       const { model } = JSON.parse(init.body);
-      if (url !== DEFAULT_ENDPOINT || typeof model !== 'string' || !/^typesafe\/jev(?:-|$)/i.test(model)) {
+      const approved = url === OPENAI_DECISIONS_ENDPOINT || ((url === DEFAULT_ENDPOINT || url === FALLBACK_ENDPOINT)
+        && typeof model === 'string' && /^typesafe\/jev(?:-|$)/i.test(model));
+      if (!approved) {
         failureCode = 'decision_target_not_authorized';
-        throw new Error('Routing Decision requires the approved Jev target.');
+        throw new Error('Routing Decision requires a configured target at its official endpoint.');
       }
       try {
         transportSignal = init.signal;
-        const response = await fetch(url, init);
+        const response = await fetchTarget(url, init);
         failureCode = response.ok ? 'provider_unusable_reply' : `provider_http_${response.status}`;
         return response;
       } catch (error) {
@@ -119,7 +131,9 @@ export async function requestRoutingSelection(state, { requestDecision = configu
   } catch (error) {
     const code = typeof error?.code === 'string' && /^[a-z0-9_]+$/i.test(error.code) ? error.code : null;
     const diagnostic = decisionAuthDiagnostic(error?.diagnostic);
+    const temporary = isDecisionUnavailable(code) && (!error?.diagnostic || diagnostic?.code === code);
     return { ok: false, failureKind: 'decision', error: `The configured Decision selection request failed${code ? ` (${code})` : ''}.`, stateHash,
+      ...(temporary ? { decisionUnavailable: code, launchPrevented: true } : {}),
       ...(diagnostic?.code === code ? { decisionAuth: diagnostic, launchPrevented: true } : {}) };
   }
   if (!answer) return { ok: false, failureKind: 'decision', error: 'The configured Decision client returned no usable response.', stateHash };

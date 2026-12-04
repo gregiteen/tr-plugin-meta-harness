@@ -11,6 +11,38 @@ import { dispatchAgent } from '../src/worker.mjs';
 import { dispatchWithReceipt } from '../src/dispatch.mjs';
 import { readReceipts } from '../src/learner.mjs';
 import { choosePair, decisionFixture, readyAgent } from './decision-fixture.mjs';
+import { configuredRoutingDecision, requestRoutingSelection } from '../src/routing-decision.mjs';
+
+test('automatic routing uses the configured Decision fallback and still selects an admitted exact pair', async () => {
+  const primary = 'https://routing.test/typed-decisions';
+  const fallback = 'https://fallback.test/typed-decisions';
+  const state = { harnesses: [{ harness: 'codex', eligibleModels: [{ id: 'codex-exact' }] },
+    { harness: 'claude', eligibleModels: [{ id: 'claude-exact' }] }] };
+  const calls = [];
+  const requestDecision = request => configuredRoutingDecision(request, {
+    loadClient: async () => ({
+      DEFAULT_ENDPOINT: primary, OPENAI_DECISIONS_ENDPOINT: fallback,
+      async requestConfiguredDecision(opts) {
+        assert.equal(opts.provider, undefined);
+        assert.equal(opts.fallbackEndpoint, undefined);
+        const first = await opts.fetchFn(primary, { body: JSON.stringify({ model: 'typesafe/jev-fixture' }) });
+        assert.equal(first.status, 503);
+        const second = await opts.fetchFn(fallback, { body: JSON.stringify({ model: 'configured-fallback' }) });
+        assert.equal(second.status, 200);
+        return choosePair(opts.questions, 'claude', 'claude-exact');
+      },
+    }),
+    fetchTarget: async url => {
+      calls.push(url);
+      return new Response(null, { status: url === primary ? 503 : 200 });
+    },
+  });
+  const selected = await requestRoutingSelection(state, { requestDecision });
+  assert.deepEqual(calls, [primary, fallback]);
+  assert.equal(selected.ok, true);
+  assert.equal(selected.harness, 'claude');
+  assert.equal(selected.model, 'claude-exact');
+});
 import { createAlertRecorder } from './alert-fixture.mjs';
 
 const brief = 'Implement the approved cache migration. Preserve existing grants, then verify the old and new checkout paths.';

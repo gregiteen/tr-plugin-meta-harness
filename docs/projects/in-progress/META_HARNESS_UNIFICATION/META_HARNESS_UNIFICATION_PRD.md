@@ -590,3 +590,6 @@ The interactive prompt must show the hold reason and keep the original public ID
 ## Lesson Review usage-limit failover — 2026-12-04
 
 A Lesson Review that hits a harness quota or 5-hour limit must fail over immediately to the next approved exact harness and model that has included usage, in the operator's configured order. It defers to the earliest reset only when no approved pair remains ready. Circuit-breaker deferrals and the operator's approval rules do not change. The review then runs to completion and returns its output.
+## Decision availability and original parent recovery (2026-12-04)
+
+Try the configured approved Decision profile targets in order. Accept only an exact pair admitted from the current destination inventory. A temporary selection failure before any new work preserves the original parent for automatic recovery. Keep jobs with uncertain prior effects, invalid selections or an unproven explicit limit under review.

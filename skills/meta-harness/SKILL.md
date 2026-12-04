@@ -1,7 +1,7 @@
 ---
 name: meta-harness
 description: Discover, route, coordinate, review and run coding agent harnesses through Total Recall across mesh nodes.
-version: 0.5.34
+version: 0.5.35
 repo_scoped: false
 ---
 
@@ -120,4 +120,6 @@ Other options: `watch --tail <n>`; `reply|approve|interrupt|goal --local-deliver
 Use `--timeout-ms` on route, coordinate, orchestrate or review to bound a remote operation. The calling harness also needs a background-task deadline long enough for the command.
 
 ## When something fails
+
+Routing uses the approved Decision profile targets in their configured order. A temporary selection outage before the planner or a worker launches keeps the original orchestration eligible for retry. The queue verifies the exact terminal result and the saved checkpoint before retrying older pre-planner holds. A local repository needs a starting commit before a writing worker can create its isolated checkout.
 Read `failureKind` on the result. For a stopped worker, the orchestrator continues its saved session with `resume` or `fork`. Chat sends the recovery request to the orchestrator. A `lost` result means the process died without writing a result. If Metaharness cannot continue because the job log lacks a terminal result, recover the saved session ID from `watch` and use the owning harness's native resume or fork on the job's node. Codex uses app-server `thread/resume` or `thread/fork` with its managed session store. Claude uses `--resume <session-id>` and adds `--fork-session` to fork. Report a missing session or unsupported continuation as a recovery failure. Never start the task again from scratch. A `circuit-breaker` result names the runaway limit that held autonomous work. A `model` result means the harness cannot run that model. A `brief` result means a read-only brief named files that do not exist; correct the names in `missingPaths` and dispatch again. A `review-unavailable` route result with `needsLanding: true` means the agent finished and its work is committed on the returned `branch`, but the reviewer gave no verdict. The route does not escalate and pushes nothing. Review that branch and land it, or run `review HEAD...<commit> --author <harness>` once a reviewer is ready; never dispatch the task again. A `limit` result means a cap was reached or the harness cannot report the usage the cap needs (DSH reports no USD). A `quota` result carries `resetsAt`, and routing avoids that harness until then. An `auth` or `not-ready` result calls for sign-in or a readiness check. Scorecards exclude `quota`, `auth`, `process` and `not-ready` receipts. `agent` and `gate` failures count against the pass rate.

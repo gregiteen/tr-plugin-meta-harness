@@ -26,7 +26,7 @@ import { sessionOptions } from './session/run.mjs';
 import { startOrchestrationJob, checkpointOrchestrationJob, finishOrchestrationJob } from './usage-queue.mjs';
 
 const PLAN_GOAL = 'Return a valid task plan with titled subtasks and dependency IDs. The orchestrator will execute the plan.';
-const RETRYABLE_PLANNING = new Set(['admission-unavailable', 'agent', 'circuit-breaker', 'goal', 'lost', 'not-ready', 'process', 'quota', 'schema']);
+const RETRYABLE_PLANNING = new Set(['admission-unavailable', 'agent', 'circuit-breaker', 'goal', 'lost', 'not-ready', 'process', 'quota', 'schema', 'workspace-unborn']);
 const NO_COMPLETED_RESULT = 'Agent returned no completed result.';
 const LIMIT_FIELDS = ['maxBudgetUsd', 'maxTokens', 'maxTurns'];
 const MAX_SUBTASKS = 12;
@@ -378,11 +378,12 @@ async function runOrchestration(goal, options, save = async () => {}) {
     let planResult;
     for (;;) {
       if (!planner.ok) {
-        const failureKind = walled.length ? 'quota' : planner.failureKind || planner.deferred?.failureKind;
+        const failureKind = planner.decisionUnavailable ? 'decision'
+          : walled.length ? 'quota' : planner.failureKind || planner.deferred?.failureKind;
         const resetsAt = [...walled, planner.deferred?.resetsAt].filter(value => Number.isFinite(Date.parse(value))).sort()[0];
         return { ...planner, failureKind, resetsAt, mode: 'orchestrate',
           ...(failureKind === 'quota' ? { error: 'The included usage allowance is exhausted.', launchPrevented: !plannerLaunched } : {}),
-          recoverable: RETRYABLE_PLANNING.has(failureKind), durationMs: Date.now() - started,
+          recoverable: RETRYABLE_PLANNING.has(failureKind) || Boolean(planner.decisionUnavailable), durationMs: Date.now() - started,
           plannerUsage, plannerLaunched,
           limitStateVerified: !plannerLaunched || LIMIT_FIELDS.every(field => options[field] === undefined) || plannerLimits() !== null };
       }
@@ -580,7 +581,8 @@ async function runOrchestration(goal, options, save = async () => {}) {
         branch && landingCommit && landingBase && author && landingAttempts <= MAX_LANDING_REVIEWS
         ? { branch, commit: landingCommit, baseCommit: landingBase, author, attempts: landingAttempts } : null;
       const recoverable = !runResult?.ok && !stalledContinuation && (pendingLanding || continuation && (RETRYABLE_PLANNING.has(failureKind) || failureKind === 'gate') ||
-        (!branch && (runResult?.queued || (runResult?.launchPrevented && RETRYABLE_PLANNING.has(failureKind)))));
+        (!branch && (runResult?.queued || (runResult?.launchPrevented &&
+          (RETRYABLE_PLANNING.has(failureKind) || Boolean(runResult.decisionUnavailable))))));
       const lessonOutcome = options.lesson && runResult?.ok
         ? checkedLessonOutcome(runResult.structured ?? lastJsonWith(lastAttempt?.output, 'status'), options.lesson.commandName)
         : null;
@@ -638,6 +640,10 @@ async function runOrchestration(goal, options, save = async () => {}) {
     try {
       await notifyAlert({
         title: `Metaharness Orchestrator: ${failed.length} subtask(s) need attention`,
+        ...((options.orchestrationId || threadId) ? {
+          eventId: `meta-harness-orchestration-${options.orchestrationId || threadId}`,
+        } : {}),
+        failure: true,
         message: failed.map(f => `${f.title}: ${f.error}`).join('\n').slice(0, 600),
       });
     } catch { /* alert delivery is best-effort */ }

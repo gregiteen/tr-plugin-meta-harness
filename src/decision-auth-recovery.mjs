@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { exactJob } from './jobs.mjs';
-import { decisionAuthDiagnostic } from './routing-decision.mjs';
+import { decisionAuthDiagnostic, isDecisionUnavailable } from './routing-decision.mjs';
 
 const legacyAuthError = 'The configured Decision selection request failed (auth_unavailable).';
 const unlockCodes = new Set(['auth_store_locked', 'auth_carrier_unavailable']);
@@ -24,6 +24,23 @@ function unlockFailure(auth) {
 function planningProof(result) {
   return result?.ok === false && result.selected === null && !result.plannerReceipt &&
     /^[a-f0-9]{64}$/.test(result.stateHash) && result.candidates?.length > 0;
+}
+
+/** Recognize a saved selection outage that prevented the planner from launching. */
+export function safeDecisionPlanningReplay(job, readJob = exactJob) {
+  const { id, status, needsReview, ownerPid, reason, lastError, replay, attemptJobId } = job;
+  if (status !== 'waiting' || !needsReview || ownerPid != null || reason !== 'decision'
+      || replay?.kind !== 'orchestrate' || job.decisionAuthRecovery) return false;
+  const checkpoint = replay.checkpoint;
+  if (checkpoint?.phase !== 'planning' || checkpoint.plannerLaunched || checkpoint.plannerAttemptInFlight
+      || checkpoint.plannerFailure || checkpoint.plan || checkpoint.plannerReceipt || checkpoint.outcomes?.length
+      || checkpoint.inFlight?.length || job.subtasks?.length) return false;
+  const code = /^The configured Decision selection request failed \(([a-z0-9_]+)\)\.$/.exec(lastError ?? '')?.[1];
+  if (!isDecisionUnavailable(code)) return false;
+  const terminal = readJob(attemptJobId || id)?.result;
+  const matchesJob = terminal?.job === id || (terminal?.job === attemptJobId && terminal?.queueId === id);
+  return matchesJob && terminal.failureKind === 'decision' && terminal.error === lastError
+    && planningProof(terminal) && (!job.decisionStateHash || terminal.stateHash === job.decisionStateHash);
 }
 
 function subtaskProof(outcome) {

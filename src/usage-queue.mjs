@@ -7,7 +7,7 @@ import { destinationDispatchRequest } from './dispatch-request.mjs';
 import { readIncludedPolicy } from './included-usage.mjs';
 import { heldForCapacity } from './capacity.mjs';
 import { decisionAuthDiagnostic } from './routing-decision.mjs';
-import { decisionAuthRecoveryPreview, inspectDecisionAuthParent } from './decision-auth-recovery.mjs';
+import { decisionAuthRecoveryPreview, inspectDecisionAuthParent, safeDecisionPlanningReplay } from './decision-auth-recovery.mjs';
 import { classifyFailure } from './failure-classification.mjs';
 import { exactJob, jobSuccessors } from './jobs.mjs';
 import { readProgress } from './worker.mjs';
@@ -288,9 +288,10 @@ export async function eligibleRetries(now = Date.now()) {
   const busy = new Set(jobs.filter(retryInProgress).map(job => job.workspace));
   const eligible = [];
   for (const job of jobs) {
-    if (job.status !== 'waiting' || !job.replay || job.needsReview || busy.has(job.workspace) ||
+    if (job.status !== 'waiting' || !job.replay || busy.has(job.workspace) ||
         (job.lesson && Date.parse(job.resetsAt) > now) ||
-        Date.parse(job.finishedAt) > now - 5 * 60_000) continue;
+        Date.parse(job.finishedAt) > now - 5 * 60_000 ||
+        (job.needsReview && !safeDecisionPlanningReplay(job))) continue;
     busy.add(job.workspace);
     eligible.push(job.id);
   }
@@ -353,7 +354,9 @@ export async function retryIncludedJob(id, { dispatch, route, coordinate, orches
   const included = (await readIncludedPolicy()).enabled;
   const claimed = await mutateQueue(jobs => updateJob(jobs, id, job => {
     if (job.status !== 'waiting') throw new Error('Only a waiting job can be retried.');
-    if (job.needsReview || !job.replay) throw new Error('Review the prior attempt and resubmit this task from its original workspace.');
+    if (!job.replay || (job.needsReview && !safeDecisionPlanningReplay(job))) {
+      throw new Error('Review the prior attempt and resubmit this task from its original workspace.');
+    }
     if (!included && job.reason !== 'host-capacity') throw new Error('Included usage policy must be enabled to retry.');
     if (jobs.some(row => retryInProgress(row) && row.workspace === job.workspace)) {
       throw new Error('Another retry is already running in this workspace.');
@@ -365,7 +368,7 @@ export async function retryIncludedJob(id, { dispatch, route, coordinate, orches
         throw new Error('The armed Decision Auth parent changed. Review its current checkpoint before retrying.');
       }
     }
-    return { ...job, status: 'running', ownerPid: process.pid, attempts: job.attempts + 1, hostCapacityPending: false,
+    return { ...job, status: 'running', needsReview: false, ownerPid: process.pid, attempts: job.attempts + 1, hostCapacityPending: false,
       ...(retryJobId ? { attemptJobId: retryJobId } : {}),
       startedAt: new Date(now).toISOString() };
   }));

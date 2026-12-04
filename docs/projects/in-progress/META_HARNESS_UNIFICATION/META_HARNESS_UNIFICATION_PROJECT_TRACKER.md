@@ -1,5 +1,11 @@
 # META_HARNESS_UNIFICATION — Project Tracker
 
+## Decision availability and original parent recovery (2026-12-04)
+
+- [x] Verify the configured fallback, the admitted Codex and Claude models, and the original queued CTO parent.
+- [x] Restore configured Decision fallback and safe automatic retry under the original job ID.
+- [ ] Run owner gates and verify original parent pickup through the installed daemon.
+
 ## Claude quota incident
 
 - [x] Trace the overlapping Fable 5.2 launches and the independent-review model receipts.
@@ -1129,3 +1135,4 @@ R55 coordination boundary: the continuation owner retains native quota classific
 
 - 2026-12-04T15:45Z — Claude (Haiku 5.5, Metaharness job) recorded the Lesson Review usage-limit failover problem in AUDIT, PRD, ARCHITECTURE and DEVELOPMENT_PLAN before any source change. The Lesson Review session hit a 5-hour limit and waited for the reset instead of failing over to another approved harness with included usage. Worktree: `/Users/gregoryiteen/github/.worktrees/tr-plugin-meta-harness/lesson-review-usage-failover`, branch `fix/lesson-review-usage-failover`.
 - 2026-12-04T15:58Z — Claude (Haiku 5.5, Metaharness job) changed `runApprovedLessonReview` in `src/reasoning.mjs`: a `quota` dispatch failure drops that harness for the review and re-routes over the remaining approved exact pairs; `circuit-breaker` still defers at once; the review defers only to the earliest reset when no approved pair remains. `dependencies.route` is injectable. Added two focused tests to `test/reasoning.test.mjs`. On Gregorys-Mac-mini.local: `node --import ./test/isolate.mjs --test --test-concurrency=1 test/reasoning.test.mjs` exit 0, 13/13 pass; `test/internal-reasoning.test.mjs test/included-quota-wall.test.mjs test/included-usage.test.mjs` exit 0, 37/37 pass. The shared `node_modules` was linked into the worktree for the run and removed afterwards. Not done: rerunning the original post-mortem; its legacy jobs have `canRetry: false` and their transcripts are not in this repo.
+- 2026-12-04T18:09Z — Codex traced the stopped fallback and preserved the original parent records. The workspace route admitted models on both Codex and Claude. The CTO parent still reported Decision availability failure before a planner ran. Hunter Graham Band had a separate missing starting commit. Its owner added `06e3c5d` and the replacement entered the existing capacity queue.
