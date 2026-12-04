@@ -284,8 +284,8 @@ export async function orchestrateGoal(goal, options = {}) {
     result = { ok: false, mode: 'orchestrate', failureKind: 'execution', error: error.message };
   }
   result = { ...result, ...cancellationResult(), job: id };
-  // A later process has no reliable remaining allowance for an explicit cap.
-  if (LIMIT_FIELDS.some(key => options[key] !== undefined) && !result.launchPrevented) result.recoverable = false;
+  // Explicit caps survive planner failover only when the checkpoint proves their remaining amount.
+  if (LIMIT_FIELDS.some(key => options[key] !== undefined) && !result.launchPrevented && result.limitStateVerified !== true) result.recoverable = false;
   const recovery = await finishOrchestrationJob(id, result);
   if (recovery.status !== 'waiting') return result;
   // A hold is not a failure: the same job resumes from the usage queue after the reset.
@@ -311,40 +311,91 @@ async function runOrchestration(goal, options, save = async () => {}) {
       agent: options.orchestrator,
     };
     const prior = options.checkpoint?.plannerFailure;
+    const plannerCaps = [['maxBudgetUsd', 'costUsd'], ['maxTokens', 'tokens'], ['maxTurns', 'turns']]
+      .filter(([field]) => options[field] !== undefined);
+    const plannerUsage = { ...(options.checkpoint?.plannerUsage || {}) };
+    let plannerLaunched = options.checkpoint?.plannerLaunched === true;
+    const plannerLimits = () => {
+      const remaining = {};
+      for (const [field, usedField] of plannerCaps) {
+        const used = plannerLaunched ? plannerUsage[usedField] : 0;
+        if (!Number.isFinite(used)) return null;
+        remaining[field] = Math.max(0, options[field] - used);
+      }
+      return remaining;
+    };
+    let currentLimits = plannerLimits();
+    if (plannerCaps.length && (options.checkpoint?.plannerAttemptInFlight || !currentLimits)) {
+      return { ok: false, mode: 'orchestrate', failureKind: 'limit', recoverable: false,
+        error: 'The previous planner attempt has no verified remaining job allowance.' };
+    }
+    if (currentLimits && Object.values(currentLimits).some(value => value <= 0)) {
+      return { ok: false, mode: 'orchestrate', failureKind: 'limit', recoverable: false,
+        error: 'The explicit planner job limit is exhausted.' };
+    }
     const alternate = prior && !options.orchestrator
-      ? await routeTask(goal, { ...plannerOptions, excludeHarnesses: [...(options.excludeHarnesses || []), prior.harness],
+      ? await routeTask(goal, { ...plannerOptions, ...currentLimits,
+        excludeHarnesses: [...(options.excludeHarnesses || []), prior.harness],
         stageContext: { previousFailure: prior.kind } })
       : null;
     const prompt = buildPlannerPrompt(goal, cwd);
     const walled = [];
-    let planner = alternate?.ok ? alternate : await routeTask(goal, plannerOptions);
+    let planner = alternate?.ok ? alternate : await routeTask(goal, { ...plannerOptions, ...(currentLimits || {}) });
     let planResult;
     for (;;) {
       if (!planner.ok) {
         const failureKind = walled.length ? 'quota' : planner.failureKind || planner.deferred?.failureKind;
         const resetsAt = [...walled, planner.deferred?.resetsAt].filter(value => Number.isFinite(Date.parse(value))).sort()[0];
         return { ...planner, failureKind, resetsAt, mode: 'orchestrate',
-          ...(failureKind === 'quota' ? { error: 'The included usage allowance is exhausted.', launchPrevented: true } : {}),
-          recoverable: RETRYABLE_PLANNING.has(failureKind), durationMs: Date.now() - started };
+          ...(failureKind === 'quota' ? { error: 'The included usage allowance is exhausted.', launchPrevented: !plannerLaunched } : {}),
+          recoverable: RETRYABLE_PLANNING.has(failureKind), durationMs: Date.now() - started,
+          plannerUsage, plannerLaunched,
+          limitStateVerified: !plannerLaunched || LIMIT_FIELDS.every(field => options[field] === undefined) || plannerLimits() !== null };
+      }
+      if (plannerCaps.length) {
+        await save({ phase: 'planning', plannerUsage, plannerLaunched, plannerAttemptInFlight: true });
       }
       planResult = await dispatchWithReceipt({
         agent: planner.selected, ...(planner.model !== null ? { model: planner.model } : {}),
         node, cwd, contextCwd: cwd, contextTask: prompt, prompt, goal: PLAN_GOAL,
-        ...limits,
+        ...limits, ...(currentLimits || {}), trackTurns: true,
         permissions, timeoutMs, allowUnknownAuth: options.allowUnknownAuth === true,
       }, { node, role: 'Orchestrator', manageWrites: false, dispatchFn: options.dispatchFn, validateModel: options.modelValidator,
         usagePolicy: options.policy ? async () => options.policy : undefined, admit: options.admit, retryId: options.orchestrationId,
         selection: planner, includedUsageOnly: planner.requiresIncludedUsage === true });
       // A planner at its usage limit hands planning to another included harness in the same pass.
+      if (!planResult.launchPrevented) {
+        const measured = planResult.usage || {};
+        const observed = { costUsd: measured.costUsd, tokens: measured.inputTokens + measured.outputTokens, turns: planResult.turns };
+        for (const [, field] of plannerCaps) {
+          const priorUsage = plannerLaunched ? plannerUsage[field] : 0;
+          plannerUsage[field] = Number.isFinite(priorUsage) && Number.isFinite(observed[field]) && observed[field] >= 0
+            ? priorUsage + observed[field] : null;
+        }
+        plannerLaunched = true;
+      }
       if (planResult.ok || planResult.failureKind !== 'quota' || options.orchestrator || !options.orchestrationId) break;
+      if (!planResult.launchPrevented && LIMIT_FIELDS.some(field => options[field] !== undefined) && !plannerLimits()) {
+        planResult = { ...planResult, failureKind: 'limit', error: 'The planner quota attempt did not report usage needed to preserve the explicit job limit.', recoverable: false };
+        break;
+      }
       walled.push(planResult.resetsAt);
       plannerOptions.excludeHarnesses = [...(plannerOptions.excludeHarnesses || []), planner.selected];
-      planner = await routeTask(goal, { ...plannerOptions, stageContext: { previousFailure: 'quota' } });
+      await save({ phase: 'planning', plannerUsage, plannerLaunched,
+        plannerFailure: { harness: planner.selected, kind: 'quota' } });
+      currentLimits = plannerLimits();
+      if (currentLimits && Object.values(currentLimits).some(value => value <= 0)) {
+        planResult = { ...planResult, failureKind: 'limit', error: 'The explicit planner job limit is exhausted.', recoverable: false };
+        break;
+      }
+      planner = await routeTask(goal, { ...plannerOptions, ...(currentLimits || {}), stageContext: { previousFailure: 'quota' } });
     }
     if (!planResult.ok) {
-      await save({ phase: 'planning', plannerFailure: { harness: planner.selected, kind: planResult.failureKind } });
+      await save({ phase: 'planning', plannerUsage, plannerLaunched,
+        plannerFailure: { harness: planner.selected, kind: planResult.failureKind } });
       return { ...planResult, mode: 'orchestrate', durationMs: Date.now() - started,
-        recoverable: RETRYABLE_PLANNING.has(planResult.failureKind) };
+        recoverable: RETRYABLE_PLANNING.has(planResult.failureKind), plannerUsage, plannerLaunched,
+        limitStateVerified: !plannerLaunched || LIMIT_FIELDS.every(field => options[field] === undefined) || plannerLimits() !== null };
     }
     plannerReceipt = { harness: planner.selected, model: planner.model, decisionId: planner.decisionId ?? null,
       stateHash: planner.stateHash ?? null, decisionModel: planner.decisionModel ?? null,
@@ -435,8 +486,10 @@ async function runOrchestration(goal, options, save = async () => {}) {
           ? { ...await closeFn({ cwd: subtask.cwd, branch: waitingReview.branch, baseCommit: waitingReview.baseCommit,
             commit: waitingReview.commit, author: waitingReview.author, task: subtask.task, threadId,
             evidence: { goalCheck: saved.goalCheck ?? null, gate: saved.gate ?? null }, dispatchFn: options.dispatchFn,
-            allowUnknownAuth: options.allowUnknownAuth === true, availableHarnesses: options.availableHarnesses }),
-          branch: waitingReview.branch, commit: waitingReview.commit, baseCommit: waitingReview.baseCommit, harness: waitingReview.author }
+            allowUnknownAuth: options.allowUnknownAuth === true, availableHarnesses: options.availableHarnesses,
+            retryId: options.orchestrationId }),
+          branch: waitingReview.branch, commit: waitingReview.commit, baseCommit: waitingReview.baseCommit, harness: waitingReview.author,
+          gate: saved.gate, goalCheck: saved.goalCheck }
           : saved?.continuation
           ? await resumeFn(options.orchestrationId, `Continue the saved work and verify completion of "${subtask.title}". Prior failure: ${saved.error}`, {
             recordedAttempt: saved.continuation, gate: routeOpts.gate, gateOptions: routeOpts.gateOptions,
@@ -481,7 +534,7 @@ async function runOrchestration(goal, options, save = async () => {}) {
       const landingCommit = runResult?.commit || lastAttempt?.commit;
       const landingBase = runResult?.baseCommit || saved?.pendingLanding?.baseCommit;
       const author = runResult?.harness || lastAttempt?.harness || saved?.pendingLanding?.author;
-      const landingAttempts = (saved?.pendingLanding?.attempts || 0) + 1;
+      const landingAttempts = (saved?.pendingLanding?.attempts || 0) + (review?.failureKind === 'quota' ? 0 : 1);
       // An unreviewed finished branch waits for its reviewer; five reviews without a verdict need a person.
       const pendingLanding = !runResult?.ok && failureKind === 'review-unavailable' && runResult?.needsLanding &&
         branch && landingCommit && landingBase && author && landingAttempts <= MAX_LANDING_REVIEWS
@@ -521,7 +574,7 @@ async function runOrchestration(goal, options, save = async () => {}) {
   if (threadId) {
     try {
       updateThread(threadId, {
-        status: allOk ? 'completed' : 'failed',
+        status: allOk ? 'completed' : pending.length ? 'active' : 'failed',
         summary: allOk
           ? `Completed ${results.length}/${results.length} subtasks.`
           : `${failed.length}/${results.length} subtasks failed: ${failed.map(f => `${f.title} (${f.error})`).join('; ')}`,
@@ -550,7 +603,7 @@ async function runOrchestration(goal, options, save = async () => {}) {
     waves: waves.map(w => w.map(s => s.id)),
     ...(failed.length ? { error: failed.find(r => !r.skipped)?.error || failed[0].error,
       failureKind: failed.find(r => !r.skipped)?.failureKind || 'execution', recoverable: pending.length > 0,
-      ...(pending.some(r => r.resetsAt) ? { resetsAt: pending.map(r => r.resetsAt).filter(Boolean).sort().at(-1) } : {}) } : {}),
+      ...(pending.some(r => r.resetsAt) ? { resetsAt: pending.map(r => r.resetsAt).filter(Boolean).sort()[0] } : {}) } : {}),
     durationMs: Date.now() - started,
   };
 }

@@ -1,7 +1,7 @@
 {
   "id": "meta-harness",
   "name": "Metaharness",
-  "version": "0.5.33",
+  "version": "0.5.34",
   "description": "Discover, configure, document, track, and run coding agent harnesses through Total Recall across mesh nodes.",
   "skills": [
     {
@@ -849,6 +849,26 @@
             "label": "OpenRouter model ID",
             "required": true
           }
+        ]
+      },
+      {
+        "name": "successors",
+        "description": "Find newer local job receipts linked to an exact original job",
+        "effect": "read",
+        "output": "json",
+        "args": [
+          { "name": "job", "type": "string", "label": "Original job ID", "required": true, "positional": true }
+        ]
+      },
+      {
+        "name": "usage-recover",
+        "description": "Preview or register a saved native Claude quota failure under its original job ID",
+        "effect": "write",
+        "output": "json",
+        "args": [
+          { "name": "job", "type": "string", "label": "Original job ID", "required": true, "positional": true },
+          { "name": "resetsAt", "type": "string", "label": "Recorded UTC reset", "flag": "--resets-at", "required": true },
+          { "name": "apply", "type": "boolean", "label": "Register for quota retry", "flag": "--apply" }
         ]
       },
       {

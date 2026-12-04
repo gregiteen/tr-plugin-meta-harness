@@ -99,6 +99,45 @@ test('review picks an independent reviewer, reports dispatch failure, and flags 
   await assert.rejects(executeCodeReview({ cwd, author: 'agy', availableHarnesses: ['agy'], dispatchFn: async () => ({ ok: true, response: '' }) }), /No independent reviewer/);
 });
 
+test('automatic review reselects an independent admitted harness after reviewer quota', async t => {
+  const { cwd } = repo(t);
+  fs.writeFileSync(path.join(cwd, 'a.txt'), 'review this change\n');
+  const dispatched = [];
+  const result = await executeCodeReview({ cwd, author: 'agy', retryId: 'parent-review-job', policy: { enabled: false },
+    availableHarnesses: ['codex', 'claude'], dispatchFn: async request => {
+      dispatched.push({ agent: request.agent, model: request.model, cwd: request.cwd });
+      if (dispatched.length === 1) return { ok: false, error: 'Session limit · resets 10:10pm (UTC)', failureKind: 'quota', resetsAt: '2026-12-04T05:00:00Z' };
+      return { ok: true, response: '{"verdict":"APPROVE","summary":"Reviewed independently"}' };
+    } });
+  assert.equal(result.ok, true, JSON.stringify(result));
+  assert.deepEqual(dispatched.map(row => row.agent), ['codex', 'claude']);
+  assert.deepEqual(dispatched.map(row => row.model), ['codex-fixture-model', 'claude-fixture-model']);
+  assert.equal(dispatched[0].cwd, dispatched[1].cwd, 'both independent attempts review the same immutable snapshot');
+  assert.equal(result.review.reviewer, 'claude');
+  assert.equal(result.review.independence, 'verified');
+});
+
+test('review keeps the original quota reset if the alternate no longer has admission', async t => {
+  const { cwd } = repo(t);
+  fs.writeFileSync(path.join(cwd, 'a.txt'), 'review this change\n');
+  const bothReady = decisionFixture(['codex', 'claude']);
+  const onlyCodexReady = decisionFixture(['codex']);
+  const resetsAt = '2026-12-04T08:10:00.000Z';
+  let attempts = 0;
+  const result = await executeCodeReview({ cwd, author: 'agy', policy: { enabled: false },
+    availableHarnesses: ['codex', 'claude'], inspect: () => attempts ? onlyCodexReady.inspect() : bothReady.inspect(),
+    dispatchFn: async request => {
+      attempts += 1;
+      assert.equal(request.agent, 'codex');
+      return { ok: false, failureKind: 'quota', error: 'Session limit', resetsAt };
+    } });
+  assert.equal(attempts, 1);
+  assert.equal(result.ok, false);
+  assert.equal(result.reviewer, 'codex');
+  assert.equal(result.failureKind, 'quota');
+  assert.equal(result.resetsAt, resetsAt);
+});
+
 test('extract git diff runs without throwing', () => {
   const diff = extractGitDiff({ staged: false });
   assert.equal(typeof diff.ok, 'boolean');

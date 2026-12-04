@@ -65,6 +65,18 @@ test('managed dispatch publishes only the reviewed patch to the remote default b
   assert.equal(fs.existsSync(path.join(cwd, 'job.txt')), false);
 });
 
+test('closeout passes the original parent ID to automatic reviewer dispatch', async t => {
+  const fixture = repo(t);
+  const job = changedJob(fixture);
+  let seenRetryId;
+  const result = await closeOutJob({ ...job, retryId: 'original-orchestration-id', reviewFn: async request => {
+    seenRetryId = request.retryId;
+    return approveReview();
+  } });
+  assert.equal(result.ok, true, result.error);
+  assert.equal(seenRetryId, 'original-orchestration-id');
+});
+
 test('a rejected or absent verdict preserves the recoverable job branch and remote history', async t => {
   const fixture = repo(t);
   const job = changedJob(fixture);

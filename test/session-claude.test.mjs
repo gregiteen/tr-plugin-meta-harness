@@ -61,6 +61,25 @@ if (process.env.MODE === 'early-exit') {
         result: "You've hit your session limit · resets 10:10pm (UTC)" });
       return;
     }
+    if (text === 'native quota') {
+      out({ type: 'system', subtype: 'api_retry', attempt: 1, max_retries: 3, retry_delay_ms: 5,
+        error_status: 429, error: 'rate_limit', reset_at: '2026-12-04T05:00:00Z' });
+      result({ subtype: 'error_during_execution', is_error: true, result: 'Provider request failed', errors: ['Request ended.'] });
+      return;
+    }
+    if (text === 'native quota recovered') {
+      out({ type: 'system', subtype: 'api_retry', attempt: 1, max_retries: 3, retry_delay_ms: 5,
+        error_status: 429, error: 'rate_limit', reset_at: '2026-12-04T05:00:00Z' });
+      out({ type: 'assistant', message: { content: [{ type: 'text', text: 'Recovered after retry.' }] } });
+      result({ subtype: 'error_during_execution', is_error: true, result: 'Unrelated failure', errors: ['Request ended.'] });
+      return;
+    }
+    if (text === 'typed rate limit') {
+      out({ type: 'rate_limit_event', session_id, rate_limit_info: { status: 'rejected', resetsAt: Date.parse('2026-12-04T05:00:00Z') / 1000 } });
+      out({ type: 'assistant', session_id, error: 'rate_limit', message: { model: '<synthetic>', content: [{ type: 'text', text: 'The request failed.' }] } });
+      result({ subtype: 'error_during_execution', is_error: true, result: 'Provider request failed' });
+      return;
+    }
     if (text === 'approval') {
       out({ type: 'control_request', request_id: 'approval-1', request: { subtype: 'can_use_tool', tool_name: 'Bash', input: { command: 'pwd' } } });
     }
@@ -181,6 +200,32 @@ test('a native Claude session limit is a quota failure', { timeout: 5000 }, asyn
   assert.equal(failed.ok, false);
   assert.equal(failed.failureKind, 'quota');
   assert.match(failed.error, /resets 10:10pm/);
+});
+
+test('native api_retry rate_limit frames classify terminal failure and retain reset time', { timeout: 5000 }, async t => {
+  const { driver, events } = await fixture(t);
+  await driver.start('native quota');
+  const failed = await driver.done;
+  assert.equal(failed.failureKind, 'quota');
+  assert.equal(failed.resetsAt, '2026-12-04T05:00:00.000Z');
+  assert.equal(events.filter(event => event.retry && event.errorStatus === 429).length, 1);
+});
+
+test('a recovered native rate_limit does not classify a later unrelated failure', { timeout: 5000 }, async t => {
+  const { driver } = await fixture(t);
+  await driver.start('native quota recovered');
+  const failed = await driver.done;
+  assert.equal(failed.failureKind, 'agent');
+  assert.equal(Object.hasOwn(failed, 'resetsAt'), false);
+});
+
+test('a rejected rate_limit_event retains its reset through the synthetic assistant error', { timeout: 5000 }, async t => {
+  const { driver, events } = await fixture(t);
+  await driver.start('typed rate limit');
+  const failed = await driver.done;
+  assert.equal(failed.failureKind, 'quota');
+  assert.equal(failed.resetsAt, '2026-12-04T05:00:00.000Z');
+  assert.equal(events.find(event => event.kind === 'error' && event.failureKind === 'quota').resetsAt, failed.resetsAt);
 });
 
 test('send waits for the main-thread replay, not a tool result or subagent prompt', { timeout: 5000 }, async t => {

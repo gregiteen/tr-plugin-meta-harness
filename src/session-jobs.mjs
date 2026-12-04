@@ -14,9 +14,9 @@ import { continuationTimeoutMs } from './dispatch-request.mjs';
 import { runQualityGate } from './gate.mjs';
 
 export async function continueJob(target, text, { fork = false, atTurn, dispatchFn, reviewFn, execFileFn = promisify(execFile), timeoutMs = 30000,
-  deadlineMs, background = false, recordedAttempt, gate = false, gateOptions } = {}) {
+  deadlineMs, background = false, recordedAttempt, gate = false, gateOptions, includedUsageOnly = false } = {}) {
   const job = recordedAttempt ? { id: target, result: recordedAttempt } : resolveJob(target);
-  const retryId = recordedAttempt ? target : undefined;
+  const retryId = recordedAttempt || includedUsageOnly ? target : undefined;
   if (!fork && !job.result) throw new Error('Resume requires a finished job; use reply for a running job.');
   if (typeof text !== 'string' || !text.trim()) throw new Error('A continuation message is required.');
   const owner = job.result?.execution?.node || job.record?.node;
@@ -63,9 +63,10 @@ export async function continueJob(target, text, { fork = false, atTurn, dispatch
   if (!fork && !landed && (!parentBranch || !parentBranch.startsWith('meta-harness/'))) {
     // Legacy jobs can have a saved session without a Git job branch.
     if (!saved.workspace) throw new Error('This job has no saved job branch or workspace.');
+    if (includedUsageOnly && !fs.existsSync(saved.workspace)) throw new Error('The recorded workspace for this quota recovery is unavailable.');
     const result = await dispatchWithReceipt({ ...saved.request, sessionId, cwd: saved.workspace, contextCwd: saved.workspace,
       contextTask: text, prompt: text, permissions: saved.request?.permissions || { read: true, write: true } },
-      { dispatchFn, reviewFn, role: 'Resume', manageWrites: true, retryId });
+      { dispatchFn, reviewFn, role: 'Resume', manageWrites: true, retryId, includedUsageOnly });
     return { ...result, parentJob: job.id, workspace: saved.workspace };
   }
   const cwd = saved.workspace;
@@ -107,6 +108,7 @@ export async function continueJob(target, text, { fork = false, atTurn, dispatch
   } finally { if (!keep) removeWorktree(cwd, directory); }
   if (!result.ok) return result;
   const closeout = await closeOutJob({ cwd, branch, baseCommit, commit: result.commit, author: saved.request.agent, task: text,
-    evidence: { goalCheck: result.goalCheck, gate: result.gate }, dispatchFn, reviewFn, allowUnknownAuth: saved.request.allowUnknownAuth === true });
+    evidence: { goalCheck: result.goalCheck, gate: result.gate }, dispatchFn, reviewFn, retryId,
+    includedUsageOnly: saved.request.includedPlanOnly === true, allowUnknownAuth: saved.request.allowUnknownAuth === true });
   return { ...result, ...closeout };
 }
