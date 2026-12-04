@@ -143,3 +143,38 @@ test('CLI declares and runs controls; watch retains waiting requests outside --t
   const manifest = JSON.parse(fs.readFileSync(new URL('../plugin.json', import.meta.url)));
   for (const name of ['reply', 'approve', 'interrupt', 'goal', 'mcp']) assert.ok(manifest.cli.subcommands.find(row => row.name === name));
 });
+
+test('an idle inbox never rereads the growing events file; new commands parse only appended bytes (AH-10)', async t => {
+  const files = job(t);
+  fs.writeFileSync(files.events, Array.from({ length: 5000 }, (_, i) => JSON.stringify({ kind: 'message', text: `delta ${i}` })).join('\n') + '\n');
+  fs.appendFileSync(files.events, JSON.stringify({ kind: 'ack', commandId: 'done-elsewhere', ok: true }) + '\n');
+  const opened = [];
+  const open = fs.openSync, readFile = fs.readFileSync;
+  fs.openSync = (file, ...rest) => { opened.push(String(file)); return open.call(fs, file, ...rest); };
+  fs.readFileSync = (file, ...rest) => { opened.push(String(file)); return readFile.call(fs, file, ...rest); };
+  t.after(() => { fs.openSync = open; fs.readFileSync = readFile; });
+  const calls = [];
+  const stop = tailInbox(files.id, command => { calls.push(command.id); }, { pollMs: 60_000 });
+  t.after(stop);
+  for (let i = 0; i < 5; i += 1) await stop.poll();
+  assert.equal(opened.filter(file => file === files.events).length, 0, 'no pending command, so the events file is not read');
+
+  // A command another consumer already acknowledged is not run again.
+  fs.appendFileSync(files.inbox, JSON.stringify({ id: 'done-elsewhere', type: 'reply', text: 'old' }) + '\n');
+  fs.appendFileSync(files.inbox, JSON.stringify({ id: 'fresh', type: 'reply', text: 'new' }) + '\n');
+  fs.appendFileSync(files.inbox, JSON.stringify({ id: 'for-mcp', type: 'reply', text: 'x', recipient: 'mcp' }) + '\n');
+  await stop.poll();
+  assert.deepEqual(calls, ['fresh']);
+  assert.equal(rows(files.events).filter(row => row.kind === 'ack' && row.commandId === 'fresh').length, 1);
+
+  // Once handled, idle polls stop reading the events file again.
+  const reads = opened.filter(file => file === files.events).length;
+  for (let i = 0; i < 5; i += 1) await stop.poll();
+  assert.equal(opened.filter(file => file === files.events).length, reads);
+
+  // A replaced, shorter inbox is read again from its start.
+  fs.writeFileSync(files.inbox, JSON.stringify({ id: 'after-reset', type: 'reply', text: 'r' }) + '\n');
+  await stop.poll();
+  await stop();
+  assert.deepEqual(calls, ['fresh', 'after-reset']);
+});
