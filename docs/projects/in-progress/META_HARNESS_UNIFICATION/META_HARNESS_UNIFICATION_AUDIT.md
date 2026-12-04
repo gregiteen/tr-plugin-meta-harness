@@ -1,3 +1,7 @@
+## Claude quota incident, December 4, 2026
+
+Mac mini records show 17 Fable 5.2 sessions after the 02:40 Mountain reset. Six Project Manager jobs for Hermes Card explicitly selected Fable and accounted for 22,903,497 cache-read tokens. The recorded five-hour limit rejection was at 02:59 Mountain. Automatic routing offered Fable with other initial choices. The explicit Claude reviewer path omitted a model and inherited the client default. The independent review receipts show Opus 5.5. The Project Manager repository owns duplicate admission.
+
 ## Lesson Review orchestration handoff
 
 Total Recall Core calls the detached dispatch path directly for lesson fixes. Metaharness has a durable orchestration queue and a keyed detached launcher, but its jobs service exposes neither a keyed orchestration submission nor a way to withhold publication for that caller. The routed closeout currently pushes approved edits by design. A completed dispatch for `all-projects-status` found an equivalent operation, and the composed command registry contained no new entry. Lesson Review needs a typed disposition and current registry readback to distinguish those outcomes.

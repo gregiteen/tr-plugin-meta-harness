@@ -12,6 +12,7 @@ import { queueIncludedJob } from './usage-queue.mjs';
 import { createModelValidator } from './model-selection.mjs';
 import { ensureAgyCatalog } from './model-catalog.mjs';
 import { enforceVelocityCircuitBreaker } from './alerts.mjs';
+import { reviewModelRefusal } from './model-policy.mjs';
 
 export function allowsIncludedDispatch(agent, policy) {
   return policy.enabled && INCLUDED_AGENTS.includes(agent) && !Object.hasOwn(policy.openRouter ?? {}, agent);
@@ -21,6 +22,11 @@ export async function dispatchWithReceipt(request, { dispatchFn, reviewFn, node 
   record = recordRunReceipt, replay, retryId, manageWrites = false, validateModel, usagePolicy = readIncludedPolicy, admit = includedAdmission, admitOpenRouter = openRouterAdmission, enforceBreaker = enforceVelocityCircuitBreaker, selection } = {}) {
   const started = Date.now();
   if (cancellationResult()) return cancellationResult();
+  const reviewRefusal = reviewModelRefusal(request.agent, request.model, role) ||
+    (request.fallbackModel !== undefined && reviewModelRefusal(request.agent, request.fallbackModel, role));
+  if (reviewRefusal) {
+    return { ok: false, failureKind: 'model', error: reviewRefusal, launchPrevented: true };
+  }
   const selected = selection?.stateHash ? {
     stateHash: selection.stateHash, decisionId: selection.decisionId ?? null,
     decisionModel: selection.decisionModel ?? null, harness: selection.harness, model: selection.model,

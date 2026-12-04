@@ -17,6 +17,58 @@ const brief = 'Implement the approved cache migration. Preserve existing grants,
 const fetchedAt = '2026-11-15T03:00:00.000Z';
 const reset = '2026-12-04T03:00:00.000Z';
 
+test('automatic Fable is a fallback and remains available as an explicit non-review choice', async () => {
+  const fable = 'claude-fable-5-2', sonnet = 'claude-sonnet-5-5';
+  const fixture = decisionFixture(['claude']);
+  const withModels = (...ids) => ({
+    ...fixture, policy: { enabled: false },
+    claudeModels: async () => ({ ids, source: 'account test inventory' }),
+  });
+
+  const first = await routeTask(brief, withModels(fable, sonnet));
+  assert.equal(first.model, sonnet);
+  assert.deepEqual(first.candidates, [{ harness: 'claude', model: sonnet }]);
+
+  const fableOnly = withModels(fable);
+  const refused = await routeTask(brief, {
+    ...fableOnly, requestDecision: () => assert.fail('a first choice cannot be Fable'),
+  });
+  assert.equal(refused.ok, false);
+  assert.deepEqual(refused.candidates, []);
+
+  const alternate = await routeTask(brief, { ...fableOnly, stageContext: { previousAttempt: { model: sonnet } } });
+  assert.equal(alternate.model, fable);
+  assert.equal((await routeTask(brief, { ...withModels(fable, sonnet), model: fable })).model, fable);
+});
+
+test('review routing admits Opus when Haiku is absent and refuses Fable before dispatch', async () => {
+  const fable = 'claude-fable-5-2', opus = 'claude-opus-5-5', haiku = 'claude-haiku-5-5';
+  const options = {
+    ...decisionFixture(['claude']), policy: { enabled: false }, role: 'Verifier',
+    claudeModels: async () => ({ ids: [fable, opus], source: 'account test inventory' }),
+  };
+  const route = await routeTask(brief, options);
+  assert.deepEqual(route.candidates, [{ harness: 'claude', model: opus }]);
+  assert.equal(route.model, opus);
+  const explicitOpus = await routeTask(brief, {
+    ...options, model: opus, claudeModels: async () => ({ ids: [fable, opus, haiku], source: 'account test inventory' }),
+  });
+  assert.equal(explicitOpus.model, opus);
+  const forbidden = await routeTask(brief, {
+    ...options, model: fable, requestDecision: () => assert.fail('Fable cannot be sent to Decision for review'),
+  });
+  assert.equal(forbidden.ok, false);
+  assert.deepEqual(forbidden.candidates, []);
+
+  for (const request of [{ model: fable }, { model: opus, fallbackModel: fable }]) {
+    const result = await dispatchWithReceipt({ agent: 'claude', cwd: process.cwd(), ...request }, {
+      role: 'Reviewer', dispatchFn: () => assert.fail('Fable cannot reach the worker for a review'),
+    });
+    assert.equal(result.launchPrevented, true);
+    assert.match(result.error, /Fable is disabled/);
+  }
+});
+
 test('the configured Decision client serializes complete evidence and the selected pair reaches native launch', {
   skip: !process.env.MH_DECISION_CLIENT && 'Set MH_DECISION_CLIENT to the installed Decision owner client for the boundary check',
 }, async t => {

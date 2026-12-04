@@ -104,6 +104,7 @@ test('automatic review reselects an independent admitted harness after reviewer 
   fs.writeFileSync(path.join(cwd, 'a.txt'), 'review this change\n');
   const dispatched = [];
   const result = await executeCodeReview({ cwd, author: 'agy', retryId: 'parent-review-job', policy: { enabled: false },
+    claudeModels: async () => ({ ids: ['claude-haiku-5-5'], source: 'account test inventory' }),
     availableHarnesses: ['codex', 'claude'], dispatchFn: async request => {
       dispatched.push({ agent: request.agent, model: request.model, cwd: request.cwd });
       if (dispatched.length === 1) return { ok: false, error: 'Session limit · resets 10:10pm (UTC)', failureKind: 'quota', resetsAt: '2026-12-04T05:00:00Z' };
@@ -111,7 +112,7 @@ test('automatic review reselects an independent admitted harness after reviewer 
     } });
   assert.equal(result.ok, true, JSON.stringify(result));
   assert.deepEqual(dispatched.map(row => row.agent), ['codex', 'claude']);
-  assert.deepEqual(dispatched.map(row => row.model), ['codex-fixture-model', 'claude-fixture-model']);
+  assert.deepEqual(dispatched.map(row => row.model), ['codex-fixture-model', 'claude-haiku-5-5']);
   assert.equal(dispatched[0].cwd, dispatched[1].cwd, 'both independent attempts review the same immutable snapshot');
   assert.equal(result.review.reviewer, 'claude');
   assert.equal(result.review.independence, 'verified');
@@ -285,4 +286,42 @@ test('a reviewer held only by its usage limit is a quota result with the reset, 
   assert.equal(result.resetsAt, resetsAt);
   assert.match(result.error, /waiting for included usage/);
   assert.equal(readReviews().find(row => row.id === result.reviewId).disposition, 'failed');
+});
+
+test('automatic and explicit Claude reviews dispatch Haiku even if Fable and Opus lead the inventory', async t => {
+  const { cwd } = repo(t);
+  fs.writeFileSync(path.join(cwd, 'a.txt'), 'review the candidate\n');
+  const haiku = 'claude-haiku-5-5';
+  const models = ['claude-fable-5-2', 'claude-opus-5-5', haiku];
+  const selected = [];
+  for (const reviewer of [undefined, 'claude']) {
+    const result = await executeCodeReview({
+      cwd, author: 'codex', reviewer, availableHarnesses: ['claude'],
+      claudeModels: async () => ({ ids: models, source: 'account test inventory' }),
+      requestDecision: async ({ questions }) => {
+        assert.deepEqual(Object.values(questions.selection.criteria), [`claude with exact model ${haiku}`]);
+        return { answers: { selection: { value: questions.selection.options[0] } } };
+      },
+      dispatchFn: async request => {
+        selected.push(request.model);
+        assert.equal(request.permissions.write, false);
+        return { ok: true, model: request.model, response: '{"verdict":"APPROVE"}' };
+      },
+    });
+    assert.equal(result.review.verdict, 'APPROVE');
+  }
+  assert.deepEqual(selected, [haiku, haiku]);
+});
+
+test('a named non-Claude reviewer cannot launch a Fable model', async t => {
+  const { cwd } = repo(t);
+  fs.writeFileSync(path.join(cwd, 'a.txt'), 'review the candidate\n');
+  const result = await executeCodeReview({
+    cwd, author: 'codex', reviewer: 'agy', model: 'anthropic/claude-fable-5-2',
+    availableHarnesses: ['agy'],
+    requestDecision: () => assert.fail('the forbidden model must not reach Decision'),
+    dispatchFn: () => assert.fail('the forbidden model must not reach a reviewer'),
+  });
+  assert.equal(result.failureKind, 'model');
+  assert.match(result.error, /Fable is disabled/);
 });

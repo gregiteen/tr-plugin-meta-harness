@@ -1,5 +1,11 @@
 # META_HARNESS_UNIFICATION — Project Tracker
 
+## Claude quota incident
+
+- [x] Trace the overlapping Fable 5.2 launches and the independent-review model receipts.
+- [x] Enforce Haiku-first Claude reviews, Opus eligibility and the Fable routing boundaries.
+- [x] Verify selection, dispatch and fallback without starting a provider turn before 07:40 Mountain.
+
 ## Lesson Review orchestration handoff
 
 - [x] Trace direct lesson dispatch, keyed job storage and automatic route publication.
@@ -1083,3 +1089,4 @@ R55 coordination boundary: the continuation owner retains native quota classific
 - 2026-12-04T09:08Z — Codex, Mac mini, MH-WORKTREE-01. Code Quality receipt `59855a38-f657-4465-be1e-35f95123f561` passed both gates on clean `fc7910a`, with zero skips and findings. The installed plugin links to this checkout. The old Portfolio job remains a historical failure and its temporary directory is absent.
 - 2026-12-04T10:29Z — Codex, Mac mini, Lesson Review. The 55-test orchestration, closeout, jobs and cascade run passed on the implementation before the final receipt and reset assertions. The final focused run passed all five lesson cases, and the configured SSSS validation passed. The full gate attempt exited 3 because the machine-wide checker lock was still owned by PID 4956. These checks exercised local fixtures and do not establish a production handoff.
 - 2026-12-04T10:43Z — Codex, Mac mini, Lesson Review. Full Code Quality run `6b689fea-e8a7-439f-9990-88512141146a` passed both configured gates on clean revision `b36b8ece7ab0f7bc239dbbb1f3abb4266c660591` with exit 0 and zero findings. The linked owner accepted the real candidate job `request-1c80631be7169158e14179373f4e69a5`. Its terminal receipt records a Decision Auth audit failure before provider execution and no registration.
+- 2026-12-04T11:30Z — Codex, Mac mini. The policy sources passed 108 selection, dispatch, review and orchestration tests with zero failures or skips. The tests covered Fable from a named reviewer, Haiku preference with Fable and Opus first in the inventory, and Opus when Haiku is unavailable. The native Claude account picker resolved Haiku and Opus without starting a turn. Plugin checks and SSSS validation passed. The provider reports its next reset at 14:40 UTC.

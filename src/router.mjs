@@ -28,6 +28,7 @@ import { codexAccountInventory } from './codex-models.mjs';
 import { getActiveAdapters, modelRefusal, readClaudeAccountModels } from './worker.mjs';
 import { forwardRemoteOperation } from './remote-operation.mjs';
 import { modelEvidence, observedPerformance, requestRoutingSelection } from './routing-decision.mjs';
+import { isFable, isHaiku, isReviewRole, reviewModelRefusal } from './model-policy.mjs';
 
 /**
  * Helper to safely query host Total Recall CLI without assumptions
@@ -265,6 +266,8 @@ export async function routeTask(taskDescription, options = {}) {
   if (forwarded) return forwarded;
   const complexity = classifyTaskComplexity(taskDescription, options);
   const base = { task: taskDescription, classifier: { source: 'heuristic' }, complexity, tier: complexity.tier, placement: null };
+  const modelError = reviewModelRefusal(options.agent, options.model, options.role);
+  if (modelError) return { ...base, ok: false, selected: null, model: null, failureKind: 'model', error: modelError, candidates: [], excluded: [] };
   if (options.agent !== undefined) {
     if (!getActiveAdapters().some(adapter => adapter.id === options.agent)) throw new Error(`Unknown harness ${options.agent}`);
     return { ...base, ok: true, selected: options.agent, model: options.model ?? null, reason: 'Chosen by the operator', excluded: [], candidates: [] };
@@ -348,6 +351,7 @@ export async function routeTask(taskDescription, options = {}) {
       const row = models.get(id);
       let support = row?.source ?? null;
       let reason = excluded?.reason || modelRefusal(harness, id);
+      reason ||= reviewModelRefusal(harness, id, options.role);
       if (!reason && approved && !approved.includes(id)) reason = 'outside the approved model scope';
       if (!reason && ['codex', 'claude'].includes(harness) && !nativeIds?.includes(id)) {
         reason = nativeIds?.length ? 'exact model is absent from the current account list'
@@ -412,6 +416,37 @@ export async function routeTask(taskDescription, options = {}) {
       row.exclusion = { harness: row.harness, reason, failureKind: 'scope' };
       row.ineligibleModels.push(...row.eligibleModels.map(model => ({ ...model, reason })));
       row.eligibleModels = [];
+    }
+  }
+  // Decision can choose any offered pair, so ordering alone cannot enforce model preference.
+  const excludeModels = (row, exclude, reason) => {
+    const kept = [];
+    for (const model of row.eligibleModels) {
+      if (exclude(model.id)) row.ineligibleModels.push({ ...model, reason });
+      else kept.push(model);
+    }
+    row.eligibleModels = kept;
+    if (!kept.length && !row.exclusion) {
+      row.exclusion = { harness: row.harness, reason, failureKind: 'model' };
+    }
+  };
+  if (options.model === undefined) {
+    if (isReviewRole(options.role)) {
+      const claude = harnesses.find(row => row.harness === 'claude');
+      if (claude?.eligibleModels.some(model => isHaiku(model.id))) {
+        excludeModels(claude, id => !isHaiku(id), 'Haiku is eligible and preferred for Claude review.');
+      }
+    } else {
+      const alternatives = harnesses.some(row => row.eligibleModels.some(model => !isFable(model.id)));
+      const previous = options.stageContext?.previousAttempt ?? options.stageContext?.priorAttempt;
+      const fallback = previous?.model && !isFable(previous.model);
+      if (alternatives || !fallback) {
+        for (const row of harnesses) {
+          if (row.eligibleModels.some(model => isFable(model.id))) {
+            excludeModels(row, isFable, 'Fable is available only as a fallback after a different model is tried.');
+          }
+        }
+      }
     }
   }
   const inputBytes = Buffer.byteLength(taskDescription, 'utf8');

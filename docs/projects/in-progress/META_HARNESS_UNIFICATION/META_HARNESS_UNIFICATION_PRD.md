@@ -1,3 +1,7 @@
+## Claude model selection
+
+Prefer Haiku for Claude reviews. Allow Opus when an eligible Haiku model is unavailable or the caller explicitly requests Opus. Exclude Fable from reviews and verifier stages on all harnesses. Outside review, allow an explicit Fable choice and reserve automatic Fable selection for a fallback after a different model was attempted.
+
 ## Lesson Review handoff requirements
 
 Accept one included-plan orchestration per stable request key. Preserve the receipt through capacity holds and daemon restarts. Scope the task to its recorded repository, require operator approvals and withhold publication. Report whether a command was registered or an equivalent already existed. Preserve reviewed changes for authorized closeout.

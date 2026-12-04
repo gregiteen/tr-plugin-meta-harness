@@ -172,7 +172,8 @@ async function runPipeline(task, poolInfo, options) {
         excludeHarnesses: [...new Set([...unavailable.keys(), ...tried])],
         independentFrom: verifying && options.allowSameFamily !== true ? author.id : undefined,
         requireIndependentVerifier: writing && options.allowSameFamily !== true, verifierHarness: pins.Verifier,
-        stageContext: { ...stageContext, priorAttempt: result ? { harness: stage.harness, error: result.error, failureKind: result.failureKind } : null },
+        stageContext: { ...stageContext, priorAttempt: result ? { harness: stage.harness, model: stage.attempts.at(-1)?.model ?? null,
+          error: result.error, failureKind: result.failureKind } : null },
       });
       if (!route.ok) {
         if (route.deferred) {

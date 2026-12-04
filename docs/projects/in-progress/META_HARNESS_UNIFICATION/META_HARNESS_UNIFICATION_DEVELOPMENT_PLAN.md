@@ -1,3 +1,9 @@
+## Verify Claude model selection
+
+1. Cover Haiku preference, Opus admission and Fable exclusion at review selection and dispatch.
+2. Cover Fable exclusion on the first automatic attempt and admission as a later eligible fallback or explicit choice outside review.
+3. Run the affected review, routing and dispatch suites on the Mac mini without starting a provider turn. Record the finished time and installed verification.
+
 ## Lesson Review handoff implementation
 
 1. Add keyed submission and expose terminal evidence through the jobs service.

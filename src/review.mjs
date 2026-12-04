@@ -15,7 +15,7 @@ import { ADAPTER_CATALOG } from '../capability/index.mjs';
 import { appendThreadTurn, updateThread } from './threads.mjs';
 import { notifyAlert } from './alerts.mjs';
 import { dispatchWithReceipt } from './dispatch.mjs';
-import { resolvePool, localExecutionNode } from './pool.mjs';
+import { localExecutionNode } from './pool.mjs';
 import { routeTask } from './router.mjs';
 import { lastJsonWith } from './json-reply.mjs';
 import { createWorktree, removeWorktree, commitAll, headCommit } from './worktree.mjs';
@@ -216,13 +216,20 @@ async function executeLocalReview(options, selection) {
   if (!diffResult.diff && !diffResult.untracked?.length) return { ok: true, verdict: 'NO_DIFF', target: diffResult.target, summary: `Nothing to review for ${diffResult.target}.` };
 
   const task = options.task || `Review the code changes in ${diffResult.target}`;
-  let route = options.reviewer ? null : await routeTask(task, {
-    ...options, cwd, model: undefined, role: 'Reviewer', permissions: { read: true, write: false },
+  // A named harness still needs an exact review model. Its native default is not policy evidence.
+  const availableHarnesses = options.reviewer
+    ? (options.availableHarnesses ?? [options.reviewer]).filter(id => id === options.reviewer)
+    : options.availableHarnesses;
+  const reviewRouteOptions = {
+    ...options, cwd, agent: undefined, availableHarnesses, role: 'Reviewer', permissions: { read: true, write: false },
+    ...(options.reviewer ? { requiredHarness: options.reviewer } : {}),
     includedUsageOnly: options.includedUsageOnly === true, independentFrom: author,
+  };
+  let route = await routeTask(task, {
+    ...reviewRouteOptions,
     stageContext: { target: diffResult.target, stat: diffResult.stat ?? null, changedBytes: Buffer.byteLength(diffResult.diff),
       evidence: options.evidence ?? null },
   });
-  const explicit = options.reviewer ? await resolvePool(options) : null;
   const truncated = diffResult.diff.length > MAX_DIFF;
   const snapshot = reviewSnapshot(cwd, diffResult);
   selection.commit = snapshot.commit;
@@ -230,13 +237,12 @@ async function executeLocalReview(options, selection) {
   const exhaustedHarnesses = new Set();
   try {
     for (;;) {
-      const available = explicit ? explicit.ready.find(h => h.id === options.reviewer)
-        : route?.ok ? { id: route.selected, name: route.selectedName, family: route.selectedFamily } : null;
-      const excluded = explicit?.excluded ?? route?.excluded ?? [];
+      const available = route.ok ? { id: route.selected, name: route.selectedName, family: route.selectedFamily } : null;
+      const excluded = route.excluded ?? [];
       if (!available && result?.failureKind === 'quota') break;
-      if (!available && route?.failureKind === 'decision') return { ok: false, target: diffResult.target, ...route };
+      if (!available && ['decision', 'model'].includes(route.failureKind)) return { ok: false, target: diffResult.target, ...route };
       // A reviewer held only by its usage allowance reviews after the reset; the finished work waits.
-      if (!available && route?.deferred) return { ok: false, target: diffResult.target, failureKind: 'quota',
+      if (!available && route.deferred) return { ok: false, target: diffResult.target, failureKind: 'quota',
         error: 'The independent reviewer is waiting for included usage.', resetsAt: route.deferred.resetsAt ?? null, excluded };
       if (!available) throw new Error(`No independent reviewer can take work right now: ${excluded.map(e => `${e.harness} (${e.reason})`).join(', ') || 'no other harness available'}`);
 
@@ -248,13 +254,13 @@ async function executeLocalReview(options, selection) {
       selection.reviewer = reviewer.id;
       result = await dispatchWithReceipt({
         agent: reviewer.id, node: 'local', cwd: snapshot.directory, contextCwd: cwd, contextTask: task,
-        ...(route ? { model: route.model } : {}),
+        model: route.model,
         prompt: buildReviewPrompt(diffResult.diff, { task: options.task, evidence: options.evidence, branch: options.branch || diffResult.target, stat: diffResult.stat, untracked: diffResult.untracked }),
         permissions: { read: true, write: false }, queueIfExhausted: false, allowUnknownAuth: options.allowUnknownAuth === true,
         ...(reviewer.id === 'codex' ? { reviewTarget: { type: 'custom', instructions: buildReviewPrompt(diffResult.diff, { task: options.task, evidence: options.evidence, branch: options.branch || diffResult.target }) } } : {}),
       }, { dispatchFn: options.dispatchFn, validateModel: options.modelValidator, admit: options.admit,
         usagePolicy: options.policy ? async () => options.policy : undefined, selection: route, retryId: options.retryId,
-        role: 'Reviewer', includedUsageOnly: options.includedUsageOnly === true || route?.requiresIncludedUsage === true });
+        role: 'Reviewer', includedUsageOnly: options.includedUsageOnly === true || route.requiresIncludedUsage === true });
       if (result.ok || result.failureKind !== 'quota' || options.reviewer) break;
 
       exhaustedHarnesses.add(reviewer.id);
@@ -263,8 +269,7 @@ async function executeLocalReview(options, selection) {
       if (!(route.candidates || []).some(pair => !exhaustedHarnesses.has(pair.harness))) break;
       const previousRoute = route;
       route = await routeTask(task, {
-        ...options, cwd, model: undefined, role: 'Reviewer', permissions: { read: true, write: false },
-        includedUsageOnly: options.includedUsageOnly === true, independentFrom: author,
+        ...reviewRouteOptions,
         excludeHarnesses: [...new Set([...(options.excludeHarnesses || []), ...exhaustedHarnesses])],
         stageContext: { target: diffResult.target, stat: diffResult.stat ?? null,
           changedBytes: Buffer.byteLength(diffResult.diff), evidence: options.evidence ?? null,
@@ -272,7 +277,7 @@ async function executeLocalReview(options, selection) {
       });
     }
   } finally { removeWorktree(cwd, snapshot.directory); }
-  const excluded = explicit?.excluded ?? route?.excluded ?? [];
+  const excluded = route.excluded ?? [];
   if (!result?.ok) return { ok: false, target: diffResult.target, reviewer: reviewer?.id, error: result?.error,
     failureKind: result?.failureKind, ...(result?.resetsAt ? { resetsAt: result.resetsAt } : {}), excluded };
 
@@ -287,6 +292,6 @@ async function executeLocalReview(options, selection) {
   if (review.verdict === 'REQUEST_CHANGES' || review.riskScore >= 7) {
     await (options.notify || notifyAlert)({ title: `Code review: changes requested by ${review.reviewerName}`, message: `Risk ${review.riskScore ?? 'not stated'}/10 on ${diffResult.target}: ${String(review.summary || '').slice(0, 120)}`, severity: 'warning' });
   }
-  return { ok: true, review, ...(route ? { selection: { harness: route.selected, model: route.model, stateHash: route.stateHash, decisionId: route.decisionId,
-    decisionModel: route.decisionModel, observedModel: result.model ?? null, receiptId: result.receiptId ?? null } } : {}), ...(threadError ? { threadError } : {}) };
+  return { ok: true, review, selection: { harness: route.selected, model: route.model, stateHash: route.stateHash, decisionId: route.decisionId,
+    decisionModel: route.decisionModel, observedModel: result.model ?? null, receiptId: result.receiptId ?? null }, ...(threadError ? { threadError } : {}) };
 }
