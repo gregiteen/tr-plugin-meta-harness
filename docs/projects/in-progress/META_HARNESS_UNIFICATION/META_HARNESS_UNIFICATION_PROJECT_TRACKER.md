@@ -987,7 +987,7 @@ Plan:
 - [x] Gate the managed start paths with SSSS reservations and preserve held work under its public identity.
 - [x] Verify the live status contract, concurrent claim limit, and same-job replay through the native runner.
 - [x] Pass the configured gates on the Mac mini.
-- [ ] Verify both default branches contain the integration.
+- [x] Verify both default branches contain the integration.
 
 ## Action Log
 
@@ -1111,3 +1111,5 @@ R55 coordination boundary: the continuation owner retains native quota classific
 - 2026-12-04T12:58Z — Codex, Mac mini. A focused run executed with the Code Quality parent identity and passed all seven checks. Four different brain scopes shared a node limit of one. The real runner held job `mx8zot23-b0a97618` at load/core 2 and admitted attempt `mx8zoveg-fb31e351` for that same job at 0. The isolated harness recorded one start. The four launch entry points and manual retry returned explicit hold receipts, and usage-drain started nothing until the load dropped.
 
 - 2026-12-04T13:03Z — Codex, Mac mini. Configured full gate `38437024-aeef-4872-bc40-adc843eb3d9d` passed on clean `b341b2d133e1ddf360f12fd0b7e91daf173da76d`. The raw suite reported 695 passes, no failures or cancellations, and two opt-in skips. The linked Decision and System Monitor options then passed together in a sequential focused run with 11 passes and no skips. SSSS verification passed. The full gate runner held `mx8zqgd3-bf9ec033` at load/core 2 and started replay `mx8zqjov-11f5451b` for that same ID at load/core 0. Four scoped concurrency contenders produced one reservation. The isolated Chat job service returned queued, stable job ID and the named hold reason, then cancelled its fixture cleanly. System Monitor's clean `86d11d46` full gate followed with 118 passing tests and receipt `af54c418-2eb8-4ba1-a660-6bed2d132084`. Both configured gates remained intact.
+
+- 2026-12-04T13:04Z — Codex. Published the paired integration after both configured Mini gates passed. Confirmed the private remote `refs/heads/main` by reading each ref directly. System Monitor returned `86d11d46f2afbf4a3a445e8cef53b8fd0b56bd9c`, and Metaharness returned `207f19cbdaba0bf8281ed39e68cbd5d84bc26b97`. The integration preserves the disk-repair source and uses the one existing usage-drain schedule.
