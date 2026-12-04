@@ -24,11 +24,10 @@ function runNode(program, env) {
   });
 }
 
-test('simultaneous processes serialize reservations at the managed-job limit', { timeout: 20_000 }, async t => {
+test('simultaneous processes in different brain scopes share the node reservation limit', { timeout: 20_000 }, async t => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'mh-admission-'));
   t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
   const lock = path.join(directory, 'winner');
-  const env = { TR_PLUGIN_CONFIG: JSON.stringify({ maxManagedJobs: 1 }) };
   const workers = Array.from({ length: 4 }, (_, index) => runNode(`
     import { reserveCapacity } from ${JSON.stringify(new URL('../src/capacity.mjs', import.meta.url).href)};
     import { existsSync, writeFileSync } from 'node:fs';
@@ -41,7 +40,8 @@ test('simultaneous processes serialize reservations at the managed-job limit', {
       await hold.release();
     } else writeFileSync(path.join(${JSON.stringify(directory)}, 'held-${index}'), hold.capacity.reasons.join(','));
     console.log(hold.capacity.verdict);
-  `, env));
+  `, { TR_PLUGIN_ID: 'meta-harness', TR_PLUGIN_CONFIG: JSON.stringify({ maxManagedJobs: 1 }),
+    TR_SECRETS_BRAIN: path.join(directory, `brain-${index}`) }));
   try {
     for (let tries = 0; tries < 300 && fs.readdirSync(directory).length < 4; tries++) await delay(30);
     assert.equal(fs.readdirSync(directory).filter(name => name.startsWith('held-')).length, 3);
@@ -136,6 +136,7 @@ test('the real runner holds at high load and drains the same request after load 
   const original = held.body.job;
   for (const operation of ['orchestrate', 'route', 'coordinate']) {
     const submitted = await run(operation, ['Capacity hold for ' + operation, '--execute', '--background']);
+    assert.equal(submitted.code, 75, JSON.stringify(submitted));
     assert.equal(submitted.body.status, 'held', JSON.stringify(submitted));
     assert.equal(submitted.body.job, submitted.body.queueId);
     assert.match(submitted.body.message, /load-per-core-limit/);

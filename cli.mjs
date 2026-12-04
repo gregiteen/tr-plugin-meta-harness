@@ -181,6 +181,7 @@ export async function run(argv = [], { backgroundJobId } = {}) {
         result = { ...result, job: job.job };
       }
       job?.finish(result);
+      if (result.held && !backgroundJobId) process.exitCode = 75;
       if (!backgroundJobId) console.log(JSON.stringify(result));
     }
   } finally {
@@ -214,6 +215,8 @@ async function observeManagedJob(launch, operation) {
       try { process.kill(launch.pid, 0); }
       catch (error) {
         if (error.code !== 'ESRCH') throw error;
+        const terminal = exactJob(launch.job)?.result;
+        if (terminal) return terminal;
         const { orchestrationJob } = await import('./src/usage-queue.mjs');
         const owned = operation === 'orchestrate' && await orchestrationJob(launch.job);
         return { ok: false, job: launch.job, failureKind: 'lost', error: 'The managed process stopped before reporting a result.',

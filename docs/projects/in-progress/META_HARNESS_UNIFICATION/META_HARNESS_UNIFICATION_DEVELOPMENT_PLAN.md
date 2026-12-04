@@ -645,3 +645,5 @@ Integrate the prepared `8269a22` candidate with the stash reconciliation on loca
 1. Preserve the disk repair edits and record the paired runtime changes before editing source.
 2. Extend the System Monitor runtime and port the saved Metaharness status command to the current owner source. Add reservation and queue handling to the managed entry points and preserve the existing usage and recovery behavior.
 3. Run a high-load then low-load test through the native runner on the Mini. Compare the held ID with the replay and observe worker start. Run each owner's focused checks and configured gates sequentially, preserving the machine-wide gate and recording the results in both trackers.
+
+Re-run the concurrency fixture with a Code Quality parent environment and explicit Metaharness ownership for the child configuration. Verify the cap across distinct scoped brains, then rerun the unchanged configured gate.

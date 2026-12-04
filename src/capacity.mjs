@@ -9,9 +9,13 @@ function ownerAlive({ pid }) {
   catch (error) { return error.code !== 'ESRCH'; }
 }
 
+function nodeConfigDir() {
+  return configDir({ ...process.env, TR_SECRETS_BRAIN: process.env.TR_GLOBAL_BRAIN_DIR });
+}
+
 async function reservationStore() {
   const { PluginStateStore } = await import('./ssss-store.mjs');
-  return new PluginStateStore(path.join(configDir(), 'host-admission.json'), 'meta-harness');
+  return new PluginStateStore(path.join(nodeConfigDir(), 'host-admission.json'), 'meta-harness');
 }
 
 function readReservations(store) {
@@ -22,9 +26,13 @@ function readReservations(store) {
   return rows;
 }
 
-const currentIds = (reservations, options) => new Set([
-  ...activeManagedJobIds(options), ...reservations.filter(ownerAlive).map(row => row.id),
-]);
+function currentIds(reservations, options) {
+  const dirs = new Set([path.join(nodeConfigDir(), 'jobs'), options?.directory || path.join(configDir(), 'jobs')]);
+  return new Set([
+    ...[...dirs].flatMap(directory => activeManagedJobIds({ ...options, directory })),
+    ...reservations.filter(ownerAlive).map(row => row.id),
+  ]);
+}
 
 /** Diagnostic packet consumed by System Monitor without loading System Monitor back. */
 export async function readManagedJobCount(options) {

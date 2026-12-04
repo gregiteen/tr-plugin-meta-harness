@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'meta-harness-test-'));
 process.env.AGENT_DIR = path.join(root, '.agent');
 delete process.env.TR_SECRETS_BRAIN;
+delete process.env.TR_GLOBAL_BRAIN_DIR;
 // A suite started by a managed agent still tests operator actions against an isolated store.
 delete process.env.TR_META_HARNESS_RUN;
 delete process.env.TR_METAHARNESS_JOB;
