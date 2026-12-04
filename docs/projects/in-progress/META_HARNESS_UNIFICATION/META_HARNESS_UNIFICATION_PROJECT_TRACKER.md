@@ -4,7 +4,7 @@
 
 - [x] Read the failed Portfolio job receipt and trace recursive deletion in the worktree owner.
 - [x] Add and test cleanup retries in the linked owner repository.
-- [ ] Record the gate and runtime evidence.
+- [x] Record the gate and runtime evidence.
 
 > **Project status**: On hold for Project Manager dispatch. Development and verification continue directly under the Total Recall rule `metaharness-work-direct-only`.
 
@@ -1072,3 +1072,4 @@ R55 coordination boundary: the continuation owner retains native quota classific
 - 2026-12-04T08:42Z — Codex, Mac mini. Closed `MH-STASH-01` after the clean full gate `bea72a50-4af9-4e19-aa3e-cf8bc504fd2d` passed on `b7892b4911350833ab0550d3267ae45976ad15e2`. The raw suite recorded 685 of 685 tests with zero skips. Both configured checks passed with zero findings. The suite ran against the linked System Monitor and Decision modules. The package dry run included the workspace ownership and native failure classification modules. All 19 saved paths have a disposition above. This verifies the local integration and linked Mini commands. The saved stash remains available, and production retry and publication are separate from this local verification.
 
 - 2026-12-04T08:56Z — Codex, Mac mini, MH-WORKTREE-01. Added bounded retries for recursive worktree removal. Focused isolation and ownership tests exited 0 with six passed and one opt-in test skipped. The regression exercises the Git worktree removal path and verifies the Node retry options and workspace claim release.
+- 2026-12-04T09:08Z — Codex, Mac mini, MH-WORKTREE-01. Code Quality receipt `59855a38-f657-4465-be1e-35f95123f561` passed both gates on clean `fc7910a`, with zero skips and findings. The installed plugin links to this checkout. The old Portfolio job remains a historical failure and its temporary directory is absent.
