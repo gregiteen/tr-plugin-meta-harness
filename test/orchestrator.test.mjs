@@ -12,7 +12,7 @@ import {
   orchestrateGoal,
 } from '../src/orchestrator.mjs';
 import { activeSessions, recentJobs } from '../src/jobs.mjs';
-import { cancelIncludedJob, nextPipelineRetry, orchestrationJob, retryIncludedJob } from '../src/usage-queue.mjs';
+import { cancelIncludedJob, eligibleRetries, nextPipelineRetry,orchestrationJob, retryIncludedJob } from '../src/usage-queue.mjs';
 import { enforceIncludedUsage } from '../src/included-usage.mjs';
 import { configDir } from '../src/paths.mjs';
 import { PluginStateStore } from '../src/ssss-store.mjs';
@@ -263,4 +263,56 @@ test('recentJobs and activeSessions surface completed, failed, and resumable run
   assert.equal(done.status, 'completed');
   assert.equal(done.canResume, false);
   assert.equal(recentJobs({ directory: dir, limit: 1 }).length, 1);
+});
+
+test('finished work whose reviewer is at its usage limit is held, then only reviewed and landed', async t => {
+  const cwd = tmp(t);
+  const id = 'held-for-review';
+  const resetsAt = new Date(Date.now() - 1000).toISOString();
+  let runs = 0, closeouts = 0;
+  const fixtures = {
+    ...decisionFixture(['codex']), policy: { enabled: false }, modelValidator: () => ({ ok: true, source: 'catalog' }),
+    dispatchFn: async () => ({ ok: true, response: JSON.stringify({ subtasks: [{ id: 'a', task: 'Only change' }] }) }),
+    routeFn: async () => {
+      runs += 1;
+      return { ok: false, failureKind: 'review-unavailable', needsLanding: true, resetsAt,
+        error: 'The independent reviewer is waiting for included usage.',
+        branch: 'meta-harness/finished', commit: 'c'.repeat(40), baseCommit: 'b'.repeat(40), harness: 'codex', attempts: [] };
+    },
+    closeFn: async request => {
+      closeouts += 1;
+      assert.deepEqual([request.branch, request.commit, request.baseCommit, request.author],
+        ['meta-harness/finished', 'c'.repeat(40), 'b'.repeat(40), 'codex']);
+      return { ok: true, landing: { commit: 'landed-commit', verified: true } };
+    },
+  };
+  await enforceIncludedUsage();
+  const first = await orchestrateGoal('Land one change', { cwd, execute: true, orchestrationId: id, ...fixtures });
+  assert.equal(first.ok, false);
+  assert.equal(first.held, true, JSON.stringify(first));
+  assert.equal(first.status, 'held');
+  assert.equal(first.needsReview, false);
+  assert.match(first.message, /Held, not failed/);
+  assert.equal(first.subtasks[0].pendingLanding.attempts, 1);
+  const later = Date.parse((await orchestrationJob(id)).finishedAt) + 300_001;
+  assert.ok((await eligibleRetries(later)).includes(id));
+  const completed = await retryIncludedJob(id, { now: later, orchestrate: (task, options) => orchestrateGoal(task, { ...options, ...fixtures }) });
+  assert.equal(completed.ok, true, JSON.stringify(completed));
+  assert.equal(completed.subtasks[0].landing.commit, 'landed-commit');
+  assert.equal(runs, 1, 'the agent must not redo finished work');
+  assert.equal(closeouts, 1);
+});
+
+test('held jobs in different workspaces all start after their reset; one workspace runs one retry at a time', async t => {
+  const now = Date.now();
+  const [one, two] = [tmp(t), tmp(t)];
+  const store = new PluginStateStore(path.join(configDir(), 'usage-queue.json'), 'meta-harness');
+  const held = (id, workspace) => ({ id, task: 'Held objective', workspace, role: 'Orchestrator', status: 'waiting', ownerPid: null,
+    attempts: 0, needsReview: false, resetsAt: new Date(now - 1000).toISOString(), finishedAt: new Date(now - 600_000).toISOString(),
+    replay: { kind: 'orchestrate', controls: {}, checkpoint: { phase: 'planning' } } });
+  store.write([...store.read([]), held('hold-a', one), held('hold-b', two), held('hold-c', one)]);
+  t.after(async () => { for (const id of ['hold-a', 'hold-b', 'hold-c']) await cancelIncludedJob(id).catch(() => {}); });
+  const eligible = await eligibleRetries(now);
+  assert.ok(eligible.includes('hold-a') && eligible.includes('hold-b'));
+  assert.ok(!eligible.includes('hold-c'));
 });

@@ -119,7 +119,8 @@ export async function closeOutJob({ cwd, branch, baseCommit, commit = baseCommit
     await removeJobBranch(cwd, branch, commit, { protectedRef: target.ref });
     return { ok: true, review, landing: { ...landing, branchDeleted: true }, push: { pushed: !existing, ...landing } };
   } catch (error) {
-    return { ok: false, failureKind: phase, needsLanding: !landing, error: error.message, review, ...(landing ? { landing } : {}) };
+    return { ok: false, failureKind: phase, needsLanding: !landing, error: error.message, review, ...(landing ? { landing } : {}),
+      ...(phase === 'review-unavailable' && review?.failureKind === 'quota' ? { resetsAt: review.resetsAt ?? null } : {}) };
   } finally {
     if (directory) removeWorktree(cwd, directory);
   }

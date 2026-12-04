@@ -16,6 +16,7 @@ import { routeTask } from './router.mjs';
 import { continueJob } from './session-jobs.mjs';
 import { isGitRepo, isDirty, headCommit } from './worktree.mjs';
 import { reviewBlocksPush } from './review.mjs';
+import { closeOutJob } from './closeout.mjs';
 import { lastJsonWith } from './json-reply.mjs';
 import { summarizeTaskTitle } from './jobs.mjs';
 import { createThread, appendThreadTurn, updateThread } from './threads.mjs';
@@ -28,6 +29,7 @@ const PLAN_GOAL = 'Return a valid task plan with titled subtasks and dependency 
 const RETRYABLE_PLANNING = new Set(['admission-unavailable', 'agent', 'circuit-breaker', 'goal', 'lost', 'not-ready', 'process', 'quota', 'schema']);
 const LIMIT_FIELDS = ['maxBudgetUsd', 'maxTokens', 'maxTurns'];
 const MAX_SUBTASKS = 12;
+const MAX_LANDING_REVIEWS = 5;
 
 function defaultExecGit(cwd, args) {
   return execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
@@ -285,8 +287,12 @@ export async function orchestrateGoal(goal, options = {}) {
   // A later process has no reliable remaining allowance for an explicit cap.
   if (LIMIT_FIELDS.some(key => options[key] !== undefined) && !result.launchPrevented) result.recoverable = false;
   const recovery = await finishOrchestrationJob(id, result);
-  return { ...result, ...(recovery.status === 'waiting'
-    ? { queued: true, queueId: id, needsReview: recovery.needsReview } : {}) };
+  if (recovery.status !== 'waiting') return result;
+  // A hold is not a failure: the same job resumes from the usage queue after the reset.
+  const held = !recovery.needsReview;
+  return { ...result, queued: true, queueId: id, needsReview: recovery.needsReview,
+    ...(held ? { held: true, status: 'held', resetsAt: recovery.resetsAt ?? null,
+      message: `Held, not failed: job ${id} resumes automatically${recovery.resetsAt ? ` after ${recovery.resetsAt}` : ''}. Follow it with watch ${id}.` } : {}) };
 }
 
 async function runOrchestration(goal, options, save = async () => {}) {
@@ -309,22 +315,32 @@ async function runOrchestration(goal, options, save = async () => {}) {
       ? await routeTask(goal, { ...plannerOptions, excludeHarnesses: [...(options.excludeHarnesses || []), prior.harness],
         stageContext: { previousFailure: prior.kind } })
       : null;
-    const planner = alternate?.ok ? alternate : await routeTask(goal, plannerOptions);
-    if (!planner.ok) {
-      const failureKind = planner.failureKind || planner.deferred?.failureKind;
-      return { ...planner, failureKind, resetsAt: planner.deferred?.resetsAt, mode: 'orchestrate',
-        recoverable: RETRYABLE_PLANNING.has(failureKind), durationMs: Date.now() - started };
-    }
-
     const prompt = buildPlannerPrompt(goal, cwd);
-    const planResult = await dispatchWithReceipt({
-      agent: planner.selected, ...(planner.model !== null ? { model: planner.model } : {}),
-      node, cwd, contextCwd: cwd, contextTask: prompt, prompt, goal: PLAN_GOAL,
-      ...limits,
-      permissions, timeoutMs, allowUnknownAuth: options.allowUnknownAuth === true,
-    }, { node, role: 'Orchestrator', manageWrites: false, dispatchFn: options.dispatchFn, validateModel: options.modelValidator,
-      usagePolicy: options.policy ? async () => options.policy : undefined, admit: options.admit, retryId: options.orchestrationId,
-      selection: planner, includedUsageOnly: planner.requiresIncludedUsage === true });
+    const walled = [];
+    let planner = alternate?.ok ? alternate : await routeTask(goal, plannerOptions);
+    let planResult;
+    for (;;) {
+      if (!planner.ok) {
+        const failureKind = walled.length ? 'quota' : planner.failureKind || planner.deferred?.failureKind;
+        const resetsAt = [...walled, planner.deferred?.resetsAt].filter(value => Number.isFinite(Date.parse(value))).sort()[0];
+        return { ...planner, failureKind, resetsAt, mode: 'orchestrate',
+          ...(failureKind === 'quota' ? { error: 'The included usage allowance is exhausted.', launchPrevented: true } : {}),
+          recoverable: RETRYABLE_PLANNING.has(failureKind), durationMs: Date.now() - started };
+      }
+      planResult = await dispatchWithReceipt({
+        agent: planner.selected, ...(planner.model !== null ? { model: planner.model } : {}),
+        node, cwd, contextCwd: cwd, contextTask: prompt, prompt, goal: PLAN_GOAL,
+        ...limits,
+        permissions, timeoutMs, allowUnknownAuth: options.allowUnknownAuth === true,
+      }, { node, role: 'Orchestrator', manageWrites: false, dispatchFn: options.dispatchFn, validateModel: options.modelValidator,
+        usagePolicy: options.policy ? async () => options.policy : undefined, admit: options.admit, retryId: options.orchestrationId,
+        selection: planner, includedUsageOnly: planner.requiresIncludedUsage === true });
+      // A planner at its usage limit hands planning to another included harness in the same pass.
+      if (planResult.ok || planResult.failureKind !== 'quota' || options.orchestrator || !options.orchestrationId) break;
+      walled.push(planResult.resetsAt);
+      plannerOptions.excludeHarnesses = [...(plannerOptions.excludeHarnesses || []), planner.selected];
+      planner = await routeTask(goal, { ...plannerOptions, stageContext: { previousFailure: 'quota' } });
+    }
     if (!planResult.ok) {
       await save({ phase: 'planning', plannerFailure: { harness: planner.selected, kind: planResult.failureKind } });
       return { ...planResult, mode: 'orchestrate', durationMs: Date.now() - started,
@@ -361,6 +377,7 @@ async function runOrchestration(goal, options, save = async () => {}) {
   const routeFn = options.routeFn || executeRoutedTask;
   const resumeFn = options.resumeFn || continueJob;
   const landFn = options.landFn || landReviewedBranch;
+  const closeFn = options.closeFn || closeOutJob;
   const outcomes = new Map(savedOutcomes.map(entry => [entry.id, entry]));
   const inFlight = new Set();
   let writing = Promise.resolve();
@@ -411,7 +428,15 @@ async function runOrchestration(goal, options, save = async () => {}) {
       await checkpoint('executing');
       let runResult;
       try {
-        runResult = saved?.continuation
+        // Finished work that only lacked its review is reviewed and landed; the agent does not run again.
+        const waitingReview = saved?.pendingLanding;
+        runResult = waitingReview
+          ? { ...await closeFn({ cwd: subtask.cwd, branch: waitingReview.branch, baseCommit: waitingReview.baseCommit,
+            commit: waitingReview.commit, author: waitingReview.author, task: subtask.task, threadId,
+            evidence: { goalCheck: saved.goalCheck ?? null, gate: saved.gate ?? null }, dispatchFn: options.dispatchFn,
+            allowUnknownAuth: options.allowUnknownAuth === true, availableHarnesses: options.availableHarnesses }),
+          branch: waitingReview.branch, commit: waitingReview.commit, baseCommit: waitingReview.baseCommit, harness: waitingReview.author }
+          : saved?.continuation
           ? await resumeFn(options.orchestrationId, `Continue the saved work and verify completion of "${subtask.title}". Prior failure: ${saved.error}`, {
             recordedAttempt: saved.continuation, gate: routeOpts.gate, gateOptions: routeOpts.gateOptions,
             ...(routeOpts.timeoutMs ? { deadlineMs: routeOpts.timeoutMs } : {}),
@@ -422,7 +447,7 @@ async function runOrchestration(goal, options, save = async () => {}) {
       }
 
       let recovery = null;
-      if (!saved?.continuation && !runResult?.ok && !runResult?.cancelled && !cancellationResult()) {
+      if (!saved?.continuation && !saved?.pendingLanding && !runResult?.ok && !runResult?.cancelled && !cancellationResult()) {
         recovery = await recoverSubtask(subtask, runResult, {
           resumeFn,
           routeFn,
@@ -452,7 +477,15 @@ async function runOrchestration(goal, options, save = async () => {}) {
         !runResult?.keptWorktree && !lastAttempt?.keptWorktree
         ? { progressFile, sessionId, branch, workspace: subtask.cwd,
           baseCommit: runResult.baseCommit || saved?.continuation?.baseCommit } : saved?.continuation;
-      const recoverable = !runResult?.ok && (continuation && (RETRYABLE_PLANNING.has(failureKind) || failureKind === 'gate') ||
+      const landingCommit = runResult?.commit || lastAttempt?.commit;
+      const landingBase = runResult?.baseCommit || saved?.pendingLanding?.baseCommit;
+      const author = runResult?.harness || lastAttempt?.harness || saved?.pendingLanding?.author;
+      const landingAttempts = (saved?.pendingLanding?.attempts || 0) + 1;
+      // An unreviewed finished branch waits for its reviewer; five reviews without a verdict need a person.
+      const pendingLanding = !runResult?.ok && failureKind === 'review-unavailable' && runResult?.needsLanding &&
+        branch && landingCommit && landingBase && author && landingAttempts <= MAX_LANDING_REVIEWS
+        ? { branch, commit: landingCommit, baseCommit: landingBase, author, attempts: landingAttempts } : null;
+      const recoverable = !runResult?.ok && (pendingLanding || continuation && (RETRYABLE_PLANNING.has(failureKind) || failureKind === 'gate') ||
         (!branch && (runResult?.queued || (runResult?.launchPrevented && RETRYABLE_PLANNING.has(failureKind)))));
       const entry = {
         id: subtask.id,
@@ -468,6 +501,7 @@ async function runOrchestration(goal, options, save = async () => {}) {
         ...(landing || runResult?.landing ? { landing: landing || runResult.landing } : {}),
         ...(runResult?.ok ? {} : { error: runResult?.error || recovery?.diagnosis || 'Subtask failed.', failureKind,
           recoverable: Boolean(recoverable), ...(continuation ? { continuation } : {}),
+          ...(pendingLanding ? { pendingLanding } : {}),
           ...(runResult?.resetsAt ? { resetsAt: runResult.resetsAt } : {}) }),
       };
       outcomes.set(subtask.id, entry);
@@ -493,7 +527,8 @@ async function runOrchestration(goal, options, save = async () => {}) {
     } catch { /* non-fatal */ }
   }
 
-  if (failed.length && options.notify !== false) {
+  // A hold resumes by itself, so only work that needs a person raises the alert.
+  if (failed.some(r => !r.skipped && !r.recoverable) && options.notify !== false) {
     try {
       await notifyAlert({
         title: `Metaharness Orchestrator: ${failed.length} subtask(s) need attention`,

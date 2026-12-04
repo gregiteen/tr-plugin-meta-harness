@@ -319,3 +319,51 @@ test('a blocking review finding still escalates to another harness', async t => 
   assert.equal(result.ok, true);
   assert.equal(result.attempts[0].failureKind, 'review');
 });
+
+test('a usage limit on one harness moves the route to another, and the route holds only when none remains', async t => {
+  const { cwd } = repo(t);
+  const resetsAt = new Date(Date.now() + 3600_000).toISOString();
+  const limit = { ok: false, failureKind: 'quota', error: 'Session limit.', resetsAt };
+  const launched = [];
+  const options = { cwd, retryId: 'held-job', progressDir: false, pool: ['claude', 'codex'], excludeHarnesses: [], policy: { enabled: false } };
+  const done = await executeRoutedTask('task', { ...options, dispatchFn: async request => {
+    launched.push(request.agent);
+    assert.equal(request.queueIfExhausted, false, 'an attempt must not queue a competing replay');
+    return request.agent === 'claude' ? limit : write(request);
+  } });
+  assert.equal(done.ok, true, JSON.stringify(done));
+  assert.deepEqual(launched, ['claude', 'codex']);
+  assert.deepEqual(done.attempts.map(attempt => attempt.failureKind), ['quota', undefined]);
+
+  const before = await listIncludedJobs();
+  const held = await executeRoutedTask('task', { ...options, dispatchFn: async () => limit });
+  assert.equal(held.ok, false);
+  assert.equal(held.failureKind, 'quota');
+  assert.equal(held.queued, true);
+  assert.equal(held.queueId, 'held-job');
+  assert.equal(held.resetsAt, resetsAt);
+  assert.deepEqual(held.attempts.map(attempt => attempt.harness), ['claude', 'codex']);
+  assert.deepEqual(await listIncludedJobs(), before, 'the caller owns the hold');
+});
+
+test('a verifier at its usage limit does not stop the other family from doing the work', async t => {
+  const { cwd } = repo(t);
+  const resetsAt = new Date(Date.now() + 3600_000).toISOString();
+  const launched = [];
+  const result = await execute('Change one file.', {
+    ...decisionFixture(['codex', 'agy']), cwd, progressDir: false, retryId: 'held-job', requireIndependentVerifier: true,
+    policy: { enabled: true, agy: { plan: 'google-personal' } }, modelValidator: () => ({ ok: true, source: 'catalog' }), recordReceipt: async () => {},
+    admit: async agent => agent === 'agy'
+      ? { ok: false, failureKind: 'quota', error: 'This harness is waiting for included usage.', resetsAt }
+      : { ok: true, plan: 'pro' },
+    dispatchFn: async request => { launched.push(request.agent); return { ...await write(request), model: request.model }; },
+    reviewFn: async () => ({ ok: false, failureKind: 'quota', error: 'The independent reviewer is waiting for included usage.', resetsAt }),
+  });
+  assert.deepEqual(launched, ['codex'], JSON.stringify(result).slice(0, 1500));
+  assert.equal(result.failureKind, 'review-unavailable', JSON.stringify(result));
+  assert.equal(result.needsLanding, true);
+  assert.equal(result.resetsAt, resetsAt);
+  assert.equal(result.harness, 'codex');
+  assert.match(result.branch, /^meta-harness\//);
+  assert.ok(result.commit && result.baseCommit);
+});

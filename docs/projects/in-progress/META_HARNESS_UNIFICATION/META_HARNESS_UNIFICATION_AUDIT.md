@@ -831,3 +831,24 @@ Additional operator evidence identifies `test/cascade.test.mjs`, `test/routing-d
 During final caller-path review, found a remaining bypass in `createMcpTools`: its callback selected the raw alerts CLI whenever the sink path was absent, ignoring the forwarded test-mode marker. Route that path through `notifyAlert` whenever either test mode or a sink is present, and add a regression at the MCP outbound callback boundary with a forbidden CLI stub.
 
 The PR's independent review identified that importing `alerts.mjs` into `worker.mjs` and `mcp-server.mjs` breaks the portable `workerProgram()` bundle: its explicit file list omits `alerts.mjs`, and that module has a larger dependency graph. Keep the test-mode alert boundary in a small built-ins-only module included in the portable bundle; production alerting in worker and MCP code retains its existing CLI behavior when test mode is absent.
+
+## Local Ollama capacity is not an executable alert fallback — 2026-12-04
+
+Live `inspect` verified a chat model on `portfolio-site` (`qwen3.5:2b-q4_K_M`) and on Greg's MacBook (`qwen2.5:0.5b`); the Mini reports no chat model. Both available Ollama rows have `executionVerified:false`. In `src/worker.mjs`, Ollama is a plain-text adapter: it launches `ollama run <model>` and parses text, with no CLI/plugin tool loop. The Alert remediation prompt requires verified owner reads, live host sampling, an authorized cleanup operation and post-cleanup verification, which this adapter cannot execute. `src/pool.mjs:localExecutionNode` also refuses remote automatic placement without explicit node and absolute workspace. Thus no current Ollama route is safe for this tool-using workflow; keep it outside included subscription admission and do not bypass the remote workspace boundary.
+
+Finding classification: verified capability gap, not an allowed fallback in this incident response. A harmless live Ollama launch was not attempted because the current worker cannot fulfill even the harmless workspace-bound task contract and the controlling integration job forbids a nested route. Reassess only after the owner has a real tool-capable adapter and verified workspace mapping.
+
+### Orchestration recovery incident — December 3, 2026
+
+Three Mac mini orchestration receipts ended in goal failure or timeout, and the incident investigation `mx8coyvs-f5c6b246` timed out in planning. The planner inherited the work goal, while the orchestrator returned immediately on planner failure. Cloud Claude dispatches `mx82buet-9fb9160b` and `mx7mepgf-631cbf6c` reported session limits as generic agent errors. The running quota drain only selected coordinated pipelines. The planner's three-minute limit and fallback session timer were still present on the release candidate. The Mac mini fast gate passed SSSS validation. The cloud remains on commit `07f3ec7`.
+
+### Included usage must never fail a job — December 4, 2026
+
+Greg's requirement: a job must never fail because included usage is exhausted. Evidence from the Mac mini: orchestrations `mx8d7s0x-311f6adf`, `mx8dd9jt-583ff8b3`, `mx8dgoo5-d08c2cf7` and `mx8dkwiy-0273ee1f` ended with `failureKind: quota` while Codex reported 50 percent weekly usage. Findings in the code at `a00f3ac`:
+
+1. `src/router.mjs` counts only a harness with eligible models as an independent verifier. A quota wall on Claude therefore removes the only verifier, Codex is excluded as an implementer, no candidate remains and the route is deferred. One exhausted harness stops all write work.
+2. `src/cascade.mjs` stops a route on the first quota result when it runs under an orchestration, and a route that queued itself never tries another included harness.
+3. `src/closeout.mjs` reports a review that could not run as `review-unavailable`, and `src/orchestrator.mjs` records that subtask as not recoverable. Orchestration `mx8f25a9-c3367cf1` stopped for review this way after a state-lock timeout, with its work committed on a branch.
+4. `src/usage-queue.mjs` blocks every waiting job while one retry runs, and `usage-drain` starts one job per pass. `mx8dkwiy-0273ee1f` stayed waiting after its 03:10Z reset.
+5. A held orchestration prints `ok:false` with the provider error and raises the "need attention" alert, so callers read a hold as a failure.
+6. The planner returns on a quota result without trying another included harness in the same pass.

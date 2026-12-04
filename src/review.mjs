@@ -227,6 +227,9 @@ async function executeLocalReview(options, selection) {
     : route.ok ? { id: route.selected, name: route.selectedName, family: route.selectedFamily } : null;
   const excluded = explicit?.excluded ?? route?.excluded ?? [];
   if (!reviewer && route?.failureKind === 'decision') return { ok: false, target: diffResult.target, ...route };
+  // A reviewer held only by its usage allowance reviews after the reset; the finished work waits for it.
+  if (!reviewer && route?.deferred) return { ok: false, target: diffResult.target, failureKind: 'quota',
+    error: 'The independent reviewer is waiting for included usage.', resetsAt: route.deferred.resetsAt ?? null, excluded };
   if (!reviewer) throw new Error(`No independent reviewer can take work right now: ${excluded.map(e => `${e.harness} (${e.reason})`).join(', ') || 'no other harness available'}`);
 
   const authorFamily = ADAPTER_CATALOG[author]?.family || null;

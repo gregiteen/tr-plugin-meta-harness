@@ -95,7 +95,8 @@ export async function run(argv = [], { backgroundJobId } = {}) {
     let result;
     try { result = await observeOrchestration(await detachRun(argv)); }
     catch (error) { result = { ok: false, failureKind: 'process', error: error.message }; }
-    if (!result.ok) process.exitCode = 1;
+    // 75 (temporary failure) tells the caller the job is held and will resume, not that it failed.
+    if (!result.ok) process.exitCode = result.held ? 75 : 1;
     console.log(JSON.stringify(result));
     return;
   }
@@ -321,13 +322,18 @@ async function runOperation(argv, { background = false } = {}) {
     const queue = await import('./src/usage-queue.mjs');
     if (operation === 'usage-queue') result = { ok: true, jobs: await queue.listIncludedJobs() };
     else if (operation === 'usage-drain') {
-      const next = await queue.nextPipelineRetry();
-      if (!next) result = { ok: true, status: 'idle' };
+      const eligible = await queue.eligibleRetries();
+      if (!eligible.length) result = { ok: true, status: 'idle' };
       else if (evaluateRunawayBreakers().tripped) result = { ok: true, status: 'in-progress', reason: 'shared-capacity' };
       else {
         const { readIncludedPolicy } = await import('./src/included-usage.mjs');
         if (!(await readIncludedPolicy()).enabled) result = { ok: false, error: 'Queued pipelines need included usage enabled.' };
-        else result = { ...await detachRun([...argv.slice(0, 3), 'usage-retry', next, '--background', '--json']), queueId: next };
+        else {
+          // Every held job past its reset starts in this pass; jobs in one workspace go one at a time.
+          const started = [];
+          for (const next of eligible) started.push({ ...await detachRun([...argv.slice(0, 3), 'usage-retry', next, '--background', '--json']), queueId: next });
+          result = { ...started[0], started };
+        }
       }
     }
     else if (operation === 'usage-reconcile') result = await queue.archiveUnreplayableReasoning({ apply: has('--apply') });

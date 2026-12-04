@@ -367,7 +367,9 @@ export async function routeTask(taskDescription, options = {}) {
         (harness === 'claude' && (admission?.claudePlan || admission?.key) ? 'Claude Max' : null) },
     };
   }));
-  const verifierCandidates = harnesses.filter(row => row.eligibleModels.length &&
+  // A harness held only by a quota wall reviews after its reset, so the other family can do the work now.
+  const verifierCandidates = harnesses.filter(row =>
+    (row.eligibleModels.length || (row.exclusion?.failureKind === 'quota' && row.ineligibleModels.length)) &&
     (!options.verifierHarness || row.harness === options.verifierHarness));
   const independentFrom = options.independentFrom;
   for (const row of harnesses) {

@@ -128,12 +128,22 @@ export async function listIncludedJobs() {
   return jobs.map(publicJob);
 }
 
-/** The scheduler starts at most one eligible retry on each pass. */
-export async function nextPipelineRetry(now = Date.now()) {
+/** Every held job past its reset is eligible; two retries never write in one workspace at once. */
+export async function eligibleRetries(now = Date.now()) {
   const jobs = await recoverAbandonedJobs(readRows(await queueStore()), now);
-  if (jobs.some(retryInProgress)) return null;
-  return jobs.find(job => job.status === 'waiting' && job.replay && !job.needsReview &&
-    !(Date.parse(job.resetsAt) > now) && !(Date.parse(job.finishedAt) > now - 5 * 60_000))?.id || null;
+  const busy = new Set(jobs.filter(retryInProgress).map(job => job.workspace));
+  const eligible = [];
+  for (const job of jobs) {
+    if (job.status !== 'waiting' || !job.replay || job.needsReview || busy.has(job.workspace) ||
+        Date.parse(job.resetsAt) > now || Date.parse(job.finishedAt) > now - 5 * 60_000) continue;
+    busy.add(job.workspace);
+    eligible.push(job.id);
+  }
+  return eligible;
+}
+
+export async function nextPipelineRetry(now = Date.now()) {
+  return (await eligibleRetries(now))[0] || null;
 }
 
 /** Preserve legacy, non-replayable attempts before removing them from the waiting count. */
@@ -182,8 +192,8 @@ export async function retryIncludedJob(id, { dispatch, route, coordinate, orches
   const claimed = await mutateQueue(jobs => updateJob(jobs, id, job => {
     if (job.status !== 'waiting') throw new Error('Only a waiting job can be retried.');
     if (job.needsReview || !job.replay) throw new Error('Review the prior attempt and resubmit this task from its original workspace.');
-    if (jobs.some(retryInProgress)) {
-      throw new Error('Another retry is already running on this node.');
+    if (jobs.some(row => retryInProgress(row) && row.workspace === job.workspace)) {
+      throw new Error('Another retry is already running in this workspace.');
     }
     if (Date.parse(job.resetsAt) > now) throw new Error('The provider-reported reset time has not arrived.');
     return { ...job, status: 'running', ownerPid: process.pid, attempts: job.attempts + 1,

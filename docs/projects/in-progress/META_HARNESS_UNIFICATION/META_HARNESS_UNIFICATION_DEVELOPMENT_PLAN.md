@@ -515,3 +515,20 @@ Reproduce the one-turn false failure, verify one completed native reply with the
 4. Run only the guarded no-delivery regression suites and compare the operator alert ledger before and after.
 5. Exercise the MCP outbound callback with test mode set and the sink missing; verify that its CLI adapter is never invoked.
 6. Resolve independent review finding by extracting test-sink behavior to a built-ins-only helper, including it in the portable worker bundle, and verifying the bundled worker starts plus all guarded alert suites pass.
+
+### Ollama alert fallback assessment — 2026-12-04
+
+No route-source change is planned for this incident. The current adapter cannot run the authorized Alert workflow and has no verified remote workspace path. Before a future fallback, add tool-capability evidence and a harmless live route acceptance on a mapped node; preserve no-charge billing and existing metered/included admission rules.
+
+### Orchestration recovery ownership
+
+Correct native Claude quota classification and planner goal scope. Connect recoverable orchestration holds to scheduled retry, preserve completed outcomes and the original job identity, and verify the failure and recovery paths in focused Mac mini tests. Remove fixed timeouts from the planner and its local workers. Preserve goal, gate, and review evidence on completion.
+
+### Included usage holds — December 4, 2026
+
+1. Router: count a quota-walled harness as a future verifier.
+2. Cascade: fail over on quota, hold once when every included harness is exhausted.
+3. Review and closeout: classify a deferred reviewer as quota with its reset.
+4. Orchestrator: planner failover on quota; replay only the closeout for a branch awaiting review; report holds as holds; no alert for a hold.
+5. Usage queue and `usage-drain`: start every eligible held job, one per workspace.
+6. Tests in `test/cascade.test.mjs`, `test/orchestrator.test.mjs` and `test/routing-decision.test.mjs`; run the focused suites and the repository gate on the Mac mini; update the skill; install and verify `mx8dkwiy-0273ee1f` resumes.

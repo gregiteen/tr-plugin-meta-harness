@@ -581,3 +581,13 @@ Propagate the test sink path through `mcpConfigFor()` only when the parent expli
 `notifyAlert` checks explicit test mode before any external CLI call. With test mode enabled, it records to the explicit private JSONL sink or returns a blocked receipt if that sink is absent. MCP child configuration forwards both test mode and sink settings. Fixture entry points inject in-memory recorders. With test mode absent, the existing Total Recall alert CLI path remains intact.
 
 The boundary implementation is a built-ins-only `test-alerts.mjs` helper included in `workerProgram()`'s explicit portable module bundle. The worker and MCP outbound callers invoke this helper before their existing CLI path, so tests fail closed without importing the non-portable full alert subsystem; production calls pass through to the established CLI when no test marker or sink exists.
+
+For a no-charge local candidate, admission also requires adapter capability evidence for the task's operations. The current Ollama worker is plain text and cannot invoke owner CLIs or verify host state, so it cannot serve alert remediation or disk cleanup. Remote placement requires the existing explicit node/workspace mapping contract. Never promote a discovered model to a tool-capable route by changing only the included-provider list.
+
+### Orchestration recovery ownership
+
+Keep the planner goal scoped to the plan. Reuse the SSSS retry ledger and daemon drain for the parent orchestration. Persist the plan, successful outcomes, and saved continuation evidence. A retry must preserve dependency order and withhold re-execution of an uncertain write. Use the existing stall watchdog for the planner and orchestration workers. Keep requested deadlines explicit at the session boundary.
+
+### Included usage holds — December 4, 2026
+
+`router.mjs` admits an implementer when its independent verifier is excluded only by a quota wall. `cascade.mjs` disables per-attempt queueing, continues selection after a quota result and returns one hold for the route when no included harness remains. `review.mjs` returns a `quota` result with `resetsAt` when the reviewer is deferred, and `closeout.mjs` passes that reset on. `orchestrator.mjs` saves `pendingLanding` (branch, commit, base, author) for a `review-unavailable` subtask and, on replay, runs only the closeout again, at most five times. `usage-queue.mjs` lists every eligible retry and blocks only a second retry in the same workspace; `usage-drain` starts each one.

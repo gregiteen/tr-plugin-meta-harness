@@ -459,3 +459,19 @@ Apply fixture-level recording notifiers to every selected synthetic test path th
 ### R54 — Isolate synthetic test notifications
 
 All synthetic coordinator, cascade, routing, review, MCP and dispatch-admission fixtures must record notifications locally. In test mode, an absent sink is a hard delivery block at the outbound notifier boundary, including spawned MCP processes. Preserve normal production alert routing when test mode is absent and prove it using a disposable CLI sink.
+
+### No-charge local capacity and tool use — 2026-12-04
+
+An installed local model is a candidate only for workloads its adapter can execute safely. Do not admit plain-text Ollama for a task requiring repository tools, plugin operations, host verification or cleanup. Do not infer remote workspace paths; remote execution requires a verified explicit mapping. Metered provider admission and included usage rules remain unchanged.
+
+### Orchestration recovery ownership
+
+An accepted orchestration owns recovery through verified completion. A failed planning attempt keeps the job recoverable. Provider session limits retain reset evidence. Quota holds preserve completed steps and resume under the original job identity. A write that cannot be resumed safely requires recorded evidence and an explicit operator decision. Keep active orchestration steps running without a default wall-clock deadline. Honor a deadline the operator supplies and report stalls through the existing watchdog.
+
+### Included usage holds — December 4, 2026
+
+- A quota result on one included harness moves the work to another admitted included harness. A job is held only when no included harness has allowance.
+- A harness at a reported quota wall still counts as the future independent verifier, so the other family can do the work now. The finished branch waits for review and lands after the reset.
+- A hold keeps the original job ID, reports `held: true` with its reset time, raises no failure alert and resumes through the existing `usage-drain` placement.
+- Every eligible held job starts after its reset; only jobs in the same workspace wait for one another.
+- No job moves from a subscription to metered or paid use.
