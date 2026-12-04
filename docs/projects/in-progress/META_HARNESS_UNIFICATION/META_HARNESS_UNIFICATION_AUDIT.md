@@ -1,3 +1,7 @@
+## AH-18 — Read-only host admission
+
+The Mac mini returned a host-capacity hold at 1.61 load per core and four managed jobs. The current launcher attempts mesh placement for a saturated read-only dispatch, then creates a durable host hold if no peer takes it. The same fallback runs during a retry. Auto placement also excludes saturated destinations before checking their workspace and allowable harness.
+
 ## Saved-work quota fallback, December 4, 2026
 
 The installed Lesson Review profile stopped Codex at 80 percent, while the live provider showed the weekly window at exactly 80 percent and still admitted Codex. Clearing the stale global Lesson Review hold left 252 pending and zero active. The cloud queue is separate and reported zero pending. AI Models copied the percentages from Metaharness but dropped the provider reset timestamps and window data. The operator reported one OpenAI discretionary reset remaining. The Codex account probe does not report discretionary reset count.
@@ -1066,3 +1070,8 @@ Live reads on Gregorys-Mac-mini.local between 20:39Z and 21:16Z, at Greg's repor
   - Cause: `closeOutJob` (`src/closeout.mjs`) treats a job as landed only when its whole patch reverse-applies on the remote tip. It never asks whether the job commit is already in the remote history. Later commits that edit the same files make the reverse check fail, and `apply --3way` then conflicts with the job's own changes.
   - Fix: a job whose commit is an ancestor of the remote tip is already landed. Closeout records proof and cleans up without applying, reviewing or pushing again. Agent-closable.
 - **AH-14 follow-ups refused for held jobs (22:33Z).** `meta-harness reply` on held orchestrations `mx9gnrbj-4d3d5de8` and `mx9goltw-bc090943` returned "Job ... has finished." `appendCommand` (`src/control.mjs`) refuses any job with a `result`, and a capacity or goal hold writes a held result while the queue entry stays open. Chat must send follow-ups to the same job, so a held job needs a durable follow-up that the resumed run receives. Fixed: `addQueuedFollowUp` stores reply and goal text on the waiting orchestration row (at most 20), and the retry gives them to the planner, every unfinished subtask and every continuation through `withFollowUps`.
+## Lesson Review recovery — 2026-12-04
+
+- **AH-17.** Jobs `request-31bf5e5e` and `request-487c5adf` reached Claude with task context. The durable goal receipts show CLI approval timeouts and preflight failures. The Lesson worker sets `operator` approval; the Claude driver removes its default permission mode in that case. Bootstrap records a directory receipt, but the worker is told never to refresh it. Dispatch also discovers the CLI using a broader PATH than the child inherits.
+- `request-1c80631b` failed Decision credential audit before worker launch. Its saved subtask records `launchPrevented: true` and `auth_audit_unavailable`. `mx8nhyux` is a general orchestration about Lesson Review and Automations, with a retained branch/session and an empty resume, rather than an internal Lesson submission.
+- The orchestration excludes Lesson jobs from native continuation. The queue currently requires a person after an unfinished goal or empty continuation, even when a recorded checkpoint permits recovery.

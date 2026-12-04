@@ -12,9 +12,10 @@ import { dispatchWithReceipt } from './dispatch.mjs';
 import { closeOutJob } from './closeout.mjs';
 import { continuationTimeoutMs } from './dispatch-request.mjs';
 import { runQualityGate } from './gate.mjs';
+import { lessonWorkerTools } from './session/run.mjs';
 
 export async function continueJob(target, text, { fork = false, atTurn, dispatchFn, reviewFn, execFileFn = promisify(execFile), timeoutMs = 30000,
-  deadlineMs, background = false, recordedAttempt, gate = false, gateOptions, includedUsageOnly = false } = {}) {
+  deadlineMs, background = false, recordedAttempt, gate = false, gateOptions, includedUsageOnly = false, lesson = false } = {}) {
   const job = recordedAttempt ? { id: target, result: recordedAttempt } : resolveJob(target);
   const retryId = recordedAttempt || includedUsageOnly ? target : undefined;
   if (!fork && !job.result) throw new Error('Resume requires a finished job; use reply for a running job.');
@@ -77,8 +78,9 @@ export async function continueJob(target, text, { fork = false, atTurn, dispatch
   const swept = !newBranch && Boolean(parentBranch) &&
     runWorktreeGit(cwd, ['rev-parse', '-q', '--verify', `refs/heads/${parentBranch}^{commit}`]).status !== 0;
   const sweptCommit = swept ? [job.result?.commit, job.result?.wip, attempt?.commit, attempt?.wip, job.result?.baseCommit]
-    .find(commit => commit && runWorktreeGit(cwd, ['cat-file', '-e', `${commit}^{commit}`]).status === 0) || 'HEAD' : null;
-  const ref = landed || sweptCommit || parentBranch || 'HEAD';
+    .find(commit => commit && runWorktreeGit(cwd, ['cat-file', '-e', `${commit}^{commit}`]).status === 0) : null;
+  if (swept && recordedAttempt && !sweptCommit) throw new Error('The recorded continuation branch and commit are unavailable.');
+  const ref = landed || (swept ? sweptCommit : parentBranch) || 'HEAD';
   const recordedBase = landed || job.result?.baseCommit;
   const legacyBase = !recordedBase && parentBranch ? runWorktreeGit(cwd, ['merge-base', 'HEAD', ref]) : null;
   if (legacyBase && legacyBase.status !== 0) throw new Error('The saved job branch has no common base with this checkout.');
@@ -89,10 +91,12 @@ export async function continueJob(target, text, { fork = false, atTurn, dispatch
   try {
     provideDependencies(cwd, directory);
     const progressFile = recordedAttempt ? path.join(path.dirname(file), `resume-${randomUUID()}.events.jsonl`) : undefined;
-    result = await dispatchWithReceipt({ ...saved.request, sessionId, forkSession: fork && Boolean(job.result), atTurn, branch,
+    result = await dispatchWithReceipt({ ...saved.request, ...(lesson ? lessonWorkerTools(saved.request.agent) : {}),
+      sessionId, forkSession: fork && Boolean(job.result), atTurn, branch,
       cwd: directory, contextCwd: cwd, contextTask: text, prompt: text, isolated: true,
       ...(progressFile ? { progressFile } : {}),
-      permissions: { read: true, write: true } }, { dispatchFn, role: fork ? 'Fork' : 'Resume', retryId });
+      permissions: { read: true, write: true } }, { dispatchFn, role: fork ? 'Fork' : 'Resume', retryId,
+      includedUsageOnly: lesson || saved.request.includedPlanOnly === true || includedUsageOnly });
     if (result.ok && gate) {
       const verification = await runQualityGate(directory, gateOptions);
       result = { ...result, gate: verification, ...(verification.passed ? {} : {
@@ -112,6 +116,7 @@ export async function continueJob(target, text, { fork = false, atTurn, dispatch
   if (!result.ok) return result;
   const closeout = await closeOutJob({ cwd, branch, baseCommit, commit: result.commit, author: saved.request.agent, task: text,
     evidence: { goalCheck: result.goalCheck, gate: result.gate }, dispatchFn, reviewFn, retryId,
-    includedUsageOnly: saved.request.includedPlanOnly === true, allowUnknownAuth: saved.request.allowUnknownAuth === true });
+    ...(lesson ? { autoLand: false } : {}),
+    includedUsageOnly: lesson || saved.request.includedPlanOnly === true, allowUnknownAuth: saved.request.allowUnknownAuth === true });
   return { ...result, ...closeout };
 }

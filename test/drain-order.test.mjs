@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { configDir } from '../src/paths.mjs';
 import { PluginStateStore } from '../src/ssss-store.mjs';
-import { eligibleRetries, retryPriority, isolatedReplay, setIncludedJobPriority, offloadableRetries, retryIncludedJob, listIncludedJobs } from '../src/usage-queue.mjs';
+import { eligibleRetries, retryPriority, isolatedReplay, setIncludedJobPriority, offloadableRetries, readOnlyRetries, retryIncludedJob, listIncludedJobs } from '../src/usage-queue.mjs';
 import { readManagedJobCount, registerExternalLoad } from '../src/capacity.mjs';
 
 const workspace = process.cwd();
@@ -110,24 +110,25 @@ test('external load counts as a managed job until released', async () => {
   await assert.rejects(registerExternalLoad('bad id with spaces'), /stable ID/);
 });
 
-test('held read-only dispatches are offered to the mesh, and one no node takes returns to waiting under its ID', async () => {
+test('legacy host holds can retry read-only dispatches under their original IDs', async () => {
   writeQueue([
     readOnly('reader'),
     inPlace('writer'),
     readOnly('remote', { replay: { kind: 'host-dispatch', request: { agent: 'codex', cwd: workspace, prompt: 'x', node: 'macbook',
       permissions: { read: true, write: false } } } }),
+    readOnly('provider', { replay: { kind: 'dispatch', request: { agent: 'codex', cwd: workspace, prompt: 'x' } } }),
     orchestration('orchestration'),
   ]);
-  assert.deepEqual([...await offloadableRetries(['reader', 'writer', 'remote', 'orchestration'])], ['reader']);
-  const capacity = { verdict: 'hold', reasons: ['load'], loadPerCore: 1.2 };
+  const ids = ['reader', 'writer', 'remote', 'provider', 'orchestration'];
+  assert.deepEqual([...await offloadableRetries(ids)], ['reader']);
+  assert.deepEqual([...await readOnlyRetries(ids)], ['reader', 'provider']);
   const result = await retryIncludedJob('reader', { replayHostDispatch: async (request, { retryId }) => {
     assert.equal(request.permissions.write, false);
     assert.equal(retryId, 'reader');
-    return { ok: false, held: true, failureKind: 'host-capacity', launchPrevented: true, error: 'held', capacity };
+    return { ok: true, response: 'Completed the read-only dispatch.' };
   } });
-  assert.equal(result.held, true);
+  assert.equal(result.ok, true);
   const row = (await listIncludedJobs()).find(job => job.id === 'reader');
-  assert.deepEqual([row.status, row.reason, row.needsReview, row.canRetry, row.hostCapacityPending], ['waiting', 'host-capacity', false, true, true]);
-  assert.equal(row.attempts, 0);
-  assert.equal(row.finishedAt, undefined);
+  assert.deepEqual([row.status, row.reason, row.needsReview, row.canRetry], ['completed', null, false, false]);
+  assert.equal(row.attempts, 1);
 });

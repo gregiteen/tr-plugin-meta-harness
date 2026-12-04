@@ -3,10 +3,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { configDir } from './paths.mjs';
-import { destinationDispatchRequest, PRIORITIES } from './dispatch-request.mjs';
+import { destinationDispatchRequest, PRIORITIES, readOnlyDispatch } from './dispatch-request.mjs';
 import { readIncludedPolicy } from './included-usage.mjs';
 import { heldForCapacity } from './capacity.mjs';
-import { decisionAuthDiagnostic } from './routing-decision.mjs';
+import { decisionAuthDiagnostic, isDecisionUnavailable } from './routing-decision.mjs';
 import { decisionAuthRecoveryPreview, inspectDecisionAuthParent, safeDecisionPlanningReplay } from './decision-auth-recovery.mjs';
 import { classifyFailure } from './failure-classification.mjs';
 import { exactJob, jobSuccessors } from './jobs.mjs';
@@ -38,11 +38,32 @@ async function mutateQueue(change, file, shouldWrite = () => true) {
 }
 
 function publicJob({ replay, task, ...job }) {
-  return { ...job, task: task.slice(0, 160), canRetry: Boolean(replay) && !job.needsReview };
+  return { ...job, task: task.slice(0, 160), canRetry: mayRetry({ ...job, replay }) };
+}
+
+export function retryableDecisionOutcome(outcome) {
+  return outcome?.failureKind === 'decision' && outcome.launchPrevented === true &&
+    isDecisionUnavailable(outcome.decisionUnavailable || decisionAuthDiagnostic(outcome.decisionAuth)?.code);
+}
+
+export function canInspectContinuation(outcome) {
+  const attempt = outcome?.continuation;
+  return ['continuation-needs-review', 'retained-attempt-check'].includes(outcome?.failureKind) &&
+    Boolean(attempt?.progressFile && attempt?.sessionId &&
+    attempt.branch?.startsWith('meta-harness/') && attempt.workspace === outcome.cwd);
+}
+
+function hasOwnedRecovery(job) {
+  if (job.replay?.kind !== 'orchestrate' || job.replay.checkpoint?.inFlight?.length) return false;
+  // The retained checkpoint must prove what was affected before an existing job may be replayed.
+  if (['maxBudgetUsd', 'maxTokens', 'maxTurns'].some(key => job.replay.controls?.[key] !== undefined)) return false;
+  return job.replay.checkpoint?.outcomes?.some(outcome => canInspectContinuation(outcome) ||
+    (job.lesson && (retryableDecisionOutcome(outcome) || (outcome.failureKind === 'goal' && outcome.branch))));
 }
 
 function mayRetry(job) {
-  return job.status === 'waiting' && Boolean(job.replay) && (!job.needsReview || safeDecisionPlanningReplay(job));
+  return job.status === 'waiting' && Boolean(job.replay) &&
+    (!job.needsReview || hasOwnedRecovery(job) || safeDecisionPlanningReplay(job));
 }
 
 export async function startOrchestrationJob(id, task, workspace, controls) {
@@ -125,14 +146,16 @@ export async function checkpointOrchestrationJob(id, checkpoint) {
 export async function finishOrchestrationJob(id, result) {
   return mutateQueue(jobs => publicJob(updateJob(jobs, id, job => {
     if (job.status !== 'running' || job.ownerPid !== process.pid) throw new Error('Orchestration lost its claim.');
-    return { ...job, ownerPid: null, status: result.cancelled ? 'cancelled' : result.ok ? 'completed' : 'waiting',
+    const settled = result.ok || result.cancelled || (job.lesson && result.recoverable !== true);
+    return { ...job, ownerPid: null,
+      status: result.cancelled ? 'cancelled' : result.ok ? 'completed' : settled ? 'failed' : 'waiting',
       reason: result.failureKind || null, lastError: result.error || null, resetsAt: result.resetsAt || null,
       decisionAuth: decisionAuthDiagnostic(result.decisionAuth) ||
         (result.failureKind === 'decision' ? decisionAuthDiagnostic(result.subtasks?.find(task => task.failureKind === 'decision')?.decisionAuth) : null),
       decisionStateHash: /^[a-f0-9]{64}$/.test(result.stateHash) ? result.stateHash : null,
-      needsReview: !result.ok && !result.cancelled && result.recoverable !== true,
+      needsReview: !settled && result.recoverable !== true,
       finishedAt: new Date().toISOString(), subtasks: result.subtasks || [],
-      replay: result.ok || result.cancelled ? null : job.replay };
+      replay: settled ? null : job.replay };
   })));
 }
 
@@ -156,18 +179,22 @@ function processIsAlive(pid) {
   catch (error) { return error.code !== 'ESRCH'; }
 }
 
-async function recoverAbandonedJobs(jobs, now) {
+async function reconcileRetryJobs(jobs, now) {
   const abandoned = job => job.status === 'running' && job.ownerPid != null && !processIsAlive(job.ownerPid);
-  if (!jobs.some(abandoned)) return jobs;
+  const recoverableHold = job => job.status === 'waiting' && job.needsReview && hasOwnedRecovery(job);
+  if (!jobs.some(job => abandoned(job) || recoverableHold(job))) return jobs;
   return mutateQueue(rows => {
+    for (const job of rows.filter(recoverableHold)) job.needsReview = false;
     for (const job of rows.filter(abandoned)) {
       const checkpoint = job.replay?.checkpoint;
       const closeouts = new Set(checkpoint?.outcomes?.filter(outcome => outcome.pendingLanding).map(outcome => outcome.id));
       const executionUncertain = job.replay?.kind !== 'orchestrate' ||
         (checkpoint?.phase === 'executing' && (!Array.isArray(checkpoint.inFlight) ||
           checkpoint.inFlight.some(id => !closeouts.has(id))));
-      updateJob(rows, job.id, current => ({ ...current, status: 'waiting', ownerPid: null, reason: 'lost',
-        needsReview: executionUncertain, finishedAt: new Date(now).toISOString(),
+      const unsafeLessonReplay = job.lesson && executionUncertain;
+      updateJob(rows, job.id, current => ({ ...current, status: unsafeLessonReplay ? 'failed' : 'waiting', ownerPid: null, reason: 'lost',
+        needsReview: !job.lesson && executionUncertain, finishedAt: new Date(now).toISOString(),
+        ...(unsafeLessonReplay ? { replay: null } : {}),
         lastError: executionUncertain ? 'Worker execution was interrupted. Verify the saved attempt before replay.'
           : 'The orchestration process stopped before completion.' }));
     }
@@ -317,7 +344,7 @@ export async function recoverLegacyQuota(id, { resetsAt, apply = false } = {}) {
 
 /** Recheck every settled replay against live admission; reset times never substitute for route admission. */
 export async function eligibleRetries(now = Date.now()) {
-  const jobs = await recoverAbandonedJobs(readRows(await queueStore()), now);
+  const jobs = await reconcileRetryJobs(readRows(await queueStore()), now);
   const busy = new Set(jobs.filter(job => retryInProgress(job) && !isolatedReplay(job)).map(retryWorkspace));
   const eligible = [];
   const lastAttempt = job => Math.max(Date.parse(job.startedAt) || 0, Date.parse(job.drainLaunchFailedAt) || 0);
@@ -349,7 +376,8 @@ export async function nextPipelineRetry(now = Date.now()) {
 
 export async function drainableJobs(eligible) {
   if ((await readIncludedPolicy()).enabled) return eligible;
-  const hostHeld = new Set(readRows(await queueStore()).filter(job => job.reason === 'host-capacity' || externalPlacement(job)).map(job => job.id));
+  const hostHeld = new Set(readRows(await queueStore()).filter(job =>
+    job.lesson || job.reason === 'host-capacity' || externalPlacement(job)).map(job => job.id));
   return eligible.filter(id => hostHeld.has(id));
 }
 
@@ -362,15 +390,20 @@ export async function offloadedRetries(eligible, savedOffload) {
 }
 
 /**
- * A read-only dispatch held on this node may run on an admitting mesh node instead (AH-08). The drain
- * launches these even while local capacity is held; the retry places them or returns them to waiting.
+ * Existing host holds for read-only dispatches can retry regardless of local capacity.
  */
 export const offloadableDispatch = job => job.replay?.kind === 'host-dispatch' &&
-  job.replay.request?.permissions?.write !== true && [undefined, 'local'].includes(job.replay.request?.node);
+  readOnlyDispatch(job.replay.request) && [undefined, 'local'].includes(job.replay.request?.node);
 
 export async function offloadableRetries(eligible) {
   const ids = new Set(eligible);
   return new Set(readRows(await queueStore()).filter(job => ids.has(job.id) && offloadableDispatch(job)).map(job => job.id));
+}
+
+export async function readOnlyRetries(eligible) {
+  const ids = new Set(eligible);
+  return new Set(readRows(await queueStore()).filter(job => ids.has(job.id) && (offloadableDispatch(job) ||
+    (job.replay?.kind === 'dispatch' && readOnlyDispatch(job.replay.request)))).map(job => job.id));
 }
 
 /** Preserve legacy, non-replayable attempts before removing them from the waiting count. */
@@ -447,7 +480,7 @@ export async function retryIncludedJob(id, { dispatch, route, coordinate, orches
     if (!mayRetry(job)) {
       throw new Error('Review the prior attempt and resubmit this task from its original workspace.');
     }
-    if (!included && job.reason !== 'host-capacity' && !externalPlacement(job)) throw new Error('Included usage policy must be enabled to retry.');
+    if (!included && !job.lesson && job.reason !== 'host-capacity' && !externalPlacement(job)) throw new Error('Included usage policy must be enabled to retry.');
     if (workspaceConflict(jobs, job)) {
       throw new Error('Another retry is already running in this workspace.');
     }

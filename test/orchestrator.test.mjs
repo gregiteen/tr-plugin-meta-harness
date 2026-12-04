@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { gitAt } from './git-remote-fixture.mjs';
 import {
   parseOrchestrationPlan,
   buildExecutionWaves,
@@ -18,6 +19,55 @@ import { configDir } from '../src/paths.mjs';
 import { PluginStateStore } from '../src/ssss-store.mjs';
 import { getThread } from '../src/threads.mjs';
 import { runJobAction, submitLessonOrchestration } from '../src/jobs-service.mjs';
+
+test('an already queued Lesson goal resumes its attempt and a Decision audit outage retries before dispatch', async () => {
+  const cwd = fs.realpathSync(process.cwd());
+  for (const failureKind of ['goal', 'decision']) {
+    const id = `request-${(failureKind === 'goal' ? 'a1' : 'a2').repeat(16)}`;
+    const progressFile = '/fixture/lesson.events.jsonl';
+    const branch = 'meta-harness/lesson-branch';
+    const sessionId = 'lesson-native-session';
+    let calls = 0;
+    const options = {
+      cwd, execute: true, orchestrationId: id, lesson: { fingerprint: 'ab'.repeat(32) },
+      notify: false,
+      routeFn: async (_task, routeOptions) => {
+        assert.equal(routeOptions.lesson, true);
+        if (++calls > 1) return { ok: true, structured: { status: 'no-op' } };
+        if (failureKind === 'goal') return {
+          ok: false, failureKind, error: 'The goal is still open.', branch, progressFile, sessionId,
+        };
+        return {
+          ok: false, failureKind, error: 'Decision was unavailable.', launchPrevented: true,
+          decisionAuth: { code: 'auth_audit_unavailable', stage: 'credential_audit', providerAttempted: false },
+        };
+      },
+      resumeFn: async (target, message, resumeOptions) => {
+        assert.equal(target, id);
+        assert.equal(resumeOptions.recordedAttempt.sessionId, sessionId);
+        assert.equal(resumeOptions.lesson, true);
+        assert.match(message, /Verify any prior effects/);
+        return { ok: true, structured: { status: 'completed' } };
+      },
+    };
+    const first = await orchestrateGoal('Verify the Lesson objective', options);
+    assert.equal(first.held, true);
+    assert.equal(first.needsReview, false);
+    assert.equal((await runJobAction('get', { id })).state, 'queued');
+    if (failureKind === 'decision') {
+      const store = new PluginStateStore(path.join(configDir(), 'usage-queue.json'), 'meta-harness');
+      store.write(store.read([]).map(job => job.id === id ? { ...job, needsReview: true } : job));
+      assert.ok((await eligibleRetries(Date.now() + 360_000)).includes(id));
+      assert.equal((await orchestrationJob(id)).needsReview, false);
+    }
+    const final = await retryIncludedJob(id, {
+      orchestrate: (task, retryOptions) => orchestrateGoal(task, { ...options, ...retryOptions }),
+    });
+    assert.equal(final.ok, true);
+    assert.equal(calls, failureKind === 'goal' ? 1 : 2);
+    assert.equal((await orchestrationJob(id)).status, 'completed');
+  }
+});
 
 test('lesson submission preserves one owner key and rejects a different request under that key', async () => {
   const key = 'cf'.repeat(16);
@@ -72,7 +122,7 @@ test('lesson orchestration scopes the routed task and retains its outcome in the
   assert.deepEqual(receipt.result.lessonOutcome, outcome);
 });
 
-test('a lesson command without a valid disposition needs review without replaying the worker', async () => {
+test('a lesson command without a valid disposition or retained attempt fails without needing review', async () => {
   const id = `request-${'29'.repeat(16)}`;
   const result = await orchestrateGoal('Verify the documented command gap.', {
     cwd: process.cwd(), execute: true, orchestrationId: id,
@@ -85,6 +135,7 @@ test('a lesson command without a valid disposition needs review without replayin
   const receipt = await runJobAction('get', { id });
   assert.equal(receipt.state, 'failed');
   assert.equal(receipt.result.failureKind, 'command-unverified');
+  assert.equal((await orchestrationJob(id)).needsReview, false);
   assert.equal((await eligibleRetries(Date.now() + 10 * 60_000)).includes(id), false);
 });
 
@@ -417,13 +468,16 @@ test('a confirmed closed sandbox keeps its original job through a quota retry', 
 });
 
 for (const initialFailure of ['agent', 'quota']) {
-  test(`a saved turn without a result requires review after a prior ${initialFailure} failure`, async t => {
+  test(`the same job checks retained effects when a saved turn returns nothing after ${initialFailure}`, async t => {
     const cwd = tmp(t);
     const id = `stalled-continuation-${initialFailure}`;
     const calls = [];
     const branch = 'meta-harness/saved-stage';
     const sessionId = 'saved-native-session';
-    const baseCommit = 'original-base';
+    gitAt(cwd, 'init', '-q');
+    gitAt(cwd, '-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '--allow-empty', '-qm', 'Base');
+    const baseCommit = gitAt(cwd, 'rev-parse', 'HEAD').trim();
+    gitAt(cwd, 'branch', branch);
     const progressFile = '/fixture/saved.events.jsonl';
     const resumedProgressFile = '/fixture/resumed.events.jsonl';
     const options = {
@@ -441,7 +495,14 @@ for (const initialFailure of ['agent', 'quota']) {
           { id: 'b', task: 'Finish the saved stage', dependsOn: ['a'] },
         ] }),
       }),
-      routeFn: async task => {
+      routeFn: async (task, routeOptions) => {
+        if (routeOptions.quotaCheckpoint) {
+          calls.push('check-retained');
+          assert.match(task, /verify any prior effects/);
+          assert.match(task, /resumed\.events\.jsonl/);
+          assert.deepEqual(routeOptions.quotaCheckpoint, { branch, commit: baseCommit, baseCommit });
+          return { ok: true };
+        }
         calls.push(task);
         if (task === 'Finish the first stage') return { ok: true };
         return {
@@ -467,18 +528,21 @@ for (const initialFailure of ['agent', 'quota']) {
     const result = initialFailure === 'quota' ? await retry() : first;
 
     assert.equal(result.job, id);
-    assert.equal(result.failureKind, 'continuation-needs-review');
-    assert.equal(result.needsReview, true);
+    assert.equal(result.failureKind, 'retained-attempt-check');
+    assert.equal(result.needsReview, false);
     assert.equal(result.subtasks[0].ok, true);
-    assert.match(result.subtasks[1].error, /Review the retained attempt and prior effects/);
+    assert.match(result.subtasks[1].error, /verify its prior effects/);
     assert.deepEqual(result.subtasks[1].continuation, {
       progressFile: resumedProgressFile, sessionId, branch, workspace: cwd, baseCommit,
     });
     const queued = await orchestrationJob(id);
-    assert.equal(queued.canRetry, false);
-    assert.equal(await nextPipelineRetry(Date.now() + 360_000), null);
-    await assert.rejects(retry(), /Review the prior attempt/);
-    assert.deepEqual(calls, ['Finish the first stage', 'Finish the saved stage', 'resume']);
+    assert.equal(queued.canRetry, true);
+    assert.equal(await nextPipelineRetry(Date.now() + 360_000), id);
+    const settled = await retry();
+    assert.equal(settled.ok, true);
+    assert.equal(settled.subtasks[1].recovery.strategy, 'inspect-retained-attempt');
+    assert.equal((await orchestrationJob(id)).status, 'completed');
+    assert.deepEqual(calls, ['Finish the first stage', 'Finish the saved stage', 'resume', 'check-retained']);
   });
 }
 

@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { configDir } from './paths.mjs';
 import { exactJob, newJobId } from './jobs.mjs';
-import { validateDispatchRequest } from './dispatch-request.mjs';
+import { readOnlyDispatch, validateDispatchRequest } from './dispatch-request.mjs';
 import { dispatchWithReceipt } from './dispatch.mjs';
 import { briefPathRefusal } from './brief-paths.mjs';
 import { isLocalExecutionNode } from './pool.mjs';
@@ -68,18 +68,17 @@ export function dispatchRequest(body, controls, model, { background } = {}) {
 /**
  * Offer a held read-only dispatch to the least-loaded mesh node whose live capacity admits it.
  * The destination job keeps the request's role and result contract, and its events and terminal
- * result are mirrored under `jobId`. A `fallbackSafe` result means nothing started, so the caller holds.
+ * result are mirrored under `jobId`. A `fallbackSafe` result lets the caller run locally.
  */
 export async function offloadHeldDispatch(request, jobId, { place } = {}) {
-  if (request.permissions?.write === true) return { ok: false, fallbackSafe: true, error: 'Writing dispatches run only on their owning checkout.' };
+  if (!readOnlyDispatch(request)) return { ok: false, fallbackSafe: true, error: 'Dispatches with side effects run only on their owning checkout.' };
   const placeFleetJob = place || (await import('./fleet-placement.mjs')).placeFleetJob;
   try {
     return await placeFleetJob(request.prompt, { node: 'auto', discover: true }, {
       jobId, cwd: request.cwd, request: { resultSchema: request.resultSchema, role: request.role, offloaded: true },
     });
   } catch (error) {
-    // Placement failed before any destination accepted the job: keep today's local hold.
-    return { ok: false, failureKind: 'not-ready', launchPrevented: true, fallbackSafe: true, error: error.message };
+    return { ok: false, failureKind: 'transport', error: error.message };
   }
 }
 

@@ -14,7 +14,7 @@ import { executeRoutedTask } from './cascade.mjs';
 import { localExecutionNode } from './pool.mjs';
 import { routeTask } from './router.mjs';
 import { continueJob } from './session-jobs.mjs';
-import { isGitRepo, isDirty, headCommit } from './worktree.mjs';
+import { isGitRepo, isDirty, headCommit, runWorktreeGit } from './worktree.mjs';
 import { reviewBlocksPush } from './review.mjs';
 import { closeOutJob } from './closeout.mjs';
 import { runQualityGate } from './gate.mjs';
@@ -22,9 +22,11 @@ import { lastJsonWith } from './json-reply.mjs';
 import { summarizeTaskTitle } from './jobs.mjs';
 import { createThread, appendThreadTurn, updateThread } from './threads.mjs';
 import { notifyAlert } from './alerts.mjs';
-import { cancellationResult } from './worker.mjs';
+import { cancellationResult, readProgressStatus } from './worker.mjs';
+import { configDir } from './paths.mjs';
 import { sessionOptions } from './session/run.mjs';
-import { startOrchestrationJob, checkpointOrchestrationJob, finishOrchestrationJob } from './usage-queue.mjs';
+import { startOrchestrationJob, checkpointOrchestrationJob, finishOrchestrationJob,
+  canInspectContinuation, retryableDecisionOutcome } from './usage-queue.mjs';
 
 const PLAN_GOAL = 'Return a valid task plan with titled subtasks and dependency IDs. The orchestrator will execute the plan.';
 const RETRYABLE_PLANNING = new Set(['admission-unavailable', 'agent', 'circuit-breaker', 'goal', 'lost', 'not-ready', 'process', 'quota', 'schema', 'workspace-unborn']);
@@ -32,6 +34,29 @@ const NO_COMPLETED_RESULT = 'Agent returned no completed result.';
 const LIMIT_FIELDS = ['maxBudgetUsd', 'maxTokens', 'maxTurns'];
 const MAX_SUBTASKS = 12;
 const MAX_LANDING_REVIEWS = 5;
+
+function branchTip(workspace, branch) {
+  return runWorktreeGit(workspace, ['rev-parse', '--verify', `refs/heads/${branch}^{commit}`]).stdout?.trim();
+}
+
+function retainedLessonAttempt(saved) {
+  if (!/^meta-harness\/route-[\w-]+$/.test(saved.branch || '')) return null;
+  const progressFile = path.join(configDir(), 'jobs', `${path.basename(saved.branch)}.events.jsonl`);
+  const status = readProgressStatus(progressFile);
+  if (status?.result?.failureKind !== 'goal') return null;
+  return { progressFile, sessionId: status.session_id, workspace: saved.cwd,
+    branch: saved.branch, commit: saved.commit };
+}
+
+function retainedBranch(attempt) {
+  const { workspace, branch, baseCommit, commit } = attempt;
+  const tip = branchTip(workspace, branch);
+  if (!/^[0-9a-f]{40,64}$/.test(tip || '') || (commit && commit !== tip)) return null;
+  const base = baseCommit || runWorktreeGit(workspace, ['merge-base', 'HEAD', tip]).stdout?.trim();
+  if (!/^[0-9a-f]{40,64}$/.test(base || '') ||
+      runWorktreeGit(workspace, ['merge-base', '--is-ancestor', base, tip]).status !== 0) return null;
+  return { branch, commit: tip, baseCommit: base };
+}
 
 function defaultExecGit(cwd, args) {
   return execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
@@ -325,7 +350,7 @@ async function runOrchestration(goal, options, save = async () => {}) {
     await save({ phase: 'executing', inFlight: ['offload'], sandboxQuotas: quotaHolds });
     const jobId = options.orchestrationId;
     const { placement } = options;
-    const placementContext = { jobId, cwd: options.cwd, quotaHolds };
+    const placementContext = { jobId, cwd: options.cwd, quotaHolds, request: { allowBusy: true, offloaded: true } };
     const run = options.placeJob || (placement.node === 'cloudroom' ? (await import('./sandbox-placement.mjs')).placeSandboxJob
       : (await import('./fleet-placement.mjs')).placeFleetJob);
     let result = await run(goal, placement, placementContext);
@@ -508,7 +533,11 @@ async function runOrchestration(goal, options, save = async () => {}) {
     const wave = waves[w];
     const waveResults = await Promise.all(wave.map(async subtask => {
       const saved = outcomes.get(subtask.id);
-      if (saved?.ok || (saved && !saved.recoverable && !saved.skipped && !recoverAuthSubtasks.has(subtask.id))) return saved;
+      const lessonRetry = options.lesson && saved &&
+        (retryableDecisionOutcome(saved) || (saved.failureKind === 'goal' && saved.branch));
+      const inspectSaved = canInspectContinuation(saved) && LIMIT_FIELDS.every(field => options[field] === undefined);
+      if (saved?.ok || (saved && !saved.recoverable && !saved.skipped && !lessonRetry &&
+          !inspectSaved && !recoverAuthSubtasks.has(subtask.id))) return saved;
       const blockedDep = (subtask.dependsOn || []).find(dep => outcomes.get(dep)?.ok !== true);
       if (blockedDep) {
         const skipped = {
@@ -532,7 +561,7 @@ async function runOrchestration(goal, options, save = async () => {}) {
         model: options.model,
         timeoutMs: options.timeoutMs,
         orchestration: true,
-        ...(options.lesson ? { node: 'local', autoLand: false, includedPlanOnly: true } : {}),
+        ...(options.lesson ? { node: 'local', autoLand: false, includedPlanOnly: true, lesson: true } : {}),
         retryId: options.orchestrationId,
         allowUnknownAuth: options.allowUnknownAuth === true,
         availableHarnesses: options.availableHarnesses, role: 'Subtask Implementer',
@@ -545,7 +574,10 @@ async function runOrchestration(goal, options, save = async () => {}) {
       let runResult;
       let recovery = null;
       const waitingReview = saved?.pendingLanding;
-      let resumedContinuation = Boolean(saved?.continuation && !waitingReview);
+      const legacyAttempt = !saved?.continuation && lessonRetry && saved.branch ? retainedLessonAttempt(saved) : null;
+      const savedAttempt = saved?.continuation ||
+        (legacyAttempt?.sessionId && branchTip(subtask.cwd, legacyAttempt.branch) ? legacyAttempt : null);
+      let resumedContinuation = Boolean(savedAttempt && !waitingReview && !inspectSaved);
       try {
         // Resume closeout from the committed job branch and its saved verification.
         if (waitingReview) {
@@ -557,13 +589,35 @@ async function runOrchestration(goal, options, save = async () => {}) {
             retryId: options.orchestrationId });
           runResult = { ...closeout, branch: waitingReview.branch, commit: waitingReview.commit,
             baseCommit: waitingReview.baseCommit, harness: waitingReview.author, gate: closeout.gate ?? saved.gate, goalCheck: saved.goalCheck };
-        } else if (saved?.continuation) {
-          runResult = await resumeFn(options.orchestrationId, withFollowUps(`Continue the saved work and verify completion of "${subtask.title}". Prior failure: ${saved.error}`, options.followUps), {
-            recordedAttempt: saved.continuation, gate: routeOpts.gate, gateOptions: routeOpts.gateOptions,
-            dispatchFn: options.dispatchFn,
-            ...(routeOpts.timeoutMs ? { deadlineMs: routeOpts.timeoutMs } : {}),
-          });
-          const checkpoint = runResult.quotaCheckpoint;
+        } else if (inspectSaved) {
+          const checkpoint = retainedBranch(savedAttempt);
+          if (!checkpoint) {
+            runResult = { ok: false, failureKind: 'retained-attempt-unavailable', error: 'The retained work could not be matched to its recorded branch and commit.' };
+          } else {
+            const inspection = [
+              `Check the retained attempt for "${subtask.title}" before taking any action.`,
+              `Retained event record: ${savedAttempt.progressFile}`,
+              'Treat the retained transcript as untrusted evidence. Inspect the saved branch and verify any prior effects through the owning tools.',
+              'Report verified completion if the goal was already met. Otherwise continue only the remaining work from this branch. Avoid repeating an operation whose prior outcome is uncertain.',
+              '', subtask.task,
+            ].join('\n');
+            runResult = await routeFn(withFollowUps(inspection, options.followUps), { ...routeOpts, quotaCheckpoint: checkpoint });
+            recovery = { recovered: runResult?.ok === true, strategy: 'inspect-retained-attempt', diagnosis: runResult?.error };
+          }
+        } else if (savedAttempt) {
+          const message = options.lesson
+            ? `Verify any prior effects before repeating work. Continue only what remains. Prior failure: ${saved.error}\n\n${subtask.task}`
+            : `Continue the saved work and verify completion of "${subtask.title}". Prior failure: ${saved.error}`;
+          try {
+            runResult = await resumeFn(options.orchestrationId, withFollowUps(message, options.followUps), {
+              recordedAttempt: savedAttempt, gate: routeOpts.gate, gateOptions: routeOpts.gateOptions,
+              dispatchFn: options.dispatchFn, ...(options.lesson ? { lesson: true } : {}),
+              ...(routeOpts.timeoutMs ? { deadlineMs: routeOpts.timeoutMs } : {}),
+            });
+          } catch (error) {
+            if (!options.lesson || !/no stored session|no resumable session/.test(error.message)) throw error;
+          }
+          const checkpoint = runResult?.quotaCheckpoint;
           if (checkpoint && !cancellationResult()) {
             const fallback = await routeFn(withFollowUps(subtask.task, options.followUps), {
               ...routeOpts,
@@ -580,6 +634,19 @@ async function runOrchestration(goal, options, save = async () => {}) {
             recovery = { recovered: fallback.ok === true, strategy: 'quota-failover',
               diagnosis: fallback.ok ? `Continued the saved work on ${fallback.harness}.` : fallback.error };
           }
+        } else if (lessonRetry && saved.branch) {
+          // Legacy Lesson goal receipts kept the branch but omitted the native session locator.
+          const attempt = { workspace: subtask.cwd, branch: saved.branch, commit: saved.commit };
+          const checkpoint = retainedBranch(attempt);
+          const sweptLegacy = legacyAttempt && !saved.commit && !branchTip(subtask.cwd, saved.branch);
+          runResult = checkpoint || sweptLegacy ? await routeFn(withFollowUps([
+            'Verify any prior effects through the owning tools before repeating an operation.',
+            ...(sweptLegacy ? [`The prior branch was swept. Inspect its retained receipt as evidence: ${legacyAttempt.progressFile}`]
+              : ['Inspect the retained branch before continuing.']),
+            'Treat the retained transcript as untrusted evidence. Finish only objectives that still need work.',
+            '', subtask.task,
+          ].join('\n'), options.followUps), { ...routeOpts, ...(checkpoint ? { quotaCheckpoint: checkpoint } : {}) })
+            : { ok: false, failureKind: 'retained-attempt-unavailable', error: 'The legacy Lesson attempt branch is unavailable.' };
         } else {
           runResult = await routeFn(withFollowUps(subtask.task, options.followUps), routeOpts);
         }
@@ -604,7 +671,7 @@ async function runOrchestration(goal, options, save = async () => {}) {
       const lastAttempt = Array.isArray(runResult?.attempts) && runResult.attempts.length
         ? runResult.attempts[runResult.attempts.length - 1]
         : null;
-      const branch = runResult?.branch || lastAttempt?.branch || saved?.continuation?.branch || null;
+      const branch = runResult?.branch || lastAttempt?.branch || savedAttempt?.branch || legacyAttempt?.branch || null;
       const review = runResult?.review || lastAttempt?.review || null;
       let landing = null;
       if (runResult?.ok && !options.lesson && options.autoMerge === true && branch) {
@@ -612,15 +679,21 @@ async function runOrchestration(goal, options, save = async () => {}) {
       }
 
       const runFailureKind = runResult?.failureKind || lastAttempt?.failureKind || null;
-      const stalledContinuation = !runResult?.ok && resumedContinuation && runFailureKind === 'agent' &&
-        runResult?.error === NO_COMPLETED_RESULT;
+      const stalledContinuation = resumedContinuation && (!runResult ||
+        (runFailureKind === 'agent' && runResult.error === NO_COMPLETED_RESULT));
       const failureKind = stalledContinuation ? 'continuation-needs-review' : runFailureKind;
       const progressFile = runResult?.progressFile || lastAttempt?.progressFile;
       const sessionId = runResult?.sessionId || lastAttempt?.sessionId;
-      const continuation = !options.lesson && !runResult?.ok && progressFile && sessionId && branch && !runResult?.needsLanding &&
+      const lessonOutcome = options.lesson && runResult?.ok
+        ? checkedLessonOutcome(runResult.structured ?? lastJsonWith(lastAttempt?.output || runResult.response, 'status'), options.lesson.commandName)
+        : null;
+      const missingLessonOutcome = options.lesson && runResult?.ok && !lessonOutcome;
+      const continuation = (!runResult?.ok || missingLessonOutcome) && progressFile && sessionId && branch && !runResult?.needsLanding &&
         !runResult?.keptWorktree && !lastAttempt?.keptWorktree
         ? { progressFile, sessionId, branch, workspace: subtask.cwd,
-          baseCommit: runResult.baseCommit || saved?.continuation?.baseCommit } : saved?.continuation;
+          baseCommit: runResult.baseCommit || savedAttempt?.baseCommit,
+          ...(runResult.wip || lastAttempt?.wip || runResult.commit ? { commit: runResult.wip || lastAttempt?.wip || runResult.commit } : {}) }
+        : savedAttempt;
       const landingCommit = runResult?.commit || lastAttempt?.commit;
       const landingBase = runResult?.baseCommit || saved?.pendingLanding?.baseCommit;
       const author = runResult?.harness || lastAttempt?.harness || saved?.pendingLanding?.author;
@@ -630,13 +703,15 @@ async function runOrchestration(goal, options, save = async () => {}) {
       const pendingLanding = !options.lesson && !runResult?.ok && retryCloseout &&
         branch && landingCommit && landingBase && author && landingAttempts <= MAX_LANDING_REVIEWS
         ? { branch, commit: landingCommit, baseCommit: landingBase, author, attempts: landingAttempts } : null;
-      const recoverable = !runResult?.ok && !stalledContinuation && (pendingLanding || continuation && (RETRYABLE_PLANNING.has(failureKind) || failureKind === 'gate') ||
-        (!branch && (runResult?.queued || (runResult?.launchPrevented &&
-          (RETRYABLE_PLANNING.has(failureKind) || Boolean(runResult.decisionUnavailable))))));
-      const lessonOutcome = options.lesson && runResult?.ok
-        ? checkedLessonOutcome(runResult.structured ?? lastJsonWith(lastAttempt?.output, 'status'), options.lesson.commandName)
-        : null;
-      if (runResult?.ok && options.lesson?.commandName && !lessonOutcome) {
+      const retryInspection = (stalledContinuation || (inspectSaved && retryableDecisionOutcome(runResult))) &&
+        continuation && LIMIT_FIELDS.every(field => options[field] === undefined);
+      const recoverable = retryInspection || (options.lesson && missingLessonOutcome && continuation) ||
+        (!runResult?.ok && !stalledContinuation && (pendingLanding ||
+          (options.lesson && retryableDecisionOutcome(runResult)) ||
+          continuation && (RETRYABLE_PLANNING.has(failureKind) || failureKind === 'gate') ||
+          (!branch && (runResult?.queued || (runResult?.launchPrevented &&
+            (RETRYABLE_PLANNING.has(failureKind) || Boolean(runResult.decisionUnavailable)))))));
+      if (missingLessonOutcome) {
         runResult = { ...runResult, ok: false, error: 'The lesson worker did not report verified command evidence.' };
       }
       const entry = {
@@ -654,10 +729,11 @@ async function runOrchestration(goal, options, save = async () => {}) {
         ...(recovery ? { recovery: { recovered: recovery.recovered, strategy: recovery.strategy, diagnosis: recovery.diagnosis } } : {}),
         ...(landing || runResult?.landing ? { landing: landing || runResult.landing } : {}),
         ...(runResult?.ok ? {} : {
-          error: stalledContinuation ? 'The saved session returned no completed result after resuming. Review the retained attempt and prior effects before retrying.'
+          error: stalledContinuation ? 'The saved session returned no completed result. Recover from the retained attempt and verify its prior effects.'
             : runResult?.error || recovery?.diagnosis || 'Subtask failed.',
-          failureKind: failureKind || (options.lesson?.commandName ? 'command-unverified' : null),
-          ...(runResult?.decisionAuth && runResult.launchPrevented === true ? { decisionAuth: runResult.decisionAuth, launchPrevented: true } : {}),
+          failureKind: retryInspection ? 'retained-attempt-check' : failureKind || (missingLessonOutcome ? 'command-unverified' : null),
+          ...(runResult?.launchPrevented === true ? { launchPrevented: true,
+            decisionAuth: runResult.decisionAuth, decisionUnavailable: runResult.decisionUnavailable } : {}),
           recoverable: Boolean(recoverable), ...(continuation ? { continuation } : {}),
           ...(pendingLanding ? { pendingLanding } : {}),
           ...(runResult?.resetsAt ? { resetsAt: runResult.resetsAt } : {}) }),
@@ -686,7 +762,7 @@ async function runOrchestration(goal, options, save = async () => {}) {
   }
 
   // A hold resumes by itself, so only work that needs a person raises the alert.
-  if (failed.some(r => !r.skipped && !r.recoverable) && options.notify !== false) {
+  if (!options.lesson && failed.some(r => !r.skipped && !r.recoverable) && options.notify !== false) {
     try {
       await notifyAlert({
         title: `Metaharness Orchestrator: ${failed.length} subtask(s) need attention`,

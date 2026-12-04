@@ -118,13 +118,13 @@ async function mutateReservations(change) {
   }
 }
 
-export async function reserveCapacity(id) {
+export async function reserveCapacity(id, { readOnly = false } = {}) {
   const measure = await admissionSource();
   const token = randomUUID();
   return mutateReservations(reservations => {
     const ids = currentIds(reservations);
     const capacity = measure(ids.size);
-    if (capacity.verdict !== 'admit') return { value: { capacity } };
+    if (capacity.verdict !== 'admit' && !readOnly) return { value: { capacity } };
     if (ids.has(id)) throw new Error('The job already has a live owner.');
     reservations.push({ id, token, pid: process.pid });
     return {

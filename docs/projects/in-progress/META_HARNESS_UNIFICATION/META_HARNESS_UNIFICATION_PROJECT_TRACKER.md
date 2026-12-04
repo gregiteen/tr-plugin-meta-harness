@@ -1,5 +1,13 @@
 # META_HARNESS_UNIFICATION — Project Tracker
 
+## AH-18 — Read-only host admission
+
+- [x] Record the live admission conditions and existing fallback paths before changes.
+- [ ] Start contained read-only work through normal dispatch when no available peer accepts it. Preserve admission for work with side effects.
+- [ ] Verify initial launch, retry, remote placement and gates on the Mac mini.
+
+- 2026-12-04T23:50Z — Codex. Added the local read-only fallback after a confirmed safe mesh refusal and kept verified busy destinations eligible for explicitly placed read-only work. At fixture load 2.0, a new read-only request and a saved read-only request both executed, with the saved request completing under the original queue ID. A dispatch requested with send permission still held until load recovered. The 29 focused host, fleet, HTTP and drain tests passed. The separate orchestration suite passed its Lesson follow-up and retained-branch recovery cases.
+
 ## Saved-work quota fallback (2026-12-04)
 
 - [x] Reproduce the saved Claude checkpoint holding despite live Codex availability.
@@ -1242,3 +1250,4 @@ R55 coordination boundary: the continuation owner retains native quota classific
   - Propagation's only failure is still documenso's missing `shiki/dist`, sent to the orchestrator as `mx9kd9jt-bd3d7646`.
   - After the hot orchestrator (PID 15226) ended, Mac mini load fell from 23.9 to 18.8, about 1.88 per core. No single process is pinned; the rest is churn from short-lived CLI, version-probe and `npm update` processes. AH-10 stays open for those sources.
   - Mission jobs `mx9i0o55-0c99eff7` (goal hold) and `mx9ji3ql-fcf252a7` (host-capacity hold) are at `mission`.
+- 2026-12-04T22:45Z — Codex, Mac mini. AH-17 investigation and acceptance recorded before source edits. Two Lesson workers timed out at operator approvals, one Decision audit failed before launch, and one general orchestration retained a branch after an empty resume. Verification and settlement remain open.

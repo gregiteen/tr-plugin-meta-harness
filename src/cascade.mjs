@@ -16,7 +16,7 @@ import { queueIncludedJob } from './usage-queue.mjs';
 import { configDir } from './paths.mjs';
 import path from 'node:path';
 import { cancellationResult, getActiveAdapters } from './worker.mjs';
-import { sessionOptions } from './session/run.mjs';
+import { lessonWorkerTools, sessionOptions } from './session/run.mjs';
 import fs from 'node:fs';
 import { jobPaths } from './control.mjs';
 import { newJobId } from './jobs.mjs';
@@ -135,7 +135,8 @@ export async function executeRoutedTask(task, options = {}) {
       // The route owns the hold, so one attempt's quota result does not queue a competing replay.
       const result = await dispatchWithReceipt({ agent: harness, node, branch, cwd: directory, contextCwd: cwd, contextTask: task, prompt, permissions: { read: true, write: true }, timeoutMs, queueIfExhausted: false,
         ...(options.includedPlanOnly ? { includedPlanOnly: true } : {}),
-        ...controls, ...(model !== undefined ? { model } : {}), goal: controls.goal || task.slice(0, 4000),
+        ...controls, ...(options.lesson ? lessonWorkerTools(harness) : {}),
+        ...(model !== undefined ? { model } : {}), goal: controls.goal || task.slice(0, 4000),
         ...(progressFile ? { progressFile } : {}), allowUnknownAuth: options.allowUnknownAuth === true }, {
         dispatchFn: options.dispatchFn, validateModel: options.modelValidator, usagePolicy: options.policy ? async () => options.policy : undefined,
         admit: options.admit, role: 'Routed', complexityScore: route.complexity?.score, escalatedFrom: previous,

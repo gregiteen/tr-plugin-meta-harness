@@ -1,3 +1,7 @@
+## Verify AH-18 read-only host admission
+
+Exercise a new contained read-only dispatch, an already-held read-only dispatch, and a writing dispatch while the host reports saturation. Check that the first two start and the writing dispatch still returns a durable hold. Verify mesh candidate ordering and that an ambiguous peer launch never starts a local duplicate.
+
 ## Verify saved-work quota failover
 
 1. Cover a saved Claude session hitting quota and an authenticated Codex route selecting its own exact model. Assert the original parent and Git base and checkpoint survive.
@@ -706,3 +710,8 @@ AH-14: extend `test/documentation-collapse.test.mjs` with a catalog source whose
 1. AH-16: add `mission` ahead of `critical`; test the order in `test/drain-order.test.mjs`; document it in the skill and manifest; correct the global rules `chat-jobs-front-of-metaharness-queue` and `alerts-front-of-metaharness-queue`; after release, raise this thread's waiting jobs to `mission`.
 2. AH-08: tests in `test/fleet-placement.test.mjs` (global workspace, carried role and result schema, refused-create failover, offload guard) and `test/jobs-http.test.mjs` (create and workspace actions). Release with AH-14 and AH-16 as one version.
 3. AH-15: after the Cloudroom parity orchestration lands, add hosted Cloudroom and the Claude and Codex cloud task CLIs as placement candidates, each admitted on included usage only.
+## Lesson Review recovery — AH-17
+
+1. Reuse the persisted checkpoint to resume unfinished Lesson goals and retry Decision selection failures that did not launch a worker.
+2. Use the retained branch and source evidence to route an inspection when a saved session returns no result. Migrate recoverable waiting rows when the normal queue claims them.
+3. Fix the worker CLI environment and preflight recovery prompt. Add regression cases for the affected queue, runtime and disposition paths. Run focused and full gates on the Mac mini, then verify the original jobs through their receipts.

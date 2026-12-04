@@ -5,6 +5,11 @@ import { repairModelRefusal } from './model-policy.mjs';
 const DEFAULT_PERMISSIONS = Object.freeze({ read: true, write: false, send: false, destructive: false });
 export { DEFAULT_PERMISSIONS };
 
+export function readOnlyDispatch(request) {
+  const permissions = request?.permissions ?? DEFAULT_PERMISSIONS;
+  return permissions.read !== false && !permissions.write && !permissions.send && !permissions.destructive;
+}
+
 export function commandPermissions(value = DEFAULT_PERMISSIONS) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Command permissions must be boolean values');
   for (const key of Object.keys(value)) {

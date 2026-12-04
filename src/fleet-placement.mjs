@@ -74,8 +74,8 @@ const refusedCreate = new Set([400, 403, 404, 409]);
 
 /**
  * `request` carries what the destination job keeps from the original dispatch: the model role
- * (repair jobs), the structured result contract, and `offloaded`, which makes a full destination refuse
- * the job instead of queueing or forwarding it. Work from the origin's own global workspace (its home
+ * (repair jobs), the structured result contract, and `offloaded`, which keeps a destination from
+ * forwarding the job again. Work from the origin's own global workspace (its home
  * directory) runs from the peer's global workspace; any other unregistered workspace stays on the origin.
  */
 export async function placeFleetJob(task, { node, entries, discover }, { jobId, cwd: localCwd = process.cwd(), transport = createJobTransport(),
@@ -119,23 +119,25 @@ export async function placeFleetJob(task, { node, entries, discover }, { jobId, 
     }
     const id = target.self ? 'local' : target.hostname;
     try {
-      const capacity = await readCapacity(target, mesh);
+      let capacity;
+      try { capacity = await readCapacity(target, mesh); }
+      catch (error) { if (!request.allowBusy) throw error; }
       const age = Date.now() - Date.parse(capacity?.loadObservedAt);
-      if (capacity?.ok !== true || !Number.isFinite(age) || age < -30_000 || age > 120_000 ||
-          !Number.isFinite(capacity.loadPerCore) || capacity.loadPerCore < 0 ||
-          !Number.isSafeInteger(capacity.runningManagedJobs) || capacity.runningManagedJobs < 0) {
-        reports.push({ node: target.hostname, reason: 'No current load and job count reading.' });
-        return null;
-      }
-      if (capacity.verdict !== 'admit' || capacity.saturated !== false) {
-        reports.push({ node: target.hostname, reason: 'Destination capacity is held.', capacity });
+      const measured = capacity?.ok === true && Number.isFinite(age) && age >= -30_000 && age <= 120_000 &&
+        Number.isFinite(capacity.loadPerCore) && capacity.loadPerCore >= 0 &&
+        Number.isSafeInteger(capacity.runningManagedJobs) && capacity.runningManagedJobs >= 0;
+      const admitted = measured && capacity.verdict === 'admit' && capacity.saturated === false;
+      if (!admitted && !request.allowBusy) {
+        reports.push({ node: target.hostname, ...(measured
+          ? { reason: 'Destination capacity is held.', capacity }
+          : { reason: 'No current load and job count reading.' }) });
         return null;
       }
       const registryLookup = !cwd;
       const brain = projectId ? `project:${projectId}` : 'global';
       const workspace = cwd || (await transport('workspace', projectId ? { projectId } : { brain }, id)).cwd;
       if (typeof workspace !== 'string' || !path.isAbsolute(workspace)) throw new Error('The destination has no verified workspace.');
-      return { node: id, cwd: workspace, capacity, ...(registryLookup ? { brain } : {}) };
+      return { node: id, cwd: workspace, admitted, capacity: measured ? capacity : null, ...(registryLookup ? { brain } : {}) };
     } catch (error) {
       reports.push({ node: target.hostname, reason: error.message });
       return null;
@@ -143,8 +145,9 @@ export async function placeFleetJob(task, { node, entries, discover }, { jobId, 
   }));
   let lastAdmissionFailure;
   const candidates = available.filter(Boolean).sort((a, b) =>
-    a.capacity.loadPerCore - b.capacity.loadPerCore ||
-    a.capacity.runningManagedJobs - b.capacity.runningManagedJobs ||
+    Number(b.admitted) - Number(a.admitted) ||
+    (a.capacity?.loadPerCore ?? Infinity) - (b.capacity?.loadPerCore ?? Infinity) ||
+    (a.capacity?.runningManagedJobs ?? Infinity) - (b.capacity?.runningManagedJobs ?? Infinity) ||
     a.node.localeCompare(b.node));
   for (const candidate of candidates) {
     if (cancelled()) return cancelled();

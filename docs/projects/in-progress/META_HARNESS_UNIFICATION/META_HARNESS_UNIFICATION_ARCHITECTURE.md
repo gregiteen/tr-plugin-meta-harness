@@ -1,3 +1,7 @@
+## AH-18 — Read-only host admission
+
+For a contained read-only dispatch, prefer an admitting peer after local capacity is exhausted. If placement confirms it owns no running peer job, reserve and run on the origin through the same dispatch path. Read-only placement prefers admitting destinations and can use a verified busy destination. Already-held read-only dispatches use this path under their original queue IDs.
+
 ## Saved-work handoff
 
 The Metaharness quota operation reads a local plan reset report from its existing SSSS plugin-state storage and exposes the provider windows separately. AI Models carries the same fields from the quota response.
@@ -749,3 +753,6 @@ Ownership rules added after independent review (AH-08):
 - Placement uses a peer's global workspace only when the origin job ran in its own home directory, which is the origin's global workspace. Any other unregistered workspace stays on the origin.
 - The Jobs API maps a request validation error to HTTP 400, so placement fails over instead of reporting a transport failure.
 - The drain offers at most one held row per admitting peer in each pass, up to four, using `readFleetCapacity`.
+## Lesson Review recovery — AH-17
+
+The Total Recall producer retains ownership of Lesson evidence and disposition. Metaharness owns execution and recovery through the existing orchestration checkpoint and capacity drain. Route a retained attempt from its verified branch tip, with the prior failure and a request to verify previous effects first. Use the bootstrap PATH for the native child and explicitly permit the Lesson discovery and preflight commands under Claude's operator policy. Keep writes outside that allowlist subject to the original authorization.

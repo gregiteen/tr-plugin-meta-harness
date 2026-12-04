@@ -613,7 +613,7 @@ export async function totalRecallBootstrap(request, { probe = runProcess, env = 
   // Rules come from the operator's project, even when the agent itself works in a temporary worktree.
   const cwd = request.contextCwd || request.cwd;
   const invoke = async (args, at = cwd) => {
-    const result = await probe(binary, args, { cwd: at, timeoutMs: 120000, maxBytes: args[0] === 'context' || args[0] === 'preflight' ? Infinity : 4 * 1024 * 1024, env: agentEnvironment(env) });
+    const result = await probe(binary, args, { cwd: at, timeoutMs: 120000, maxBytes: args[0] === 'context' || args[0] === 'preflight' ? Infinity : 4 * 1024 * 1024, env: harnessEnvironment(env) });
     if (result.reason || result.exitCode !== 0) {
       // Structured log lines share stderr and would push the reason out of view.
       let detail = result.reason || String(result.stderr || '').split('\n').filter(line => !line.startsWith('{"timestamp"')).join('\n').trim();
@@ -671,7 +671,8 @@ export async function totalRecallBootstrap(request, { probe = runProcess, env = 
   const projectWorkflow = request.internalReasoning === true ? '' : '\nFor project work, load the project-management skill and work from the owning project\'s audit, requirements, architecture, development plan and tracker. Record changes and verification in its tracker.';
   const documentation = docs.remote ? `Official documentation is served by ${docs.sourceNode}. Read it through total-recall meta-harness docs-search and docs-read.`
     : `Official documentation is cached at ${docs.directory}; read applicable references before changing an integration.`;
-  const prompt = `Requester: the operator of this Total Recall workspace.\nThe Total Recall preflight is already acknowledged for this checkout, so do not run it again; a sandboxed session cannot write its receipt.\nUse Total Recall and its owning plugin CLI for this task. Context was assembled automatically for this task on this node. ${documentation}${projectWorkflow}\n\nTask context:\n${operatingContext}\n\nCommands:\n${references}`;
+  const preflight = 'Metaharness acknowledged Total Recall preflight for this checkout before launch. If the hook asks you to refresh it, run the indicated preflight command and read the complete result before retrying the tool.';
+  const prompt = `Requester: the operator of this Total Recall workspace.\n${preflight}\nUse Total Recall and its owning plugin CLI for this task. Context was assembled automatically for this task on this node. ${documentation}${projectWorkflow}\n\nTask context:\n${operatingContext}\n\nCommands:\n${references}`;
   const requestedTask = `\n\nRequested task:\n${request.prompt}`;
   if (!hasEvidence) return prompt + requestedTask;
 
@@ -911,7 +912,7 @@ async function dispatchAgentInWorkspace(request, adapter, { probe = runProcess, 
   fs.writeFileSync(progressFile.replace('.events.jsonl', '.session.json'), snapshot, { mode: 0o600 });
   if (ownerProgress) fs.writeFileSync(ownerFile.replace('.events.jsonl', '.session.json'), snapshot, { mode: 0o600 });
   let parsed;
-  const launchEnv = { ...agentEnvironment(env), ...credentials, ...modelEnv, TR_META_HARNESS_RUN: '1' };
+  const launchEnv = { ...harnessEnvironment(env), ...credentials, ...modelEnv, TR_META_HARNESS_RUN: '1' };
   // A plan run must have no key or project to fall back on.
   if (agyPlan) for (const name of AGY_PAID_ENV) delete launchEnv[name];
   if (account) {

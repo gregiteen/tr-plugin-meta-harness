@@ -238,12 +238,14 @@ test('a destination that refuses the create passes the job to the next admitted 
   assert.equal(result.execution.node, 'second');
 });
 
-test('a held dispatch offloads only read-only work and falls back to the local hold on any failure', async () => {
+test('a busy dispatch offloads only read-only work and preserves ambiguous failures', async () => {
   const { offloadHeldDispatch } = await import('../src/background-dispatch.mjs');
   let placed;
-  const writer = await offloadHeldDispatch({ prompt: 'p', cwd: '/repo', permissions: { write: true } }, 'job-1',
-    { place: async () => { throw new Error('must not place a writer'); } });
-  assert.equal(writer.fallbackSafe, true);
+  for (const effect of ['write', 'send', 'destructive']) {
+    const blocked = await offloadHeldDispatch({ prompt: 'p', cwd: '/repo', permissions: { [effect]: true } }, 'job-1',
+      { place: async () => assert.fail('must not place a dispatch with side effects') });
+    assert.equal(blocked.fallbackSafe, true);
+  }
   const reader = await offloadHeldDispatch({ prompt: 'Review.', cwd: '/repo', permissions: { read: true, write: false },
     resultSchema: { type: 'object' }, role: 'Reviewer' }, 'job-2', { place: async (task, options, context) => {
     placed = { task, options, context };
@@ -253,6 +255,28 @@ test('a held dispatch offloads only read-only work and falls back to the local h
   assert.deepEqual(placed, { task: 'Review.', options: { node: 'auto', discover: true },
     context: { jobId: 'job-2', cwd: '/repo', request: { resultSchema: { type: 'object' }, role: 'Reviewer', offloaded: true } } });
   const broken = await offloadHeldDispatch({ prompt: 'Review.', cwd: '/repo' }, 'job-3',
-    { place: async () => { throw new Error('mesh unavailable'); } });
-  assert.deepEqual([broken.ok, broken.fallbackSafe, broken.error], [false, true, 'mesh unavailable']);
+    { place: async () => { throw new Error('peer launch was not confirmed'); } });
+  assert.deepEqual([broken.ok, broken.failureKind, broken.fallbackSafe], [false, 'transport', undefined]);
+});
+
+test('explicit read-only placement can use a busy peer with a verified workspace and model', async () => {
+  const result = await placeFleetJob('Review notes.', { node: 'busy', entries: [['busy', '/repo']] }, {
+    request: { allowBusy: true, offloaded: true },
+    loadMesh: async () => ({ findMeshNode: hostname => ({ hostname, ip: hostname, online: true, access: { ssh_user: 'reader' } }) }),
+    readCapacity: () => ({ ok: true, verdict: 'hold', saturated: true, loadObservedAt: new Date().toISOString(),
+      loadPerCore: 1.4, runningManagedJobs: 4 }),
+    chooseRoute: async (_operation, _task, options) => {
+      assert.deepEqual(options, { node: 'busy', cwd: '/repo' });
+      return { ok: true, selected: 'codex', model: 'account-model', requiresIncludedUsage: true };
+    },
+    transport: async (action, data) => {
+      if (action === 'create') {
+        assert.equal(data.offloaded, true);
+        return { job_id: 'busy.job' };
+      }
+      return { frames: [{ type: 'result', data: { seq: 1, result: { ok: true, response: 'Done.' } } }] };
+    },
+  });
+  assert.equal(result.ok, true);
+  assert.equal(result.execution.node, 'busy');
 });

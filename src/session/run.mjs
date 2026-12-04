@@ -16,6 +16,34 @@ const budgets = new Map();
 /** Opens every Total Recall reasoning brief, so persisted transcripts are never reviewed again. Core matches it. */
 export const INTERNAL_JOB_MARKER = '[total-recall:internal-job]';
 
+// Allow setup and owner discovery on unattended Lesson jobs. Other commands
+// still use the job's operator approval policy and the Total Recall hook.
+export function lessonWorkerTools(agent) {
+  if (agent !== 'claude') return {};
+  return { allowedTools: [
+    'Bash(total-recall tr-preflight --ack *)',
+    'Bash(total-recall tr-preflight --check)',
+    'Bash(total-recall tr-preflight --check *)',
+    'Bash(total-recall context --skill *)',
+    'Bash(total-recall --help)',
+    'Bash(total-recall help *)',
+    'Bash(total-recall recall *)',
+    'Bash(total-recall plugin library)',
+    'Bash(total-recall plugin library *)',
+    'Bash(total-recall composable-cli --help)',
+    'Bash(total-recall composable-cli library)',
+    'Bash(total-recall composable-cli library *)',
+    'Bash(total-recall composable-cli list)',
+    'Bash(total-recall composable-cli list *)',
+    'Bash(total-recall composable-cli show *)',
+    'Bash(total-recall project-manager --help)',
+    'Bash(total-recall project-manager status)',
+    'Bash(total-recall project-manager status *)',
+    'Bash(total-recall code-quality report *)',
+    'Bash(total-recall lesson-receipt-verify --help)',
+  ] };
+}
+
 export function sessionOptions(request) {
   const result = {};
   if (request.sessionId) result.resumeSession = true;

@@ -1,3 +1,7 @@
+## AH-18 — Read-only host admission
+
+Read-only dispatches and explicit read-only placement may use any eligible execution node even when the measured host is full. Continue to verify workspace, enforce read-only permissions, and apply the existing included-usage and authentication requirements. Keep host capacity holds for jobs authorized to write, send or perform destructive operations.
+
 ## Continue work across usage limits
 
 Show provider reset timestamps and timestamped operator-reported discretionary reset counts in Metaharness and AI Models. Keep the report informational. It never spends a reset or affects admission.
@@ -634,3 +638,6 @@ Work that Greg names mission-critical drains first, ahead of operator alerts (`-
 A held read-only dispatch keeps its result contract and model role on the destination. Work from a workspace with no registered project runs from the destination's global brain workspace. A destination that refuses the job passes it to the next admitted node (AH-08).
 
 Offload destinations include the hosted Cloudroom account and Greg's Claude and Codex cloud runs, each admitted only on included subscription usage (AH-15).
+## Lesson Review recovery — AH-17
+
+Unattended Lesson follow-ups must receive their project instructions, find Total Recall in their execution environment, and be able to check and refresh preflight and use the approved discovery commands. Preserve applicable hook and operator authorization for other operations. Continue an unfinished Lesson goal on the original job, retry a transient Decision refusal that prevented launch, and check retained attempts before repeating work after a missing result. Keep verified completed stages and distinguish verified terminal failure from a hold. Recover recorded jobs without deleting the prior attempts.
