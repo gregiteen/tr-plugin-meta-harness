@@ -61,8 +61,16 @@ export async function appendCommand(target, command, { local = false, exact = fa
   const id = typeof target === 'string' ? target : target?.id || target?.job;
   const job = exact ? exactJob(id) : resolveJob(id);
   if (!job) throw new Error('Job not found.');
-  if (job.result) throw new Error(`Job ${job.id} has finished.`);
   const entry = normalizeCommand(command);
+  if (job.result) {
+    // A held orchestration is still open in the queue: keep the follow-up for its resumed run.
+    if (job.result.queued && ['reply', 'goal'].includes(entry.type)) {
+      const { addQueuedFollowUp } = await import('./usage-queue.mjs');
+      await addQueuedFollowUp(job.result.queueId || job.id, entry);
+      return { ok: true, job: job.id, queued: true, command: entry };
+    }
+    throw new Error(`Job ${job.id} has finished.`);
+  }
   const node = job.record?.node;
   if (!local && node && node !== 'local') {
     if (typeof node !== 'string' || node.startsWith('-') || /[\0\r\n]/.test(node)) throw new Error('Invalid job node.');

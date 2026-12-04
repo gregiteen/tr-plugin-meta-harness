@@ -309,8 +309,17 @@ function checkedLessonOutcome(value, command) {
   return { status: 'registered', name: command, version: value.version, helpExitCode: 0, testExitCode: 0 };
 }
 
+/** Follow-ups Chat sent while the job was held are part of the objective for every remaining step (AH-14). */
+export function withFollowUps(text, followUps) {
+  const notes = (followUps || []).filter(entry => typeof entry?.text === 'string' && entry.text.trim());
+  if (!notes.length) return text;
+  return `${text}\n\nFollow-ups from Chat, sent while this job was held. They are part of the objective:\n` +
+    notes.map(entry => `- (${entry.type === 'goal' ? 'goal' : 'reply'}, ${entry.t || 'undated'}) ${entry.text.trim()}`).join('\n');
+}
+
 async function runOrchestration(goal, options, save = async () => {}) {
   if (cancellationResult()) return cancellationResult();
+  goal = withFollowUps(goal, options.followUps);
   if (options.placement) {
     const quotaHolds = { ...options.checkpoint?.sandboxQuotas };
     await save({ phase: 'executing', inFlight: ['offload'], sandboxQuotas: quotaHolds });
@@ -549,14 +558,14 @@ async function runOrchestration(goal, options, save = async () => {}) {
           runResult = { ...closeout, branch: waitingReview.branch, commit: waitingReview.commit,
             baseCommit: waitingReview.baseCommit, harness: waitingReview.author, gate: closeout.gate ?? saved.gate, goalCheck: saved.goalCheck };
         } else if (saved?.continuation) {
-          runResult = await resumeFn(options.orchestrationId, `Continue the saved work and verify completion of "${subtask.title}". Prior failure: ${saved.error}`, {
+          runResult = await resumeFn(options.orchestrationId, withFollowUps(`Continue the saved work and verify completion of "${subtask.title}". Prior failure: ${saved.error}`, options.followUps), {
             recordedAttempt: saved.continuation, gate: routeOpts.gate, gateOptions: routeOpts.gateOptions,
             dispatchFn: options.dispatchFn,
             ...(routeOpts.timeoutMs ? { deadlineMs: routeOpts.timeoutMs } : {}),
           });
           const checkpoint = runResult.quotaCheckpoint;
           if (checkpoint && !cancellationResult()) {
-            const fallback = await routeFn(subtask.task, {
+            const fallback = await routeFn(withFollowUps(subtask.task, options.followUps), {
               ...routeOpts,
               quotaCheckpoint: checkpoint,
               excludeHarnesses: [checkpoint.harness],
@@ -572,7 +581,7 @@ async function runOrchestration(goal, options, save = async () => {}) {
               diagnosis: fallback.ok ? `Continued the saved work on ${fallback.harness}.` : fallback.error };
           }
         } else {
-          runResult = await routeFn(subtask.task, routeOpts);
+          runResult = await routeFn(withFollowUps(subtask.task, options.followUps), routeOpts);
         }
       } catch (error) {
         runResult = { ok: false, error: String(error?.message || error), failureKind: 'agent', attempts: [] };

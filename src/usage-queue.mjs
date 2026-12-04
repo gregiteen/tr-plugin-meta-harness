@@ -422,6 +422,22 @@ export async function setIncludedJobPriority(id, priority) {
   })));
 }
 
+/**
+ * Chat sends follow-ups to the same job. A held orchestration has a result but stays open in this queue,
+ * so its follow-ups are kept here and given to the resumed run (AH-14).
+ */
+export async function addQueuedFollowUp(id, { type, text }) {
+  if (!['reply', 'goal'].includes(type) || typeof text !== 'string' || !text.trim()) throw new Error('A follow-up needs reply or goal text.');
+  return mutateQueue(jobs => publicJob(updateJob(jobs, id, job => {
+    if (job.status !== 'waiting' || job.replay?.kind !== 'orchestrate') {
+      throw new Error(`Job ${id} has finished.`);
+    }
+    const followUps = [...(job.followUps || []), { type, text: text.trim().slice(0, 8192), t: new Date().toISOString() }];
+    if (followUps.length > 20) throw new Error('This held job already has 20 follow-ups. Cancel it and submit one brief.');
+    return { ...job, followUps };
+  })));
+}
+
 /** Claim atomically before retry, so two callers cannot start the same job. */
 export async function retryIncludedJob(id, { dispatch, route, coordinate, orchestrate, resume,
   replayHostCommand, replayHostDispatch, retryJobId, now = Date.now() } = {}) {
@@ -450,6 +466,7 @@ export async function retryIncludedJob(id, { dispatch, route, coordinate, orches
     orchestrate ??= (await import('./orchestrator.mjs')).orchestrateGoal;
     return orchestrate(claimed.task, { ...claimed.replay.controls, cwd: claimed.workspace, execute: true,
       orchestrationId: id, checkpoint: claimed.replay.checkpoint, retry: true,
+      ...(claimed.followUps?.length ? { followUps: claimed.followUps } : {}),
       ...(claimed.decisionAuthRecovery?.attempts === claimed.attempts - 1
         ? { recoverAuthSubtasks: claimed.decisionAuthRecovery.subtaskIds } : {}) });
   }
