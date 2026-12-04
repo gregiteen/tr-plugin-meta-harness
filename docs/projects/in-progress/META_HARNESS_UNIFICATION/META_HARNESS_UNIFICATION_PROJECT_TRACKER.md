@@ -1173,3 +1173,13 @@ R55 coordination boundary: the continuation owner retains native quota classific
 - 2026-12-04T19:52Z — Codex read both installed usage commands. Metaharness and AI Models agreed on 82 percent weekly Codex use, scheduled reset `2026-12-11T08:16:24Z`, and the operator report of one remaining discretionary reset at `2026-12-04T19:49:21.381Z`. Project Manager ran Mac mini fast gate `b97efdf0-d5b8-4971-bc74-b7e8d4259ae4` on `ff8822c`, exit 0. Durable included receipts recorded successful Lesson Review calls using `gpt-6-luna` at 19:40:53Z and `claude-haiku-5-5` at 19:41:56Z. The daemon requeued one review at 19:49:38Z after its rule candidate failed the exact evidence requirement and started the next queued review at 19:50:05Z.
 - 2026-12-04T19:54Z — The owner task CLI confirmed `lesson-review-04a6d07effb0-33-42` completed at 19:52:00.248Z. The daemon then started `lesson-review-04a6d07effb0-43-52`. The global queue reported 253 pending, one running and no current global usage hold at 19:53:39Z. No manual backlog replay or discretionary provider reset was initiated.
 - 2026-12-04T19:55Z — The cold-inventory route and the early lesson replay regressions passed on the integrated Mac mini source. The follow-up Project Manager fast gate had no new run receipt. Direct Code Quality output identified the active machine-wide lock held by PID 90393, started at 19:50:32Z. The prior fast gate passed and the installed fallback and both quota surfaces were verified.
+
+## Whole-host admission — 2026-12-04
+
+- [ ] **AH-01:** Code Quality gates register with Metaharness admission and count as managed jobs.
+- [ ] **AH-02:** Isolated orchestrations retry in parallel in one workspace; in-place jobs stay serialized.
+- [ ] **AH-03:** The capacity queue drains by priority (Lesson Review and high, normal, background).
+- [ ] **AH-04:** Report the 41 `needsReview` waiting rows to their owners.
+- [ ] **AH-V:** Focused tests and fast gate on the Mac mini, landed on `main`, live drain verified.
+
+- 2026-12-04T20:30Z — Claude (Opus 5.5, Chat session). Recorded AH-01–AH-04 from the live Mac mini queue and capacity reads before any source change.

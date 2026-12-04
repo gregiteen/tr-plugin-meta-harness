@@ -42,6 +42,7 @@ VALUE_FLAGS.push('--configuration');
 VALUE_FLAGS.push('--ids', '--fingerprint', '--resets-at');
 VALUE_FLAGS.push('--peer-workspaces', '--sandbox-workspace');
 VALUE_FLAGS.push('--root', '--repo', '--missing', '--land');
+VALUE_FLAGS.push('--priority');
 const EVALUATION_FLAGS = ['--baseline', '--candidate', '--node', '--source', '--verify-node', '--verify-source'];
 VALUE_FLAGS.push(...EVALUATION_FLAGS.filter(flag => !VALUE_FLAGS.includes(flag)));
 const BOOLEAN_VALUES = ['true', 'false'];
@@ -146,7 +147,8 @@ export async function run(argv = [], { backgroundJobId } = {}) {
       const cwd = path.resolve(preparedDispatch?.cwd || value('--cwd') || process.cwd());
       const task = preparedDispatch?.prompt || positional.join(' ');
       const parentJob = ['resume', 'fork', 'usage-retry'].includes(operation) ? positional[0] : undefined;
-      details = { id: backgroundJobId || newJobId(), title: preparedDispatch?.title || value('--title'), task, cwd, parentJob };
+      details = { id: backgroundJobId || newJobId(), title: preparedDispatch?.title || value('--title'), task, cwd, parentJob,
+        ...(operation === 'orchestrate' ? { priority: priorityOption(value) } : {}) };
       const local = isLocalExecutionNode(preparedDispatch?.node || value('--node') || 'local');
       const offloaded = operation === 'orchestrate' && placementOptions({ value, has, controls: orchestrationOptions(value, has) }) ||
         operation === 'usage-retry' && (await (await import('./src/usage-queue.mjs')).offloadedRetries([parentJob], savedOffload)).has(parentJob);
@@ -249,7 +251,16 @@ function orchestrationOptions(value, has) {
     autoReview: has('--auto-review'), gate: has('--gate'), gateOptions: { tier: value('--tier') || 'fast' },
     allowSameFamily: has('--allow-same-family'), node: value('--node') || 'local', cwd: value('--cwd'),
     allowUnknownAuth: has('--allow-unknown-auth'), model: value('--model'),
+    ...(priorityOption(value) ? { priority: priorityOption(value) } : {}),
     ...timeoutOption(value) };
+}
+
+/** Queue priority for a held orchestration: high, normal (default) or background. */
+function priorityOption(value) {
+  const priority = value('--priority');
+  if (priority === undefined) return undefined;
+  if (!['high', 'normal', 'background'].includes(priority)) throw new Error('--priority must be high, normal or background');
+  return priority;
 }
 
 function savedOffload(args) {

@@ -128,7 +128,8 @@ test('preview and concurrent rearm preserve the original request, enforce approv
   assert.deepEqual(armed.replay, ready.replay);
   assert.equal(armed.task, ready.task);
   assert.equal(armed.attempts, 0);
-  assert.deepEqual(await eligibleRetries(), ids);
+  // Orchestrations are isolated, so the other safe planning parent in this workspace is eligible too.
+  assert.deepEqual(await eligibleRetries(), [ready.id, modified.id]);
 
   await enforceIncludedUsage();
   const attempts = await Promise.allSettled([1, 2].map(() => retryIncludedJob(ready.id, {

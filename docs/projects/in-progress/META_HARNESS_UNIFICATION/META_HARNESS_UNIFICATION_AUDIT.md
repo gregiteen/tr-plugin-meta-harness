@@ -1022,3 +1022,12 @@ Cloudroom returned a Claude usage limit during the live automatic placement chec
 Automatic analysis currently requires repeated workspace mappings. The Brain Registry has stable project IDs and verified local paths that can identify the same registered checkout on another trusted node. The cloud daemon listed the System Monitor fleet refresh task as unplaced.
 
 Metaharness applies the origin host reservation before checking explicit mesh and Cloudroom placement. The peer selector compares job counts and has no destination load check. A Cloudroom startup exception refers to an undeclared variable and can hide its cleanup. Closeout holds an immutable branch when a reviewer is unavailable. Publication races and cleanup failures lack comparable durable retry handling.
+
+## Whole-host admission — 2026-12-04
+
+At 20:23Z the Mac mini held every Metaharness job at 1.10 load per core against the 0.85 limit while Metaharness counted only 1 managed job of 4. A Code Quality full gate (PID 90393, `check.mjs --tier full`) had run for 33 minutes outside Metaharness accounting; the 15-minute load reached 13.6 on 10 cores. The capacity queue held 73 `host-capacity` rows, the oldest from 13:06Z.
+
+- **AH-01.** Admission counts only Metaharness jobs and reservations (`src/capacity.mjs` `currentIds`). Gates and other heavy commands are invisible, so Metaharness reacts after saturation instead of reserving room.
+- **AH-02.** `eligibleRetries` (`src/usage-queue.mjs`) allows one retry per workspace. A running orchestration parent in `total-recall` (`mx8tiwjz-fd5c1ff4`) blocked the two Lesson Review jobs `request-487c5adf…` and `mx9f8abo-6d85666e` even when capacity admitted. Orchestration workers run in their own worktrees, so the rule is only needed for jobs that edit the workspace in place.
+- **AH-03.** The queue has no priority. Retries run oldest attempt first, so Lesson Review repairs wait behind bulk Project Manager submissions.
+- **AH-04.** 41 waiting rows carry `needsReview` and never retry automatically. They need an owner decision; this pass reports them and does not change them.

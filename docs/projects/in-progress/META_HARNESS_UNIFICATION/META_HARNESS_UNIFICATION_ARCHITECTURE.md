@@ -718,3 +718,7 @@ Reuse Cloudroom's authenticated account and capability operations. Expose only s
 Resolve automatic analysis candidates through the existing authenticated Jobs transport and destination Brain Registry, then use the assigned workspace with the destination's live admission policy. Include a local candidate in the same ranking. Cloudroom uses a new disposable workspace and receives only the requested analysis brief.
 
 The existing mesh capacity operation reports admissibility on the destination. Read-only placement consumes the report before launch and can use the existing Cloudroom adapter after prelaunch mesh refusals. Existing job controls preserve source and deployment boundaries. Orchestration retains a closeout checkpoint for transient publication or retirement failures. Automations drives retries under the original job.
+
+## Whole-host admission — 2026-12-04
+
+`src/capacity.mjs` adds `registerExternalLoad(id)`: it records a reservation for the calling process without an admission check and returns a release. Reservations already count toward `runningManagedJobs`, so a running gate takes a managed-job slot and the drain admits fewer jobs. Code Quality loads the declared `capacity` runtime module and registers before running gates. `src/usage-queue.mjs` treats orchestrate replays (`orchestrate` and `host-command` orchestrate) as isolated: they neither wait for nor block the workspace. A row's `priority` comes from `lesson` (high) or the orchestrate `--priority` flag, saved on the held row and in orchestration controls.

@@ -88,8 +88,10 @@ test('a lesson command without a valid disposition needs review without replayin
   assert.equal((await eligibleRetries(Date.now() + 10 * 60_000)).includes(id), false);
 });
 
-test('a held lesson orchestration rechecks admission before the prior provider reset', async () => {
+test('a held lesson orchestration rechecks admission before the prior provider reset', async t => {
   const id = `request-${'4d'.repeat(16)}`;
+  // The held row is real queue state; leaving it would put a lesson job ahead of every later test's retry.
+  t.after(() => cancelIncludedJob(id).catch(() => {}));
   const reset = Date.now() + 60 * 60_000;
   const result = await orchestrateGoal('Verify the documented fix.', {
     cwd: process.cwd(), execute: true, orchestrationId: id, lesson: { fingerprint: 'ac'.repeat(32) },
@@ -578,18 +580,22 @@ test('finished work whose reviewer is at its usage limit is held, then only revi
   assert.equal(closeouts, 2);
 });
 
-test('held jobs in different workspaces recheck live admission; one workspace runs one retry at a time', async t => {
+test('held in-place jobs recheck live admission one per workspace; isolated orchestrations do not wait', async t => {
   const now = Date.now();
   const [one, two] = [tmp(t), tmp(t)];
   const store = new PluginStateStore(path.join(configDir(), 'usage-queue.json'), 'meta-harness');
-  const held = (id, workspace) => ({ id, task: 'Held objective', workspace, role: 'Orchestrator', status: 'waiting', ownerPid: null,
+  const held = (id, workspace) => ({ id, task: 'Held objective', workspace, role: 'Capacity', status: 'waiting', ownerPid: null,
     attempts: 0, needsReview: false, resetsAt: new Date(now + 60 * 60_000).toISOString(), finishedAt: new Date(now - 600_000).toISOString(),
+    replay: { kind: 'host-dispatch', request: { agent: 'codex', cwd: workspace, prompt: 'Held objective' } } });
+  const orchestration = (id, workspace) => ({ ...held(id, workspace), role: 'Orchestrator',
     replay: { kind: 'orchestrate', controls: {}, checkpoint: { phase: 'planning' } } });
-  store.write([...store.read([]), held('hold-a', one), held('hold-b', two), held('hold-c', one)]);
-  t.after(async () => { for (const id of ['hold-a', 'hold-b', 'hold-c']) await cancelIncludedJob(id).catch(() => {}); });
+  store.write([...store.read([]), held('hold-a', one), held('hold-b', two), held('hold-c', one),
+    orchestration('iso-a', one), orchestration('iso-b', one)]);
+  t.after(async () => { for (const id of ['hold-a', 'hold-b', 'hold-c', 'iso-a', 'iso-b']) await cancelIncludedJob(id).catch(() => {}); });
   const eligible = await eligibleRetries(now);
   assert.ok(eligible.includes('hold-a') && eligible.includes('hold-b'));
   assert.ok(!eligible.includes('hold-c'));
+  assert.ok(eligible.includes('iso-a') && eligible.includes('iso-b'));
   await recordDrainLaunchFailure('hold-a', now);
   const next = await eligibleRetries(now);
   assert.ok(next.includes('hold-c') && next.includes('hold-b'));

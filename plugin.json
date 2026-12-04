@@ -1612,6 +1612,12 @@
             "label": "Local, automatic, a recorded Mesh peer, or cloudroom"
           },
           {
+            "name": "priority",
+            "flag": "--priority",
+            "type": "string",
+            "label": "Queue priority when held: high, normal or background"
+          },
+          {
             "name": "readOnly",
             "flag": "--read-only",
             "type": "boolean",

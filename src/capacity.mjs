@@ -139,6 +139,26 @@ export async function reserveCapacity(id) {
   });
 }
 
+/**
+ * Count heavy work that Metaharness does not launch, such as a Code Quality gate, as a managed job for its whole run.
+ * It is recorded without an admission check: the work runs, and the drain admits fewer jobs while it does.
+ */
+export async function registerExternalLoad(id, { pid = process.pid } = {}) {
+  if (typeof id !== 'string' || !/^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,159}$/.test(id)) throw new Error('External load needs a stable ID.');
+  if (!Number.isSafeInteger(pid) || pid < 2) throw new Error('External load needs the owning process ID.');
+  const token = randomUUID();
+  await mutateReservations(reservations => {
+    reservations.push({ id, token, pid, external: true });
+    return { write: true };
+  });
+  return { token, release: () => mutateReservations(rows => {
+    const index = rows.findIndex(row => row.token === token);
+    if (index < 0) return { write: false };
+    rows.splice(index, 1);
+    return { write: true };
+  }) };
+}
+
 export function heldForCapacity(id, capacity) {
   const reason = capacity.reasons.join(', ');
   const message = `Job ${id} is held for host capacity (${reason}). It will retry automatically when capacity is available.`;

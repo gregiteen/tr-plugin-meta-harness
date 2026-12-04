@@ -683,3 +683,7 @@ Read the installed Cloudroom account verdict, fix any verified schema mismatch, 
 Add project identity resolution to the owner Jobs transport, place the existing capacity refresh on the cloud daemon, and verify automatic discovery and live load with the installed runtime.
 
 Connect destination capacity to peer placement, skip the origin capacity gate for offloads, verify Cloudroom fallback and cleanup, and preserve safe closeout recovery in the existing orchestration queue. Use the configured gate on the Mini and read exact peer and Cloudroom outcomes.
+
+## Whole-host admission — 2026-12-04
+
+Work in worktree `mh-admission-all-load`, so the live linked checkout never loads partial edits. Add a focused `test/drain-order.test.mjs` covering isolated parallel retry, in-place serialization, priority order and external load registration counted by `readManagedJobCount`. Declare `--priority` in the manifest. Run the focused tests and the configured fast gate on the Mac mini, land on `main`, then register gates from Code Quality and verify the live drain starts the held Lesson Review jobs.

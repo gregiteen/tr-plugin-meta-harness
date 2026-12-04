@@ -610,3 +610,7 @@ Show each Cloudroom harness's exact subscription admission verdict through Metah
 An automatic read-only job should use suitable registered checkouts across the mesh without the caller supplying peer paths. Only the exact project identity may be used for discovery. When suitable mesh capacity is unavailable, a dedicated Cloudroom analysis workspace may take the brief.
 
 Consider current destination load and verified model availability for eligible work. Route to the next safe destination when an admission attempt is refused, including the configured Cloudroom workspace. Continue publication and cleanup for the exact reviewed job branch through the existing scheduler. Persist the outcome of each step.
+
+## Whole-host admission — 2026-12-04
+
+Metaharness manages all heavy work on a node so the host never saturates. Code Quality gates register with Metaharness admission for their whole run and count as managed jobs. Isolated orchestrations retry in parallel across one workspace; in-place jobs keep one retry per workspace. The queue drains by priority: Lesson Review and `--priority high` first, normal next, `--priority background` (Project Manager bulk work) last, oldest attempt first within a priority.
