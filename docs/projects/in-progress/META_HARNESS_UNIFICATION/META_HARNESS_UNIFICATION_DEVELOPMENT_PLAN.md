@@ -696,3 +696,7 @@ Work in worktree `mh-admission-all-load`, so the live linked checkout never load
 4. AH-11 and AH-12: fix the reasoning test and identify the propagation failure.
 5. Operator gates: AH-09 Cloudroom Codex sign-in; AH-13 alert sender identity.
 6. Coordinate with the concurrent AH-06 session in this checkout: commit only files this work changes.
+
+## Documentation cache coverage — 2026-12-04
+
+AH-14: extend `test/documentation-collapse.test.mjs` with a catalog source whose index omits a page that a cached Markdown page links to; assert the page is cached under its `.md` URL, an extensionless duplicate is not cached twice, and a dead discovered link is skipped. Run the documentation tests and the fast gate on the Mac mini, release, then run `docs-refresh --agent codex` and verify `docs-read` returns `auth/ci-cd-auth.md`.

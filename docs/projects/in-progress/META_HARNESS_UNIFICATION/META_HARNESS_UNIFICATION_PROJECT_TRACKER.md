@@ -1204,3 +1204,9 @@ R55 coordination boundary: the continuation owner retains native quota classific
 - [ ] **AH-13 (operator gate):** Alerts arrive from the Hermes Telegram bot token. Sender identity is Greg's decision; owner Operator Alerts.
 
 - 2026-12-04T21:20Z — Claude (Opus 5.5, Chat session, at Greg's direction: "ALL THE TASKS IN THIS CHAT SHOULD BE IN THE DOCS"). Recorded AH-07–AH-13 in the audit, PRD, architecture, development plan and this tracker before any AH-08 source change. Next: AH-08 ("YOU NEED TO FIX THAT FIRST").
+
+- [ ] **AH-14:** The documentation cache follows in-content links from cached Markdown pages of catalog sources, so pages the vendor's catalog omits (Codex `auth/ci-cd-auth.md`) are cached.
+- [ ] **AH-14V:** Documentation tests and fast gate on the Mac mini; release; `docs-refresh --agent codex`; `docs-read` returns `auth/ci-cd-auth.md`.
+- AH-09 is no longer an operator gate: the Codex login reaches Cloudroom through mesh Auth (tr-plugin-auth AUTH_CARD).
+
+- 2026-12-04T21:32Z — Claude (Opus 5.5, Chat session, at Greg's direction: "DID YOU FIX THE CACHE", "THE MESH OWNS AUTH AND ALL THE SECRETS"). Recorded AH-14 from the live cache miss and corrected AH-09 before any source change.

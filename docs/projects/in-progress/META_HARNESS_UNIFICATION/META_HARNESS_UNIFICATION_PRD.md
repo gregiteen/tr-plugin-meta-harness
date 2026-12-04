@@ -622,3 +622,7 @@ Operator alert responses are priority 1 (Greg, 2026-12-04, saved as the global r
 Metaharness never runs held work on a saturated host when another node can take it. A held read-only dispatch goes to the least-loaded mesh node whose live capacity admits it, then to Cloudroom when no mesh node can. The job keeps its original ID and terminal receipt, and the origin mirrors the destination's events (AH-08). Work with write permission still runs only on its owning checkout.
 
 The recurring load on each node is reduced at the owner of each scheduled task, so capacity holds are rare and clear automatically (AH-10). Pre-existing test and release-propagation failures are fixed at their source (AH-11, AH-12). Every change is pushed and released in the same pass (global rule `always-push-and-release-never-local-commits`).
+
+## Documentation cache coverage — 2026-12-04
+
+The documentation cache holds every official page that the vendor's catalog lists and every official page that a cached Markdown page links to under the same documentation prefix. A harness question answered from the cache must not fall through to the web because the vendor's catalog left a linked page out (AH-14).
