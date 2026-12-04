@@ -146,7 +146,9 @@ test('a cold Metaharness host waits for the installed Mesh owner before looking 
     }
   `);
   process.env.TR_PACKAGE_ROOT = root;
-  const { listTargets } = await import('../src/executor.mjs');
+  const { hostModule, listTargets } = await import('../src/executor.mjs');
+  const unprimed = await hostModule('mesh', { liveMesh: false });
+  assert.equal(unprimed.listEnrichedMeshNodes()[0].online, false, 'HTTP routers must be able to mount before live status is available');
   const { nodes, meshError } = await listTargets();
   assert.equal(meshError, undefined);
   assert.deepEqual(nodes.map(({ id, online, accessConfigured }) => ({ id, online, accessConfigured })), [

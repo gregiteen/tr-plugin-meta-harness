@@ -21,6 +21,9 @@ async function claimDelivery({ runId, deadlineAt }, now) {
 export function createHarnessMaintenanceRouter({ Router, meshAuth, mesh, dispatchLocal, claim = claimDelivery, now = Date.now }) {
   const router = Router();
   router.post(FLEET_ROUTE, meshAuth.requireMeshSyncAuth, async (req, res) => {
+    if (mesh.ensureMeshStatus && !await mesh.ensureMeshStatus()) {
+      return res.status(503).json({ error: 'Live Mesh node status unavailable' });
+    }
     const ip = meshAuth.normalizeRemoteAddress(req.socket.remoteAddress);
     if (!mesh.getMeshPeers().some(peer => peer.ip === ip)) return res.status(403).json({ error: 'Recorded Mesh peer required' });
     const self = mesh.getMeshSelf();
