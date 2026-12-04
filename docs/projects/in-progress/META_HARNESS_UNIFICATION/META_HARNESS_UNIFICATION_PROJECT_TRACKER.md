@@ -2,13 +2,13 @@
 
 ## Automated placement and closeout (2026-12-04)
 
-- [ ] Verify the scheduled drain remains active through early launch errors and retains a receipt for each failed retry.
+- [x] Verify the scheduled drain recovers after an early launch error. The native 12:00 local slot recovered the 11:50 failure at 19:03:33 UTC, and the 12:15 slot completed independently at 19:19:01 UTC. Automation `plugin-tasks:2d6b96989f14375975dc` recorded exit 0 for both.
 
 - [ ] Verify live Claude exhaustion leads to an eligible Codex Cloudroom attempt. Original test job `mx9c5qs9-db651171` showed a closed Claude quota refusal.
 
 - 2026-12-04T18:50Z — The installed Cloudroom account status verified Claude Max and returned `missing` for Codex. The public login capability flag had been mistaken for account readiness. Persist per-harness quota limits so another eligible destination can take a held job before Claude's reset. Cloudroom's actual Codex sign-in remains required.
 
-- [ ] Verify automatic analysis discovery, Cloudroom fallback and scheduled fleet capacity refresh from real receipts.
+- [x] Verify automatic analysis discovery, Cloudroom fallback and scheduled fleet capacity refresh from real receipts. Job `mx9c5qs9-db651171` found no eligible mapped peer, tried Cloudroom, and kept its original ID after Claude's quota refusal. The usage drain retried that ID while all four Mini worker slots were occupied and verified closure. The disposable job was then cancelled.
 
 - 2026-12-04T18:33Z — The cloud daemon's System Monitor capacity refresh was unplaced. Placed the existing task on `cloud.mesh.ultrachat.app` and verified its fleet snapshot. The MacBook needed the current System Monitor source at the same package version. After replacement, its installed capacity command returned 0.509 load per core, zero active jobs and an admit verdict. The snapshot also recorded both overloaded hosts and offline devices.
 
@@ -17,8 +17,8 @@
 - 2026-12-04T18:42Z — Full gate `4b42974e-f37d-4ac3-a170-eddf694cb2d3` exposed a timing race in the Codex JSONL test server. The fixture now completes only after receiving all expected replies, including the protocol error for the unknown method. The test continues asserting the full reply payloads.
 
 - [x] Trace admission, mesh load ranking, Cloudroom cleanup and closeout receipts.
-- [ ] Fix the native placement and closeout paths and verify owner gates.
-- [ ] Read live placement, landing, deployment and retirement evidence.
+- [x] Fix the native read-only placement and closeout retry paths and verify owner gates. Installed 0.5.37 on all three reachable execution nodes. Full Mac mini gate `a0188196-b237-4f8b-b3fb-bac8b556842c` passed on clean runtime revision `995f552` with zero findings.
+- [ ] Verify live automatic landing and retirement across the existing backlog. Automatic mesh placement currently covers read-only jobs. Write placement and production deployment bindings remain open.
 
 ## Decision availability and original parent recovery (2026-12-04)
 
