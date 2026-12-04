@@ -2,6 +2,14 @@
 
 The pipeline cancellation test must exercise the real cancellation, WIP retention and checkout cleanup path with deterministic harness admission and Decision selection. The cascade review test must verify gate and review order, blocked publication and successful publication for its single candidate. Both cases must complete without consulting live harness capacity or provider credentials.
 
+## Account model discovery and Decision provenance (R57, A-146–A-150)
+
+Cold and stale local routing must discover the exact AGY IDs through the AI Models owner's native account inventory. Required support evidence must be usable at routing and before launch. Persist and verify the refreshed rows and their source status. A failed refresh must preserve the last verified rows and original timestamp, with the latest failure visible. Use the AI Models owner's one-hour freshness and seven-day maximum for verified AGY model evidence. Exclude expired, missing and unproven IDs. Preserve local account, billing and independent review constraints, and keep selection unpinned.
+
+Scheduled maintenance must report source-level success and failures, including a missing executable, provider refusal, timeout or unusable output. An absolute runner executable is checked directly. The genuine Decision request and correlated receipt must show the exact eligible pairs and support provenance. Supplemental prices and benchmarks cannot establish model support.
+
+Claude automatic selection and launch must use the native active-account picker’s resolved exact IDs. Keep the broader provider catalog informational. Never offer a model solely on a historical run, alias, or API catalog.
+
 ## Public package project labels — 2026-12-03
 
 Job labels must display ordinary repository slugs and uppercase common acronyms without baking private project names into the package.
@@ -431,6 +439,15 @@ C2 (A-002) requires scoped job creation, listing, detail, progress, reply, appro
 ## Orchestrator landing and branch closeout (2026-12-03)
 
 The orchestrator owns the review and landing of completed write jobs. A successful job with changes requires approval of the exact proposed landing commit, a verified push to the repository's remote default branch, and removal of its temporary branch. A successful job with no changes removes its empty branch. A failed review, push, or cleanup returns an explicit recoverable result. Continue to support saved sessions after branch deletion.
+
+### Closeout and interruption recovery — 2026-12-04 UTC
+
+- **R-RECOVERY-1 (A-146) — Preserve worktree and result state.** Recover from transient removal errors with bounded retries, then verify both the filesystem and Git registration. Repeated cleanup after removal must succeed harmlessly. An unresolved cleanup failure must carry the retained path or registration, the original outcome and classification, and all available branch, commit, session, review, and remote landing evidence. Resume cleanup after a verified publication without repeating the write. Preserve uncertain or uncommitted writes and maintain existing Git pointer and symlink protections.
+- **R-RECOVERY-2 (A-147) — Preserve concurrent tracker history.** When Git's base and both sides prove a conflict consists only of additions to the same Action Log, retain the shared history and both append sequences in the candidate, along with other cleanly applied changes. Retrying the same append must preserve each entry exactly once. Tracker rewrites, deletions, ambiguous edits, and unrelated conflicts require a recoverable landing refusal. Review the exact integration commit, honor a veto or a moved default branch, verify the remote result, and remove only the expected job refs.
+- **R-RECOVERY-3 (A-148) — Report and recover an interrupted claim.** `watch`, `usage-queue`, and Jobs status must agree about a dead owner without waiting for a scheduler pass. Preserve completed outcomes and resume a demonstrably safe checkpoint once under the original job ID, with reset, cooldown, and workspace exclusion intact. Hold uncertain writes or missing checkpoints for review. Preserve a live or newly acquired claim and prevent concurrent observers and schedulers from replaying the same work twice.
+- **R-RECOVERY-4 (A-149) — Preserve fail-closed Antigravity hook decisions.** Total Recall core must consume a complete event from the host's JSON stdin contract even when the input arrives in stages or temporarily cannot be read. Valid input must produce the normal policy decision. Incomplete, malformed, unreadable, and policy-denied events must still fail closed with a meaningful result. Accept only with a core reproduction and a real managed Antigravity session that records both a permitted tool action and an enforced denial. Metaharness owns the integration check. Core owns the repair.
+
+The five-file baseline is the dependency for the three Metaharness fixes. Orchestration `mx8i5x2z-47700adf` retains AGY/Jev catalog, routing, and Decision selection ownership under R57. Preserve both project histories and apply any package changes through a single authorized release owner using the integrated, reviewed source.
 
 ## 2026-12-03 — Hybrid Orchestrator & Recent Tasks Requirements
 - **REQ-ORCH-HYBRID**: Keep deterministic `route` / `dispatch` as the zero-latency spine, and upgrade `orchestrate` into a Hybrid Orchestrator (`src/orchestrator.mjs`) that uses an actual frontier agent to decompose high-level goals into titled, scoped subtasks (`[{ title, cwd, task, dependsOn }]`), executes independent waves in parallel via `executeRoutedTask`, and returns one consolidated outcome.

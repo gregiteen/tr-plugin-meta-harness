@@ -60,6 +60,7 @@ fi
     inspect: async () => ({ agents: [readyAgent('codex'), readyAgent('agy'),
       { ...readyAgent('claude'), installed: false }, readyAgent('ollama'), readyAgent('cursor')] }),
     codexModels: () => ['other-model'],
+    catalogNow: () => Date.parse(fetchedAt),
     receipts: async () => [
       { harness: 'agy', model: 'target-model', success: true, timestamp: fetchedAt },
       { harness: 'agy', model: 'target-model', success: false, failureKind: 'agent' },
@@ -72,6 +73,7 @@ fi
         cursor: [{ id: 'target-model', name: 'Target Model' }],
         ollama: [{ id: 'different-model', name: 'Different Model' }],
       },
+      harnessSources: { agy: { ok: true, fetchedAt, count: 2, source: 'Antigravity account model list' } },
       sources: {
         terminalBench: { url: 'https://www.tbench.ai/', fetchedAt, ok: false, benchmark: '2.0' },
         sweBenchPro: { url: 'https://labs.scale.com/leaderboard/swe_bench_pro_public', fetchedAt, ok: true },
@@ -137,6 +139,8 @@ fi
   assert.equal(agy.billing.plan, 'fixture-included-plan');
   assert.equal(agy.usage.windows, null);
   const model = agy.eligibleModels[0];
+  assert.equal(agy.inventory.fetchedAt, fetchedAt);
+  assert.equal(model.support, agy.inventory.source);
   assert.deepEqual(model.benchmarks.terminalBench.map(({ source, ...row }) => row), terminalRows.slice(0, 3));
   assert.equal(model.benchmarks.terminalBench[0].source.lastRefreshSucceeded, false);
   assert.equal(model.benchmarks.terminalBench[0].source.fetchedAt, fetchedAt);
@@ -153,7 +157,10 @@ fi
   const receipt = (await readReceipts()).find(row => row.id === outcome.attempts[0].receiptId);
   assert.equal(receipt.model, 'target-model');
   assert.deepEqual(receipt.selection, { stateHash: outcome.route.stateHash, decisionId: 'wire-id',
-    decisionModel: 'fixture-engine-version', harness: 'agy', model: 'target-model' });
+    decisionModel: 'fixture-engine-version', harness: 'agy', model: 'target-model', decisionReceipt: outcome.route.decisionReceipt });
+  assert.deepEqual(receipt.selection.decisionReceipt.candidates[1], {
+    harness: 'agy', inventory: agy.inventory, models: agy.eligibleModels.map(({ id, support }) => ({ id, support })),
+  });
 });
 
 test('Decision failure, unknown labels and unverified IDs never choose a default', async () => {
@@ -172,6 +179,20 @@ test('Decision failure, unknown labels and unverified IDs never choose a default
     modelValidator: () => ({ ok: true, source: 'unverified' }), requestDecision: () => assert.fail('no choice to send') });
   assert.equal(refused.selected, null);
   assert.equal(refused.failureKind, 'not-ready');
+});
+
+test('provider listings and successful historical runs do not prove current Claude or Codex account support', async () => {
+  const fixture = decisionFixture(['codex', 'claude']);
+  const result = await routeTask(brief, {
+    ...fixture, codexModels: () => null,
+    claudeModels: async () => ({ ids: [], ok: false, error: 'picker unavailable' }),
+    receipts: async () => [{ harness: 'claude', model: 'claude-fixture-model', success: true }],
+    modelValidator: () => assert.fail('generic catalog cannot override account membership'),
+    requestDecision: () => assert.fail('unverified candidates must not reach Decision'),
+  });
+  assert.deepEqual(result.candidates, []);
+  assert.equal(result.failureKind, 'not-ready');
+  assert.equal(result.excluded.find(row => row.harness === 'claude').reason, 'picker unavailable');
 });
 
 test('dispatch refuses a substituted or newly inadmissible pair before native launch', async () => {

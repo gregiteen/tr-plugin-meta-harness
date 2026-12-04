@@ -8,11 +8,16 @@ export function choosePair(questions, harness, model) {
 }
 
 export function decisionFixture(ids = ['codex', 'claude']) {
+  const fetchedAt = new Date().toISOString();
   return {
     inspect: async () => ({ agents: ids.map(readyAgent) }),
     receipts: async () => [],
-    codexModels: () => null,
-    modelCatalog: () => ({ harnessModels: Object.fromEntries(ids.map(id => [id, [{ id: `${id}-fixture-model` }]])) }),
+    codexModels: () => ['codex-fixture-model'],
+    claudeModels: async () => ({ ids: ['claude-fixture-model'], source: 'Claude Code account model list' }),
+    modelCatalog: () => ({
+      harnessModels: Object.fromEntries(ids.map(id => [id, [{ id: `${id}-fixture-model` }]])),
+      harnessSources: { agy: { source: 'Antigravity account model list', fetchedAt, count: 1, ok: true } },
+    }),
     requestDecision: ({ state, questions }) => {
       const row = state.harnesses.find(row => row.eligibleModels.length);
       return choosePair(questions, row.harness, row.eligibleModels[0].id);

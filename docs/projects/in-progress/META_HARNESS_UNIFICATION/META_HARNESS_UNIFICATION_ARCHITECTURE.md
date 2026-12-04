@@ -2,6 +2,14 @@
 
 Use the existing `decisionFixture` and model validator seam in the pipeline cancellation child process. Bound the cascade review fixture to one candidate using its existing attempt option. The test harness continues to exercise real worktree and publication operations.
 
+## Account model discovery and Decision provenance (R57)
+
+The node-local Metaharness catalog projects native account and provider data. The AI Models owner supplies AGY account inventory and the Anthropic API catalog. Auth owns credential lookup. The existing Automations binding owns full periodic refresh. A route initializes or refreshes only the AGY inventory slice when it is due. Read the atomic persisted projection back before using it. Observe the status of each source independently of the aggregate run. Reuse last-good verified AGY rows within the owner freshness rules. Codex eligibility still requires its signed-in CLI account list. Record the Anthropic API source for what it proves.
+
+Decision owns the actual Jev request, model profile and credential. Pass the admitted exact candidates, excluded rows, inventory source status, and matching empirical and benchmark evidence. Return correlation fields and the offered candidate provenance and keep them with the run receipt. Reapply model support and billing gates at launch. Provider transport status and per-source inventory status remain independently observable.
+
+Claude account readiness uses the SDK initialization result under the same admitted credential and a no-prompt, no-persistence configuration. The routed request and prelaunch check use the resolved exact model IDs. Keep the API catalog as a separately attributed projection.
+
 ## Public package project labels — 2026-12-03
 
 The owner job formatter applies casing to generic slug segments. It retains the existing declared plugin display names.
@@ -548,6 +556,15 @@ Register a guarded Express router with host Auth. Use the existing dispatch and 
 ## Orchestrator landing and branch closeout (2026-12-03)
 
 Share one closeout routine among managed dispatch, route, pipeline, race, and session continuation. Construct the job's patch from immutable commits and apply it to the fetched remote default in an isolated checkout. Use Metaharness's independent review for the exact integration candidate. Push with fast-forward Git semantics, verify reachability on the remote default, and then delete the job ref only at its expected tip. Keep the landing commit in the job result so continuation can start from it. Leave the operator's checked-out files and independent commits alone.
+
+### Recovery ownership and integration — 2026-12-04 UTC
+
+- **R-RECOVERY-1.** `src/worktree.mjs` owns the directory, Git registration, and ownership bookkeeping. Retain ownership records until removal is verified or a recoverable cleanup result is recorded. Routed execution, dispatch, and detached landing own their operation outcomes. They attach cleanup evidence while preserving any primary failure, verified publication, and worktree or ref needed for recovery. `src/orchestrator.mjs` carries that evidence into the checkpoint. Existing Git pointer checks and uncommitted-work preservation still apply.
+- **R-RECOVERY-2.** `src/closeout.mjs` owns conflict handling in its detached candidate. Use the conflicted Git index's base, target, and job blobs to establish that both tracker changes are appends to the same Action Log. Preserve the exact shared history, stable ordering within each side's new entries, and clean staged changes. Review and publish the resolved candidate through the existing independent review, guarded push, remote readback, and exact-ref closeout. Integrate the landing and cleanup changes together because they share this file.
+- **R-RECOVERY-3.** `src/usage-queue.mjs` owns liveness reconciliation and durable claims. Share the result across CLI status, Jobs status, manual retry, and the existing `usage-drain` scheduler. Recheck the current claim, owner identity, and checkpoint under the existing versioned write contract. Preserve live successor claims, completed subtasks, and ambiguous saved sessions for review. The scheduler replays only checkpoints proven safe and only under the same job identity.
+- **R-RECOVERY-4.** Total Recall core owns event ingestion and fail-closed policy in the native hook. The Metaharness adapter consumes the existing contract and verifies the core repair with the installed Antigravity runner. Review the hook's input and decision behavior at the core boundary even if a different harness completes Metaharness work.
+
+**Shared files and release.** The recovery stream owns its sections in the five project documents and the worktree, landing, and queue fixes. R57 job `mx8i5x2z-47700adf` owns its sections and its catalog, routing, dispatch, and Decision selection changes. `src/dispatch.mjs` is an integration boundary if teardown handling needs a caller change there. Coordinate that change with R57 and verify both paths on the integrated revision. The documentation assignment edits only its own sections and tracker entry. The harnesses reconcile additive changes in all five files and share the verified baseline revision with each downstream fix owner. The release owner runs integrated checks from the primary checkout on the Mac mini and serializes any authorized version change, publication, and rollout.
 
 ## 2026-12-03 — Hybrid Orchestrator Architecture
 - **`src/jobs.mjs`**: Add `recentJobs({ limit = 8, directory, activeIds })` reading recent finished `.log` files (sorted by mtime desc), extracting terminal `ok`/`cancelled`/`error`/`branch`/`commit`/`sessionId`/`harness` fields, and returning `recent` alongside `sessions` in `activeSessions()`.

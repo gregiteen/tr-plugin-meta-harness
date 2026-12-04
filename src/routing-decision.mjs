@@ -8,7 +8,7 @@ export async function configuredRoutingDecision(request) {
   const { loadPluginModule } = await hostModule('plugin-runtime');
   const { requestConfiguredDecision, DEFAULT_ENDPOINT } = await loadPluginModule('decision', 'client', { activeRequired: true });
   // The owner resolves the configured primary and its credential. A fallback needs its own approval.
-  let failureCode;
+  let failureCode, transportSignal;
   const decision = await requestConfiguredDecision({ ...request, provider: 'openrouter', fallbackEndpoint: null,
     fetchFn: async (url, init) => {
       const { model } = JSON.parse(init.body);
@@ -17,6 +17,7 @@ export async function configuredRoutingDecision(request) {
         throw new Error('Routing Decision requires the approved Jev target.');
       }
       try {
+        transportSignal = init.signal;
         const response = await fetch(url, init);
         failureCode = response.ok ? 'provider_unusable_reply' : `provider_http_${response.status}`;
         return response;
@@ -26,6 +27,7 @@ export async function configuredRoutingDecision(request) {
       }
     },
   });
+  if (!decision && transportSignal?.aborted) failureCode = 'provider_timeout';
   if (!decision && failureCode) throw Object.assign(new Error('The routing Decision did not complete.'), { code: failureCode });
   return decision;
 }

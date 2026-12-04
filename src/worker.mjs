@@ -74,6 +74,40 @@ export async function readClaudeMaxOrganization(cwd, { probe = runProcess, env =
   return claudeMaxOrganization(await readClaudeAuth(binary, { cwd, probe, env: agentEnvironment(env), args: CLAUDE_PLAN_ARGS }));
 }
 
+/** SDK initialization lists the active account's resolved models without submitting a turn. */
+export async function readClaudeAccountModels({ cwd = process.cwd(), admission, settingSources, probe = runProcess, env = process.env } = {}) {
+  const source = 'Claude Code account model list (SDK initialization)';
+  const url = 'https://code.claude.com/docs/en/agent-sdk/typescript#modelinfo';
+  const attemptedAt = new Date().toISOString();
+  const failed = error => ({ ids: [], source, url, attemptedAt, ok: false, error });
+  const binary = findBinary('claude', env);
+  if (!binary) return failed('Claude Code executable is unavailable');
+  const token = admission?.claudeToken;
+  const settings = token ? JSON.parse(CLAUDE_TOKEN_ARGS[1])
+    : admission?.claudePlan ? JSON.parse(CLAUDE_PLAN_ARGS[1]) : {};
+  const credentialEnv = token ? claudeTokenEnv(token) : admission?.key ? claudeIncludedEnv(admission.key) : {};
+  const requestId = randomUUID();
+  const input = JSON.stringify({ type: 'control_request', request_id: requestId, request: { subtype: 'initialize' } }) + '\n';
+  const args = ['--print', '--verbose', '--input-format', 'stream-json', '--output-format', 'stream-json',
+    '--no-session-persistence', '--tools', '', '--strict-mcp-config', '--settings', JSON.stringify({ ...settings, disableAllHooks: true }),
+    ...claudeSettingArgs(settingSources)];
+  let result;
+  try { result = await probe(binary, args, { cwd, env: { ...harnessEnvironment(env), ...credentialEnv }, input, timeoutMs: 15_000 }); }
+  catch { return failed('Claude Code account model probe failed'); }
+  if (result.reason || result.exitCode !== 0) return failed(`Claude Code account model probe: ${result.reason || `exit ${result.exitCode}`}`);
+  for (const line of result.stdout.split('\n')) {
+    let response;
+    try { ({ response } = JSON.parse(line)); } catch { continue; }
+    if (response?.request_id !== requestId || response.subtype !== 'success' || !Array.isArray(response.response?.models)) continue;
+    const ids = [...new Set(response.response.models
+      .filter(row => row && !(admission && /requires? (?:extra usage|usage credits)/i.test(String(row.description))))
+      .map(row => row.resolvedModel).filter(id => typeof id === 'string' && id && !modelRefusal('claude', id)))];
+    if (ids.length) return { ids, count: ids.length, source, url, attemptedAt, fetchedAt: new Date().toISOString(),
+      clientVersion: response.response.claude_code_version ?? null, ok: true };
+  }
+  return failed('Claude Code did not verify exact account model IDs');
+}
+
 /** The harness or node could not start the work. This says nothing about the quality of the harness. */
 export function notReady(message) {
   const error = new Error(message);
@@ -241,8 +275,8 @@ export function harnessEnvironment(env = process.env) {
 }
 
 export function findBinary(name, env = process.env) {
-  for (const dir of harnessPath(env)) {
-    const file = path.resolve(path.join(dir, name));
+  const candidates = path.isAbsolute(name) ? [name] : harnessPath(env).map(dir => path.resolve(dir, name));
+  for (const file of candidates) {
     try { if (fs.statSync(file).isFile()) { fs.accessSync(file, fs.constants.X_OK); return file; } } catch {}
   }
   return null;

@@ -195,6 +195,7 @@ test('routed execution runs the model and escalates only to harnesses that can r
   const seen = [];
   const result = await executeRoutedTask('task', { cwd, model: 'model-tier-x-5', push: false, progressDir: false,
     inspect: async () => ({ agents: ['claude', 'agy', 'cursor'].map(readyAgent) }),
+    claudeModels: async () => ({ ids: ['model-tier-x-5'], source: 'Claude Code account model list' }),
     modelCatalog: () => ({ harnessModels: { claude: [{ id: 'model-tier-x-5' }], cursor: [{ id: 'model-tier-x-5' }], agy: [{ id: 'model-tier-x-5' }] } }),
     modelValidator: () => ({ ok: true, source: 'catalog' }),
     requestDecision: ({ state, questions }) => {

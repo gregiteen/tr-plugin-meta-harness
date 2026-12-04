@@ -6,8 +6,8 @@
  */
 import { execFileSync } from 'node:child_process';
 import { modelRefusal } from './worker.mjs';
-import { getModelCatalog, normalizeModelName } from './model-catalog.mjs';
-import { codexModelRefusal } from './codex-models.mjs';
+import { agyModelEvidence, getModelCatalog, normalizeModelName } from './model-catalog.mjs';
+import { codexAccountModels, codexModelRefusal } from './codex-models.mjs';
 
 /** Ask the AI Models owner. Null means it gave no verdict (not installed, not implemented, or unreadable). */
 export function queryAiModels(harness, model, { bin = process.env.TOTAL_RECALL_BIN || 'total-recall' } = {}) {
@@ -30,7 +30,8 @@ export function queryAiModels(harness, model, { bin = process.env.TOTAL_RECALL_B
 }
 
 /** One validator per decision: after the owner fails to answer once, it is not asked again. */
-export function createModelValidator({ aiModels = queryAiModels, catalog = getModelCatalog, local = true, codexRefusal = codexModelRefusal, exact = false } = {}) {
+export function createModelValidator({ aiModels = queryAiModels, catalog = getModelCatalog, local = true, codexRefusal = codexModelRefusal,
+  codexModels = codexAccountModels, exact = false } = {}) {
   let ownerAnswers = true, listed;
   return (harness, model) => {
     const refusal = modelRefusal(harness, model);
@@ -38,6 +39,15 @@ export function createModelValidator({ aiModels = queryAiModels, catalog = getMo
     // The account's own list decides first: the API catalog also holds models the account cannot run.
     const unavailable = local && harness === 'codex' ? codexRefusal(model) : null;
     if (unavailable) return { ok: false, harness, model, source: 'codex-account', reason: unavailable };
+    if (local && exact && harness === 'codex') {
+      return codexModels()?.includes(model) ? { ok: true, harness, model, source: 'codex-account' }
+        : { ok: false, harness, model, source: 'codex-account', reason: 'Current Codex account inventory does not verify the exact model.' };
+    }
+    if (local && exact && harness === 'agy') {
+      const evidence = agyModelEvidence(catalog());
+      return evidence.models.some(row => row.id === model) ? { ok: true, harness, model, source: 'agy-account' }
+        : { ok: false, harness, model, source: 'agy-account', reason: evidence.source?.error || 'Verified Antigravity account inventory does not list the exact model.' };
+    }
     if (ownerAnswers) {
       const answer = aiModels(harness, model);
       if (answer) {

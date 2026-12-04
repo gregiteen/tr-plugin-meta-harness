@@ -17,15 +17,15 @@ import { execFileSync } from 'node:child_process';
 import { ADAPTER_CATALOG, classifyTaskComplexity, computeEmpiricalScorecard } from '../capability/index.mjs';
 import { inspectAgents } from './worker.mjs';
 import { inspectNode } from './executor.mjs';
-import { getModelCatalog, joinHarnessModels } from './model-catalog.mjs';
+import { agyModelEvidence, ensureAgyCatalog, getModelCatalog, joinHarnessModels } from './model-catalog.mjs';
 import { readReceipts, activeQuotaWalls, activeCredentialBlocks, includedBillingReceipts, recordRunReceipt } from './learner.mjs';
 import { resolvePool, exclusionReason, isLocalExecutionNode } from './pool.mjs';
 import { readCodexRateLimits, measuredWalls, codexWindowsByLength } from './telemetry.mjs';
 import { claudeProofCurrent, claudeTokenCurrent, INCLUDED_AGENTS, readIncludedPolicy, includedAdmission } from './included-usage.mjs';
 import { derivedDir } from './paths.mjs';
 import { createModelValidator } from './model-selection.mjs';
-import { codexAccountModels } from './codex-models.mjs';
-import { getActiveAdapters, modelRefusal } from './worker.mjs';
+import { codexAccountInventory } from './codex-models.mjs';
+import { getActiveAdapters, modelRefusal, readClaudeAccountModels } from './worker.mjs';
 import { forwardRemoteOperation } from './remote-operation.mjs';
 import { modelEvidence, observedPerformance, requestRoutingSelection } from './routing-decision.mjs';
 
@@ -216,7 +216,7 @@ export async function getBenchmarks(options = {}) {
   return {
     ok: true, updatedAt: catalog.updatedAt, synced: Boolean(catalog.updatedAt),
     note: catalog.updatedAt ? undefined : 'Run `total-recall meta-harness maintenance --models` to fetch real figures.',
-    sources: catalog.sources, models: joinHarnessModels(catalog), leaderboards: catalog.leaderboards,
+    sources: catalog.sources, harnessSources: catalog.harnessSources, models: joinHarnessModels(catalog), leaderboards: catalog.leaderboards,
     local: computeEmpiricalScorecard(receipts),
   };
 }
@@ -229,12 +229,12 @@ export function placeLocalWork(fleet = {}) {
   return { node: best.hostname, freeMemGB: best.freeMemGB };
 }
 
-function discoveredModels(agent, catalog, accountModels) {
+function discoveredModels(agent, catalog, native, agy) {
   const rows = catalog.harnessModels?.[agent.id] || [];
   const live = agent.id === 'ollama' ? agent.chatModels ?? []
-    : agent.id === 'codex' ? accountModels : null;
+    : ['codex', 'claude'].includes(agent.id) ? native?.ids ?? [] : agent.id === 'agy' ? agy.models.map(row => row.id) : null;
   if (live) {
-    const source = agent.id === 'ollama' ? 'ollama list' : 'Codex account model list';
+    const source = agent.id === 'ollama' ? 'ollama list' : agent.id === 'agy' ? agy.source?.source : native?.source;
     return [
       ...live.map(id => ({ ...rows.find(row => row.id === id), id, source })),
       ...rows.filter(row => !live.includes(row.id)).map(row => ({ ...row, source: 'cached harness model list' })),
@@ -272,7 +272,11 @@ export async function routeTask(taskDescription, options = {}) {
   const policy = options.policy ?? await readIncludedPolicy();
   // Each observation is read once, and the same destination inventory backs admission and Decision.
   const pool = await resolvePool({ ...options, policy, decision: true });
-  const catalog = (options.modelCatalog || getModelCatalog)();
+  const catalog = options.modelCatalog ? await options.modelCatalog()
+    : pool.ready.some(agent => agent.id === 'agy') && !options.excludeHarnesses?.includes('agy')
+      ? await (options.ensureAgyCatalog || ensureAgyCatalog)() : getModelCatalog();
+  const agy = agyModelEvidence(catalog, options.catalogNow?.());
+  const agyIds = new Set(agy.models.map(row => row.id));
   const exclusions = new Map(pool.excluded.map(row => [row.harness, row]));
   const ready = new Set(pool.ready.map(row => row.id));
   const familyOf = id => pool.ready.find(row => row.id === id)?.family || ADAPTER_CATALOG[id]?.family || null;
@@ -285,8 +289,10 @@ export async function routeTask(taskDescription, options = {}) {
     skipMetered: policy.enabled || !pool.ready.some(h => METERED_HARNESSES.has(h.id)),
   });
   const validator = options.modelValidator || createModelValidator({ catalog: () => catalog, exact: true });
-  const accountModels = pool.agents.some(agent => agent.id === 'codex' && agent.installed)
-    ? (options.codexModels || codexAccountModels)() : null;
+  const account = pool.agents.some(agent => agent.id === 'codex' && agent.installed)
+    ? (options.codexModels
+        ? { ids: options.codexModels() ?? [], source: 'Codex account model list' }
+        : codexAccountInventory()) : null;
   const harnesses = await Promise.all(pool.agents.map(async agent => {
     const harness = agent.id;
     const quota = quotaReport.quotas[harness];
@@ -325,9 +331,14 @@ export async function routeTask(taskDescription, options = {}) {
         }
       }
     }
+    const native = harness === 'codex' ? account : harness === 'claude' && !excluded
+      ? await (options.claudeModels || readClaudeAccountModels)({ cwd: options.cwd, admission, settingSources: options.settingSources }) : null;
     const observedModels = [...new Set(pool.entries.filter(row => row.harness === harness && row.model).map(row => row.model))];
     const previouslySuccessful = new Set(pool.entries.filter(row => row.harness === harness && row.success && row.model).map(row => row.model));
-    const models = new Map(discoveredModels(agent, catalog, accountModels).map(row => [row.id, row]));
+    const models = new Map(discoveredModels(agent, catalog, native, agy).map(row => [row.id, row]));
+    const { ids: nativeIds, ...nativeSource } = native || {};
+    const inventory = harness === 'agy' ? agy.source
+      : native ? { ...nativeSource, count: nativeIds.length } : catalog.harnessSources?.[harness] ?? null;
     // A requested or previously observed ID is a lead, not proof that the harness can run it today.
     const approved = options.approvedPairs?.filter(pair => pair.harness === harness).map(pair => pair.model);
     const requested = approved ?? (options.model !== undefined ? [options.model] : []);
@@ -337,8 +348,13 @@ export async function routeTask(taskDescription, options = {}) {
       let support = row?.source ?? null;
       let reason = excluded?.reason || modelRefusal(harness, id);
       if (!reason && approved && !approved.includes(id)) reason = 'outside the approved model scope';
-      if (!reason && harness === 'codex' && accountModels && !accountModels.includes(id)) {
-        reason = 'exact model is absent from the current Codex account list';
+      if (!reason && ['codex', 'claude'].includes(harness) && !nativeIds?.includes(id)) {
+        reason = nativeIds?.length ? 'exact model is absent from the current account list'
+          : nativeSource.error || 'current account inventory is unavailable';
+      }
+      if (!reason && harness === 'agy' && !agyIds.has(id)) {
+        reason = agy.models.length ? 'exact model is absent from the verified Antigravity account list'
+          : agy.source?.error || 'verified Antigravity account inventory is unavailable';
       }
       if (!reason && harness === 'ollama' && !agent.chatModels?.includes(id)) {
         reason = 'exact model is absent from the current Ollama model list';
@@ -356,11 +372,14 @@ export async function routeTask(taskDescription, options = {}) {
       if (reason) ineligibleModels.push({ ...evidence, reason });
       else eligibleModels.push(evidence);
     }
-    if (!excluded && !eligibleModels.length) reject('no exact model is verified within the requested scope', 'model');
+    if (!excluded && !eligibleModels.length) reject(harness === 'agy' && !agy.models.length
+      ? agy.source?.error || 'verified Antigravity account inventory is unavailable'
+      : ['codex', 'claude'].includes(harness) && !nativeIds?.length ? nativeSource.error || 'current account inventory is unavailable'
+        : 'no exact model is verified within the requested scope', 'model');
     return {
       harness, family: familyOf(harness), name: agent.name || harness, installed: Boolean(agent.installed), version: agent.version ?? null,
       authenticated: admission?.ok ? true : agent.authenticated ?? null,
-      docs: agent.docs ?? null, exclusion: excluded ?? null, eligibleModels, ineligibleModels,
+      docs: agent.docs ?? null, inventory, exclusion: excluded ?? null, eligibleModels, ineligibleModels,
       performance: observedPerformance(pool.entries, harness),
       usage: usageEvidence(metered ? { ...quota, ...metered } : quota, admission, pool.walls[harness]),
       billing: { mode: quota?.billingModel ?? null, plan: admission?.plan ?? admission?.agy?.plan ??
@@ -409,6 +428,7 @@ export async function routeTask(taskDescription, options = {}) {
       independentFrom: options.independentFrom ?? null, requireIndependentVerifier: options.requireIndependentVerifier === true,
       verifierHarness: options.verifierHarness ?? null },
     catalogUpdatedAt: catalog.updatedAt ?? null,
+    catalogSources: catalog.sources ?? {},
     harnesses,
   };
   const selection = await requestRoutingSelection(state, options);
@@ -416,12 +436,18 @@ export async function routeTask(taskDescription, options = {}) {
   const selectedHarness = harnesses.find(row => row.harness === selection.harness);
   const usage = selectedHarness?.usage;
   const candidates = harnesses.flatMap(row => row.eligibleModels.map(({ id }) => ({ harness: row.harness, model: id })));
+  const candidateEvidence = harnesses.filter(row => row.eligibleModels.length).map(row => ({
+    harness: row.harness, inventory: row.inventory,
+    models: row.eligibleModels.map(({ id, support }) => ({ id, support })),
+  }));
   const warnings = [];
   if (usage?.usedPercent > 85) warnings.push(`${selection.harness} is at ${usage.usedPercent}% measured usage.`);
   if (METERED_HARNESSES.has(selection.harness)) warnings.push(`${selection.harness} bills per token.`);
   return {
     ...base, ...selection, selected: selection.harness ?? null, model: selection.model ?? null,
     selectedFamily: selectedHarness?.family ?? null, selectedName: selectedHarness?.name ?? null, candidates, excluded, warnings,
+    decisionReceipt: selection.stateHash ? { id: selection.decisionId ?? null, model: selection.decisionModel ?? null,
+      stateHash: selection.stateHash, candidates: candidateEvidence, catalogSources: state.catalogSources } : null,
     ...(selection.ok && policy.enabled ? { requiresIncludedUsage: true } : {}),
     ...(!selection.ok && !candidates.length && policy.enabled ? { deferred: excluded.find(row => row.failureKind === 'quota') || null } : {}),
     quotaSnapshot: { selectedHarnessStatus: usage?.status ?? null, selectedHarnessUsage: usage?.usedPercent ?? null, freeMemGB: quotaReport.quotas.system.freeMemGB ?? null },

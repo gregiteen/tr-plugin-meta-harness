@@ -1,6 +1,6 @@
 /** One path for every agent run: contain it if needed, dispatch it, classify the outcome, write its receipt. */
 import { executeOnNode } from './executor.mjs';
-import { classifyFailure, INCLUDED_BILLING, READ_ONLY_ADAPTERS, cancellationResult } from './worker.mjs';
+import { classifyFailure, INCLUDED_BILLING, READ_ONLY_ADAPTERS, cancellationResult, readClaudeAccountModels } from './worker.mjs';
 import { codexModelRefusal } from './codex-models.mjs';
 import { recordRunReceipt } from './learner.mjs';
 import { isGitRepo, createWorktree, removeWorktree, commitAll, deleteBranch, gitPointerProblem, headCommit } from './worktree.mjs';
@@ -10,6 +10,7 @@ import { randomUUID } from 'node:crypto';
 import { INCLUDED_AGENTS, includedAdmission, openRouterAdmission, readIncludedPolicy } from './included-usage.mjs';
 import { queueIncludedJob } from './usage-queue.mjs';
 import { createModelValidator } from './model-selection.mjs';
+import { ensureAgyCatalog } from './model-catalog.mjs';
 import { enforceVelocityCircuitBreaker } from './alerts.mjs';
 
 export function allowsIncludedDispatch(agent, policy) {
@@ -23,6 +24,7 @@ export async function dispatchWithReceipt(request, { dispatchFn, reviewFn, node 
   const selected = selection?.stateHash ? {
     stateHash: selection.stateHash, decisionId: selection.decisionId ?? null,
     decisionModel: selection.decisionModel ?? null, harness: selection.harness, model: selection.model,
+    ...(selection.decisionReceipt ? { decisionReceipt: selection.decisionReceipt } : {}),
   } : null;
   if (selected && (selected.harness !== request.agent || selected.model !== request.model)) {
     return { ok: false, failureKind: 'decision', error: 'Dispatch must use the exact selected harness and model.', launchPrevented: true };
@@ -41,8 +43,13 @@ export async function dispatchWithReceipt(request, { dispatchFn, reviewFn, node 
     if (refused) return { ok: false, agent: request.agent, failureKind: 'model', error: refused, launchPrevented: true, exitCode: null, durationMs: Date.now() - started };
   }
   // A model this harness must not or cannot run is refused before launch; it says nothing about the harness, so no receipt.
-  if (request.model !== undefined) {
-    const check = (validateModel || createModelValidator({ local: node === 'local', exact: Boolean(selected) }))(request.agent, request.model);
+  const checkClaudeAccount = selected && request.agent === 'claude' && node === 'local' && !validateModel;
+  if (request.model !== undefined && !checkClaudeAccount) {
+    const agy = request.agent === 'agy' && node === 'local';
+    const catalog = !validateModel && agy ? await ensureAgyCatalog() : null;
+    const check = (validateModel || createModelValidator({
+      local: node === 'local', exact: Boolean(selected) || agy, ...(catalog ? { catalog: () => catalog } : {}),
+    }))(request.agent, request.model);
     // Ollama rechecks its live model list in the native worker immediately before starting.
     if (!check.ok || (selected && check.source === 'unverified' && request.agent !== 'ollama')) {
       return { ok: false, agent: request.agent, failureKind: 'model', error: check.reason || check.note || 'Exact model support is no longer verified.',
@@ -74,6 +81,13 @@ export async function dispatchWithReceipt(request, { dispatchFn, reviewFn, node 
         result = { ...admission, agent: request.agent, exitCode: null };
         launchPrevented = true;
       } else effective = { ...effective, [INCLUDED_BILLING]: { key: admission.key, claudePlan: admission.claudePlan, claudeToken: admission.claudeToken, openRouter: admission.openRouter, agy: admission.agy } };
+    }
+    if (checkClaudeAccount && !result) {
+      const inventory = await readClaudeAccountModels({ cwd: request.cwd, admission: effective[INCLUDED_BILLING], settingSources: request.settingSources });
+      if (!inventory.ids.includes(request.model)) {
+        result = { ok: false, failureKind: 'model', error: inventory.error || 'Exact model is absent from the current Claude Code account list.', exitCode: null };
+        launchPrevented = true;
+      }
     }
     result = cancellationResult() || result;
     if (!result) {
