@@ -32,10 +32,7 @@ async function selectSandboxRoute(task, { approvedPairs }) {
   return { ...result, selected: result.harness, requiresIncludedUsage: result.ok === true };
 }
 
-export async function placeSandboxJob(task, { sandbox }, { jobId, client: suppliedClient, route = selectSandboxRoute,
-  cancelled = cancellationResult, pause = wait,
-  progress = jobId ? createProgress({ file: jobPaths(jobId).events, harness: 'orchestrate', startFields: { mirror: true } }) : null,
-} = {}) {
+async function sandboxAdmission(suppliedClient) {
   let client, ready, caps;
   try {
     client = suppliedClient || await configuredClient();
@@ -48,21 +45,52 @@ export async function placeSandboxJob(task, { sandbox }, { jobId, client: suppli
       error: 'The sandbox needs a ready Core with direct workspaces and the command guard.' };
   }
   const inventory = Array.isArray(caps.harnesses) ? caps.harnesses : [];
-  const accounts = await Promise.allSettled(Object.entries(harnesses).map(async ([harness, external]) => {
+  const accounts = await Promise.all(Object.entries(harnesses).map(async ([harness, external]) => {
     const entry = inventory.find(candidate => candidate.id === external);
-    if (!entry || caps[`${harness}_auth`] !== true) return [];
-    const account = await client.getAccountStatus(harness);
-    if (account.state !== 'connected' || !/^(?:plus|pro|max(?:\s?(?:5x|20x))?|team|business|enterprise|edu)$/i.test(account.plan || '')) return [];
-    return (entry.models || []).flatMap(({ model }) =>
-      typeof model === 'string' && model.trim() && (harness !== 'claude' || model.startsWith('claude-'))
-        ? [{ harness, model }] : []);
+    const unavailable = reason => ({ harness, reason, pairs: [] });
+    if (!entry || caps[`${harness}_auth`] !== true) return unavailable('authentication-capability-unavailable');
+    let account;
+    try { account = await client.getAccountStatus(harness); }
+    catch { return unavailable('account-probe-unavailable'); }
+    const publicValue = value => typeof value === 'string' && /^[a-z0-9 _-]{1,32}$/i.test(value) ? value : null;
+    const admission = { harness, state: publicValue(account?.state), plan: publicValue(account?.plan),
+      reportedPlanType: publicValue(account?.planType ?? account?.plan_type),
+      reportedAuthMode: publicValue(account?.authMode ?? account?.auth_mode) };
+    const pairs = (entry.models || []).flatMap(({ model }) =>
+      typeof model === 'string' && model.trim() && (harness !== 'claude' || model.startsWith('claude-')) ? [{ harness, model }] : []);
+    if (account?.state !== 'connected') return { ...admission, reason: 'account-not-connected', pairs: [] };
+    if (!/^(?:plus|pro|max(?:\s?(?:5x|20x))?|team|business|enterprise|edu)$/i.test(account.plan || '')) {
+      return { ...admission, reason: 'subscription-plan-unverified', pairs: [] };
+    }
+    return { ...admission, reason: pairs.length ? null : 'no-exact-models', pairs };
   }));
-  let approvedPairs = accounts.flatMap(account => account.status === 'fulfilled' ? account.value : []);
+  return { ok: true, client, accounts: accounts.map(({ pairs, ...account }) => ({ ...account, exactModels: pairs.length })),
+    approvedPairs: accounts.flatMap(account => account.pairs) };
+}
+
+export async function readSandboxCapacity() {
+  const { client, approvedPairs, ...result } = await sandboxAdmission();
+  return { ...result, observedAt: new Date().toISOString(), ...(approvedPairs ? { eligiblePairs: approvedPairs.length } : {}) };
+}
+
+export async function placeSandboxJob(task, { sandbox }, { jobId, client: suppliedClient, route = selectSandboxRoute, quotaHolds = {},
+  cancelled = cancellationResult, pause = wait,
+  progress = jobId ? createProgress({ file: jobPaths(jobId).events, harness: 'orchestrate', startFields: { mirror: true } }) : null,
+} = {}) {
+  const admission = await sandboxAdmission(suppliedClient);
+  if (!admission.ok) return admission;
+  const { client, accounts } = admission;
+  let { approvedPairs } = admission;
+  const now = Date.now();
+  const resetTimes = approvedPairs.map(pair => quotaHolds[pair.harness]).filter(at => Date.parse(at) > now).sort();
+  approvedPairs = approvedPairs.filter(pair => !(Date.parse(quotaHolds[pair.harness]) > now));
   if (!approvedPairs.length) {
-    if (accounts.some(account => account.status === 'rejected')) {
+    if (resetTimes.length) return { ok: false, failureKind: 'quota', launchPrevented: true,
+      resetsAt: resetTimes[0], error: 'No other Cloudroom subscription is eligible while an account is at its limit.', accounts };
+    if (accounts.some(account => account.reason === 'account-probe-unavailable')) {
       return { ok: false, failureKind: 'not-ready', launchPrevented: true, error: 'Cloudroom could not verify its subscription accounts.' };
     }
-    return { ok: false, failureKind: 'billing-policy', error: 'No sandbox harness proved a connected subscription and an exact model inventory.' };
+    return { ok: false, failureKind: 'billing-policy', error: 'No sandbox harness proved a connected subscription and an exact model inventory.', accounts };
   }
   const prompt = offloadBrief(task);
   if (Buffer.byteLength(prompt) > 32768) return { ok: false, failureKind: 'brief', error: 'The sandbox brief exceeds 32,768 bytes.' };
@@ -89,7 +117,7 @@ export async function placeSandboxJob(task, { sandbox }, { jobId, client: suppli
       ? candidate.model !== pair.model || candidate.harness !== pair.harness : candidate.harness !== pair.harness);
   }
   const resetsAt = attempts.map(attempt => attempt.resetsAt).filter(at => Number.isFinite(Date.parse(at))).sort()[0];
-  return { ...(attempts.findLast(attempt => attempt.failureKind === 'quota') || attempts.at(-1)), resetsAt, attempts };
+  return { ...(attempts.findLast(attempt => attempt.failureKind === 'quota') || attempts.at(-1)), resetsAt, attempts, accounts };
 }
 
 async function runSandboxAttempt(client, sandbox, pair, prompt, { cancelled, pause, progress }) {
@@ -115,8 +143,12 @@ async function runSandboxAttempt(client, sandbox, pair, prompt, { cancelled, pau
       result = await followPrompt(client, execution.sessionId, promptId, { pause, cancelled, progress });
     }
   } catch (error) {
-    const failureKind = creating ? { 401: 'auth', 403: 'billing-policy', 429: 'quota' }[error.status] : null;
-    result = { ok: false, failureKind: failureKind || 'transport', error: error.message };
+    const failureKind = creating ? {
+      codex_usage_limit: 'quota', codex_auth_required: 'auth', claude_auth_required: 'auth',
+      model_catalog_unavailable: 'not-ready', invalid_model: 'model',
+    }[error.code] || (error.status === 429 ? 'quota' : null) : null;
+    result = { ok: false, ...(failureKind === 'quota' ? classifyFailure(error.message) : {}),
+      failureKind: failureKind || 'transport', error: error.message };
   }
   let cleanup;
   // An unanswered request may have created a session. Always reconcile its exact ID.

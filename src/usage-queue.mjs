@@ -295,7 +295,7 @@ export async function eligibleRetries(now = Date.now()) {
   for (const job of jobs) {
     const workspace = retryWorkspace(job);
     if (job.status !== 'waiting' || !job.replay || busy.has(workspace) ||
-        ((job.lesson || job.replay.controls?.placement) && Date.parse(job.resetsAt) > now) ||
+        (job.lesson && Date.parse(job.resetsAt) > now) ||
         Date.parse(job.finishedAt) > now - 5 * 60_000 ||
         (job.needsReview && !safeDecisionPlanningReplay(job))) continue;
     busy.add(workspace);

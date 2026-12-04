@@ -1007,6 +1007,8 @@ The installed Mini quota status shows Codex ready with measured included allowan
 The full gate also caught a prelaunch brief-path failure when a real abbreviated Git commit contained only digits. The parser discarded the token before asking Git to resolve it and validated against only one end of the range.
 ## Automated placement and closeout (2026-12-04)
 
+Cloudroom returned a Claude usage limit during the live automatic placement check, with one closed attempt and no Codex attempt. The capability catalog's Codex auth flag proves that the API supports login. Account response evidence is needed before changing admission.
+
 Automatic analysis currently requires repeated workspace mappings. The Brain Registry has stable project IDs and verified local paths that can identify the same registered checkout on another trusted node. The cloud daemon listed the System Monitor fleet refresh task as unplaced.
 
 Metaharness applies the origin host reservation before checking explicit mesh and Cloudroom placement. The peer selector compares job counts and has no destination load check. A Cloudroom startup exception refers to an undeclared variable and can hide its cleanup. Closeout holds an immutable branch when a reviewer is unavailable. Publication races and cleanup failures lack comparable durable retry handling.

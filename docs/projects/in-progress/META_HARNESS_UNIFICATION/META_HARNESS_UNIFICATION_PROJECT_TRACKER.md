@@ -2,6 +2,10 @@
 
 ## Automated placement and closeout (2026-12-04)
 
+- [ ] Verify live Claude exhaustion leads to an eligible Codex Cloudroom attempt. Original test job `mx9c5qs9-db651171` showed a closed Claude quota refusal.
+
+- 2026-12-04T18:50Z — The installed Cloudroom account status verified Claude Max and returned `missing` for Codex. The public login capability flag had been mistaken for account readiness. Persist per-harness quota limits so another eligible destination can take a held job before Claude's reset. Cloudroom's actual Codex sign-in remains required.
+
 - [ ] Verify automatic analysis discovery, Cloudroom fallback and scheduled fleet capacity refresh from real receipts.
 
 - 2026-12-04T18:33Z — The cloud daemon's System Monitor capacity refresh was unplaced. Placed the existing task on `cloud.mesh.ultrachat.app` and verified its fleet snapshot. The MacBook needed the current System Monitor source at the same package version. After replacement, its installed capacity command returned 0.509 load per core, zero active jobs and an admit verdict. The snapshot also recorded both overloaded hosts and offline devices.

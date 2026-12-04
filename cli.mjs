@@ -375,10 +375,12 @@ async function runOperation(argv, { background = false, preparedDispatch, origin
   }
   else if (operation === 'nodes') result = await listTargets();
   else if (operation === 'capacity-status') {
-    if (args.slice(1).some(arg => !['--count-only', '--all', '--json'].includes(arg)) || has('--count-only') && has('--all')) {
-      throw new Error('capacity-status accepts --count-only or --all with --json');
+    const scopes = ['--count-only', '--all', '--cloudroom'];
+    if (args.slice(1).some(arg => ![...scopes, '--json'].includes(arg)) || scopes.filter(has).length > 1) {
+      throw new Error('Choose --count-only, --all or --cloudroom with --json');
     }
-    result = has('--all') ? await readFleetCapacity() : has('--count-only') ? await readManagedJobCount() : await readCapacityStatus();
+    if (has('--cloudroom')) result = await (await import('./src/sandbox-placement.mjs')).readSandboxCapacity();
+    else result = has('--all') ? await readFleetCapacity() : has('--count-only') ? await readManagedJobCount() : await readCapacityStatus();
     if (!result.ok) process.exitCode = 1;
   }
   else if (operation === 'workspace-ownership') {

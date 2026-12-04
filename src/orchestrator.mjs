@@ -312,23 +312,31 @@ function checkedLessonOutcome(value, command) {
 async function runOrchestration(goal, options, save = async () => {}) {
   if (cancellationResult()) return cancellationResult();
   if (options.placement) {
-    await save({ phase: 'executing', inFlight: ['offload'] });
+    const quotaHolds = { ...options.checkpoint?.sandboxQuotas };
+    await save({ phase: 'executing', inFlight: ['offload'], sandboxQuotas: quotaHolds });
     const jobId = options.orchestrationId;
     const { placement } = options;
+    const placementContext = { jobId, cwd: options.cwd, quotaHolds };
     const run = options.placeJob || (placement.node === 'cloudroom' ? (await import('./sandbox-placement.mjs')).placeSandboxJob
       : (await import('./fleet-placement.mjs')).placeFleetJob);
-    let result = await run(goal, placement, { jobId, cwd: options.cwd });
+    let result = await run(goal, placement, placementContext);
     if (placement.node !== 'cloudroom' && placement.sandbox && result.fallbackSafe && !result.cancelled) {
       const sandbox = options.placeSandbox || (await import('./sandbox-placement.mjs')).placeSandboxJob;
       const fleetReports = result.reports;
-      result = { ...await sandbox(goal, placement, { jobId }), fleetReports };
+      result = { ...await sandbox(goal, placement, placementContext), fleetReports };
+    }
+    for (const attempt of result.attempts || []) {
+      if (attempt.failureKind === 'quota' && ['codex', 'claude'].includes(attempt.harness) &&
+          ['closed', 'absent'].includes(attempt.cleanup) && Date.parse(attempt.resetsAt) > Date.now()) {
+        quotaHolds[attempt.harness] = attempt.resetsAt;
+      }
     }
     // A live peer owns its retry. Reapply placement after a known refusal or confirmed quota shutdown.
     const recoverable = !result.cancelled && (result.fallbackSafe === true ||
       (result.launchPrevented === true && (result.decisionUnavailable ||
         ['not-ready', 'quota', 'admission-unavailable'].includes(result.failureKind))) ||
       (result.failureKind === 'quota' && Boolean(result.resetsAt) && ['closed', 'absent'].includes(result.cleanup)));
-    if (recoverable) await save({ phase: 'between-steps', inFlight: [] });
+    if (recoverable) await save({ phase: 'between-steps', inFlight: [], sandboxQuotas: quotaHolds });
     return { ...result, mode: 'orchestrate', recoverable };
   }
   const started = Date.now();

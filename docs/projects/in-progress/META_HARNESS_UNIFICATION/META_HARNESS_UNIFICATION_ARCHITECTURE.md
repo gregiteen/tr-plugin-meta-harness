@@ -703,6 +703,8 @@ Decision: keep the approved pair list as the only candidate set. On a `quota` di
 The Decision client owns ordered fallback and Auth binding. Metaharness restricts transport to the official configured provider endpoints, validates the returned label, and tags temporary availability failures before launch. The existing usage queue makes safe parents eligible under the original ID. Historical pre-planner holds require an exact terminal decision receipt, a checkpoint without planner or worker effects, and a recheck under the queue claim.
 ## Automated placement and closeout (2026-12-04)
 
+Reuse Cloudroom's authenticated account and capability operations. Expose only sanitized account state, plan, exact-model count and the admission reason. Keep one shared admission decision for diagnostics and execution.
+
 Resolve automatic analysis candidates through the existing authenticated Jobs transport and destination Brain Registry, then use the assigned workspace with the destination's live admission policy. Include a local candidate in the same ranking. Cloudroom uses a new disposable workspace and receives only the requested analysis brief.
 
 The existing mesh capacity operation reports admissibility on the destination. Read-only placement consumes the report before launch and can use the existing Cloudroom adapter after prelaunch mesh refusals. Existing job controls preserve source and deployment boundaries. Orchestration retains a closeout checkpoint for transient publication or retirement failures. Automations drives retries under the original job.

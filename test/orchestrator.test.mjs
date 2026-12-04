@@ -339,15 +339,17 @@ test('a confirmed closed sandbox keeps its original job through a quota retry', 
   const id = 'sandbox-hold-retry';
   const task = 'Summarize the notes';
   const placement = { node: 'cloudroom', sandbox: 'notes' };
-  const resetsAt = new Date(Date.now() + 60000).toISOString();
+  const resetsAt = new Date(Date.now() + 600_000).toISOString();
   let attempts = 0;
-  const placeJob = async (brief, selectedPlacement, { jobId }) => {
+  const placeJob = async (brief, selectedPlacement, { jobId, quotaHolds }) => {
     assert.equal(brief, task);
     assert.equal(jobId, id);
     assert.deepEqual(selectedPlacement, placement);
     attempts += 1;
+    assert.deepEqual(quotaHolds, attempts === 1 ? {} : { claude: resetsAt });
     return attempts === 1
-      ? { ok: false, failureKind: 'quota', error: 'Session limit.', cleanup: 'closed', resetsAt }
+      ? { ok: false, failureKind: 'quota', error: 'Session limit.', cleanup: 'closed', resetsAt,
+        attempts: [{ harness: 'claude', failureKind: 'quota', cleanup: 'closed', resetsAt }] }
       : { ok: true, response: 'Summary.', cleanup: 'closed' };
   };
   await enforceIncludedUsage();
@@ -355,7 +357,10 @@ test('a confirmed closed sandbox keeps its original job through a quota retry', 
   assert.equal(first.held, true);
   assert.equal(first.queueId, id);
   assert.equal(first.resetsAt, resetsAt);
-  const final = await retryIncludedJob(id, { now: Date.parse(resetsAt) + 300001,
+  const retryAt = Date.parse((await orchestrationJob(id)).finishedAt) + 300_001;
+  assert.ok(retryAt < Date.parse(resetsAt));
+  assert.ok((await eligibleRetries(retryAt)).includes(id));
+  const final = await retryIncludedJob(id, { now: retryAt,
     orchestrate: (brief, options) => orchestrateGoal(brief, { ...options, placeJob }) });
   assert.equal(final.ok, true);
   assert.equal(final.job, id);

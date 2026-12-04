@@ -1,7 +1,7 @@
 {
   "id": "meta-harness",
   "name": "Metaharness",
-  "version": "0.5.36",
+  "version": "0.5.37",
   "description": "Discover, configure, document, track, and run coding agent harnesses through Total Recall across mesh nodes.",
   "configuration": {
     "fields": [
@@ -382,7 +382,8 @@
         "output": "json",
         "args": [
           { "name": "countOnly", "flag": "--count-only", "type": "boolean", "label": "Return only the active managed-job count" },
-          { "name": "all", "flag": "--all", "type": "boolean", "label": "Read all recorded mesh nodes" }
+          { "name": "all", "flag": "--all", "type": "boolean", "label": "Read all recorded mesh nodes" },
+          { "name": "cloudroom", "flag": "--cloudroom", "type": "boolean", "label": "Read Cloudroom subscription admission" }
         ]
       },
       {
