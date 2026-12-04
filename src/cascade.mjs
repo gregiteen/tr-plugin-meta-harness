@@ -119,11 +119,12 @@ export async function executeRoutedTask(task, options = {}) {
       const prompt = `Work only in this checkout. Do not commit; the harness commits your changes.\nTask:\n${task}${diagnostic ? `\n\nA previous attempt by ${previous} failed. Diagnostic:\n${diagnostic}` : ''}`;
       // The route owns the hold, so one attempt's quota result does not queue a competing replay.
       const result = await dispatchWithReceipt({ agent: harness, node, branch, cwd: directory, contextCwd: cwd, contextTask: task, prompt, permissions: { read: true, write: true }, timeoutMs, queueIfExhausted: false,
+        ...(options.includedPlanOnly ? { includedPlanOnly: true } : {}),
         ...controls, ...(model !== undefined ? { model } : {}), goal: controls.goal || task.slice(0, 4000),
         ...(progressFile ? { progressFile } : {}), allowUnknownAuth: options.allowUnknownAuth === true }, {
         dispatchFn: options.dispatchFn, validateModel: options.modelValidator, usagePolicy: options.policy ? async () => options.policy : undefined,
         admit: options.admit, role: 'Routed', complexityScore: route.complexity?.score, escalatedFrom: previous,
-        replay, retryId: options.retryId, selection, includedUsageOnly: selection.requiresIncludedUsage === true,
+        replay, retryId: options.retryId, selection, includedUsageOnly: options.includedPlanOnly === true || selection.requiresIncludedUsage === true,
       });
       attempt.observedModel = result.model ?? null;
       attempt.receiptId = result.receiptId ?? null;
@@ -201,16 +202,22 @@ export async function executeRoutedTask(task, options = {}) {
         evidence: reviewEvidence(options.jobId || process.env.TR_METAHARNESS_JOB, attempt), superseded,
         dispatchFn: options.dispatchFn, reviewFn: options.reviewFn, reviewer: options.reviewer,
         allowUnknownAuth: options.allowUnknownAuth === true, availableHarnesses: options.availableHarnesses,
-        includedUsageOnly: selection.requiresIncludedUsage === true, retryId: options.retryId });
+        autoLand: options.autoLand, includedUsageOnly: options.includedPlanOnly === true || selection.requiresIncludedUsage === true, retryId: options.retryId });
       Object.assign(attempt, { ok: closeout.ok, review: closeout.review, failureKind: closeout.failureKind, error: closeout.error,
         ...(closeout.needsLanding ? { needsLanding: true } : {}) });
       if (closeout.failureKind !== 'review') {
         return { ...closeout, route, goalCheck: attempt.goalCheck, structured: attempt.structured,
           gateApplied: Boolean(options.gate), branch: attempt.branch, commit: attempt.commit, baseCommit, harness, attempts, alerts };
       }
+      if (options.autoLand === false) return { ...closeout, route, attempts, branch, commit: attempt.commit, baseCommit, harness };
       carried = attempt.commit || carried;
     }
     if (stopped) return { ...stopped, route, attempts, alerts };
+    // A lesson command can affect its owner registry outside the branch. Retry only work that did not start.
+    if (options.autoLand === false && !attempt.launchPrevented) {
+      return { ok: false, error: attempt.error, failureKind: attempt.failureKind || 'agent', route, attempts, alerts,
+        branch: attempt.branch, commit: attempt.commit, baseCommit, harness };
+    }
 
     if (index === maxAttempts) break;
     diagnostic = attempt.gate?.summary || attempt.error || 'The previous attempt failed.';

@@ -2,7 +2,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
-import { launchBackgroundDispatch } from './background-dispatch.mjs';
+import { fileURLToPath } from 'node:url';
+import { createHash } from 'node:crypto';
+import { launchBackgroundDispatch, launchDetachedJob } from './background-dispatch.mjs';
 import { appendCommand, jobPaths, waitingRequests } from './control.mjs';
 import { allowsIncludedDispatch } from './dispatch.mjs';
 import { validateDispatchRequest } from './dispatch-request.mjs';
@@ -11,6 +13,7 @@ import { readIncludedPolicy } from './included-usage.mjs';
 import { cancelJob, exactJob, jobPage } from './jobs.mjs';
 import { readProgressStatus } from './worker.mjs';
 import { cancelIncludedJob, orchestrationJob, orchestrationResult } from './usage-queue.mjs';
+import { isGitRepo } from './worktree.mjs';
 
 export function jobError(status, message) {
   return Object.assign(new Error(message), { status });
@@ -78,13 +81,48 @@ export async function createDispatchJob(body, { launch = launchBackgroundDispatc
   return { job_id: job };
 }
 
+/** In-process owner operation for durable, scoped Lesson Review follow-ups. */
+export async function submitLessonOrchestration(body, {
+  launch = launchDetachedJob, lookup = orchestrationJob,
+} = {}) {
+  const { key, cwd, goal, commandName, includedPlanOnly, autoLand, permissions, approvalPolicy } =
+    jobBody(body, ['key', 'cwd', 'goal', 'commandName', 'includedPlanOnly', 'autoLand', 'permissions', 'approvalPolicy']);
+  if (!/^[a-f0-9]{32}$/.test(jobText(key, 'job key', 32))) throw jobError(400, 'Invalid job key.');
+  jobText(goal, 'goal');
+  if (commandName !== undefined && !/^[a-z][a-z0-9-]{0,63}$/.test(jobText(commandName, 'command name', 64))) {
+    throw jobError(400, 'Invalid command name.');
+  }
+  jobBody(permissions, ['read', 'write']);
+  if (includedPlanOnly !== true || autoLand !== false || permissions.read !== true ||
+      permissions.write !== true || approvalPolicy !== 'operator') {
+    throw jobError(403, 'Lesson jobs require included usage, operator approvals and review without publication.');
+  }
+  const workdir = workspace(jobText(cwd, 'workspace', 4096));
+  if (!isGitRepo(workdir)) throw jobError(400, 'The lesson workspace is not a Git repository.');
+  const job = `request-${key}`;
+  const fingerprint = createHash('sha256').update(JSON.stringify([workdir, goal, commandName])).digest('hex');
+  const prior = await lookup(job);
+  if (prior) {
+    if (prior.lesson?.fingerprint !== fingerprint || prior.workspace !== workdir) throw jobError(409, 'The job key belongs to another request.');
+    return { ok: true, job, reused: true };
+  }
+  const worker = fileURLToPath(new URL('./lesson-orchestration-worker.mjs', import.meta.url));
+  return launch(id => [worker, id], { key, input: JSON.stringify({ cwd: workdir, goal, lesson: { commandName, fingerprint } }) });
+}
+
 async function loadJob(id, job = exactJob(id)) {
+  const possibleLesson = /^request-[a-f0-9]{32}$/.test(id);
+  const orchestration = job?.record.operation === 'orchestrate' || (!job && possibleLesson)
+    ? await orchestrationJob(id) : null;
+  if (!job && orchestration?.lesson) {
+    job = { record: { operation: 'orchestrate', startedAt: orchestration.queuedAt } };
+  }
   if (!job) throw jobError(404, 'Job not found.');
   const status = readProgressStatus(jobPaths(id).events);
-  const orchestration = job.record.operation === 'orchestrate' ? await orchestrationJob(id) : null;
   if (orchestration) {
-    const state = { waiting: 'queued', completed: 'finished' }[orchestration.status] || orchestration.status;
-    const result = ['finished', 'cancelled'].includes(state) ? orchestrationResult(orchestration) : null;
+    const state = orchestration.lesson && orchestration.needsReview ? 'failed'
+      : { waiting: 'queued', completed: 'finished' }[orchestration.status] || orchestration.status;
+    const result = ['finished', 'cancelled', 'failed'].includes(state) ? orchestrationResult(orchestration) : null;
     return { job, status, state, result, orchestration };
   }
   const result = job.result || (status?.result?.failureKind === 'lost' ? status.result : null);

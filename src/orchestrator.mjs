@@ -277,6 +277,7 @@ export async function orchestrateGoal(goal, options = {}) {
     await startOrchestrationJob(id, goal, path.resolve(cwd || process.cwd()), {
       ...sessionOptions(options), node, timeoutMs, gate, gateOptions, allowUnknownAuth, allowSameFamily, autoReview, model, orchestrator,
       ...(placement ? { placement } : {}),
+      ...(options.lesson ? { lesson: options.lesson, includedPlanOnly: true, autoLand: false } : {}),
     });
   }
   let result;
@@ -295,6 +296,16 @@ export async function orchestrateGoal(goal, options = {}) {
   return { ...result, queued: true, queueId: id, needsReview: recovery.needsReview,
     ...(held ? { held: true, status: 'held', resetsAt: recovery.resetsAt ?? null,
       message: `Held, not failed: job ${id} resumes automatically${recovery.resetsAt ? ` after ${recovery.resetsAt}` : ''}. Follow it with watch ${id}.` } : {}) };
+}
+
+function checkedLessonOutcome(value, command) {
+  if (!command) return ['completed', 'no-op'].includes(value?.status) ? { status: value.status } : null;
+  if (value?.status === 'equivalent' && typeof value.operation === 'string' && value.operation.trim() && value.operation.length <= 160) {
+    return { status: 'equivalent', operation: value.operation.trim() };
+  }
+  if (value?.status !== 'registered' || value.name !== command || !Number.isSafeInteger(value.version) || value.version < 1 ||
+      value.helpExitCode !== 0 || value.testExitCode !== 0) return null;
+  return { status: 'registered', name: command, version: value.version, helpExitCode: 0, testExitCode: 0 };
 }
 
 async function runOrchestration(goal, options, save = async () => {}) {
@@ -316,6 +327,15 @@ async function runOrchestration(goal, options, save = async () => {}) {
   const limits = Object.fromEntries([...LIMIT_FIELDS, 'approvalPolicy', 'questionTimeoutMs']
     .filter(key => options[key] !== undefined).map(key => [key, options[key]]));
   let { plan, plannerReceipt, threadId, outcomes: savedOutcomes = [] } = options.checkpoint || {};
+  if (options.lesson && !plan) {
+    const command = options.lesson.commandName;
+    const replies = command
+      ? `End with a JSON object reporting {"status":"equivalent","operation":"namespace operation"} or {"status":"registered","name":${JSON.stringify(command)},"version":1,"helpExitCode":0,"testExitCode":0}. Use the actual version and exit codes. Report failure if you could not verify either outcome.`
+      : 'End with a JSON object whose status is "completed" or "no-op" and cite the actual verification in your report.';
+    // The source review already scoped one task. A planner may not broaden that authority.
+    const title = 'Lesson Review follow-up';
+    plan = { title, parsed: true, subtasks: [{ id: 'lesson', title, cwd, task: `${goal}\n\n${replies}`, dependsOn: [] }] };
+  }
   if (!plan) {
     const node = localExecutionNode(options);
     const timeoutMs = options.timeoutMs;
@@ -423,7 +443,7 @@ async function runOrchestration(goal, options, save = async () => {}) {
       ok: true,
       mode: 'orchestrate',
       executed: false,
-      orchestrator: plannerReceipt.harness, plannerReceipt,
+      orchestrator: plannerReceipt?.harness ?? null, plannerReceipt,
       title: plan.title,
       plannerParsed: plan.parsed,
       subtasks: plan.subtasks,
@@ -435,7 +455,7 @@ async function runOrchestration(goal, options, save = async () => {}) {
   if (!threadId) {
     try {
       threadId = createThread({ title: plan.title, platform: 'meta-harness', branch: null }).id;
-      appendThreadTurn(threadId, { role: 'orchestrator', agent: plannerReceipt.harness, summary: `Planned ${plan.subtasks.length} subtask(s) in ${waves.length} wave(s).` });
+      appendThreadTurn(threadId, { role: 'orchestrator', agent: plannerReceipt?.harness ?? 'meta-harness', summary: `Planned ${plan.subtasks.length} subtask(s) in ${waves.length} wave(s).` });
     } catch { /* thread tracking must not block execution */ }
   }
 
@@ -483,6 +503,7 @@ async function runOrchestration(goal, options, save = async () => {}) {
         model: options.model,
         timeoutMs: options.timeoutMs,
         orchestration: true,
+        ...(options.lesson ? { node: 'local', autoLand: false, includedPlanOnly: true } : {}),
         retryId: options.orchestrationId,
         allowUnknownAuth: options.allowUnknownAuth === true,
         availableHarnesses: options.availableHarnesses, role: 'Subtask Implementer',
@@ -502,7 +523,7 @@ async function runOrchestration(goal, options, save = async () => {}) {
             commit: waitingReview.commit, author: waitingReview.author, task: subtask.task, threadId,
             evidence: { goalCheck: saved.goalCheck ?? null, gate: saved.gate ?? null }, dispatchFn: options.dispatchFn,
             allowUnknownAuth: options.allowUnknownAuth === true, availableHarnesses: options.availableHarnesses,
-            retryId: options.orchestrationId }),
+            retryId: options.orchestrationId, ...(options.lesson ? { autoLand: false, includedUsageOnly: true } : {}) }),
           branch: waitingReview.branch, commit: waitingReview.commit, baseCommit: waitingReview.baseCommit, harness: waitingReview.author,
           gate: saved.gate, goalCheck: saved.goalCheck }
           : saved?.continuation
@@ -516,7 +537,7 @@ async function runOrchestration(goal, options, save = async () => {}) {
       }
 
       let recovery = null;
-      if (!saved?.continuation && !saved?.pendingLanding && !runResult?.ok && !runResult?.cancelled && !cancellationResult()) {
+      if (!options.lesson && !saved?.continuation && !saved?.pendingLanding && !runResult?.ok && !runResult?.cancelled && !cancellationResult()) {
         recovery = await recoverSubtask(subtask, runResult, {
           resumeFn,
           routeFn,
@@ -536,7 +557,7 @@ async function runOrchestration(goal, options, save = async () => {}) {
       const branch = runResult?.branch || lastAttempt?.branch || saved?.continuation?.branch || null;
       const review = runResult?.review || lastAttempt?.review || null;
       let landing = null;
-      if (runResult?.ok && options.autoMerge === true && branch) {
+      if (runResult?.ok && !options.lesson && options.autoMerge === true && branch) {
         landing = landFn(subtask.cwd, branch, { review });
       }
 
@@ -546,7 +567,7 @@ async function runOrchestration(goal, options, save = async () => {}) {
       const failureKind = stalledContinuation ? 'continuation-needs-review' : runFailureKind;
       const progressFile = runResult?.progressFile || lastAttempt?.progressFile;
       const sessionId = runResult?.sessionId || lastAttempt?.sessionId;
-      const continuation = !runResult?.ok && progressFile && sessionId && branch && !runResult?.needsLanding &&
+      const continuation = !options.lesson && !runResult?.ok && progressFile && sessionId && branch && !runResult?.needsLanding &&
         !runResult?.keptWorktree && !lastAttempt?.keptWorktree
         ? { progressFile, sessionId, branch, workspace: subtask.cwd,
           baseCommit: runResult.baseCommit || saved?.continuation?.baseCommit } : saved?.continuation;
@@ -555,11 +576,17 @@ async function runOrchestration(goal, options, save = async () => {}) {
       const author = runResult?.harness || lastAttempt?.harness || saved?.pendingLanding?.author;
       const landingAttempts = (saved?.pendingLanding?.attempts || 0) + (review?.failureKind === 'quota' ? 0 : 1);
       // An unreviewed finished branch waits for its reviewer; five reviews without a verdict need a person.
-      const pendingLanding = !runResult?.ok && failureKind === 'review-unavailable' && runResult?.needsLanding &&
+      const pendingLanding = !options.lesson && !runResult?.ok && failureKind === 'review-unavailable' && runResult?.needsLanding &&
         branch && landingCommit && landingBase && author && landingAttempts <= MAX_LANDING_REVIEWS
         ? { branch, commit: landingCommit, baseCommit: landingBase, author, attempts: landingAttempts } : null;
       const recoverable = !runResult?.ok && !stalledContinuation && (pendingLanding || continuation && (RETRYABLE_PLANNING.has(failureKind) || failureKind === 'gate') ||
         (!branch && (runResult?.queued || (runResult?.launchPrevented && RETRYABLE_PLANNING.has(failureKind)))));
+      const lessonOutcome = options.lesson && runResult?.ok
+        ? checkedLessonOutcome(runResult.structured ?? lastJsonWith(lastAttempt?.output, 'status'), options.lesson.commandName)
+        : null;
+      if (runResult?.ok && options.lesson?.commandName && !lessonOutcome) {
+        runResult = { ...runResult, ok: false, error: 'The lesson worker did not report verified command evidence.' };
+      }
       const entry = {
         id: subtask.id,
         title: subtask.title,
@@ -570,12 +597,14 @@ async function runOrchestration(goal, options, save = async () => {}) {
         ...(runResult?.goalCheck || lastAttempt?.goalCheck ? { goalCheck: runResult?.goalCheck || lastAttempt.goalCheck } : {}),
         ...(runResult?.gate || lastAttempt?.gate ? { gate: runResult?.gate || lastAttempt.gate } : {}),
         ...(review ? { review } : {}),
+        ...(runResult?.publication ? { publication: runResult.publication } : {}),
+        ...(lessonOutcome ? { lessonOutcome } : {}),
         ...(recovery ? { recovery: { recovered: recovery.recovered, strategy: recovery.strategy, diagnosis: recovery.diagnosis } } : {}),
         ...(landing || runResult?.landing ? { landing: landing || runResult.landing } : {}),
         ...(runResult?.ok ? {} : {
           error: stalledContinuation ? 'The saved session returned no completed result after resuming. Review the retained attempt and prior effects before retrying.'
             : runResult?.error || recovery?.diagnosis || 'Subtask failed.',
-          failureKind,
+          failureKind: failureKind || (options.lesson?.commandName ? 'command-unverified' : null),
           ...(runResult?.decisionAuth && runResult.launchPrevented === true ? { decisionAuth: runResult.decisionAuth, launchPrevented: true } : {}),
           recoverable: Boolean(recoverable), ...(continuation ? { continuation } : {}),
           ...(pendingLanding ? { pendingLanding } : {}),
@@ -618,10 +647,11 @@ async function runOrchestration(goal, options, save = async () => {}) {
     ok: allOk,
     mode: 'orchestrate',
     executed: true,
-    orchestrator: plannerReceipt.harness, plannerReceipt,
+    orchestrator: plannerReceipt?.harness ?? null, plannerReceipt,
     title: plan.title,
     threadId: threadId || null,
     subtasks: results,
+    ...(options.lesson && allOk && results[0]?.lessonOutcome ? { lessonOutcome: results[0].lessonOutcome } : {}),
     waves: waves.map(w => w.map(s => s.id)),
     ...(failed.length ? { error: failed.find(r => !r.skipped)?.error || failed[0].error,
       failureKind: failed.find(r => !r.skipped)?.failureKind || 'execution', recoverable: pending.length > 0,

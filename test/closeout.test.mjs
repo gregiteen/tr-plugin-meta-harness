@@ -7,6 +7,19 @@ import { closeOutJob } from '../src/closeout.mjs';
 import { dispatchWithReceipt } from '../src/dispatch.mjs';
 import { attachTestRemote, approveReview, gitAt } from './git-remote-fixture.mjs';
 
+test('lesson closeout reviews the exact local diff without requiring or publishing to a remote', async t => {
+  const fixture = repo(t, { remote: false });
+  const job = changedJob(fixture);
+  const result = await closeOutJob({ ...job, autoLand: false, reviewFn: async ({ target }) => {
+    assert.equal(target, `${job.baseCommit}...${job.commit}`);
+    return approveReview();
+  } });
+  assert.equal(result.ok, true);
+  assert.equal(result.publication, 'awaiting-authorization');
+  assert.equal(fixture.git('rev-parse', job.branch).trim(), job.commit);
+  assert.equal(fixture.git('rev-parse', 'HEAD').trim(), job.baseCommit);
+});
+
 function repo(t, { remote = true } = {}) {
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'metaharness-closeout-test-'));
   t.after(() => fs.rmSync(cwd, { recursive: true, force: true }));

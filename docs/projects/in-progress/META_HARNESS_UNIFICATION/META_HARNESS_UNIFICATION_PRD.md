@@ -1,3 +1,7 @@
+## Lesson Review handoff requirements
+
+Accept one included-plan orchestration per stable request key. Preserve the receipt through capacity holds and daemon restarts. Scope the task to its recorded repository, require operator approvals and withhold publication. Report whether a command was registered or an equivalent already existed. Preserve reviewed changes for authorized closeout.
+
 ## Release gate fixture requirements
 
 ## Saved-session retry requirements

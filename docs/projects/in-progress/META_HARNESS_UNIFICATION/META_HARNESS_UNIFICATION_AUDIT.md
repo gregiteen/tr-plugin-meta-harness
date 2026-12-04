@@ -1,3 +1,7 @@
+## Lesson Review orchestration handoff
+
+Total Recall Core calls the detached dispatch path directly for lesson fixes. Metaharness has a durable orchestration queue and a keyed detached launcher, but its jobs service exposes neither a keyed orchestration submission nor a way to withhold publication for that caller. The routed closeout currently pushes approved edits by design. A completed dispatch for `all-projects-status` found an equivalent operation, and the composed command registry contained no new entry. Lesson Review needs a typed disposition and current registry readback to distinguish those outcomes.
+
 ## Release gate fixture failures
 
 ## Saved-session retry loop

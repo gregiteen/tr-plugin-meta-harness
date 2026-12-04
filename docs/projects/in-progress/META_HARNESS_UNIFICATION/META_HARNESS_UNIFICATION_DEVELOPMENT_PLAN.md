@@ -1,3 +1,9 @@
+## Lesson Review handoff implementation
+
+1. Add keyed submission and expose terminal evidence through the jobs service.
+2. Preserve workspace, billing, approval and publication controls across planner, execution and recovery.
+3. Verify duplicate submission, permission and workspace constraints, review-only closeout and result retrieval through existing tests on the Mac mini.
+
 ## Release gate fixture repair
 
 ## Saved-session retry implementation

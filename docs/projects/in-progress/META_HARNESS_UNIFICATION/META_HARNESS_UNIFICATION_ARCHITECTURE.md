@@ -1,3 +1,7 @@
+## Lesson Review handoff design
+
+Expose the operation in the existing jobs service. Reuse detached job reservation and the orchestration checkpoint store. The orchestration owns harness selection, recovery and review. Its lesson follow-ups carry the same scope and included-plan policy on replay. The route closeout reviews the immutable diff and returns the branch for operator disposition. Lesson Review verifies command evidence through the existing Composable CLI owner.
+
 ## Release gate fixture dependencies
 
 ## Saved-session retry design

@@ -44,6 +44,7 @@ export async function startOrchestrationJob(id, task, workspace, controls) {
   return mutateQueue(jobs => {
     if (jobs.some(job => job.id === id)) throw new Error('Orchestration job already exists.');
     jobs.push({ id, task, workspace, role: 'Orchestrator', status: 'running', attempts: 0,
+      ...(controls.lesson ? { lesson: controls.lesson } : {}),
       ownerPid: process.pid, queuedAt: new Date().toISOString(),
       replay: { kind: 'orchestrate', controls, checkpoint: { phase: 'planning' } } });
   });
@@ -77,9 +78,10 @@ export async function orchestrationJob(id) {
 
 export function orchestrationResult(job) {
   return { ok: job.status === 'completed', job: job.id, mode: 'orchestrate',
-    ...(job.status === 'waiting' ? { queued: true, queueId: job.id, needsReview: job.needsReview } : {}),
+    ...(job.status === 'waiting' ? { queued: true, queueId: job.id, needsReview: job.needsReview, resetsAt: job.resetsAt } : {}),
     ...(job.status === 'cancelled' ? { cancelled: true } : {}),
     error: job.lastError || null, failureKind: job.reason || null, subtasks: job.subtasks || [],
+    ...(job.lesson && job.status === 'completed' && job.subtasks?.[0]?.lessonOutcome ? { lessonOutcome: job.subtasks[0].lessonOutcome } : {}),
     ...(job.decisionAuth ? { decisionAuth: job.decisionAuth } : {}) };
 }
 
@@ -227,6 +229,7 @@ export async function eligibleRetries(now = Date.now()) {
   const eligible = [];
   for (const job of jobs) {
     if (job.status !== 'waiting' || !job.replay || job.needsReview || busy.has(job.workspace) ||
+        (job.lesson && Date.parse(job.resetsAt) > now) ||
         Date.parse(job.finishedAt) > now - 5 * 60_000) continue;
     busy.add(job.workspace);
     eligible.push(job.id);

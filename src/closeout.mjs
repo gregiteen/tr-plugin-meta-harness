@@ -61,9 +61,23 @@ async function removeJobBranch(cwd, branch, expected, { remote = true, protected
 }
 
 export async function closeOutJob({ cwd, branch, baseCommit, commit = baseCommit, author, task, evidence, threadId, verifyCandidate,
-  dispatchFn, reviewer, availableHarnesses, allowUnknownAuth, includedUsageOnly, retryId, reviewFn, superseded = [] }) {
+  dispatchFn, reviewer, availableHarnesses, allowUnknownAuth, includedUsageOnly, retryId, reviewFn, superseded = [], autoLand = true }) {
   let directory, review, landing, gate;
   let phase = 'landing';
+  const approve = async target => {
+    phase = 'review-unavailable';
+    const { executeCodeReview, reviewUnavailable, reviewBlocksPush } = await import('./review.mjs');
+    review = await (reviewFn || executeCodeReview)({ cwd, author, task, evidence, threadId,
+      target, dispatchFn, reviewer, availableHarnesses, allowUnknownAuth, includedUsageOnly, retryId });
+    if (review?.ok !== true || reviewUnavailable(review)) {
+      throw new Error(review?.error || review?.reviewStoreError || review?.review?.summary || 'The reviewer gave no verdict.');
+    }
+    phase = 'review';
+    if (reviewBlocksPush(review) || review.review?.verdict !== 'APPROVE') {
+      const findings = review.review?.findings?.length ? JSON.stringify(review.review.findings) : '';
+      throw new Error([review.review?.summary, findings].filter(Boolean).join(' ') || review.error || 'The reviewer did not approve the changes.');
+    }
+  };
   try {
     if (cancellationResult()) return cancellationResult();
     const oid = new RegExp(`^${SHA}$`);
@@ -76,6 +90,11 @@ export async function closeOutJob({ cwd, branch, baseCommit, commit = baseCommit
       for (const prior of superseded) await removeJobBranch(cwd, prior.branch, prior.commit, { remote: false });
       await removeJobBranch(cwd, branch, commit, { remote: false });
       return { ok: true, landing: { commit: baseCommit, noChanges: true, branchDeleted: true } };
+    }
+    if (!autoLand) {
+      await approve(`${baseCommit}...${commit}`);
+      if (cancellationResult()) return { ...cancellationResult(), review };
+      return { ok: true, review, publication: 'awaiting-authorization' };
     }
 
     const target = remoteHead(cwd);
@@ -95,18 +114,7 @@ export async function closeOutJob({ cwd, branch, baseCommit, commit = baseCommit
         evidence = { ...evidence, gate };
       }
 
-      phase = 'review-unavailable';
-      const { executeCodeReview, reviewUnavailable, reviewBlocksPush } = await import('./review.mjs');
-      review = await (reviewFn || executeCodeReview)({ cwd, author, task, evidence, threadId,
-        target: `${target.commit}...${candidate}`, dispatchFn, reviewer, availableHarnesses, allowUnknownAuth, includedUsageOnly, retryId });
-      if (review?.ok !== true || reviewUnavailable(review)) {
-        throw new Error(review?.error || review?.reviewStoreError || review?.review?.summary || 'The reviewer gave no verdict.');
-      }
-      phase = 'review';
-      if (reviewBlocksPush(review) || review.review?.verdict !== 'APPROVE') {
-        const findings = review.review?.findings?.length ? JSON.stringify(review.review.findings) : '';
-        throw new Error([review.review?.summary, findings].filter(Boolean).join(' ') || review.error || 'The reviewer did not approve the landing commit.');
-      }
+      await approve(`${target.commit}...${candidate}`);
       if (cancellationResult()) return { ...cancellationResult(), review };
 
       phase = 'landing';

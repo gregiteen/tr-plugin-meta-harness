@@ -17,6 +17,92 @@ import { enforceIncludedUsage } from '../src/included-usage.mjs';
 import { configDir } from '../src/paths.mjs';
 import { PluginStateStore } from '../src/ssss-store.mjs';
 import { getThread } from '../src/threads.mjs';
+import { runJobAction, submitLessonOrchestration } from '../src/jobs-service.mjs';
+
+test('lesson submission preserves one owner key and rejects a different request under that key', async () => {
+  const key = 'cf'.repeat(16);
+  const id = `request-${key}`;
+  const cwd = fs.realpathSync(process.cwd());
+  const request = {
+    key, cwd, goal: 'Verify the documented command gap.', commandName: 'workspace-summary',
+    includedPlanOnly: true, autoLand: false, permissions: { read: true, write: true }, approvalPolicy: 'operator',
+  };
+  let saved;
+  let launches = 0;
+  const dependencies = {
+    lookup: async () => saved,
+    launch: async (args, { key: reservedKey, input }) => {
+      launches++;
+      assert.equal(reservedKey, key);
+      assert.equal(args(id)[1], id);
+      const payload = JSON.parse(input);
+      assert.equal(payload.goal, request.goal);
+      saved = { workspace: payload.cwd, lesson: payload.lesson };
+      return { ok: true, job: id };
+    },
+  };
+  assert.deepEqual(await submitLessonOrchestration(request, dependencies), { ok: true, job: id });
+  assert.deepEqual(await submitLessonOrchestration(request, dependencies), { ok: true, job: id, reused: true });
+  await assert.rejects(submitLessonOrchestration({ ...request, goal: 'A different goal' }, dependencies), { status: 409 });
+  await assert.rejects(submitLessonOrchestration({ ...request, autoLand: true }, dependencies), { status: 403 });
+  assert.equal(launches, 1);
+});
+
+test('lesson orchestration scopes the routed task and retains its outcome in the durable job receipt', async () => {
+  const id = `request-${'87'.repeat(16)}`;
+  const cwd = fs.realpathSync(process.cwd());
+  const outcome = { status: 'registered', name: 'workspace-summary', version: 2, helpExitCode: 0, testExitCode: 0 };
+  const result = await orchestrateGoal('Verify the documented command gap.', {
+    cwd, execute: true, orchestrationId: id, lesson: { commandName: outcome.name, fingerprint: 'ab'.repeat(32) },
+    approvalPolicy: 'operator',
+    routeFn: async (task, options) => {
+      assert.match(task, /Verify the documented command gap/);
+      assert.equal(options.cwd, cwd);
+      assert.equal(options.approvalPolicy, 'operator');
+      assert.equal(options.autoLand, false);
+      assert.equal(options.includedPlanOnly, true);
+      return { ok: true, structured: outcome };
+    },
+  });
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.lessonOutcome, outcome);
+  const receipt = await runJobAction('get', { id });
+  assert.equal(receipt.operation, 'orchestrate');
+  assert.equal(receipt.state, 'finished');
+  assert.deepEqual(receipt.result.lessonOutcome, outcome);
+});
+
+test('a lesson command without a valid disposition needs review without replaying the worker', async () => {
+  const id = `request-${'29'.repeat(16)}`;
+  const result = await orchestrateGoal('Verify the documented command gap.', {
+    cwd: process.cwd(), execute: true, orchestrationId: id,
+    lesson: { commandName: 'workspace-summary', fingerprint: 'ef'.repeat(32) },
+    routeFn: async () => ({ ok: true, structured: {
+      status: 'registered', name: 'workspace-summary', version: 2, helpExitCode: 0, testExitCode: 1,
+    } }),
+  });
+  assert.equal(result.ok, false);
+  const receipt = await runJobAction('get', { id });
+  assert.equal(receipt.state, 'failed');
+  assert.equal(receipt.result.failureKind, 'command-unverified');
+  assert.equal((await eligibleRetries(Date.now() + 10 * 60_000)).includes(id), false);
+});
+
+test('a held lesson orchestration can retry at its recorded quota reset', async () => {
+  const id = `request-${'4d'.repeat(16)}`;
+  const reset = Date.now() + 60 * 60_000;
+  const result = await orchestrateGoal('Verify the documented fix.', {
+    cwd: process.cwd(), execute: true, orchestrationId: id, lesson: { fingerprint: 'ac'.repeat(32) },
+    routeFn: async () => ({
+      ok: false, queued: true, launchPrevented: true, failureKind: 'quota', resetsAt: new Date(reset).toISOString(),
+    }),
+  });
+  assert.equal(result.held, true);
+  const receipt = await runJobAction('get', { id });
+  assert.equal(receipt.recovery.resetsAt, new Date(reset).toISOString());
+  assert.equal((await eligibleRetries(reset - 1)).includes(id), false);
+  assert.equal((await eligibleRetries(reset)).includes(id), true);
+});
 
 const tmp = t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mh-orch-'));
