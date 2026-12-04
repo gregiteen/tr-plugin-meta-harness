@@ -586,7 +586,7 @@ test('held in-place jobs recheck live admission one per workspace; isolated orch
   const store = new PluginStateStore(path.join(configDir(), 'usage-queue.json'), 'meta-harness');
   const held = (id, workspace) => ({ id, task: 'Held objective', workspace, role: 'Capacity', status: 'waiting', ownerPid: null,
     attempts: 0, needsReview: false, resetsAt: new Date(now + 60 * 60_000).toISOString(), finishedAt: new Date(now - 600_000).toISOString(),
-    replay: { kind: 'host-dispatch', request: { agent: 'codex', cwd: workspace, prompt: 'Held objective' } } });
+    replay: { kind: 'host-dispatch', request: { agent: 'codex', cwd: workspace, prompt: 'Held objective', permissions: { read: true, write: true } } } });
   const orchestration = (id, workspace) => ({ ...held(id, workspace), role: 'Orchestrator',
     replay: { kind: 'orchestrate', controls: {}, checkpoint: { phase: 'planning' } } });
   store.write([...store.read([]), held('hold-a', one), held('hold-b', two), held('hold-c', one),

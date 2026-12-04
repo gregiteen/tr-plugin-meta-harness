@@ -182,9 +182,13 @@ function retryInProgress(job) {
 const externalPlacement = job => job.replay?.kind === 'orchestrate' && Boolean(job.replay.controls?.placement);
 const retryWorkspace = job => `${externalPlacement(job) ? 'analysis' : 'local'}:${job.workspace}`;
 
-/** Orchestrations run their workers in their own worktrees, so they never share the workspace's files. */
+/**
+ * Orchestrations run their workers in their own worktrees, and a read-only dispatch runs in a disposable
+ * checkout, so neither shares the workspace's files with another retry.
+ */
 export const isolatedReplay = job => job.replay?.kind === 'orchestrate' ||
-  (job.replay?.kind === 'host-command' && job.replay.operation === 'orchestrate');
+  (job.replay?.kind === 'host-command' && job.replay.operation === 'orchestrate') ||
+  (['host-dispatch', 'dispatch'].includes(job.replay?.kind) && job.replay.request?.permissions?.write !== true);
 
 export { PRIORITIES };
 /**
@@ -394,6 +398,15 @@ export async function cancelIncludedJob(id) {
   return mutateQueue(jobs => publicJob(updateJob(jobs, id, job => {
     if (job.status !== 'waiting') throw new Error('Only a waiting job can be cancelled.');
     return { ...job, status: 'cancelled', replay: null };
+  })));
+}
+
+/** Reorder a waiting job. The drain reads priority on every pass, so the change takes effect at the next drain. */
+export async function setIncludedJobPriority(id, priority) {
+  if (!PRIORITIES.includes(priority)) throw new Error(`Priority must be ${PRIORITIES.join(', ')}.`);
+  return mutateQueue(jobs => publicJob(updateJob(jobs, id, job => {
+    if (job.status !== 'waiting') throw new Error('Only a waiting job can be reprioritized.');
+    return { ...job, priority };
   })));
 }
 

@@ -470,7 +470,7 @@ async function runOperation(argv, { background = false, preparedDispatch, origin
     result = { ok: true, original: original.id, sessionId: status?.session_id || null,
       successors: jobSuccessors(original.id, original.record.startedAt, status?.session_id) };
   }
-  else if (['usage-queue', 'usage-retry', 'usage-recover', 'usage-cancel', 'usage-reconcile', 'usage-drain',
+  else if (['usage-queue', 'usage-retry', 'usage-recover', 'usage-cancel', 'usage-priority', 'usage-reconcile', 'usage-drain',
     'usage-auth-preview', 'usage-auth-rearm'].includes(operation)) {
     const queue = await import('./src/usage-queue.mjs');
     if (operation === 'usage-queue') result = { ok: true, jobs: await queue.listIncludedJobs() };
@@ -513,6 +513,11 @@ async function runOperation(argv, { background = false, preparedDispatch, origin
     else if (!positional[0]) throw new Error('Choose a queued job ID.');
     else if (operation === 'usage-recover') result = await queue.recoverLegacyQuota(positional[0], { resetsAt: value('--resets-at'), apply: has('--apply') });
     else if (operation === 'usage-cancel') result = { ok: true, job: await queue.cancelIncludedJob(positional[0]) };
+    else if (operation === 'usage-priority') {
+      const priority = priorityOption(value);
+      if (!priority) throw new Error('usage-priority requires --priority');
+      result = { ok: true, job: await queue.setIncludedJobPriority(positional[0], priority) };
+    }
     else result = await queue.retryIncludedJob(positional[0], {
       retryJobId: process.env.TR_METAHARNESS_JOB,
       replayHostCommand: (saved, options) => runOperation([...argv.slice(0, 3), ...saved], options),
