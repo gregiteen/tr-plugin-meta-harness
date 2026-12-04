@@ -948,6 +948,10 @@ Plan:
 
 - 2026-12-04T04:50Z — Claude Code (Fable 5.2), Mac mini. Implemented R-LOAD-1 to R-LOAD-4: every plugin store write waits out a busy host guard (`src/store-busy.mjs`, `src/ssss-store.mjs`); a busy Auth read in admission is retried and reported as `admission-unavailable`, not `auth` (`src/included-usage.mjs`); background git sets `GIT_OPTIONAL_LOCKS=0` (`src/worktree.mjs`); the held reviewer path has its own test (`test/review.test.mjs`); the OpenHands launch test now gives the version line the probe requires (`test/model-selection.test.mjs:63`, a stale fixture). `test/session-codex.test.mjs:480` passes alone and was a load failure. The Mac mini restarted at about 04:43Z during this work; edits were intact. Cancelled superseded job `mx8f25a9-c3367cf1`; its branch `meta-harness/route-mx8f55ar-6c83287a-1-codex` (`818762a`, documents only) is kept. | Focused suites (store-busy, model-selection, review, cascade, orchestrator, included-usage, included-quota-wall, routing-decision, closeout, dispatch-admission, isolation, verify-ssss): 101 tests, 100 passed, 1 skipped (unconfigured `MH_DECISION_CLIENT`), 0 failed, at load 29 after the restart. Fast gate run `8451d915-3d10-4af5-b53a-239edf47e4e4` passed. Not verified: a real busy guard in production, that optional locks caused the stale `index.lock`, the full `npm test` after this change, the cloud node. Open for their owners: the 60 second context limit in host preflight (Total Recall core), admission of orchestrations by machine load, job `mx8dkwiy-0273ee1f`. | `node --import ./test/isolate.mjs --test ...`; `total-recall code-quality run --tier fast --json` |
 
+## Pending direct work
+
+- [ ] **MH-STASH-01** — Reconcile the Mini stash `62a1dce7937f10ef5174597e24d488c3357d27c7` against current `main` as direct work. Review workspace protection during checkout setup and dependency provisioning, maintenance commands for leftover job branches, and quota-hold expiration and early checks. Compare the quota changes with the separate retry repair at `e3ee53a` and keep the existing automatic branch sweep. Run the focused Mini checks, verify the System Monitor ownership integration, and record what landed. Keep the stash until all 19 files are accounted for.
+
 ## Action Log
 
 | Timestamp (UTC) | Agent | Action / files or commands | Result | Evidence |
@@ -984,3 +988,5 @@ Plan:
 - 2026-12-04T07:09Z — Codex, Mac mini. The full gate `edadc8d3-c16a-45fb-9551-8bb0a84ff714` exposed a maintenance router import when Mesh was unavailable. Restored router loading and made authenticated maintenance requests wait for live status before checking peer identity. Re-ran the isolated router, Mesh and executor tests.
 
 - 2026-12-04T07:14Z — Codex, Mac mini. The full test and SSSS gates passed with zero findings at `59e7d54`, receipt `a804d42c-6bfe-469c-8222-3cefa9bc0510`. The checkout also contained an unrelated Quickstart documentation edit. Verified the Cloudroom quota hold and closed-session readback. The held validation job remains eligible for automatic retry at reset.
+
+- 2026-12-04T08:07Z — Codex, Mac mini. Verified stash `62a1dce` still contains the 19 saved files and compared it with remote `main` and the related retry branches. Queued `MH-STASH-01` for direct integration under the Metaharness work rule.
