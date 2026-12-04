@@ -110,6 +110,25 @@ test('manual closeout gates the integrated candidate before review or publicatio
   assert.equal(fixture.remoteGit('rev-parse', 'HEAD').trim(), before);
 });
 
+test('manual closeout returns the passing candidate gate and gives it to independent review', async t => {
+  const fixture = repo(t);
+  const job = changedJob(fixture);
+  const gate = { passed: true, tier: 'full' };
+  let checked;
+  const result = await closeOutJob({ ...job, verifyCandidate: async directory => {
+    checked = gitAt(directory, 'rev-parse', 'HEAD').trim();
+    return gate;
+  }, reviewFn: async ({ evidence, target }) => {
+    assert.deepEqual(evidence.gate, gate);
+    assert.equal(target.split('...')[1], checked);
+    return approveReview();
+  } });
+  assert.equal(result.ok, true, result.error);
+  assert.deepEqual(result.gate, gate);
+  assert.equal(result.landing.commit, checked);
+  assert.equal(fixture.remoteGit('rev-parse', 'HEAD').trim(), checked);
+});
+
 test('a stale remote branch cannot be overwritten after the review', async t => {
   const fixture = repo(t);
   const job = changedJob(fixture);

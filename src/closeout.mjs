@@ -62,7 +62,7 @@ async function removeJobBranch(cwd, branch, expected, { remote = true, protected
 
 export async function closeOutJob({ cwd, branch, baseCommit, commit = baseCommit, author, task, evidence, threadId, verifyCandidate,
   dispatchFn, reviewer, availableHarnesses, allowUnknownAuth, includedUsageOnly, retryId, reviewFn, superseded = [] }) {
-  let directory, review, landing;
+  let directory, review, landing, gate;
   let phase = 'landing';
   try {
     if (cancellationResult()) return cancellationResult();
@@ -90,7 +90,7 @@ export async function closeOutJob({ cwd, branch, baseCommit, commit = baseCommit
 
       if (verifyCandidate) {
         phase = 'gate';
-        const gate = await verifyCandidate(directory);
+        gate = await verifyCandidate(directory);
         if (!gate.passed) return { ok: false, failureKind: 'gate', needsLanding: true, error: gate.summary, gate };
         evidence = { ...evidence, gate };
       }
@@ -125,9 +125,9 @@ export async function closeOutJob({ cwd, branch, baseCommit, commit = baseCommit
     phase = 'cleanup';
     for (const prior of superseded) await removeJobBranch(cwd, prior.branch, prior.commit, { protectedRef: target.ref });
     await removeJobBranch(cwd, branch, commit, { protectedRef: target.ref });
-    return { ok: true, review, landing: { ...landing, branchDeleted: true }, push: { pushed: !existing, ...landing } };
+    return { ok: true, review, ...(gate ? { gate } : {}), landing: { ...landing, branchDeleted: true }, push: { pushed: !existing, ...landing } };
   } catch (error) {
-    return { ok: false, failureKind: phase, needsLanding: !landing, error: error.message, review, ...(landing ? { landing } : {}),
+    return { ok: false, failureKind: phase, needsLanding: !landing, error: error.message, review, ...(gate ? { gate } : {}), ...(landing ? { landing } : {}),
       ...(phase === 'review-unavailable' && review?.failureKind === 'quota' ? { resetsAt: review.resetsAt ?? null } : {}) };
   } finally {
     if (directory) removeWorktree(cwd, directory);

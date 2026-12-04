@@ -952,6 +952,15 @@ Plan:
 
 - [/] **MH-STASH-01** — Reconcile the Mini stash `62a1dce7937f10ef5174597e24d488c3357d27c7` against current `main` as direct work. Review workspace protection during checkout setup and dependency provisioning, maintenance commands for leftover job branches, and quota-hold expiration and early checks. Compare the quota changes with the separate retry repair at `e3ee53a` and keep the existing automatic branch sweep. Run the focused Mini checks, verify the System Monitor ownership integration, and record what landed. Keep the stash until all 19 files are accounted for.
 
+### MH-STASH-01 saved-path disposition
+
+| Saved paths | Integrated result |
+| --- | --- |
+| `src/workspace-ownership.mjs`, `src/worktree.mjs`, `src/worker.mjs`, `src/executor.mjs`, `test/workspace-ownership.test.mjs` | Publish local claims before managed work and include the module in the portable worker. Test provisioning, invalid records and collision with a separate removal process. |
+| `src/included-usage.mjs`, `src/learner.mjs`, `src/dispatch.mjs`, `src/router.mjs`, `test/included-quota-wall.test.mjs` | Ignore echo refusals, recheck stale admission and keep unverified status until current evidence arrives. Integrate the saved retry candidate so the original job can reach admission before its historical reset. |
+| `cli.mjs`, `plugin.json`, `src/job-branches.mjs`, `skills/meta-harness/SKILL.md` | Expose ownership and branch maintenance through the declared CLI. Keep job-end sweeping, replace text similarity with Git merge evidence, and require exact job evidence, a passing gate and independent review before publication. |
+| `META_HARNESS_UNIFICATION_ARCHITECTURE.md`, `META_HARNESS_UNIFICATION_AUDIT.md`, `META_HARNESS_UNIFICATION_DEVELOPMENT_PLAN.md`, `META_HARNESS_UNIFICATION_PRD.md`, `META_HARNESS_UNIFICATION_PROJECT_TRACKER.md` | Preserve the ownership requirements and evidence in the current five-file project alongside the fleet and retry history. |
+
 ## Action Log
 
 | Timestamp (UTC) | Agent | Action / files or commands | Result | Evidence |
@@ -1047,3 +1056,5 @@ R55 coordination boundary: the continuation owner retains native quota classific
 - 2026-12-04T08:12Z — Codex. Started `MH-STASH-01` directly after reading the handoff. Verified the complete 19-path inventory, remote `main` at `486f62f`, the automatic sweep at `88e01b7`, and the separate retry history ending at `e3ee53a`. Read the System Monitor ownership consumer and confirmed the provider module is absent from Metaharness `main`. Recorded intake findings and verification requirements in the active project documents. The stash remains in place. Source integration and focused checks are pending.
 
 - 2026-12-04T08:19Z — Codex, Mac mini. Took direct ownership of the related quota retry integration. Identified prepared candidate `8269a22`, which includes the Decision Auth guard and current fleet base. Initial workspace, executor and branch checks passed 25/25. The combined candidate still requires focused and full verification.
+
+- 2026-12-04T08:25Z — Codex, Mac mini. Integrated the stash and the prepared retry work on local `main` at `21c9d35`. The combined focused run passed 113 tests; a subsequent 14-test run passed the branch closeout and gate receipt checks. The linked CLI returned live workspace ownership and a dry-run branch inventory. The linked System Monitor checkout-only dry run reported zero errors. The configured full gate refused to start while the Core R55 bundle held the machine-wide gate lock. The preserved stash and existing production queue rows were untouched by these checks.
