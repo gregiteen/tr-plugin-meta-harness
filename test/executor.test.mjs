@@ -123,6 +123,37 @@ test('mesh uses recorded access, fixed remote entrypoint and stdin payload; miss
   assert.ok(!workerProgram({ operation: 'inspect' }).includes('private-fixture'));
 });
 
+test('a cold Metaharness host waits for the installed Mesh owner before looking up nodes', async t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'mh-mesh-host-'));
+  const previous = process.env.TR_PACKAGE_ROOT;
+  t.after(() => {
+    if (previous === undefined) delete process.env.TR_PACKAGE_ROOT;
+    else process.env.TR_PACKAGE_ROOT = previous;
+    fs.rmSync(root, { recursive: true, force: true });
+  });
+  const core = path.join(root, 'src', 'core');
+  fs.mkdirSync(core, { recursive: true });
+  fs.writeFileSync(path.join(root, 'package.json'), '{"name":"total-recall-brain"}');
+  fs.writeFileSync(path.join(core, 'mesh.mjs'), 'export const listEnrichedMeshNodes = () => [{hostname:"peer",online:false}];');
+  fs.writeFileSync(path.join(core, 'plugin-runtime.mjs'), `
+    export async function loadPluginModule(id, name) {
+      if (id !== 'mesh' || name !== 'mesh') throw Error('Unexpected owner');
+      let ready = false;
+      return {
+        async ensureMeshStatus() { await new Promise(resolve => setImmediate(resolve)); return ready = true; },
+        listEnrichedMeshNodes() { return [{ hostname: 'peer', online: ready, access: { ssh_user: 'user' } }]; },
+      };
+    }
+  `);
+  process.env.TR_PACKAGE_ROOT = root;
+  const { listTargets } = await import('../src/executor.mjs');
+  const { nodes, meshError } = await listTargets();
+  assert.equal(meshError, undefined);
+  assert.deepEqual(nodes.map(({ id, online, accessConfigured }) => ({ id, online, accessConfigured })), [
+    { id: 'peer', online: true, accessConfigured: true },
+  ]);
+});
+
 test('process worker passes literal stdin and reports real timeout and spawn errors', async t => {
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-process-')); t.after(() => fs.rmSync(cwd, { recursive: true, force: true }));
   const result = await runProcess(process.execPath, ['--input-type=module', '-e', 'let s="";for await(const c of process.stdin)s+=c;console.log(s);'], { cwd, input: '$(not executed) `literal`' });

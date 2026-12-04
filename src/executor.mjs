@@ -17,7 +17,14 @@ export function hostPackageRoot() {
 }
 
 export async function hostModule(name) {
-  return import(pathToFileURL(path.join(hostPackageRoot(), 'src/core', `${name}.mjs`)).href);
+  const url = module => pathToFileURL(path.join(hostPackageRoot(), 'src/core', `${module}.mjs`)).href;
+  if (name !== 'mesh') return import(url(name));
+
+  const { loadPluginModule } = await import(url('plugin-runtime'));
+  const mesh = await loadPluginModule('mesh', 'mesh');
+  if (typeof mesh.ensureMeshStatus !== 'function') throw new Error('The Mesh plugin cannot refresh live node status');
+  if (!await mesh.ensureMeshStatus()) throw new Error('Live Mesh node status is unavailable');
+  return mesh;
 }
 
 export async function listTargets() {
