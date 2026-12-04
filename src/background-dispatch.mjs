@@ -81,7 +81,9 @@ export function runDispatch(request, { jobId, selection, retryId } = {}) {
   const edits = request.permissions?.write === true ? 'reviewed and pushed to the default branch on success'
     : 'discarded; pass permissions {"read":true,"write":true}, or use route --execute, to preserve them';
   if (progressFile) console.error(JSON.stringify({ progress: progressFile, agent: request.agent, edits }));
-  return dispatchWithReceipt({ ...request, ...(progressFile ? { jobId, progressFile } : {}),
+  // A request's role (repair for System Monitor alerts) sets its model policy; the agent never sees it.
+  const { role, ...launch } = request;
+  return dispatchWithReceipt({ ...launch, ...(progressFile ? { jobId, progressFile } : {}),
     ...(selection ? { contextCwd: selection.cwd, contextLayer: selection.layer } : {}) },
-  { node, role: 'Dispatch', manageWrites: true, includedUsageOnly: Boolean(selection), retryId });
+  { node, role: role || 'Dispatch', manageWrites: true, includedUsageOnly: Boolean(selection), retryId });
 }

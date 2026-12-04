@@ -120,6 +120,8 @@ capsule. The reasoning allowance, one-turn limit and usage controls still apply.
 
 Other options: `watch --tail <n>`; `reply|approve|interrupt|goal --local-delivery` (set by remote delivery, not by hand); `learn --void <id> --reason <text>`; `alerts check --threshold <percent>`; `threads --title --summary --status --platform --branch`; `review --allow-unknown-auth`; `coordinate --allow-unknown-auth`; `router-benchmark --core-root <path> --allow-catalog-change`.
 
+Repair jobs from System Monitor alerts run only on Claude Opus or Codex `gpt-6.2-sol`. Operator Alerts routes them with `route --role repair` and dispatches with `"role": "repair"` and the routed exact model. Routing offers no other pair, and dispatch refuses any other model, fallback or a missing model.
+
 Use `--timeout-ms` on route, coordinate, orchestrate or review to bound a remote operation. The calling harness also needs a background-task deadline long enough for the command.
 
 ## When something fails

@@ -28,7 +28,7 @@ import { codexAccountInventory, codexDefaultModel } from './codex-models.mjs';
 import { getActiveAdapters, modelRefusal, readClaudeAccountModels } from './worker.mjs';
 import { forwardRemoteOperation } from './remote-operation.mjs';
 import { modelEvidence, observedPerformance, requestRoutingSelection } from './routing-decision.mjs';
-import { isFable, isHaiku, isReviewRole, reviewModelRefusal } from './model-policy.mjs';
+import { isFable, isHaiku, isRepairRole, isReviewRole, roleModelRefusal } from './model-policy.mjs';
 
 /**
  * Helper to safely query host Total Recall CLI without assumptions
@@ -267,7 +267,7 @@ export async function routeTask(taskDescription, options = {}) {
   if (forwarded) return forwarded;
   const complexity = classifyTaskComplexity(taskDescription, options);
   const base = { task: taskDescription, classifier: { source: 'heuristic' }, complexity, tier: complexity.tier, placement: null };
-  const modelError = reviewModelRefusal(options.agent, options.model, options.role);
+  const modelError = roleModelRefusal(options.agent, options.model, options.role);
   if (modelError) return { ...base, ok: false, selected: null, model: null, failureKind: 'model', error: modelError, candidates: [], excluded: [] };
   if (options.agent !== undefined) {
     if (!getActiveAdapters().some(adapter => adapter.id === options.agent)) throw new Error(`Unknown harness ${options.agent}`);
@@ -354,7 +354,7 @@ export async function routeTask(taskDescription, options = {}) {
       const row = models.get(id);
       let support = row?.source ?? null;
       let reason = excluded?.reason || modelRefusal(harness, id);
-      reason ||= reviewModelRefusal(harness, id, options.role);
+      reason ||= roleModelRefusal(harness, id, options.role);
       if (!reason && approved && !approved.includes(id)) reason = 'outside the approved model scope';
       if (!reason && ['codex', 'claude'].includes(harness) && !nativeIds?.includes(id)) {
         reason = nativeIds?.length ? 'exact model is absent from the current account list'
@@ -433,7 +433,8 @@ export async function routeTask(taskDescription, options = {}) {
       row.exclusion = { harness: row.harness, reason, failureKind: 'model' };
     }
   };
-  if (options.model === undefined) {
+  // Repair (System Monitor) models are refused per candidate above, by roleModelRefusal.
+  if (options.model === undefined && !isRepairRole(options.role)) {
     if (isReviewRole(options.role)) {
       const claude = harnesses.find(row => row.harness === 'claude');
       if (claude?.eligibleModels.some(model => isHaiku(model.id))) {

@@ -43,7 +43,7 @@ VALUE_FLAGS.push('--configuration');
 VALUE_FLAGS.push('--ids', '--fingerprint', '--resets-at');
 VALUE_FLAGS.push('--peer-workspaces', '--sandbox-workspace');
 VALUE_FLAGS.push('--root', '--repo', '--missing', '--land');
-VALUE_FLAGS.push('--priority');
+VALUE_FLAGS.push('--priority', '--role');
 const EVALUATION_FLAGS = ['--baseline', '--candidate', '--node', '--source', '--verify-node', '--verify-source'];
 VALUE_FLAGS.push(...EVALUATION_FLAGS.filter(flag => !VALUE_FLAGS.includes(flag)));
 const BOOLEAN_VALUES = ['true', 'false'];
@@ -532,6 +532,9 @@ async function runOperation(argv, { background = false, preparedDispatch, origin
     const options = { ...controls(), jev: has('--jev'), preferLocal: has('--prefer-local'), preferFrontier: has('--prefer-frontier'), node: value('--node'), cwd: value('--cwd'), allowUnknownAuth: has('--allow-unknown-auth'), ...modelOption(), ...remoteTimeout() };
     const agent = value('--agent');
     if (agent !== undefined) options.agent = agent;
+    // --role repair limits a System Monitor repair to Claude Opus or Codex gpt-6.2-sol.
+    const role = value('--role');
+    if (role !== undefined) options.role = role;
     result = has('--execute') ? await executeRoutedTask(task, { ...options, retryId: originalJobId, gate: has('--gate'), gateOptions: { tier: value('--tier') || 'fast' } }) : await routeTask(task, options);
     if (!result.ok) process.exitCode = 1;
   }

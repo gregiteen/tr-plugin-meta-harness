@@ -109,6 +109,30 @@ test('review routing admits Opus when Haiku is absent and refuses Fable before d
   }
 });
 
+test('System Monitor repair routing offers only Claude Opus and Codex gpt-6.2-sol', async () => {
+  const opus = 'claude-opus-5-5';
+  const options = {
+    ...decisionFixture(['claude', 'codex']), policy: { enabled: false }, role: 'repair',
+    claudeModels: async () => ({ ids: ['claude-fable-5-2', 'claude-sonnet-5-5', 'claude-haiku-5-5', opus], source: 'account test inventory' }),
+    codexModels: () => ['gpt-6-luna', 'gpt-6.2-sol', 'gpt-5.6-luna'],
+  };
+  const route = await routeTask(brief, options);
+  assert.equal(route.ok, true);
+  const offered = route.candidates.map(pair => `${pair.harness}:${pair.model}`).sort();
+  assert.deepEqual(offered, ['claude:claude-opus-5-5', 'codex:gpt-6.2-sol']);
+  assert.ok(offered.includes(`${route.selected}:${route.model}`));
+
+  const pinned = await routeTask(brief, { ...options, agent: 'codex', model: 'gpt-6-luna' });
+  assert.equal(pinned.ok, false);
+  assert.equal(pinned.failureKind, 'model');
+
+  const result = await dispatchWithReceipt({ agent: 'codex', model: 'gpt-6-luna', cwd: process.cwd() }, {
+    role: 'repair', dispatchFn: () => assert.fail('a non-repair model cannot reach the worker'),
+  });
+  assert.equal(result.launchPrevented, true);
+  assert.match(result.error, /Repair jobs run only on Claude Opus or Codex gpt-6\.2-sol/);
+});
+
 test('a quota fallback uses the exact affordable Codex model before the configured default', async () => {
   let inventoryReady = false;
   const fixture = {

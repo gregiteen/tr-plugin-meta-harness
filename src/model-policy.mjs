@@ -8,6 +8,23 @@ export function isReviewRole(role) {
   return ['review', 'reviewer', 'verifier', 'lesson review'].includes(String(role).toLowerCase());
 }
 
+/** System Monitor alert repairs run only on Claude Opus or Codex gpt-6.2-sol. */
+export const REPAIR_ROLE = 'repair';
+export const isRepairRole = role => String(role ?? '').toLowerCase() === REPAIR_ROLE;
+export const isRepairModel = (harness, model) =>
+  (harness === 'claude' && isOpus(model)) || (harness === 'codex' && String(model ?? '').toLowerCase() === 'gpt-6.2-sol');
+
+export function repairModelRefusal(harness, model, role) {
+  if (!isRepairRole(role) || harness === undefined) return null;
+  // A harness default could be any model, so a repair names its exact model.
+  return isRepairModel(harness, model) ? null : 'Repair jobs run only on Claude Opus or Codex gpt-6.2-sol.';
+}
+
+/** Every role-based model refusal, in one check for routing and dispatch. */
+export function roleModelRefusal(harness, model, role) {
+  return reviewModelRefusal(harness, model, role) || repairModelRefusal(harness, model, role);
+}
+
 export function reviewModelRefusal(harness, model, role) {
   if (!isReviewRole(role)) return null;
   if (isFable(model)) return 'Fable is disabled for review.';
