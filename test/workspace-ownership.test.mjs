@@ -8,13 +8,34 @@ import { setTimeout as delay } from 'node:timers/promises';
 import test from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { beginWorkspaceRemoval, claimWorkspaces, workspaceOwnership } from '../src/workspace-ownership.mjs';
-import { provideDependencies } from '../src/worktree.mjs';
+import { createWorktree, provideDependencies, removeWorktree } from '../src/worktree.mjs';
 
 function fixture(t) {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'meta-harness-ownership-')));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   return root;
 }
+
+test('worktree disposal retries transient directory removal errors', t => {
+  const source = fixture(t);
+  const git = (...args) => execFileSync('git', args, { cwd: source, stdio: 'pipe' });
+  git('init');
+  git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.test', 'commit', '--allow-empty', '-m', 'Fixture');
+  const worktree = createWorktree(source);
+  const realRemove = fs.rmSync;
+  const remove = t.mock.method(fs, 'rmSync', (target, options) => realRemove(target, options));
+  try {
+    removeWorktree(source, worktree);
+  } finally {
+    remove.mock.restore();
+  }
+
+  const operation = remove.mock.calls.find(call => call.arguments[0] === worktree);
+  assert.equal(operation?.arguments[1]?.recursive, true);
+  assert.ok(operation.arguments[1].maxRetries > 0);
+  assert.equal(fs.existsSync(worktree), false);
+  assert.deepEqual(workspaceOwnership().workspaces, []);
+});
 
 test('dependency provisioning protects the checkout and dependency source', t => {
   const root = fixture(t);

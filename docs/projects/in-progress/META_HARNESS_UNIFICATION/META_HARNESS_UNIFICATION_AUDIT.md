@@ -47,6 +47,10 @@ Audit Status: Complete. Two faults, both observed on the cloud node. (1) The Her
 
 # META_HARNESS_UNIFICATION — Audit
 
+## MH-WORKTREE-01 — Temporary checkout removal
+
+Portfolio job `mx8jtew7-54434899` planned one subtask, then failed with `ENOTEMPTY` while removing a Metaharness temporary checkout. Its terminal receipt has no worker branch or commit. `src/worktree.mjs` removes these directories through three recursive `fs.rmSync` calls with zero retries. Node documents `ENOTEMPTY` as retryable in recursive removal. The existing focused isolation and ownership run passed five tests and skipped the opt-in System Monitor check. It does not cover transient directory removal.
+
 ## Derived goal length repair — 0.4.8, 2026-11-16
 
 Audit Status: Complete. Inherited attempt 30a6630 caps task-derived goals in cascade and pipeline/race coordination, adds routed regressions, and changes only the four requested manifest version lines to 0.4.8. Explicit goals still pass unchanged to `sessionOptions`, which rejects excess length with `goal must have 1..4000 characters.` Remaining verification: coordinator regressions and the full declared npm test in this checkout. No provider integration changes are needed.

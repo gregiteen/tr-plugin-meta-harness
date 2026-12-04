@@ -54,6 +54,10 @@ MH-MAINT-01. Add tests for a timed-out installer followed by another harness and
 
 # META_HARNESS_UNIFICATION — Development Plan
 
+## MH-WORKTREE-01 verification
+
+Add a shared recursive removal policy for Metaharness worktree directories. Use a regression through `removeWorktree` to check retry configuration and cleanup on the Mac mini, then run the repository gates and verify the linked runtime.
+
 ## Fleet discovery and sandbox placement
 
 1. Fix the shared Mesh import and verify live discovery and real peer access.

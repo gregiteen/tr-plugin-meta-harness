@@ -46,6 +46,10 @@ MH-MAINT-01. Keep installer operations sequential because some packages share an
 
 # META_HARNESS_UNIFICATION — Architecture
 
+## MH-WORKTREE-01 cleanup ownership
+
+The temporary-checkout owner uses Node's recursive removal retry handling in normal disposal and setup rollback. Existing Git handling and workspace-claim release remain in their current locations.
+
 ## Derived goal length boundary — 0.4.8, 2026-11-16
 
 Cap only fallback goals at their construction sites: cascade, pipeline Implementer and race candidates. Preserve explicit goals and the shared `sessionOptions` validation. Other pipeline stages already cap prompt-derived goals; `runSession` already caps its default goal. Tests inspect dispatched goals and full prompts with isolated dispatch functions; no external harness contract changes.

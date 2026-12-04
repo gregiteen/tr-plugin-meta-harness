@@ -1,5 +1,11 @@
 # META_HARNESS_UNIFICATION — Project Tracker
 
+## MH-WORKTREE-01 — Temporary checkout disposal
+
+- [x] Read the failed Portfolio job receipt and trace recursive deletion in the worktree owner.
+- [x] Add and test cleanup retries in the linked owner repository.
+- [ ] Record the gate and runtime evidence.
+
 > **Project status**: On hold for Project Manager dispatch. Development and verification continue directly under the Total Recall rule `metaharness-work-direct-only`.
 
 ## Saved-session retry verification
@@ -1064,3 +1070,5 @@ R55 coordination boundary: the continuation owner retains native quota classific
 - 2026-12-04T08:38Z — Codex, Mac mini. The final focused run passed 115/115 at `118633e`, including the linked System Monitor contract. Full gate `7c26dd1e-f894-4007-87dd-f5dbd07cf782` ran on the clean same revision. SSSS passed and the test suite reported 683 passes, one failure and one optional skip. The manifest coverage test found that the skill omitted `maintenance --table`. Preserved the complete gate output in the local Code Quality report directory under its run ID. Documented the declared flag and verified the five manifest tests before rerunning the gate.
 
 - 2026-12-04T08:42Z — Codex, Mac mini. Closed `MH-STASH-01` after the clean full gate `bea72a50-4af9-4e19-aa3e-cf8bc504fd2d` passed on `b7892b4911350833ab0550d3267ae45976ad15e2`. The raw suite recorded 685 of 685 tests with zero skips. Both configured checks passed with zero findings. The suite ran against the linked System Monitor and Decision modules. The package dry run included the workspace ownership and native failure classification modules. All 19 saved paths have a disposition above. This verifies the local integration and linked Mini commands. The saved stash remains available, and production retry and publication are separate from this local verification.
+
+- 2026-12-04T08:56Z — Codex, Mac mini, MH-WORKTREE-01. Added bounded retries for recursive worktree removal. Focused isolation and ownership tests exited 0 with six passed and one opt-in test skipped. The regression exercises the Git worktree removal path and verifies the Node retry options and workspace claim release.

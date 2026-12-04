@@ -48,6 +48,10 @@ A fail-closed harness hook must never leave an agent with "command not found". W
 
 # META_HARNESS_UNIFICATION — Product Requirements
 
+## MH-WORKTREE-01 requirements
+
+Retry transient filesystem errors while removing a Metaharness-created checkout. If removal still fails, return a failure and release the workspace claim. Leave branch retention and recovery decisions with the existing job lifecycle.
+
 ## Derived goal length acceptance — 0.4.8, 2026-11-16
 
 A 5,000-character task without an explicit goal dispatches with exactly `task.slice(0, 4000)` in routed and coordinator implementation paths. Keep the complete task in the prompt. Explicit goals longer than 4,000 characters retain the existing refusal. Preserve 0.4.8 with only the requested four version-line edits; full `npm test` must pass with counts reported. Work only here; no commit, push or publication.
