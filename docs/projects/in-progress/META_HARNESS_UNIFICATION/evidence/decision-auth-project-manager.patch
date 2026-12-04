@@ -1,0 +1,114 @@
+diff --git a/metaharness.mjs b/metaharness.mjs
+index eb7d94b..51282d7 100644
+--- a/metaharness.mjs
++++ b/metaharness.mjs
+@@ -11,6 +11,10 @@ function parseReply(reply) {
+   throw new Error((reply.stderr || 'Metaharness returned no structured result').trim());
+ }
+ 
++function waitingOnOperator(progress) {
++  return Object.values(progress.waiting ?? {}).flat().some(value => value && typeof value === 'object');
++}
++
+ export function metaharnessClient(projectRoot = process.cwd()) {
+   const jobs = () => loadPluginModule('meta-harness', 'background-dispatch', { projectRoot, activeRequired: true });
+   async function command(subcommand, args, cwd) {
+@@ -46,13 +50,30 @@ export function metaharnessClient(projectRoot = process.cwd()) {
+         if (session?.status === 'stalled') return { state: 'waiting', reason: 'Metaharness reports a stalled job.' };
+         if (session) {
+           const progress = await command('watch', [id, '--tail', '1'], projectRoot);
+-          const waiting = Object.values(progress.waiting ?? {}).flat().some(value => value && typeof value === 'object');
+-          return waiting ? { state: 'waiting', reason: 'Metaharness is waiting for operator input.' } : { state: 'running' };
++          return waitingOnOperator(progress) ? { state: 'waiting', reason: 'Metaharness is waiting for operator input.' } : { state: 'running' };
+         }
+         job = exactJob(id);
+       }
+       const result = job?.result;
+       if (!result) return { state: 'failed', reason: 'Metaharness stopped without a terminal result.' };
++      if (job.record.operation === 'orchestrate' && result.queued) {
++        // The original process log remains historical after a durable retry under this parent ID.
++        const progress = await command('watch', [id, '--tail', '1'], projectRoot).catch(() => null);
++        const parent = progress?.orchestration;
++        if (parent?.id === id && parent.status === 'completed') return { state: 'finished' };
++        if (parent?.id === id && parent.status === 'running') {
++          return waitingOnOperator(progress) ? { state: 'waiting', reason: 'Metaharness is waiting for operator input.' } : { state: 'running' };
++        }
++        if (parent?.id === id && parent.status === 'waiting') {
++          return { state: 'needs-attention', reason: parent.lastError || 'Metaharness is waiting for recovery.' };
++        }
++        if (parent?.id === id && parent.status === 'cancelled') {
++          return { state: 'needs-attention', reason: 'Metaharness cancelled the parent.' };
++        }
++        if (parent?.id === id && parent.status === 'failed') {
++          return { state: 'failed', reason: parent.lastError || 'Metaharness could not complete the parent.' };
++        }
++      }
+       if (result.queued || result.needsLanding || result.cancelled) {
+         return { state: 'needs-attention', reason: result.error || 'Metaharness is waiting for capacity, landing, or operator follow-up.' };
+       }
+diff --git a/test/metaharness-parent.test.mjs b/test/metaharness-parent.test.mjs
+new file mode 100644
+index 0000000..f754a29
+--- /dev/null
++++ b/test/metaharness-parent.test.mjs
+@@ -0,0 +1,60 @@
++import assert from 'node:assert/strict';
++import fs from 'node:fs';
++import os from 'node:os';
++import path from 'node:path';
++import { test } from 'node:test';
++
++test('Project Manager follows the durable original parent after the historical attempt was queued', async t => {
++  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'project-manager-host-'));
++  const core = path.join(root, 'src/core');
++  const priorRoot = process.env.TR_PACKAGE_ROOT;
++  const id = 'original-parent';
++  fs.mkdirSync(core, { recursive: true });
++  fs.writeFileSync(path.join(core, 'plugin-loader.mjs'), 'export const getPlugin = () => ({ valid: true });');
++  fs.writeFileSync(path.join(core, 'plugin-runner.mjs'), `
++    export function runPluginCommand(_owner, { subcommand, args }) {
++      globalThis.projectManagerParentFixture.calls.push({ subcommand, args });
++      return { ok: true, stdout: JSON.stringify(globalThis.projectManagerParentFixture.progress) };
++    }
++  `);
++  fs.writeFileSync(path.join(core, 'plugin-runtime.mjs'), `
++    export function loadPluginModule() {
++      return {
++        exactJob: () => globalThis.projectManagerParentFixture.historical,
++        activeSessions: () => ({ sessions: [] }),
++      };
++    }
++  `);
++  process.env.TR_PACKAGE_ROOT = root;
++  t.after(() => {
++    if (priorRoot === undefined) delete process.env.TR_PACKAGE_ROOT;
++    else process.env.TR_PACKAGE_ROOT = priorRoot;
++    delete globalThis.projectManagerParentFixture;
++    fs.rmSync(root, { recursive: true, force: true });
++  });
++  const { metaharnessClient } = await import('../metaharness.mjs');
++  const client = metaharnessClient(root);
++  const historical = { record: { operation: 'orchestrate' }, result: { ok: false, queued: true, error: 'First attempt' } };
++  const fixture = { historical, calls: [] };
++  globalThis.projectManagerParentFixture = fixture;
++
++  for (const [progress, answer] of [
++    [{ orchestration: { id, status: 'running' } }, { state: 'running' }],
++    [{ orchestration: { id, status: 'completed' } }, { state: 'finished' }],
++    [{ orchestration: { id, status: 'waiting', lastError: 'Current hold' } }, { state: 'needs-attention', reason: 'Current hold' }],
++    [{ orchestration: { id, status: 'cancelled', lastError: 'Historical refusal' } }, { state: 'needs-attention', reason: 'Metaharness cancelled the parent.' }],
++    [{ orchestration: { id, status: 'failed', lastError: 'Current failure' } }, { state: 'failed', reason: 'Current failure' }],
++    [{ orchestration: { id: 'other-parent', status: 'completed' } }, { state: 'needs-attention', reason: 'First attempt' }],
++  ]) {
++    fixture.progress = { ok: true, ...progress };
++    assert.deepEqual(await client.inspect(id), answer);
++    assert.deepEqual(fixture.calls.at(-1), { subcommand: 'watch', args: [id, '--tail', '1', '--json'] });
++  }
++  fixture.progress = { ok: false, error: 'No recorded job events' };
++  assert.deepEqual(await client.inspect(id), { state: 'needs-attention', reason: 'First attempt' });
++
++  fixture.historical = { ...historical, result: { ok: true, executed: true } };
++  const before = fixture.calls.length;
++  assert.deepEqual(await client.inspect(id), { state: 'finished' });
++  assert.equal(fixture.calls.length, before);
++});

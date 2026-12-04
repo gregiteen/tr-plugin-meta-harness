@@ -4,6 +4,27 @@ import { hostModule } from './executor.mjs';
 import { normalizeModelName } from './model-catalog.mjs';
 import { computeEmpiricalScorecard } from '../capability/index.mjs';
 
+const authStages = {
+  auth_store_uninitialized: ['store_read'],
+  auth_store_unreadable: ['store_read'],
+  auth_store_locked: ['store_unlock'],
+  auth_carrier_unavailable: ['store_unlock'],
+  auth_store_format_refused: ['store_read'],
+  auth_store_decrypt_failed: ['store_decrypt'],
+  auth_audit_busy: ['credential_audit'],
+  auth_audit_unavailable: ['credential_audit'],
+  auth_unavailable: ['auth_runtime', 'credential_lookup'],
+  credential_missing: ['credential_lookup'],
+};
+
+export function decisionAuthDiagnostic(value) {
+  const { code, stage, providerAttempted } = value || {};
+  if (Object.hasOwn(authStages, code) && authStages[code].includes(stage) && providerAttempted === false) {
+    return { code, stage, providerAttempted };
+  }
+  return null;
+}
+
 export async function configuredRoutingDecision(request) {
   const { loadPluginModule } = await hostModule('plugin-runtime');
   const { requestConfiguredDecision, DEFAULT_ENDPOINT } = await loadPluginModule('decision', 'client', { activeRequired: true });
@@ -97,7 +118,9 @@ export async function requestRoutingSelection(state, { requestDecision = configu
     answer = await requestDecision({ state, questions, timeout: decisionTimeout });
   } catch (error) {
     const code = typeof error?.code === 'string' && /^[a-z0-9_]+$/i.test(error.code) ? error.code : null;
-    return { ok: false, failureKind: 'decision', error: `The configured Decision selection request failed${code ? ` (${code})` : ''}.`, stateHash };
+    const diagnostic = decisionAuthDiagnostic(error?.diagnostic);
+    return { ok: false, failureKind: 'decision', error: `The configured Decision selection request failed${code ? ` (${code})` : ''}.`, stateHash,
+      ...(diagnostic?.code === code ? { decisionAuth: diagnostic, launchPrevented: true } : {}) };
   }
   if (!answer) return { ok: false, failureKind: 'decision', error: 'The configured Decision client returned no usable response.', stateHash };
   const key = answer?.answers?.selection?.value;

@@ -1,0 +1,187 @@
+diff --git a/cli.mjs b/cli.mjs
+index 6989927..9835dc2 100644
+--- a/cli.mjs
++++ b/cli.mjs
+@@ -67,15 +67,15 @@ function parseJsonArg(raw) {
+   return null;
+ }
+ 
+-function fail(msg, json, code, errorCode) {
+-  if (json) console.log(JSON.stringify({ ok: false, error: msg, ...(errorCode ? { error_code: errorCode } : {}) }));
++function fail(msg, json, code, errorCode, diagnostic) {
++  if (json) console.log(JSON.stringify({ ok: false, error: msg, ...(errorCode ? { error_code: errorCode } : {}), ...(diagnostic ? { diagnostic } : {}) }));
+   else console.error('Error: ' + msg);
+   process.exitCode = code || 1;
+ }
+ 
+ function failDecision(reason, json, exitCode) {
+   const error = reason instanceof DecisionFailure ? reason : new DecisionFailure(reason);
+-  return fail(error.message, json, exitCode, error.code);
++  return fail(error.message, json, exitCode, error.code, error.diagnostic);
+ }
+ 
+ function recordOutcome(event) {
+diff --git a/src/config.mjs b/src/config.mjs
+index c4f6193..6147815 100644
+--- a/src/config.mjs
++++ b/src/config.mjs
+@@ -99,30 +99,47 @@ function targetConfig(config, options, { credential, credentialSource }) {
+ }
+ 
+ async function authCredential(key, presenceOnly) {
+-  if (!process.env.TR_PACKAGE_ROOT) return presenceOnly ? hasAuthSecret(key) : readAuthSecret(key);
+-  const { loadPluginModule } = await import(pathToFileURL(path.join(process.env.TR_PACKAGE_ROOT, 'src/core/plugin-runtime.mjs')).href);
+-  const { hostSecretsBrainDir } = await loadPluginModule('auth', 'host-secrets-store', { activeRequired: true });
+-  const { listSecretsMeta, getSecret } = await loadPluginModule('auth', 'secrets-store', { activeRequired: true });
+-  const brain = hostSecretsBrainDir();
+-  if (presenceOnly) return (await listSecretsMeta(brain)).some(row => row.key === key && row.set === true);
+-  const result = await getSecret(brain, key, { actor: 'decision', action: 'use' });
+-  return result.found ? result.value : '';
++  let stage = 'auth_runtime';
++  try {
++    if (!process.env.TR_PACKAGE_ROOT) {
++      stage = 'credential_lookup';
++      return presenceOnly ? hasAuthSecret(key) : readAuthSecret(key);
++    }
++    const { loadPluginModule } = await import(pathToFileURL(path.join(process.env.TR_PACKAGE_ROOT, 'src/core/plugin-runtime.mjs')).href);
++    const { hostSecretsBrainDir } = await loadPluginModule('auth', 'host-secrets-store', { activeRequired: true });
++    const { listSecretsMeta, getSecret } = await loadPluginModule('auth', 'secrets-store', { activeRequired: true });
++    const brain = hostSecretsBrainDir();
++    stage = 'credential_lookup';
++    if (presenceOnly) return (await listSecretsMeta(brain, { requireReady: true })).some(row => row.key === key && row.set === true);
++    const result = await getSecret(brain, key, { actor: 'decision', action: 'use', requireReady: true });
++    return result.found ? result.value : '';
++  } catch (error) {
++    const code = error?.name === 'AuthStoreError' && Object.hasOwn(authStages, error.code) ? error.code : 'auth_unavailable';
++    throw new DecisionFailure(code, undefined, { stage: authStages[code] || stage, providerAttempted: false });
++  }
+ }
+ 
++const authStages = {
++  auth_store_uninitialized: 'store_read',
++  auth_store_unreadable: 'store_read',
++  auth_store_locked: 'store_unlock',
++  auth_carrier_unavailable: 'store_unlock',
++  auth_store_format_refused: 'store_read',
++  auth_store_decrypt_failed: 'store_decrypt',
++  auth_audit_busy: 'credential_audit',
++  auth_audit_unavailable: 'credential_audit',
++};
++
+ export async function configuredCredential(config, presenceOnly = false) {
+-  try {
+-    for (const name of config.credentials) {
+-      const value = await authCredential(name, presenceOnly);
+-      if (value) return value;
+-    }
+-  } catch {
+-    throw new DecisionFailure('auth_unavailable');
++  for (const name of config.credentials) {
++    const value = await authCredential(name, presenceOnly);
++    if (value) return value;
+   }
+   return presenceOnly ? false : '';
+ }
+ 
+ export async function requireCredential(config) {
+   const value = await configuredCredential(config);
+-  if (!value) throw new DecisionFailure('credential_missing', `No ${config.credentials.join(' or ')} found in Auth`);
++  if (!value) throw new DecisionFailure('credential_missing', undefined, { stage: 'credential_lookup', providerAttempted: false });
+   return value;
+ }
+diff --git a/src/failures.mjs b/src/failures.mjs
+index c69f5c6..ec5718f 100644
+--- a/src/failures.mjs
++++ b/src/failures.mjs
+@@ -8,6 +8,14 @@ const messages = {
+   config_invalid: 'Invalid saved Decision configuration',
+   credential_missing: 'No configured Decision credential found in Auth',
+   auth_unavailable: 'Could not read the configured Decision credential from Auth',
++  auth_store_uninitialized: 'The Auth credential store has not been initialized',
++  auth_store_unreadable: 'Could not read the Auth credential store',
++  auth_store_locked: 'The Auth credential store could not be unlocked',
++  auth_carrier_unavailable: 'The Auth credential carrier could not be read',
++  auth_store_format_refused: 'Auth refused the credential store format',
++  auth_store_decrypt_failed: 'Auth could not decrypt the credential store',
++  auth_audit_busy: 'The Auth credential audit store is busy',
++  auth_audit_unavailable: 'Auth could not record a credential audit entry',
+   credential_invalid: 'Invalid credential name',
+   credential_endpoint: 'The OpenRouter credential is only available to the official Decisions endpoint',
+   provider_invalid: 'Decision provider must be openai or openrouter',
+@@ -28,8 +36,9 @@ const messages = {
+ };
+ 
+ export class DecisionFailure extends Error {
+-  constructor(code, message = messages[code]) {
++  constructor(code, message = messages[code], diagnostic) {
+     super(message);
+     this.code = code;
++    if (diagnostic) this.diagnostic = { code, ...diagnostic };
+   }
+ }
+diff --git a/test/native-auth-failure.test.mjs b/test/native-auth-failure.test.mjs
+new file mode 100644
+index 0000000..e8efef4
+--- /dev/null
++++ b/test/native-auth-failure.test.mjs
+@@ -0,0 +1,60 @@
++import assert from 'node:assert/strict';
++import fs from 'node:fs';
++import os from 'node:os';
++import path from 'node:path';
++import { test } from 'node:test';
++import { requestConfiguredDecision } from '../src/client.mjs';
++
++test('configured Decision reports native credential failures as fixed pre-provider codes', async t => {
++  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'decision-native-host-'));
++  const previous = process.env.TR_PACKAGE_ROOT;
++  const core = path.join(root, 'src/core');
++  fs.mkdirSync(core, { recursive: true });
++  fs.writeFileSync(path.join(core, 'plugin-runtime.mjs'), `
++    export async function loadPluginModule(id, name, options) {
++      if (id !== 'auth' || options.activeRequired !== true) throw new Error('Unexpected activation policy');
++      if (name === 'host-secrets-store') return { hostSecretsBrainDir: () => '/private/test-store' };
++      return {
++        getSecret: async (brain, key, usage) => {
++          if (brain !== '/private/test-store' || key !== 'SCOPED_DECISION_KEY' || usage.requireReady !== true) {
++            throw new Error('Unexpected credential scope');
++          }
++          const code = globalThis.decisionFixtureAuthCode;
++          if (!code) return { found: false };
++          throw Object.assign(new Error('private native message'), {
++            name: 'AuthStoreError', code, stage: 'private native stage', value: 'private native detail',
++          });
++        },
++      };
++    }
++  `);
++  process.env.TR_PACKAGE_ROOT = root;
++  t.after(() => {
++    if (previous === undefined) delete process.env.TR_PACKAGE_ROOT;
++    else process.env.TR_PACKAGE_ROOT = previous;
++    delete globalThis.decisionFixtureAuthCode;
++    fs.rmSync(root, { recursive: true, force: true });
++  });
++  let providerCalls = 0;
++  const request = {
++    model: 'fixture-decision', provider: 'openrouter', credential: 'SCOPED_DECISION_KEY',
++    questions: { example: { type: 'choice', options: ['a', 'b'] } },
++    fetchFn: async () => { providerCalls += 1; },
++  };
++  for (const [nativeCode, code, stage] of [
++    ['auth_store_uninitialized', 'auth_store_uninitialized', 'store_read'],
++    ['auth_store_locked', 'auth_store_locked', 'store_unlock'],
++    ['auth_carrier_unavailable', 'auth_carrier_unavailable', 'store_unlock'],
++    ['auth_audit_unavailable', 'auth_audit_unavailable', 'credential_audit'],
++    ['private_native_code', 'auth_unavailable', 'credential_lookup'],
++    [null, 'credential_missing', 'credential_lookup'],
++  ]) {
++    globalThis.decisionFixtureAuthCode = nativeCode;
++    await assert.rejects(requestConfiguredDecision(request), error => {
++      assert.deepEqual(error.diagnostic, { code, stage, providerAttempted: false });
++      assert.doesNotMatch(error.message, /private native/);
++      return true;
++    });
++  }
++  assert.equal(providerCalls, 0);
++});

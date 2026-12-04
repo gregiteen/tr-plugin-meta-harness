@@ -564,3 +564,12 @@ Correct native Claude quota classification and planner goal scope. Connect recov
 4. Add the deferred reviewer test to `test/review.test.mjs`.
 5. Recheck `model-selection` and `session-codex` tests alone; fix what is deterministic.
 6. Cancel the two superseded waiting jobs. Run focused suites and the fast gate on the Mac mini, commit, push.
+
+## Managed Decision Auth and Jobs HTTP gate recovery
+
+1. Recover and hash the evidence and original patches. Verify owner defaults and preserve concurrent work. Reconcile the Metaharness patch with the landed R57 transport behavior and inspect the adjacent quota job's shared surfaces.
+2. Keep the stream open while the real authenticated HTTP controls run. Apply independent readiness, stream open, terminal body and worker-exit deadlines while preserving all assertions. Run the focused Jobs HTTP, routing, recovery, orchestration and usage paths on the Mini.
+3. Integrate in dependency order: Auth, Decision, Metaharness and Project Manager. Use immutable owner revisions and give the clean full gate to the coordinating Chat. Verify the installed native planning path on the Mini with the configured provider, a typed decision and a valid read-only plan.
+4. Verify current capacity, existing claims and a fresh exact-ID preview before rearming each approved batch through the installed operation. Capture its receipt and re-read all 76 original IDs. The coordinating Chat owns subsequent cloud installation.
+
+The source reconciliation, fixture repair and focused verification are recorded in the [recovery handoff](evidence/decision-auth-recovery-handoff-2026-12-04.md). The handoff pins the candidate trees and lists the Mini install, managed planning probe, exact preview, rearm and readback commands.

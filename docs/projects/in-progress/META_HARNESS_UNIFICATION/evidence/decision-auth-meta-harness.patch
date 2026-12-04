@@ -1,0 +1,608 @@
+diff --git a/cli.mjs b/cli.mjs
+index 64d533b..b76f818 100644
+--- a/cli.mjs
++++ b/cli.mjs
+@@ -36,6 +36,7 @@ const VALUE_FLAGS = ['--result-schema-json', '--goal', '--max-turns', '--max-bud
+ VALUE_FLAGS.push('--k', '--repeats', '--catalog-samples', '--corpus', '--baseline', '--min-recall', '--min-mrr', '--max-p95-ms', '--max-recall-drop', '--core-root');
+ VALUE_FLAGS.push('--enable', '--disable', '--max-usage-percent');
+ VALUE_FLAGS.push('--configuration');
++VALUE_FLAGS.push('--ids', '--fingerprint');
+ const EVALUATION_FLAGS = ['--baseline', '--candidate', '--node', '--source', '--verify-node', '--verify-source'];
+ VALUE_FLAGS.push(...EVALUATION_FLAGS.filter(flag => !VALUE_FLAGS.includes(flag)));
+ const BOOLEAN_VALUES = ['true', 'false'];
+@@ -318,7 +319,7 @@ async function runOperation(argv, { background = false } = {}) {
+     }
+     else result = { user: await users.readAgentUser(), required: users.agentUserRequired() };
+   }
+-  else if (['usage-queue', 'usage-retry', 'usage-cancel', 'usage-reconcile', 'usage-drain'].includes(operation)) {
++  else if (['usage-queue', 'usage-retry', 'usage-cancel', 'usage-reconcile', 'usage-drain', 'usage-auth-preview', 'usage-auth-rearm'].includes(operation)) {
+     const queue = await import('./src/usage-queue.mjs');
+     if (operation === 'usage-queue') result = { ok: true, jobs: await queue.listIncludedJobs() };
+     else if (operation === 'usage-drain') {
+@@ -337,6 +338,11 @@ async function runOperation(argv, { background = false } = {}) {
+       }
+     }
+     else if (operation === 'usage-reconcile') result = await queue.archiveUnreplayableReasoning({ apply: has('--apply') });
++    else if (operation === 'usage-auth-preview' || operation === 'usage-auth-rearm') {
++      if (positional.length) throw new Error('Supply parent IDs with --ids.');
++      result = await queue.recoverDecisionAuthParents({ ids: value('--ids')?.split(','), fingerprint: value('--fingerprint'),
++        apply: operation === 'usage-auth-rearm' });
++    }
+     else if (!positional[0]) throw new Error('Choose a queued job ID.');
+     else if (operation === 'usage-cancel') result = { ok: true, job: await queue.cancelIncludedJob(positional[0]) };
+     else result = await queue.retryIncludedJob(positional[0]);
+diff --git a/plugin.json b/plugin.json
+index 81f482c..29900f6 100644
+--- a/plugin.json
++++ b/plugin.json
+@@ -879,6 +879,42 @@
+           }
+         ]
+       },
++      {
++        "name": "usage-auth-preview",
++        "description": "Read recovery evidence for original parent jobs held by Decision Auth",
++        "effect": "read",
++        "output": "json",
++        "args": [
++          {
++            "name": "ids",
++            "type": "string",
++            "label": "Exact parent IDs, comma separated",
++            "flag": "--ids"
++          }
++        ]
++      },
++      {
++        "name": "usage-auth-rearm",
++        "description": "Revalidate and arm explicitly approved Decision Auth parents in the existing queue",
++        "effect": "write",
++        "output": "json",
++        "args": [
++          {
++            "name": "ids",
++            "type": "string",
++            "label": "Exact parent IDs, comma separated",
++            "flag": "--ids",
++            "required": true
++          },
++          {
++            "name": "fingerprint",
++            "type": "string",
++            "label": "Fingerprint from the preview of these exact parents",
++            "flag": "--fingerprint",
++            "required": true
++          }
++        ]
++      },
+       {
+         "name": "usage-retry",
+         "description": "Retry a waiting job after checking included usage",
+diff --git a/src/cascade.mjs b/src/cascade.mjs
+index 809d5a7..8eb001b 100644
+--- a/src/cascade.mjs
++++ b/src/cascade.mjs
+@@ -71,7 +71,8 @@ export async function executeRoutedTask(task, options = {}) {
+     return { ...blocked, route, attempts: [], queued: true, queueId: job.id };
+   }
+   if (!route.selected) return { ok: false, route, attempts: [], failureKind: route.failureKind || 'not-ready',
+-    error: route.error || 'No harness can take this task right now.' };
++    error: route.error || 'No harness can take this task right now.',
++    ...(route.decisionAuth && route.launchPrevented === true ? { decisionAuth: route.decisionAuth, launchPrevented: true } : {}) };
+   const node = localExecutionNode(options, route.placement);
+   const maxAttempts = chosen ? 1 : options.maxAttempts || 3;
+   const id = `route-${newJobId()}`;
+diff --git a/src/orchestrator.mjs b/src/orchestrator.mjs
+index 9441f8b..ae719c6 100644
+--- a/src/orchestrator.mjs
++++ b/src/orchestrator.mjs
+@@ -379,6 +379,7 @@ async function runOrchestration(goal, options, save = async () => {}) {
+   const landFn = options.landFn || landReviewedBranch;
+   const closeFn = options.closeFn || closeOutJob;
+   const outcomes = new Map(savedOutcomes.map(entry => [entry.id, entry]));
++  const recoverAuthSubtasks = new Set(options.recoverAuthSubtasks);
+   const inFlight = new Set();
+   let writing = Promise.resolve();
+   const checkpoint = phase => {
+@@ -393,7 +394,7 @@ async function runOrchestration(goal, options, save = async () => {}) {
+     const wave = waves[w];
+     const waveResults = await Promise.all(wave.map(async subtask => {
+       const saved = outcomes.get(subtask.id);
+-      if (saved?.ok || (saved && !saved.recoverable && !saved.skipped)) return saved;
++      if (saved?.ok || (saved && !saved.recoverable && !saved.skipped && !recoverAuthSubtasks.has(subtask.id))) return saved;
+       const blockedDep = (subtask.dependsOn || []).find(dep => outcomes.get(dep)?.ok !== true);
+       if (blockedDep) {
+         const skipped = {
+@@ -500,6 +501,7 @@ async function runOrchestration(goal, options, save = async () => {}) {
+         ...(recovery ? { recovery: { recovered: recovery.recovered, strategy: recovery.strategy, diagnosis: recovery.diagnosis } } : {}),
+         ...(landing || runResult?.landing ? { landing: landing || runResult.landing } : {}),
+         ...(runResult?.ok ? {} : { error: runResult?.error || recovery?.diagnosis || 'Subtask failed.', failureKind,
++          ...(runResult?.decisionAuth && runResult.launchPrevented === true ? { decisionAuth: runResult.decisionAuth, launchPrevented: true } : {}),
+           recoverable: Boolean(recoverable), ...(continuation ? { continuation } : {}),
+           ...(pendingLanding ? { pendingLanding } : {}),
+           ...(runResult?.resetsAt ? { resetsAt: runResult.resetsAt } : {}) }),
+diff --git a/src/routing-decision.mjs b/src/routing-decision.mjs
+index ee545b1..8ad10e7 100644
+--- a/src/routing-decision.mjs
++++ b/src/routing-decision.mjs
+@@ -4,6 +4,27 @@ import { hostModule } from './executor.mjs';
+ import { normalizeModelName } from './model-catalog.mjs';
+ import { computeEmpiricalScorecard } from '../capability/index.mjs';
+ 
++const authStages = {
++  auth_store_uninitialized: ['store_read'],
++  auth_store_unreadable: ['store_read'],
++  auth_store_locked: ['store_unlock'],
++  auth_carrier_unavailable: ['store_unlock'],
++  auth_store_format_refused: ['store_read'],
++  auth_store_decrypt_failed: ['store_decrypt'],
++  auth_audit_busy: ['credential_audit'],
++  auth_audit_unavailable: ['credential_audit'],
++  auth_unavailable: ['auth_runtime', 'credential_lookup'],
++  credential_missing: ['credential_lookup'],
++};
++
++export function decisionAuthDiagnostic(value) {
++  const { code, stage, providerAttempted } = value || {};
++  if (Object.hasOwn(authStages, code) && authStages[code].includes(stage) && providerAttempted === false) {
++    return { code, stage, providerAttempted };
++  }
++  return null;
++}
++
+ export async function configuredRoutingDecision(request) {
+   const { loadPluginModule } = await hostModule('plugin-runtime');
+   const { requestConfiguredDecision, DEFAULT_ENDPOINT } = await loadPluginModule('decision', 'client', { activeRequired: true });
+@@ -95,7 +116,9 @@ export async function requestRoutingSelection(state, { requestDecision = configu
+     answer = await requestDecision({ state, questions, timeout: decisionTimeout });
+   } catch (error) {
+     const code = typeof error?.code === 'string' && /^[a-z0-9_]+$/i.test(error.code) ? error.code : null;
+-    return { ok: false, failureKind: 'decision', error: `The configured Decision selection request failed${code ? ` (${code})` : ''}.`, stateHash };
++    const diagnostic = decisionAuthDiagnostic(error?.diagnostic);
++    return { ok: false, failureKind: 'decision', error: `The configured Decision selection request failed${code ? ` (${code})` : ''}.`, stateHash,
++      ...(diagnostic?.code === code ? { decisionAuth: diagnostic, launchPrevented: true } : {}) };
+   }
+   if (!answer) return { ok: false, failureKind: 'decision', error: 'The configured Decision client returned no usable response.', stateHash };
+   const key = answer?.answers?.selection?.value;
+diff --git a/src/usage-queue.mjs b/src/usage-queue.mjs
+index 9b7feb0..714287e 100644
+--- a/src/usage-queue.mjs
++++ b/src/usage-queue.mjs
+@@ -4,6 +4,8 @@ import { randomUUID } from 'node:crypto';
+ import { configDir } from './paths.mjs';
+ import { destinationDispatchRequest } from './dispatch-request.mjs';
+ import { readIncludedPolicy } from './included-usage.mjs';
++import { decisionAuthDiagnostic } from './routing-decision.mjs';
++import { decisionAuthRecoveryPreview, inspectDecisionAuthParent } from './decision-auth-recovery.mjs';
+ 
+ async function queueStore(file = 'usage-queue.json') {
+   const { PluginStateStore } = await import('./ssss-store.mjs');
+@@ -19,11 +21,12 @@ function readRows(store) {
+   return jobs;
+ }
+ 
+-async function mutateQueue(change, file) {
++async function mutateQueue(change, file, shouldWrite = () => true) {
+   for (let attempt = 0; attempt < 8; attempt += 1) {
+     const store = await queueStore(file);
+     const jobs = readRows(store);
+     const result = change(jobs);
++    if (!shouldWrite(result)) return result;
+     try { store.write(jobs); return result; }
+     catch (error) { if (!error.message.includes('version conflict') || attempt === 7) throw error; }
+   }
+@@ -54,6 +57,9 @@ export async function finishOrchestrationJob(id, result) {
+     if (job.status !== 'running' || job.ownerPid !== process.pid) throw new Error('Orchestration lost its claim.');
+     return { ...job, ownerPid: null, status: result.cancelled ? 'cancelled' : result.ok ? 'completed' : 'waiting',
+       reason: result.failureKind || null, lastError: result.error || null, resetsAt: result.resetsAt || null,
++      decisionAuth: decisionAuthDiagnostic(result.decisionAuth) ||
++        (result.failureKind === 'decision' ? decisionAuthDiagnostic(result.subtasks?.find(task => task.failureKind === 'decision')?.decisionAuth) : null),
++      decisionStateHash: /^[a-f0-9]{64}$/.test(result.stateHash) ? result.stateHash : null,
+       needsReview: !result.ok && !result.cancelled && result.recoverable !== true,
+       finishedAt: new Date().toISOString(), subtasks: result.subtasks || [],
+       replay: result.ok || result.cancelled ? null : job.replay };
+@@ -69,7 +75,8 @@ export function orchestrationResult(job) {
+   return { ok: job.status === 'completed', job: job.id, mode: 'orchestrate',
+     ...(job.status === 'waiting' ? { queued: true, queueId: job.id, needsReview: job.needsReview } : {}),
+     ...(job.status === 'cancelled' ? { cancelled: true } : {}),
+-    error: job.lastError || null, failureKind: job.reason || null, subtasks: job.subtasks || [] };
++    error: job.lastError || null, failureKind: job.reason || null, subtasks: job.subtasks || [],
++    ...(job.decisionAuth ? { decisionAuth: job.decisionAuth } : {}) };
+ }
+ 
+ function processIsAlive(pid) {
+@@ -128,6 +135,34 @@ export async function listIncludedJobs() {
+   return jobs.map(publicJob);
+ }
+ 
++/** Arm reviewed parents in place. The normal queue still owns eligibility, claims and dispatch. */
++export async function recoverDecisionAuthParents({ ids, fingerprint, apply = false } = {}) {
++  if (ids !== undefined && (!Array.isArray(ids) || !ids.length || new Set(ids).size !== ids.length ||
++      ids.some(id => typeof id !== 'string' || !/^[a-z0-9-]{1,120}$/.test(id)))) {
++    throw new Error('Supply distinct exact parent IDs.');
++  }
++  if (!apply) return { ok: true, ...decisionAuthRecoveryPreview(readRows(await queueStore()), ids) };
++  if (!ids?.length || !/^[a-f0-9]{64}$/.test(fingerprint || '')) {
++    throw new Error('Apply requires explicit parent IDs and their preview fingerprint.');
++  }
++  return mutateQueue(jobs => {
++    const preview = decisionAuthRecoveryPreview(jobs, ids);
++    if (preview.fingerprint !== fingerprint || preview.counts.excluded !== 0) {
++      return { ok: false, error: 'The selected parents changed or include exclusions. Read a new preview.', armed: [], ...preview };
++    }
++    const armed = [];
++    for (const row of preview.rows) {
++      if (row.decision !== 'eligible') continue;
++      updateJob(jobs, row.id, job => ({
++        ...job, needsReview: false,
++        decisionAuthRecovery: { attempts: job.attempts, fingerprint: row.fingerprint, resumeAt: row.resumeAt, subtaskIds: row.subtaskIds },
++      }));
++      armed.push(row.id);
++    }
++    return { ok: true, armed, alreadyArmed: preview.rows.filter(row => row.decision === 'already-armed').map(row => row.id) };
++  }, undefined, result => result.armed.length > 0);
++}
++
+ /** Every held job past its reset is eligible; two retries never write in one workspace at once. */
+ export async function eligibleRetries(now = Date.now()) {
+   const jobs = await recoverAbandonedJobs(readRows(await queueStore()), now);
+@@ -196,13 +231,22 @@ export async function retryIncludedJob(id, { dispatch, route, coordinate, orches
+       throw new Error('Another retry is already running in this workspace.');
+     }
+     if (Date.parse(job.resetsAt) > now) throw new Error('The provider-reported reset time has not arrived.');
++    const recovery = job.decisionAuthRecovery;
++    if (recovery?.attempts === job.attempts) {
++      const current = inspectDecisionAuthParent({ ...job, needsReview: true });
++      if (current.decision !== 'eligible' || current.fingerprint !== recovery.fingerprint) {
++        throw new Error('The armed Decision Auth parent changed. Review its current checkpoint before retrying.');
++      }
++    }
+     return { ...job, status: 'running', ownerPid: process.pid, attempts: job.attempts + 1,
+       startedAt: new Date(now).toISOString() };
+   }));
+   if (claimed.replay.kind === 'orchestrate') {
+     orchestrate ??= (await import('./orchestrator.mjs')).orchestrateGoal;
+     return orchestrate(claimed.task, { ...claimed.replay.controls, cwd: claimed.workspace, execute: true,
+-      orchestrationId: id, checkpoint: claimed.replay.checkpoint, retry: true });
++      orchestrationId: id, checkpoint: claimed.replay.checkpoint, retry: true,
++      ...(claimed.decisionAuthRecovery?.attempts === claimed.attempts - 1
++        ? { recoverAuthSubtasks: claimed.decisionAuthRecovery.subtaskIds } : {}) });
+   }
+   let result;
+   try {
+diff --git a/src/decision-auth-recovery.mjs b/src/decision-auth-recovery.mjs
+new file mode 100644
+index 0000000..7156116
+--- /dev/null
++++ b/src/decision-auth-recovery.mjs
+@@ -0,0 +1,130 @@
++import { createHash } from 'node:crypto';
++import path from 'node:path';
++import { isDeepStrictEqual } from 'node:util';
++import { exactJob } from './jobs.mjs';
++import { decisionAuthDiagnostic } from './routing-decision.mjs';
++
++const legacyAuthError = 'The configured Decision selection request failed (auth_unavailable).';
++const unlockCodes = new Set(['auth_store_locked', 'auth_carrier_unavailable']);
++const caps = ['maxBudgetUsd', 'maxTokens', 'maxTurns'];
++const digest = value => createHash('sha256').update(JSON.stringify(value)).digest('hex');
++
++function authFailure(result) {
++  if (result?.failureKind !== 'decision') return null;
++  const auth = decisionAuthDiagnostic(result.decisionAuth);
++  return auth || (result.error === legacyAuthError ? {
++    code: 'auth_unavailable', stage: 'credential_lookup', providerAttempted: false, legacy: true,
++  } : null);
++}
++
++function unlockFailure(auth) {
++  return auth?.legacy === true || unlockCodes.has(auth?.code);
++}
++
++function planningProof(result) {
++  return result?.ok === false && result.selected === null && !result.plannerReceipt &&
++    /^[a-f0-9]{64}$/.test(result.stateHash) && result.candidates?.length > 0;
++}
++
++function subtaskProof(outcome) {
++  return outcome?.ok === false && !outcome.skipped && outcome.branch === null && outcome.commit === null &&
++    !outcome.continuation && !outcome.pendingLanding && !outcome.landing && !outcome.review &&
++    (outcome.launchPrevented === true || outcome.recovery?.strategy === 'escalate');
++}
++
++/** Return public evidence only. A fingerprint binds approval to the entire saved replay. */
++export function inspectDecisionAuthParent(job, readJob = exactJob) {
++  const { id, status, needsReview, attempts, workspace, replay } = job;
++  const checkpoint = replay?.checkpoint;
++  const auth = authFailure({ failureKind: job.reason, error: job.lastError, decisionAuth: job.decisionAuth });
++  const info = { id, workspace: path.basename(workspace), status, needsReview: needsReview === true,
++    attempts, reason: job.reason ?? null, checkpoint: checkpoint?.phase ?? null,
++    incident: unlockFailure(auth), auth };
++  const exclude = detail => ({ ...info, decision: 'exclude', detail });
++  if (job.decisionAuthRecovery?.attempts === attempts && status === 'waiting' && needsReview === false) {
++    const current = inspectDecisionAuthParent({ ...job, needsReview: true }, readJob);
++    if (current.decision !== 'eligible' || current.fingerprint !== job.decisionAuthRecovery.fingerprint) {
++      return exclude('armed-checkpoint-changed');
++    }
++    return { ...current, needsReview: false, decision: 'already-armed' };
++  }
++  if (!unlockFailure(auth)) return exclude(auth ? 'different-auth-failure' : 'different-failure');
++  if (status !== 'waiting') return exclude(`parent-${status}`);
++  if (!needsReview || job.ownerPid != null) return exclude('parent-already-eligible-or-owned');
++  if (replay?.kind !== 'orchestrate' || !checkpoint || !replay.controls ||
++      typeof replay.controls !== 'object' || Array.isArray(replay.controls)) return exclude('missing-or-invalid-replay');
++  const terminal = readJob(id)?.result;
++  if (auth.legacy && (!terminal || terminal.job !== id || !unlockFailure(authFailure(terminal)) ||
++      terminal.error !== job.lastError)) return exclude('missing-or-different-terminal-receipt');
++
++  const capped = caps.filter(key => Object.hasOwn(replay.controls, key));
++  const failedStage = terminal?.excluded?.some(x => x.failureKind === 'auth' &&
++    x.reason?.includes('Unlock auth to read the encrypted credential store'))
++    ? 'store-locked-in-same-route-admission' : auth.legacy ? 'native-cause-not-recorded' : auth.stage;
++  const proof = { failedStage, terminalReceipt: terminal?.job === id, capped };
++  const eligible = (resumeAt, subtaskIds, evidence) => ({
++    ...info, decision: 'eligible', resumeAt, subtaskIds, evidence: { ...proof, ...evidence },
++    fingerprint: digest({ id, workspace, status, attempts, task: job.task, queuedAt: job.queuedAt, finishedAt: job.finishedAt,
++      reason: job.reason, resetsAt: job.resetsAt, auth, replay, subtasks: job.subtasks, resumeAt, subtaskIds,
++      stateHash: terminal?.stateHash ?? job.decisionStateHash ?? null }),
++  });
++
++  if (checkpoint.phase === 'planning') {
++    if (checkpoint.plan || checkpoint.plannerReceipt || checkpoint.outcomes?.length || checkpoint.inFlight?.length ||
++        job.subtasks?.length) return exclude('planning-checkpoint-has-execution-state');
++    if (auth.legacy && !planningProof(terminal)) return exclude('no-proof-of-pre-planner-failure');
++    if (capped.length && (attempts !== 0 || checkpoint.plannerFailure)) return exclude('remaining-explicit-cap-unproven');
++    return eligible('planning', [], { stateHash: terminal?.stateHash ?? job.decisionStateHash ?? null, completed: [] });
++  }
++  if (!['between-steps', 'executing'].includes(checkpoint.phase)) return exclude('unrecognized-checkpoint-phase');
++  if (!Array.isArray(checkpoint.inFlight) || checkpoint.inFlight.length) {
++    const inFlight = Array.isArray(checkpoint.inFlight) ? checkpoint.inFlight : null;
++    return { ...exclude('in-flight-work-not-verified'), inFlight };
++  }
++  if (capped.length) return { ...exclude('remaining-explicit-cap-unproven'), capped };
++  const plan = checkpoint.plan?.subtasks;
++  const outcomes = checkpoint.outcomes;
++  const byTask = entries => [...entries].sort((a, b) => String(a?.id).localeCompare(String(b?.id)));
++  const matchesOutcomes = entries => Array.isArray(entries) && isDeepStrictEqual(byTask(outcomes), byTask(entries));
++  if (!Array.isArray(plan) || !plan.length || !Array.isArray(outcomes) || !checkpoint.plannerReceipt ||
++      !matchesOutcomes(job.subtasks)) return exclude('checkpoint-and-recorded-outcomes-disagree');
++  const planned = new Map(plan.map(task => [task?.id, task]));
++  const saved = new Map(outcomes.map(outcome => [outcome?.id, outcome]));
++  if (planned.size !== plan.length || saved.size !== outcomes.length || planned.has(undefined) || saved.has(undefined) ||
++      plan.some(task => !Array.isArray(task.dependsOn) || task.dependsOn.some(dep => dep === task.id || !planned.has(dep))) ||
++      outcomes.some(outcome => planned.get(outcome.id)?.cwd !== outcome.cwd)) return exclude('invalid-plan-or-outcomes');
++  if (auth.legacy && !matchesOutcomes(terminal.subtasks)) return exclude('checkpoint-and-terminal-receipt-disagree');
++  const failed = outcomes.filter(outcome => unlockFailure(authFailure(outcome)));
++  if (!failed.length) return exclude('no-auth-failed-subtask');
++  const unsafe = failed.filter(outcome => !subtaskProof(outcome) ||
++    planned.get(outcome.id).dependsOn.some(dep => saved.get(dep)?.ok !== true));
++  if (unsafe.length) return { ...exclude('auth-failed-subtask-has-uncertain-work-or-dependency'), subtaskIds: unsafe.map(outcome => outcome.id) };
++
++  return eligible('subtasks', failed.map(outcome => outcome.id), {
++    completed: outcomes.filter(outcome => outcome.ok === true).map(outcome => outcome.id),
++    existingWork: outcomes.filter(outcome => outcome.branch || outcome.commit || outcome.continuation || outcome.pendingLanding)
++      .map(outcome => outcome.id),
++    dependencies: Object.fromEntries(failed.map(outcome => [outcome.id, planned.get(outcome.id).dependsOn])),
++  });
++}
++
++export function decisionAuthRecoveryPreview(jobs, ids, readJob) {
++  const parents = jobs.filter(job => job.role === 'Orchestrator');
++  const byId = new Map(parents.map(job => [job.id, job]));
++  const scope = ids || parents.map(job => job.id);
++  const rows = [...scope].sort().map(id => byId.has(id) ? inspectDecisionAuthParent(byId.get(id), readJob)
++    : { id, decision: 'exclude', detail: 'original-parent-not-found' });
++  const counts = {
++    originalParents: parents.length,
++    waiting: parents.filter(job => job.status === 'waiting').length,
++    needsReview: parents.filter(job => job.needsReview === true).length,
++    waitingNeedsReview: parents.filter(job => job.status === 'waiting' && job.needsReview === true).length,
++    incident: rows.filter(row => row.incident).length,
++    waitingIncident: rows.filter(row => row.incident && row.status === 'waiting').length,
++    eligible: rows.filter(row => row.decision === 'eligible').length,
++    alreadyArmed: rows.filter(row => row.decision === 'already-armed').length,
++    excluded: rows.filter(row => row.decision === 'exclude').length,
++  };
++  const armable = rows.filter(row => row.fingerprint);
++  return { counts, rows, fingerprint: armable.length ? digest(armable.map(row => [row.id, row.fingerprint])) : null };
++}
+diff --git a/test/decision-auth-recovery.test.mjs b/test/decision-auth-recovery.test.mjs
+new file mode 100644
+index 0000000..e48d7ab
+--- /dev/null
++++ b/test/decision-auth-recovery.test.mjs
+@@ -0,0 +1,194 @@
++import assert from 'node:assert/strict';
++import { execFile } from 'node:child_process';
++import path from 'node:path';
++import { test } from 'node:test';
++import { promisify } from 'node:util';
++import { enforceIncludedUsage } from '../src/included-usage.mjs';
++import { startJob } from '../src/jobs.mjs';
++import { orchestrateGoal } from '../src/orchestrator.mjs';
++import { configDir } from '../src/paths.mjs';
++import { requestRoutingSelection } from '../src/routing-decision.mjs';
++import { PluginStateStore } from '../src/ssss-store.mjs';
++import { cancelIncludedJob, eligibleRetries, finishOrchestrationJob, recoverDecisionAuthParents, retryIncludedJob } from '../src/usage-queue.mjs';
++
++const run = promisify(execFile);
++const workspace = process.cwd();
++const message = 'The configured Decision selection request failed (auth_unavailable).';
++const auth = { code: 'auth_store_locked', stage: 'store_unlock', providerAttempted: false };
++const controls = { gate: true, gateOptions: { tier: 'full' }, approvalPolicy: 'deny', maxTokens: 900 };
++const finish = Date.now() - 6 * 60_000;
++
++function parent(id, changes = {}) {
++  return {
++    id, workspace, task: 'Original task', role: 'Orchestrator', status: 'waiting', needsReview: true,
++    attempts: 0, queuedAt: new Date(finish).toISOString(), finishedAt: new Date(finish).toISOString(),
++    reason: 'decision', lastError: message, subtasks: [],
++    replay: { kind: 'orchestrate', checkpoint: { phase: 'planning' }, controls },
++    ...changes,
++  };
++}
++
++function writeRows(rows) {
++  new PluginStateStore(path.join(configDir(), 'usage-queue.json'), 'meta-harness').write(rows);
++}
++
++function readRows() {
++  return new PluginStateStore(path.join(configDir(), 'usage-queue.json'), 'meta-harness').read([]);
++}
++
++function legacyReceipt(job, fields = {}) {
++  const handle = startJob('orchestrate', { id: job.id, cwd: workspace });
++  handle.finish({
++    job: job.id, ok: false, failureKind: 'decision', error: message, selected: null,
++    stateHash: 'f'.repeat(64), candidates: [{ harness: 'codex', model: 'fixture' }],
++    ...fields,
++  });
++}
++
++test('typed routing failures publish only fixed pre-provider evidence', async () => {
++  const state = { harnesses: [{ harness: 'codex', eligibleModels: [{ id: 'fixture' }] }] };
++  for (const diagnostic of [auth, { code: 'credential_missing', stage: 'credential_lookup', providerAttempted: false }]) {
++    const result = await requestRoutingSelection(state, { requestDecision: async () => {
++      throw Object.assign(new Error('never emit this native message'), {
++        code: diagnostic.code, diagnostic: { ...diagnostic, private: 'never emit this field' },
++      });
++    } });
++    assert.deepEqual(result.decisionAuth, diagnostic);
++    assert.equal(result.launchPrevented, true);
++    assert.doesNotMatch(JSON.stringify(result), /never emit/);
++  }
++  const invalid = await requestRoutingSelection(state, { requestDecision: async () => {
++    throw Object.assign(new Error('private'), { code: auth.code, diagnostic: { ...auth, stage: 'private path' } });
++  } });
++  assert.equal(invalid.decisionAuth, undefined);
++  assert.equal(invalid.launchPrevented, undefined);
++});
++
++test('preview and concurrent rearm preserve the original request, enforce approval and allow one claim', async () => {
++  const ready = parent('auth-ready');
++  const cancelled = parent('auth-cancelled', { status: 'cancelled', replay: null });
++  const missing = parent('auth-missing', { decisionAuth: { ...auth, code: 'credential_missing', stage: 'credential_lookup' } });
++  const changed = parent('auth-changed');
++  const modified = parent('auth-modified');
++  for (const job of [ready, changed, modified]) legacyReceipt(job);
++  writeRows([ready, cancelled, missing, changed, modified]);
++  const baseline = readRows();
++  const full = await recoverDecisionAuthParents();
++  assert.deepEqual(readRows(), baseline);
++  assert.equal(full.counts.eligible, 3);
++  assert.equal(full.rows.find(row => row.id === cancelled.id).detail, 'parent-cancelled');
++  assert.equal(full.rows.find(row => row.id === missing.id).detail, 'different-auth-failure');
++
++  const stale = await recoverDecisionAuthParents({ ids: [changed.id] });
++  await cancelIncludedJob(changed.id);
++  const refused = await recoverDecisionAuthParents({ ids: [changed.id], fingerprint: stale.fingerprint, apply: true });
++  assert.equal(refused.ok, false);
++  assert.deepEqual(refused.armed, []);
++
++  const ids = [ready.id];
++  const { fingerprint } = await recoverDecisionAuthParents({ ids });
++  const operation = { ids, fingerprint, apply: true };
++  const script = `import { recoverDecisionAuthParents } from './src/usage-queue.mjs';
++    console.log(JSON.stringify(await recoverDecisionAuthParents(${JSON.stringify(operation)})));`;
++  const [first, second] = await Promise.all([1, 2].map(() => run(process.execPath, ['--input-type=module', '-e', script])));
++  const replies = [first, second].map(({ stdout }) => JSON.parse(stdout));
++  assert.deepEqual(replies.flatMap(reply => reply.armed), ids);
++  assert.deepEqual(replies.flatMap(reply => reply.alreadyArmed), ids);
++  assert.deepEqual((await recoverDecisionAuthParents(operation)).alreadyArmed, ids);
++  const armed = readRows().find(job => job.id === ready.id);
++  assert.deepEqual(armed.replay, ready.replay);
++  assert.equal(armed.task, ready.task);
++  assert.equal(armed.attempts, 0);
++  assert.deepEqual(await eligibleRetries(), ids);
++
++  await enforceIncludedUsage();
++  const attempts = await Promise.allSettled([1, 2].map(() => retryIncludedJob(ready.id, {
++    orchestrate: async (task, options) => {
++      assert.equal(task, ready.task);
++      assert.equal(options.orchestrationId, ready.id);
++      assert.deepEqual(options.checkpoint, ready.replay.checkpoint);
++      assert.equal(options.maxTokens, controls.maxTokens);
++      assert.deepEqual(options.gateOptions, controls.gateOptions);
++      assert.equal(options.approvalPolicy, controls.approvalPolicy);
++      await finishOrchestrationJob(ready.id, { ok: true });
++      return { ok: true };
++    },
++  })));
++  assert.deepEqual(attempts.map(attempt => attempt.status).sort(), ['fulfilled', 'rejected']);
++  assert.equal(readRows().find(job => job.id === ready.id).attempts, 1);
++
++  const nextIds = [modified.id];
++  const nextPreview = await recoverDecisionAuthParents({ ids: nextIds });
++  const nextOperation = { ids: nextIds, fingerprint: nextPreview.fingerprint, apply: true };
++  assert.deepEqual((await recoverDecisionAuthParents(nextOperation)).armed, nextIds);
++  writeRows(readRows().map(job => job.id === modified.id ? { ...job, task: 'Changed after approval' } : job));
++  assert.equal((await recoverDecisionAuthParents(nextOperation)).ok, false);
++  await assert.rejects(retryIncludedJob(modified.id, { orchestrate: () => assert.fail('changed parent was launched') }),
++    /armed Decision Auth parent changed/);
++  assert.equal(readRows().find(job => job.id === modified.id).attempts, 0);
++});
++
++test('a stable saved plan resumes only the refused subtask and keeps completed work and controls', async () => {
++  const subtasks = [
++    { id: 'first', title: 'Complete', cwd: workspace, task: 'Already complete', dependsOn: [] },
++    { id: 'second', title: 'Retry', cwd: workspace, task: 'Retry original step', dependsOn: ['first'] },
++    { id: 'third', title: 'Dependent', cwd: workspace, task: 'Run dependent step', dependsOn: ['second'] },
++    { id: 'review', title: 'Review', cwd: workspace, task: 'Review existing branch', dependsOn: ['first'] },
++  ];
++  const complete = { id: 'first', title: 'Complete', cwd: workspace, ok: true, branch: 'meta-harness/completed', commit: 'existing' };
++  const refused = { id: 'second', title: 'Retry', cwd: workspace, ok: false, branch: null, commit: null,
++    failureKind: 'decision', decisionAuth: auth, launchPrevented: true, recoverable: false };
++  const skipped = { id: 'third', title: 'Dependent', cwd: workspace, ok: false, skipped: true };
++  const pendingLanding = { branch: 'meta-harness/pending-review', baseCommit: 'base', commit: 'preserved', author: 'codex' };
++  const review = { id: 'review', title: 'Review', cwd: workspace, ok: false, recoverable: true, pendingLanding,
++    branch: pendingLanding.branch, commit: pendingLanding.commit, failureKind: 'review-unavailable' };
++  const checkpoint = {
++    phase: 'executing', inFlight: [], plannerReceipt: { harness: 'codex', model: 'fixture' },
++    plan: { title: 'Previously saved plan', subtasks }, outcomes: [complete, review, refused, skipped],
++  };
++  const { maxTokens: _, ...retainedControls } = controls;
++  const ready = parent('auth-partial', { decisionAuth: auth, subtasks: [complete, refused, review, skipped],
++    replay: { kind: 'orchestrate', checkpoint, controls: retainedControls } });
++  const inFlight = { ...ready, id: 'auth-inflight', replay: { ...ready.replay, checkpoint: { ...checkpoint, inFlight: ['second'] } } };
++  const capped = { ...ready, id: 'auth-capped', replay: { ...ready.replay, controls } };
++  const mismatch = { ...ready, id: 'auth-mismatch', subtasks: [complete, skipped] };
++  const branchConflict = { ...refused, branch: 'meta-harness/unverified' };
++  const retained = { ...ready, id: 'auth-retained', subtasks: [complete, branchConflict, review, skipped],
++    replay: { ...ready.replay, checkpoint: { ...checkpoint, outcomes: [complete, branchConflict, review, skipped] } } };
++  writeRows([ready, inFlight, capped, mismatch, retained]);
++  const preview = await recoverDecisionAuthParents();
++  assert.deepEqual(preview.rows.find(row => row.id === ready.id).evidence.existingWork, ['first', 'review']);
++  assert.deepEqual(preview.rows.find(row => row.id === inFlight.id).inFlight, ['second']);
++  assert.equal(preview.rows.find(row => row.id === capped.id).detail, 'remaining-explicit-cap-unproven');
++  assert.equal(preview.rows.find(row => row.id === mismatch.id).detail, 'checkpoint-and-recorded-outcomes-disagree');
++  assert.deepEqual(preview.rows.find(row => row.id === retained.id).subtaskIds, ['second']);
++  assert.equal(preview.counts.eligible, 1);
++
++  const ids = [ready.id];
++  const { fingerprint } = await recoverDecisionAuthParents({ ids });
++  assert.deepEqual((await recoverDecisionAuthParents({ ids, fingerprint, apply: true })).armed, ids);
++  assert.deepEqual(readRows().find(job => job.id === ready.id).replay, ready.replay);
++  await enforceIncludedUsage();
++  const routes = [];
++  const result = await retryIncludedJob(ready.id, {
++    orchestrate: (goal, options) => orchestrateGoal(goal, {
++      ...options,
++      routeFn: async (task, route) => {
++        routes.push(task);
++        assert.equal(route.retryId, ready.id);
++        assert.equal(route.approvalPolicy, retainedControls.approvalPolicy);
++        return { ok: true };
++      },
++      closeFn: async ({ branch, commit }) => {
++        routes.push('closeout');
++        assert.equal(branch, pendingLanding.branch);
++        assert.equal(commit, pendingLanding.commit);
++        return { ok: true };
++      },
++    }),
++  });
++  assert.equal(result.ok, true);
++  assert.deepEqual(result.subtasks[0], complete);
++  assert.deepEqual(routes.sort(), ['Retry original step', 'Run dependent step', 'closeout']);
++  assert.equal(readRows().find(job => job.id === ready.id).status, 'completed');
++});

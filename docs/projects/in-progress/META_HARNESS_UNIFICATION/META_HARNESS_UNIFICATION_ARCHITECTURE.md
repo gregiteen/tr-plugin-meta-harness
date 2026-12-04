@@ -616,3 +616,11 @@ Keep the planner goal scoped to the plan. Reuse the SSSS retry ledger and daemon
 ## Contention under load — December 4, 2026
 
 `src/ssss-store.mjs` stays the single binding to the host store. It now exports a `PluginStateStore` that extends the host class and retries `write`, `append` and `appendAsync` when the host reports its guard busy. The guard is taken before any mutation starts, so a retry cannot apply a write twice. `storeBusy(error)` is the one test for that error; `included-usage.mjs` uses it to retry the Auth reads and to answer `admission-unavailable`. `src/worktree.mjs` sets `GIT_OPTIONAL_LOCKS=0` for every git call it makes; commands that must write the index still lock it.
+
+## Managed Decision Auth and parent recovery
+
+Auth owns encrypted-store readiness and audit. Decision owns typed selection, credential order and approved provider transport. Metaharness preserves allowlisted diagnostics alongside R57 transport timeout provenance. Metaharness also binds explicit original IDs and saved replay state to the preview fingerprint and revalidates before arming and claiming a retry. Project Manager reads the original durable parent after a historical queued receipt. Core requires no changes.
+
+The existing queue and daemon own retry admission. Reconcile the Auth-specific review release and fingerprint guards with the adjacent quota work before activation. The live-stream fixture uses phase-local deadlines for opening and draining the authenticated subscription, retaining the real Jobs router and child process.
+
+The landed R57 transport timeout remains in the Metaharness caller. The adjacent quota patch removes the reset-time veto at the same claim boundary where Auth recovery adds replay validation. Integration must retain live route admission and the Auth fingerprint guard. The installed queue batches use current capacity and the existing daemon placement.

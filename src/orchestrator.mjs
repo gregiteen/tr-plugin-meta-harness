@@ -379,6 +379,7 @@ async function runOrchestration(goal, options, save = async () => {}) {
   const landFn = options.landFn || landReviewedBranch;
   const closeFn = options.closeFn || closeOutJob;
   const outcomes = new Map(savedOutcomes.map(entry => [entry.id, entry]));
+  const recoverAuthSubtasks = new Set(options.recoverAuthSubtasks);
   const inFlight = new Set();
   let writing = Promise.resolve();
   const checkpoint = phase => {
@@ -393,7 +394,7 @@ async function runOrchestration(goal, options, save = async () => {}) {
     const wave = waves[w];
     const waveResults = await Promise.all(wave.map(async subtask => {
       const saved = outcomes.get(subtask.id);
-      if (saved?.ok || (saved && !saved.recoverable && !saved.skipped)) return saved;
+      if (saved?.ok || (saved && !saved.recoverable && !saved.skipped && !recoverAuthSubtasks.has(subtask.id))) return saved;
       const blockedDep = (subtask.dependsOn || []).find(dep => outcomes.get(dep)?.ok !== true);
       if (blockedDep) {
         const skipped = {
@@ -500,6 +501,7 @@ async function runOrchestration(goal, options, save = async () => {}) {
         ...(recovery ? { recovery: { recovered: recovery.recovered, strategy: recovery.strategy, diagnosis: recovery.diagnosis } } : {}),
         ...(landing || runResult?.landing ? { landing: landing || runResult.landing } : {}),
         ...(runResult?.ok ? {} : { error: runResult?.error || recovery?.diagnosis || 'Subtask failed.', failureKind,
+          ...(runResult?.decisionAuth && runResult.launchPrevented === true ? { decisionAuth: runResult.decisionAuth, launchPrevented: true } : {}),
           recoverable: Boolean(recoverable), ...(continuation ? { continuation } : {}),
           ...(pendingLanding ? { pendingLanding } : {}),
           ...(runResult?.resetsAt ? { resetsAt: runResult.resetsAt } : {}) }),

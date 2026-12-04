@@ -72,7 +72,8 @@ export async function executeRoutedTask(task, options = {}) {
     return { ...blocked, route, attempts: [], queued: true, queueId: job.id };
   }
   if (!route.selected) return { ok: false, route, attempts: [], failureKind: route.failureKind || 'not-ready',
-    error: route.error || 'No harness can take this task right now.' };
+    error: route.error || 'No harness can take this task right now.',
+    ...(route.decisionAuth && route.launchPrevented === true ? { decisionAuth: route.decisionAuth, launchPrevented: true } : {}) };
   const node = localExecutionNode(options, route.placement);
   const maxAttempts = chosen ? 1 : options.maxAttempts || 3;
   const id = `route-${newJobId()}`;

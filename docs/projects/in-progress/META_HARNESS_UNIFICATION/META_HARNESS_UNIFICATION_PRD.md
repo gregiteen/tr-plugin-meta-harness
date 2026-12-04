@@ -504,3 +504,13 @@ An accepted orchestration owns recovery through verified completion. A failed pl
 - R-LOAD-3: background git reads in the operator's checkout take no optional lock.
 - R-LOAD-4: the deferred reviewer path has its own test.
 - Out of scope, recorded for its owner: the 60 second context limit in host preflight, and admission of new orchestrations by machine load.
+
+## Managed Decision Auth recovery requirements
+
+Keep the configured Decision target and credential order. Report fixed pre-provider diagnostics on the native parent receipt. Project Manager reports the durable original parent state after a queued attempt.
+
+Rearm only the 74 exact IDs selected from the first 76 incident rows in the saved snapshot. Preserve their IDs, replay checkpoints, controls and completed work. Preserve both recorded cancellations and require a fresh preview and installed provider/planner evidence before releasing any capacity-safe batch. Verify every original ID after the operation.
+
+The Jobs HTTP live-stream fixture must preserve real host authentication, auth scopes, event order and cursor assertions, controls, cancellation and terminal replay. Bound each operation and let the live subscription span the intervening control operations.
+
+Focused verification covers the authenticated stream assertions and original-ID recovery in isolated state. The production acceptance still requires the installed planner receipt, batch receipts and final original-ID readback. [Recovery handoff](evidence/decision-auth-recovery-handoff-2026-12-04.md)

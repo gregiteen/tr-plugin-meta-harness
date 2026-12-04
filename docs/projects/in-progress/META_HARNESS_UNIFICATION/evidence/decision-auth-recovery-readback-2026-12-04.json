@@ -1,0 +1,619 @@
+{
+  "checkedAt": "2026-12-04T06:11:51Z",
+  "snapshotAt": "2026-12-04T05:50:52Z",
+  "source": "total-recall meta-harness usage-queue --json",
+  "rows": [
+    {
+      "id": "mx8fm4e0-56d9e117",
+      "savedDecision": "exclude",
+      "status": "cancelled",
+      "needsReview": true,
+      "attempts": 0,
+      "ownerPid": null
+    },
+    {
+      "id": "mx8fr68o-10bff9b8",
+      "savedDecision": "eligible",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "ownerPid": null
+    },
+    {
+      "id": "mx8fsghb-75c8d46b",
+      "savedDecision": "eligible",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "ownerPid": null
+    },
+    {
+      "id": "mx8ftqul-004cb923",
+      "savedDecision": "eligible",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "ownerPid": null
+    },
+    {
+      "id": "mx8fuh03-284617d8",
+      "savedDecision": "exclude",
+      "status": "cancelled",
+      "needsReview": true,
+      "attempts": 0,
+      "ownerPid": null
+    },
+    {
+      "id": "mx8fv84s-ae203cb5",
+      "savedDecision": "eligible",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "ownerPid": null
+    },
+    {
+      "id": "mx8fwc1o-a03255c8",
+      "savedDecision": "eligible",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "ownerPid": null
+    },
+    {
+      "id": "mx8fwf8g-f86f3e76",
+      "savedDecision": "eligible",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "ownerPid": null
+    },
+    {
+      "id": "mx8fxmwq-1772caf0",
+      "savedDecision": "eligible",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "ownerPid": null
+    },
+    {
+      "id": "mx8fyxhh-7fc20b7f",
+      "savedDecision": "eligible",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "ownerPid": null
+    },
+    {
+      "id": "mx8g07e5-e034dc0c",
+      "savedDecision": "eligible",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "ownerPid": null
+    },
+    {
+      "id": "mx8g1hvv-fcbbd3f5",
+      "savedDecision": "eligible",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "ownerPid": null
+    },
+    {
+      "id": "mx8g2sfd-33ac7e37",
+      "savedDecision": "eligible",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "ownerPid": null
+    },
+    {
+      "id": "mx8g43yn-55a7a92f",
+      "savedDecision": "eligible",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "ownerPid": null
+    },
+    {
+      "id": "mx8g5elu-5d6982a7",
+      "savedDecision": "eligible",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "ownerPid": null
+    },
+    {
+      "id": "mx8g6ovn-fc536d61",
+      "savedDecision": "eligible",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "ownerPid": null
+    },
+    {
+      "id": "mx8g7zbv-103ee7fc",
+      "savedDecision": "eligible",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "ownerPid": null
+    },
+    {
+      "id": "mx8g99gs-f5877f08",
+      "savedDecision": "eligible",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "ownerPid": null
+    },
+    {
+      "id": "mx8gakc2-c0ccfc23",
+      "savedDecision": "eligible",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "ownerPid": null
+    },
+    {
+      "id": "mx8gbxcn-dafca6d9",
+      "savedDecision": "eligible",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "ownerPid": null
+    },
+    {
+      "id": "mx8gd7ye-b9ca1279",
+      "savedDecision": "eligible",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "ownerPid": null
+    },
+    {
+      "id": "mx8gei73-2cdf0564",
+      "savedDecision": "eligible",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "ownerPid": null
+    },
+    {
+      "id": "mx8gfsre-3518cec1",
+      "savedDecision": "eligible",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "ownerPid": null
+    },
+    {
+      "id": "mx8gh3vw-70762d44",
+      "savedDecision": "eligible",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "ownerPid": null
+    },
+    {
+      "id": "mx8gikmz-430e8f63",
+      "savedDecision": "eligible",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "ownerPid": null
+    },
+    {
+      "id": "mx8gjt3c-1f36fc84",
+      "savedDecision": "eligible",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "ownerPid": null
+    },
+    {
+      "id": "mx8gl758-85e72c04",
+      "savedDecision": "eligible",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "ownerPid": null
+    },
+    {
+      "id": "mx8gmdty-610a5854",
+      "savedDecision": "eligible",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "ownerPid": null
+    },
+    {
+      "id": "mx8gnnub-663d1f26",
+      "savedDecision": "eligible",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "ownerPid": null
+    },
+    {
+      "id": "mx8gp9yh-287ea7c1",
+      "savedDecision": "eligible",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "ownerPid": null
+    },
+    {
+      "id": "mx8gqdrs-6fb68c04",
+      "savedDecision": "eligible",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "ownerPid": null
+    },
+    {
+      "id": "mx8grp28-e78ac554",
+      "savedDecision": "eligible",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "ownerPid": null
+    },
+    {
+      "id": "mx8gszcd-47decbb5",
+      "savedDecision": "eligible",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "ownerPid": null
+    },
+    {
+      "id": "mx8guo22-e35d0047",
+      "savedDecision": "eligible",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "ownerPid": null
+    },
+    {
+      "id": "mx8gvoc5-44e6ac50",
+      "savedDecision": "eligible",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "ownerPid": null
+    },
+    {
+      "id": "mx8gwzzn-de87d7ad",
+      "savedDecision": "eligible",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "ownerPid": null
+    },
+    {
+      "id": "mx8gy9f2-1a077ea0",
+      "savedDecision": "eligible",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "ownerPid": null
+    },
+    {
+      "id": "mx8gyrps-5f556f3c",
+      "savedDecision": "eligible",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "ownerPid": null
+    },
+    {
+      "id": "mx8gznvj-34256bc6",
+      "savedDecision": "eligible",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "ownerPid": null
+    },
+    {
+      "id": "mx8h0z8r-f8e862d2",
+      "savedDecision": "eligible",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "ownerPid": null
+    },
+    {
+      "id": "mx8h28lw-3068cd0d",
+      "savedDecision": "eligible",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "ownerPid": null
+    },
+    {
+      "id": "mx8h3it9-0506925d",
+      "savedDecision": "eligible",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "ownerPid": null
+    },
+    {
+      "id": "mx8h4tqv-879d24bb",
+      "savedDecision": "eligible",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "ownerPid": null
+    },
+    {
+      "id": "mx8h63w0-3ed72582",
+      "savedDecision": "eligible",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "ownerPid": null
+    },
+    {
+      "id": "mx8h7eeh-4ef8fa5e",
+      "savedDecision": "eligible",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "ownerPid": null
+    },
+    {
+      "id": "mx8h8oyy-c40a72b1",
+      "savedDecision": "eligible",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "ownerPid": null
+    },
+    {
+      "id": "mx8h9z3w-10577e72",
+      "savedDecision": "eligible",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "ownerPid": null
+    },
+    {
+      "id": "mx8hbetn-c29f3e20",
+      "savedDecision": "eligible",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "ownerPid": null
+    },
+    {
+      "id": "mx8hckno-1cc17c05",
+      "savedDecision": "eligible",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "ownerPid": null
+    },
+    {
+      "id": "mx8he04m-2bba5cdb",
+      "savedDecision": "eligible",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "ownerPid": null
+    },
+    {
+      "id": "mx8hf962-519ac444",
+      "savedDecision": "eligible",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "ownerPid": null
+    },
+    {
+      "id": "mx8hgkvx-b07223d8",
+      "savedDecision": "eligible",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "ownerPid": null
+    },
+    {
+      "id": "mx8hhtbe-7fc3599b",
+      "savedDecision": "eligible",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "ownerPid": null
+    },
+    {
+      "id": "mx8hj4lm-0a376981",
+      "savedDecision": "eligible",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "ownerPid": null
+    },
+    {
+      "id": "mx8hkfbh-aac7d008",
+      "savedDecision": "eligible",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "ownerPid": null
+    },
+    {
+      "id": "mx8hn6sv-f08afd60",
+      "savedDecision": "eligible",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "ownerPid": null
+    },
+    {
+      "id": "mx8homqq-4d051983",
+      "savedDecision": "eligible",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "ownerPid": null
+    },
+    {
+      "id": "mx8hr07d-c477f653",
+      "savedDecision": "eligible",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "ownerPid": null
+    },
+    {
+      "id": "mx8hs98e-eed03ec9",
+      "savedDecision": "eligible",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "ownerPid": null
+    },
+    {
+      "id": "mx8hthsm-ff004489",
+      "savedDecision": "eligible",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "ownerPid": null
+    },
+    {
+      "id": "mx8hut7o-03db3a45",
+      "savedDecision": "eligible",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "ownerPid": null
+    },
+    {
+      "id": "mx8hw3qn-d8b90095",
+      "savedDecision": "eligible",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "ownerPid": null
+    },
+    {
+      "id": "mx8hxccw-8640ec37",
+      "savedDecision": "eligible",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "ownerPid": null
+    },
+    {
+      "id": "mx8hymfl-dd4a6cb2",
+      "savedDecision": "eligible",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "ownerPid": null
+    },
+    {
+      "id": "mx8i2kd4-98d519f8",
+      "savedDecision": "eligible",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "ownerPid": null
+    },
+    {
+      "id": "mx8i3sqp-e81a9890",
+      "savedDecision": "eligible",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "ownerPid": null
+    },
+    {
+      "id": "mx8i523u-b26d550c",
+      "savedDecision": "eligible",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "ownerPid": null
+    },
+    {
+      "id": "mx8i6hxx-be5bd1cf",
+      "savedDecision": "eligible",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "ownerPid": null
+    },
+    {
+      "id": "mx8i7nl2-3f115c22",
+      "savedDecision": "eligible",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "ownerPid": null
+    },
+    {
+      "id": "mx8i8yai-4e91c345",
+      "savedDecision": "eligible",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "ownerPid": null
+    },
+    {
+      "id": "mx8ia866-0c9939b1",
+      "savedDecision": "eligible",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "ownerPid": null
+    },
+    {
+      "id": "mx8ibjfo-df797ca4",
+      "savedDecision": "eligible",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "ownerPid": null
+    },
+    {
+      "id": "mx8icsap-c9206228",
+      "savedDecision": "eligible",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "ownerPid": null
+    },
+    {
+      "id": "mx8ie2j7-e74fe435",
+      "savedDecision": "eligible",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "ownerPid": null
+    },
+    {
+      "id": "mx8iff4m-773877f9",
+      "savedDecision": "eligible",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "ownerPid": null
+    },
+    {
+      "id": "mx8ign7i-7ff2c054",
+      "savedDecision": "eligible",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "ownerPid": null
+    }
+  ],
+  "counts": {
+    "cancelled": 2,
+    "waiting": 74
+  }
+}

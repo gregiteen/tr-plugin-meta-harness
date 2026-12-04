@@ -4,6 +4,8 @@ import { randomUUID } from 'node:crypto';
 import { configDir } from './paths.mjs';
 import { destinationDispatchRequest } from './dispatch-request.mjs';
 import { readIncludedPolicy } from './included-usage.mjs';
+import { decisionAuthDiagnostic } from './routing-decision.mjs';
+import { decisionAuthRecoveryPreview, inspectDecisionAuthParent } from './decision-auth-recovery.mjs';
 
 async function queueStore(file = 'usage-queue.json') {
   const { PluginStateStore } = await import('./ssss-store.mjs');
@@ -19,11 +21,12 @@ function readRows(store) {
   return jobs;
 }
 
-async function mutateQueue(change, file) {
+async function mutateQueue(change, file, shouldWrite = () => true) {
   for (let attempt = 0; attempt < 8; attempt += 1) {
     const store = await queueStore(file);
     const jobs = readRows(store);
     const result = change(jobs);
+    if (!shouldWrite(result)) return result;
     try { store.write(jobs); return result; }
     catch (error) { if (!error.message.includes('version conflict') || attempt === 7) throw error; }
   }
@@ -54,6 +57,9 @@ export async function finishOrchestrationJob(id, result) {
     if (job.status !== 'running' || job.ownerPid !== process.pid) throw new Error('Orchestration lost its claim.');
     return { ...job, ownerPid: null, status: result.cancelled ? 'cancelled' : result.ok ? 'completed' : 'waiting',
       reason: result.failureKind || null, lastError: result.error || null, resetsAt: result.resetsAt || null,
+      decisionAuth: decisionAuthDiagnostic(result.decisionAuth) ||
+        (result.failureKind === 'decision' ? decisionAuthDiagnostic(result.subtasks?.find(task => task.failureKind === 'decision')?.decisionAuth) : null),
+      decisionStateHash: /^[a-f0-9]{64}$/.test(result.stateHash) ? result.stateHash : null,
       needsReview: !result.ok && !result.cancelled && result.recoverable !== true,
       finishedAt: new Date().toISOString(), subtasks: result.subtasks || [],
       replay: result.ok || result.cancelled ? null : job.replay };
@@ -69,7 +75,8 @@ export function orchestrationResult(job) {
   return { ok: job.status === 'completed', job: job.id, mode: 'orchestrate',
     ...(job.status === 'waiting' ? { queued: true, queueId: job.id, needsReview: job.needsReview } : {}),
     ...(job.status === 'cancelled' ? { cancelled: true } : {}),
-    error: job.lastError || null, failureKind: job.reason || null, subtasks: job.subtasks || [] };
+    error: job.lastError || null, failureKind: job.reason || null, subtasks: job.subtasks || [],
+    ...(job.decisionAuth ? { decisionAuth: job.decisionAuth } : {}) };
 }
 
 function processIsAlive(pid) {
@@ -126,6 +133,34 @@ export async function queueIncludedJob(request, result, { role, replay, launchPr
 export async function listIncludedJobs() {
   const jobs = readRows(await queueStore());
   return jobs.map(publicJob);
+}
+
+/** Arm reviewed parents in place. The normal queue still owns eligibility, claims and dispatch. */
+export async function recoverDecisionAuthParents({ ids, fingerprint, apply = false } = {}) {
+  if (ids !== undefined && (!Array.isArray(ids) || !ids.length || new Set(ids).size !== ids.length ||
+      ids.some(id => typeof id !== 'string' || !/^[a-z0-9-]{1,120}$/.test(id)))) {
+    throw new Error('Supply distinct exact parent IDs.');
+  }
+  if (!apply) return { ok: true, ...decisionAuthRecoveryPreview(readRows(await queueStore()), ids) };
+  if (!ids?.length || !/^[a-f0-9]{64}$/.test(fingerprint || '')) {
+    throw new Error('Apply requires explicit parent IDs and their preview fingerprint.');
+  }
+  return mutateQueue(jobs => {
+    const preview = decisionAuthRecoveryPreview(jobs, ids);
+    if (preview.fingerprint !== fingerprint || preview.counts.excluded !== 0) {
+      return { ok: false, error: 'The selected parents changed or include exclusions. Read a new preview.', armed: [], ...preview };
+    }
+    const armed = [];
+    for (const row of preview.rows) {
+      if (row.decision !== 'eligible') continue;
+      updateJob(jobs, row.id, job => ({
+        ...job, needsReview: false,
+        decisionAuthRecovery: { attempts: job.attempts, fingerprint: row.fingerprint, resumeAt: row.resumeAt, subtaskIds: row.subtaskIds },
+      }));
+      armed.push(row.id);
+    }
+    return { ok: true, armed, alreadyArmed: preview.rows.filter(row => row.decision === 'already-armed').map(row => row.id) };
+  }, undefined, result => result.armed.length > 0);
 }
 
 /** Every held job past its reset is eligible; two retries never write in one workspace at once. */
@@ -196,13 +231,22 @@ export async function retryIncludedJob(id, { dispatch, route, coordinate, orches
       throw new Error('Another retry is already running in this workspace.');
     }
     if (Date.parse(job.resetsAt) > now) throw new Error('The provider-reported reset time has not arrived.');
+    const recovery = job.decisionAuthRecovery;
+    if (recovery?.attempts === job.attempts) {
+      const current = inspectDecisionAuthParent({ ...job, needsReview: true });
+      if (current.decision !== 'eligible' || current.fingerprint !== recovery.fingerprint) {
+        throw new Error('The armed Decision Auth parent changed. Review its current checkpoint before retrying.');
+      }
+    }
     return { ...job, status: 'running', ownerPid: process.pid, attempts: job.attempts + 1,
       startedAt: new Date(now).toISOString() };
   }));
   if (claimed.replay.kind === 'orchestrate') {
     orchestrate ??= (await import('./orchestrator.mjs')).orchestrateGoal;
     return orchestrate(claimed.task, { ...claimed.replay.controls, cwd: claimed.workspace, execute: true,
-      orchestrationId: id, checkpoint: claimed.replay.checkpoint, retry: true });
+      orchestrationId: id, checkpoint: claimed.replay.checkpoint, retry: true,
+      ...(claimed.decisionAuthRecovery?.attempts === claimed.attempts - 1
+        ? { recoverAuthSubtasks: claimed.decisionAuthRecovery.subtaskIds } : {}) });
   }
   let result;
   try {

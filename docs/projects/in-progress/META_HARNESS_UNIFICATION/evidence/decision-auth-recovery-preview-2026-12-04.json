@@ -1,0 +1,3656 @@
+{
+  "recordedAt": "2026-12-04T05:50:52Z",
+  "node": "Mac mini",
+  "source": "Metaharness native durable usage queue and exact original parent job receipts",
+  "scope": "Decision Auth parent recovery",
+  "counts": {
+    "originalParents": 172,
+    "waiting": 145,
+    "needsReview": 140,
+    "waitingNeedsReview": 137,
+    "incident": 109,
+    "waitingIncident": 107,
+    "eligible": 107,
+    "alreadyArmed": 0,
+    "excluded": 65
+  },
+  "rows": [
+    {
+      "id": "mx8d7s0x-311f6adf",
+      "workspace": "tr-plugin-meta-harness",
+      "status": "cancelled",
+      "needsReview": false,
+      "attempts": 0,
+      "reason": "quota",
+      "checkpoint": null,
+      "incident": false,
+      "auth": null,
+      "decision": "exclude",
+      "detail": "different-failure"
+    },
+    {
+      "id": "mx8dd9jt-583ff8b3",
+      "workspace": "meta-harness-dispatch-GBfmLP",
+      "status": "cancelled",
+      "needsReview": false,
+      "attempts": 0,
+      "reason": "quota",
+      "checkpoint": null,
+      "incident": false,
+      "auth": null,
+      "decision": "exclude",
+      "detail": "different-failure"
+    },
+    {
+      "id": "mx8dgoo5-d08c2cf7",
+      "workspace": "portfolio-site",
+      "status": "running",
+      "needsReview": false,
+      "attempts": 4,
+      "reason": "goal",
+      "checkpoint": "between-steps",
+      "incident": false,
+      "auth": null,
+      "decision": "exclude",
+      "detail": "different-failure"
+    },
+    {
+      "id": "mx8dkwiy-0273ee1f",
+      "workspace": "tr-plugin-meta-harness",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 2,
+      "reason": "not-ready",
+      "checkpoint": "between-steps",
+      "incident": false,
+      "auth": null,
+      "decision": "exclude",
+      "detail": "different-failure"
+    },
+    {
+      "id": "mx8erwpx-6e10ebf8",
+      "workspace": "tr-plugin-operator-alerts",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "review-unavailable",
+      "checkpoint": "between-steps",
+      "incident": false,
+      "auth": null,
+      "decision": "exclude",
+      "detail": "different-failure"
+    },
+    {
+      "id": "mx8etjib-5c42a384",
+      "workspace": "festech.live",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 1,
+      "reason": "execution",
+      "checkpoint": "between-steps",
+      "incident": false,
+      "auth": null,
+      "decision": "exclude",
+      "detail": "different-failure"
+    },
+    {
+      "id": "mx8ewuyk-f0b1e3ec",
+      "workspace": "meta-harness-uWYDW8",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "landing",
+      "checkpoint": "between-steps",
+      "incident": false,
+      "auth": null,
+      "decision": "exclude",
+      "detail": "different-failure"
+    },
+    {
+      "id": "mx8ey2yw-e8e892e5",
+      "workspace": "total-recall",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "review-unavailable",
+      "checkpoint": "between-steps",
+      "incident": false,
+      "auth": null,
+      "decision": "exclude",
+      "detail": "different-failure"
+    },
+    {
+      "id": "mx8f25a9-c3367cf1",
+      "workspace": "tr-plugin-meta-harness",
+      "status": "cancelled",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "review-unavailable",
+      "checkpoint": null,
+      "incident": false,
+      "auth": null,
+      "decision": "exclude",
+      "detail": "different-failure"
+    },
+    {
+      "id": "mx8f2zsq-02b71309",
+      "workspace": "portfolio-site",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "limit",
+      "checkpoint": "between-steps",
+      "incident": false,
+      "auth": null,
+      "decision": "exclude",
+      "detail": "different-failure"
+    },
+    {
+      "id": "mx8f3nh9-88d3d4b9",
+      "workspace": "github",
+      "status": "running",
+      "needsReview": false,
+      "attempts": 3,
+      "reason": "goal",
+      "checkpoint": "between-steps",
+      "incident": false,
+      "auth": null,
+      "decision": "exclude",
+      "detail": "different-failure"
+    },
+    {
+      "id": "mx8f5b7p-66723421",
+      "workspace": "portfolio-site",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "landing",
+      "checkpoint": "between-steps",
+      "incident": false,
+      "auth": null,
+      "decision": "exclude",
+      "detail": "different-failure"
+    },
+    {
+      "id": "mx8f6cx3-13e6db1a",
+      "workspace": "total-recall",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "lost",
+      "checkpoint": "executing",
+      "incident": false,
+      "auth": null,
+      "decision": "exclude",
+      "detail": "different-failure"
+    },
+    {
+      "id": "mx8f8iyn-84b315b5",
+      "workspace": "meta-harness-xxBljF",
+      "status": "waiting",
+      "needsReview": false,
+      "attempts": 3,
+      "reason": "agent",
+      "checkpoint": "between-steps",
+      "incident": false,
+      "auth": null,
+      "decision": "exclude",
+      "detail": "different-failure"
+    },
+    {
+      "id": "mx8f9nux-ef0199c7",
+      "workspace": "meta-harness-fxer8W",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 4,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": false,
+      "auth": null,
+      "decision": "exclude",
+      "detail": "different-failure"
+    },
+    {
+      "id": "mx8f9tc2-a22b9dfa",
+      "workspace": "meta-harness-Slqco5",
+      "status": "cancelled",
+      "needsReview": false,
+      "attempts": 0,
+      "reason": "cancelled",
+      "checkpoint": null,
+      "incident": false,
+      "auth": null,
+      "decision": "exclude",
+      "detail": "different-failure"
+    },
+    {
+      "id": "mx8faacy-e6771e78",
+      "workspace": "meta-harness-u0O4nX",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 2,
+      "reason": "execution",
+      "checkpoint": "between-steps",
+      "incident": false,
+      "auth": null,
+      "decision": "exclude",
+      "detail": "different-failure"
+    },
+    {
+      "id": "mx8fbl5h-ffb3c72b",
+      "workspace": "tr-plugin-openwiki",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "limit",
+      "checkpoint": "between-steps",
+      "incident": false,
+      "auth": null,
+      "decision": "exclude",
+      "detail": "different-failure"
+    },
+    {
+      "id": "mx8fdm7c-3dc74da7",
+      "workspace": "meta-harness-wDiy3P",
+      "status": "waiting",
+      "needsReview": false,
+      "attempts": 3,
+      "reason": "agent",
+      "checkpoint": "between-steps",
+      "incident": false,
+      "auth": null,
+      "decision": "exclude",
+      "detail": "different-failure"
+    },
+    {
+      "id": "mx8fez2m-39496920",
+      "workspace": "meta-harness-KxUrzT",
+      "status": "cancelled",
+      "needsReview": false,
+      "attempts": 0,
+      "reason": "cancelled",
+      "checkpoint": null,
+      "incident": false,
+      "auth": null,
+      "decision": "exclude",
+      "detail": "different-failure"
+    },
+    {
+      "id": "mx8fm4e0-56d9e117",
+      "workspace": "tr-plugin-system-monitor",
+      "status": "cancelled",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": null,
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "exclude",
+      "detail": "parent-cancelled"
+    },
+    {
+      "id": "mx8fr68o-10bff9b8",
+      "workspace": "festech.live",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "store-locked-in-same-route-admission",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "cb1557bf47c2e7b14b6f94fa276fd41b39032770b149c38c1c4cc9cb986945e2",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8fsghb-75c8d46b",
+      "workspace": "festech.live",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "store-locked-in-same-route-admission",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "382fbaff4316ceaf0ac7f9156bdb3a95b28e2441dcca9ab17ef8ccdda1aee183",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8ftcbp-0ac105c9",
+      "workspace": "tr-plugin-meta-harness",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "landing",
+      "checkpoint": "between-steps",
+      "incident": false,
+      "auth": null,
+      "decision": "exclude",
+      "detail": "different-failure"
+    },
+    {
+      "id": "mx8ftgh7-0fe4dc8f",
+      "workspace": "tr-plugin-operator-alerts",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "lost",
+      "checkpoint": "executing",
+      "incident": false,
+      "auth": null,
+      "decision": "exclude",
+      "detail": "different-failure"
+    },
+    {
+      "id": "mx8ftqul-004cb923",
+      "workspace": "festech.live",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "store-locked-in-same-route-admission",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "394d016846ec8e795c859d880cb7bb075b9fd1e61a7378f62dd5d5137ccfd92f",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8fuh03-284617d8",
+      "workspace": "tr-plugin-system-monitor",
+      "status": "cancelled",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": null,
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "exclude",
+      "detail": "parent-cancelled"
+    },
+    {
+      "id": "mx8fv84s-ae203cb5",
+      "workspace": "festech.live",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "store-locked-in-same-route-admission",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "4d9921916a530e314c984d41971b04e47e2a558f70b97f9b59e8f9034fd01120",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8fwc1o-a03255c8",
+      "workspace": "gro-crm",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "store-locked-in-same-route-admission",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "4f8ac2e4c5b792cc9f5340add4b84e2b5c78fe6ce707be133e5a520836d66c93",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8fwf8g-f86f3e76",
+      "workspace": "portfolio-site",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "native-cause-not-recorded",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "0f83c90e8ff08eb2beae14391c99d3bf5fd022bc656716025ba72730a1d79765",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8fxmwq-1772caf0",
+      "workspace": "gro-crm",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "store-locked-in-same-route-admission",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "f66d4e282f9e16d151b2421ec96d5c017057b50af20b0e6cb5dd83911729fc26",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8fyxhh-7fc20b7f",
+      "workspace": "hedgehog",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "store-locked-in-same-route-admission",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "134bded55e6017e6badad15b1dcae8e124dc4605cae7d5705471d5360f85e1de",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8fz0v7-98d0c0eb",
+      "workspace": "tr-plugin-system-monitor",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "lost",
+      "checkpoint": "executing",
+      "incident": false,
+      "auth": null,
+      "decision": "exclude",
+      "detail": "different-failure"
+    },
+    {
+      "id": "mx8fzaid-db516fbb",
+      "workspace": "tr-plugin-openwiki",
+      "status": "cancelled",
+      "needsReview": false,
+      "attempts": 0,
+      "reason": "admission-unavailable",
+      "checkpoint": null,
+      "incident": false,
+      "auth": null,
+      "decision": "exclude",
+      "detail": "different-failure"
+    },
+    {
+      "id": "mx8g07e5-e034dc0c",
+      "workspace": "iiiii-holdco",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "store-locked-in-same-route-admission",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "e1813919d5f17a9f4ec2d173476695233f85758a5892f35e3b965f65a36d3a84",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8g0aup-0bba5bae",
+      "workspace": "portfolio-site",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "agent",
+      "checkpoint": "between-steps",
+      "incident": false,
+      "auth": null,
+      "decision": "exclude",
+      "detail": "different-failure"
+    },
+    {
+      "id": "mx8g1hvv-fcbbd3f5",
+      "workspace": "portfolio-site",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "store-locked-in-same-route-admission",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "08a134175f6716ccb5ab3fed80d53eb6d5c8aaac49a60c8aace6b9ca92120560",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8g2sfd-33ac7e37",
+      "workspace": "portfolio-site",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "store-locked-in-same-route-admission",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "c135cf01400dadd770cf8b2fc209ef9388e66693474b74ec106366672899420d",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8g43yn-55a7a92f",
+      "workspace": "portfolio-site",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "store-locked-in-same-route-admission",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "e17a2c39df3de9d9cf0ce8e9f6caad0abc688e5516bfaa8fad3a111b38db88bb",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8g5elu-5d6982a7",
+      "workspace": "ssss",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "store-locked-in-same-route-admission",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "23f989c5c553f726022241941d24e7bb5aa0be421e94055556f80dbca89e773b",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8g5xnh-3f83b47f",
+      "workspace": "meta-harness-BlcHL4",
+      "status": "cancelled",
+      "needsReview": false,
+      "attempts": 0,
+      "reason": "cancelled",
+      "checkpoint": null,
+      "incident": false,
+      "auth": null,
+      "decision": "exclude",
+      "detail": "different-failure"
+    },
+    {
+      "id": "mx8g6ovn-fc536d61",
+      "workspace": "ssss",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "store-locked-in-same-route-admission",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "dd4ced30e84cffbf73ae068b35cc38c5e1d0c0b75ca9da56a6f32086085b2ec6",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8g7no3-ede9538c",
+      "workspace": "tr-plugin-meta-harness",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "not-ready",
+      "checkpoint": "between-steps",
+      "incident": false,
+      "auth": null,
+      "decision": "exclude",
+      "detail": "different-failure"
+    },
+    {
+      "id": "mx8g7zbv-103ee7fc",
+      "workspace": "total-recall",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "store-locked-in-same-route-admission",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "b34499f3af510312b3a9503fa27009d631002eae15d80660ba91bba9ba7730e9",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8g8228-b97bd6ea",
+      "workspace": "meta-harness-9g1oRH",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "lost",
+      "checkpoint": "executing",
+      "incident": false,
+      "auth": null,
+      "decision": "exclude",
+      "detail": "different-failure"
+    },
+    {
+      "id": "mx8g8m0n-7dfd35f4",
+      "workspace": "total-recall",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "lost",
+      "checkpoint": "executing",
+      "incident": false,
+      "auth": null,
+      "decision": "exclude",
+      "detail": "different-failure"
+    },
+    {
+      "id": "mx8g99gs-f5877f08",
+      "workspace": "total-recall",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "store-locked-in-same-route-admission",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "93dbe83d33386ecf8df706abe8d1165657afeccdbc5dd96238a2dc7149fe9581",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8g9r0f-e75bfcf8",
+      "workspace": "tr-plugin-meta-harness",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "lost",
+      "checkpoint": "executing",
+      "incident": false,
+      "auth": null,
+      "decision": "exclude",
+      "detail": "different-failure"
+    },
+    {
+      "id": "mx8gakc2-c0ccfc23",
+      "workspace": "total-recall-store",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "store-locked-in-same-route-admission",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "28968234070359fd7867f7bc5f1b73f8401a484abb9ce278300d1e55a69cf04a",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8gbxcn-dafca6d9",
+      "workspace": "tr-plugin-ai-models",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "store-locked-in-same-route-admission",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "86c0d4d0e2b3860e16d81a36e317315e5c3505972898d381a8fda30ae5e7e985",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8gd7ye-b9ca1279",
+      "workspace": "tr-plugin-auth",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "store-locked-in-same-route-admission",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "32a388118e7000b5b34febab8e340b335ee39788f9a9bde442bd32c3ba2ff52d",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8ge35m-936361fe",
+      "workspace": "meta-harness-lUp7iU",
+      "status": "completed",
+      "needsReview": false,
+      "attempts": 0,
+      "reason": null,
+      "checkpoint": null,
+      "incident": false,
+      "auth": null,
+      "decision": "exclude",
+      "detail": "different-failure"
+    },
+    {
+      "id": "mx8gei73-2cdf0564",
+      "workspace": "tr-plugin-auth",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "store-locked-in-same-route-admission",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "82be3e37f565aed7bc3b186d05d30920e24c2219eb02cf6a7a027536af2d4d03",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8gevwn-c96c6ccd",
+      "workspace": "total-recall",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "lost",
+      "checkpoint": "executing",
+      "incident": false,
+      "auth": null,
+      "decision": "exclude",
+      "detail": "different-failure"
+    },
+    {
+      "id": "mx8gfsre-3518cec1",
+      "workspace": "tr-plugin-auth",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "store-locked-in-same-route-admission",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "64b0b4e3eee093f03042babfb46f14c84c44781d921973f8989fcacba8401caf",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8gh3vw-70762d44",
+      "workspace": "tr-plugin-automations",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "store-locked-in-same-route-admission",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "bbc28100db9cf5310ed87e160276862a145d0811ad6028d33787c6c10a7abf9d",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8ghiuv-4ded2e37",
+      "workspace": "tr-plugin-project-manager",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "not-ready",
+      "checkpoint": "between-steps",
+      "incident": false,
+      "auth": null,
+      "decision": "exclude",
+      "detail": "different-failure"
+    },
+    {
+      "id": "mx8gi7dd-deb66b85",
+      "workspace": "meta-harness-DIIoAa",
+      "status": "cancelled",
+      "needsReview": false,
+      "attempts": 0,
+      "reason": "cancelled",
+      "checkpoint": null,
+      "incident": false,
+      "auth": null,
+      "decision": "exclude",
+      "detail": "different-failure"
+    },
+    {
+      "id": "mx8gikmz-430e8f63",
+      "workspace": "tr-plugin-automations",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "store-locked-in-same-route-admission",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "832c9c4c5c1e532734ebc382cde9a99afaa758fd47b20e1f13c05a285d38fe4d",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8gjcxn-59bbd8fb",
+      "workspace": "meta-harness-DIIoAa",
+      "status": "cancelled",
+      "needsReview": false,
+      "attempts": 0,
+      "reason": "cancelled",
+      "checkpoint": null,
+      "incident": false,
+      "auth": null,
+      "decision": "exclude",
+      "detail": "different-failure"
+    },
+    {
+      "id": "mx8gjt3c-1f36fc84",
+      "workspace": "tr-plugin-automations",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "store-locked-in-same-route-admission",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "8d3fa485e93b01f11f32e625f3e46fded9e444dd9ee9d69198981290cbecaf78",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8gkfv5-7c2fca4c",
+      "workspace": "meta-harness-Ph3v5F",
+      "status": "cancelled",
+      "needsReview": false,
+      "attempts": 0,
+      "reason": "cancelled",
+      "checkpoint": null,
+      "incident": false,
+      "auth": null,
+      "decision": "exclude",
+      "detail": "different-failure"
+    },
+    {
+      "id": "mx8gl758-85e72c04",
+      "workspace": "tr-plugin-automations",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "store-locked-in-same-route-admission",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "9f777c815b0aa1ba412880d2d2583980dc52c6d3b9d00a563b4bde56ae3f5142",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8gmdty-610a5854",
+      "workspace": "tr-plugin-cloudroom",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "store-locked-in-same-route-admission",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "c0184471b9dc412c93fc338b07ba9fccb02556a540d767b9572313150aa3caa2",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8gn8aq-c0a842e4",
+      "workspace": "github",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "not-ready",
+      "checkpoint": "between-steps",
+      "incident": false,
+      "auth": null,
+      "decision": "exclude",
+      "detail": "different-failure"
+    },
+    {
+      "id": "mx8gnnub-663d1f26",
+      "workspace": "tr-plugin-cloudroom",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "store-locked-in-same-route-admission",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "6e89719fb9cde36d634ebaccc63abd9ecbf181986b826e456ba78796cd535ba1",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8gp9yh-287ea7c1",
+      "workspace": "tr-plugin-code-quality",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "store-locked-in-same-route-admission",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "8548b13998f218d3a873e73cac4c090d67ba07893e417cd43410d495bba7d42a",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8gq691-013f4af7",
+      "workspace": "tr-plugin-project-manager",
+      "status": "running",
+      "needsReview": false,
+      "attempts": 1,
+      "reason": "lost",
+      "checkpoint": "executing",
+      "incident": false,
+      "auth": null,
+      "decision": "exclude",
+      "detail": "different-failure"
+    },
+    {
+      "id": "mx8gqdrs-6fb68c04",
+      "workspace": "tr-plugin-code-quality",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "store-locked-in-same-route-admission",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "e1dafd653ea8a093e856ddce2e2c3407e2e7b0cbdae0ecf0b61417ba4669636b",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8grp28-e78ac554",
+      "workspace": "tr-plugin-code-quality",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "store-locked-in-same-route-admission",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "311d1998c4f8d1b2db73420b0040ff019d4180049bc0ebfac206c0302c88ac39",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8grv0w-b0087fb4",
+      "workspace": "tr-plugin-mesh",
+      "status": "running",
+      "needsReview": false,
+      "attempts": 1,
+      "reason": "not-ready",
+      "checkpoint": "executing",
+      "incident": false,
+      "auth": null,
+      "decision": "exclude",
+      "detail": "different-failure"
+    },
+    {
+      "id": "mx8gszcd-47decbb5",
+      "workspace": "tr-plugin-collab",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "store-locked-in-same-route-admission",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "86ee0c1e5f48f3842bf55f70dd3bf52acdf416adf1c4a1bf571acf132565e051",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8guo22-e35d0047",
+      "workspace": "tr-plugin-composable-cli",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "store-locked-in-same-route-admission",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "9dd5803652c23a8f3f14f3acfd7b08607e63d5159001596c32d540090f4e4e80",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8gvoc5-44e6ac50",
+      "workspace": "tr-plugin-composable-cli",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "store-locked-in-same-route-admission",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "c94078fa4ac78132345fddbce5736347f76a36469ee5f09621493f398c63fc3e",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8gwr77-cd7597ae",
+      "workspace": "tr-plugin-meta-harness",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "not-ready",
+      "checkpoint": "between-steps",
+      "incident": false,
+      "auth": null,
+      "decision": "exclude",
+      "detail": "different-failure"
+    },
+    {
+      "id": "mx8gwzzn-de87d7ad",
+      "workspace": "tr-plugin-composable-cli",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "store-locked-in-same-route-admission",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "436475d1ef5b8890633141eae30335685e5c40a6b0edb15d97a494c05d066529",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8gy9f2-1a077ea0",
+      "workspace": "tr-plugin-creative-search",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "store-locked-in-same-route-admission",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "6aed8f2a9a4fb71b0f0b59e9e1c0d4c8f694402ae8fe6b00ff320dd604ab8689",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8gyrps-5f556f3c",
+      "workspace": "total-recall",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "native-cause-not-recorded",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "c95e885d185d482ca612ffbe4da634024435e34c6d8e08f4f8d1076ca50f825c",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8gznvj-34256bc6",
+      "workspace": "tr-plugin-decision",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "store-locked-in-same-route-admission",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "d6f869f8e80c5a557a8c9e986a28738c58c22be06a9a20981e7567eca25674a5",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8h0z8r-f8e862d2",
+      "workspace": "tr-plugin-decision",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "store-locked-in-same-route-admission",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "1f5f01d2cf0b96698ef68002c5734045fd4933855f62aa8da388ba17b5f093c1",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8h1mt9-d468c03a",
+      "workspace": "meta-harness-2nbK0H",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "not-ready",
+      "checkpoint": "between-steps",
+      "incident": false,
+      "auth": null,
+      "decision": "exclude",
+      "detail": "different-failure"
+    },
+    {
+      "id": "mx8h1xsi-5fefbb5a",
+      "workspace": "meta-harness-YJiz1Q",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "lost",
+      "checkpoint": "executing",
+      "incident": false,
+      "auth": null,
+      "decision": "exclude",
+      "detail": "different-failure"
+    },
+    {
+      "id": "mx8h28lw-3068cd0d",
+      "workspace": "tr-plugin-deploy",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "store-locked-in-same-route-admission",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "e8e574717105f2b869eeac0b5d0be66665349ad10860720c9c2253ae635e8ea7",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8h3it9-0506925d",
+      "workspace": "tr-plugin-deploy",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "store-locked-in-same-route-admission",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "3574344f8e1fc1d318e4dc4db17dcb1aea4e23780e6034f4d264a7f754f6c4e5",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8h4tqv-879d24bb",
+      "workspace": "tr-plugin-design",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "store-locked-in-same-route-admission",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "e8b1a010b8b6611069eb27e8dee239dacb42dcab0903a69a1d8fc063222c0947",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8h52zq-e7788884",
+      "workspace": "tr-plugin-meta-harness",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "lost",
+      "checkpoint": "executing",
+      "incident": false,
+      "auth": null,
+      "decision": "exclude",
+      "detail": "different-failure"
+    },
+    {
+      "id": "mx8h63w0-3ed72582",
+      "workspace": "tr-plugin-domains",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "store-locked-in-same-route-admission",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "b7d073ee745e7db92b5877f75bfabde8dbea5640a73745c42b3168521e8c2695",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8h7eeh-4ef8fa5e",
+      "workspace": "tr-plugin-dsh",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "store-locked-in-same-route-admission",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "e596e748d95944c8aee4a160ee5808fef7c8566af21ffb41e40a117840f61acd",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8h8oyy-c40a72b1",
+      "workspace": "tr-plugin-embeddings",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "store-locked-in-same-route-admission",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "8d2050cd3be042630172d232111c4d3563b7f8170c6bb09441aa458e8c71c746",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8h9z3w-10577e72",
+      "workspace": "tr-plugin-git",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "store-locked-in-same-route-admission",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "f078dceb22b1c582f358a8412805eed785f94f7dfe6a35daf37c57f46c55ca9b",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8hbetn-c29f3e20",
+      "workspace": "tr-plugin-git",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "store-locked-in-same-route-admission",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "a828851259d9265c93034760f2aa73f64aa4a8da7b61aed6e9f93897f931f806",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8hckno-1cc17c05",
+      "workspace": "tr-plugin-google-accounts",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "store-locked-in-same-route-admission",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "2c72d7010033ad58ad187a2158f5d335c90fc3b78dca9cec3364e6af2a36e2bb",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8he04m-2bba5cdb",
+      "workspace": "tr-plugin-gro-crm",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "store-locked-in-same-route-admission",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "3560179842c63b185575dd180ac43e92b690e73a1f533600cbb4508352cb7918",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8hf962-519ac444",
+      "workspace": "tr-plugin-hermes",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "store-locked-in-same-route-admission",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "9431cd3df046ebf4146e8f367412d7b0072efed62fc802fb5f95aa38a753ba3b",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8hgkvx-b07223d8",
+      "workspace": "tr-plugin-image-generator",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "store-locked-in-same-route-admission",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "465b7f0fb189dcb4b452fa5f148c1431f6a8d2d22686eaa331ebb2ebd373ec04",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8hhtbe-7fc3599b",
+      "workspace": "tr-plugin-maps",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "store-locked-in-same-route-admission",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "200e330f8adea89fba1c110608356e30f30d189f09c4cb60a2bbeb77e6fd8678",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8hj4lm-0a376981",
+      "workspace": "tr-plugin-marketing",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "store-locked-in-same-route-admission",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "d75e4604ab3478b35ab508704635ce260da6d3af4d3a488a1c27eeda4cbff383",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8hkfbh-aac7d008",
+      "workspace": "tr-plugin-mesh",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "store-locked-in-same-route-admission",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "cbaf501dc84f5c08589ca12d26bc6e8e48dbb414eabcca48857fe039ea927463",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8hn6sv-f08afd60",
+      "workspace": "tr-plugin-meta-harness",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "store-locked-in-same-route-admission",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "6584a4a104f1dd7d9ce95251d89fd9c01c9c6f609c6044f3966e419376c82a57",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8homqq-4d051983",
+      "workspace": "tr-plugin-meta-harness",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "store-locked-in-same-route-admission",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "4f668cd6033a7727d4b6aa3bed43ab01accb52fbcca3a945419f282f8cf2e79b",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8hr07d-c477f653",
+      "workspace": "tr-plugin-okf",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "store-locked-in-same-route-admission",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "314c96a16c9b0fc012aee9cedea86d7dea13b787a6dd6f21003e947cc891d5c5",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8hs98e-eed03ec9",
+      "workspace": "tr-plugin-okf",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "store-locked-in-same-route-admission",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "9180c2a7de8eddefda3423d947644727f2771797fcdc82c30d0912907c8578ac",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8hthsm-ff004489",
+      "workspace": "tr-plugin-mesh",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "store-locked-in-same-route-admission",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "8b99bac6ed1865eaa2ebc5d8cbb3a3630201424179c6bf3f0ea8d42417121eab",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8hut7o-03db3a45",
+      "workspace": "tr-plugin-meta-harness",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "store-locked-in-same-route-admission",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "5a36fd77e6d4bc88b02c760401fe03c464e3b1092828d2522b0736f1f01cc255",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8hw3qn-d8b90095",
+      "workspace": "tr-plugin-openclaw",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "store-locked-in-same-route-admission",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "864b22f9b96580b510d918e9c993b17264c84341b810d1f86c5843a2dc75ec13",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8hxccw-8640ec37",
+      "workspace": "tr-plugin-openclaw",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "store-locked-in-same-route-admission",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "78a848ba98f55e678c65295230a07d12aefcbcd08903f01db665151901f1d832",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8hymfl-dd4a6cb2",
+      "workspace": "tr-plugin-openwiki",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "store-locked-in-same-route-admission",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "5dc944e85fac4bb1b2fb08ad8790089d66990688a71930c227b7f032da3da5e8",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8hzxwr-a1624ffb",
+      "workspace": "tr-plugin-openwiki",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 2,
+      "reason": "execution",
+      "checkpoint": "between-steps",
+      "incident": false,
+      "auth": null,
+      "decision": "exclude",
+      "detail": "different-failure"
+    },
+    {
+      "id": "mx8i2kd4-98d519f8",
+      "workspace": "tr-plugin-openwiki",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "store-locked-in-same-route-admission",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "ec5f3f9b77858d6a120bff862416eaf6059c24b4f3ddbb21c06facdf0bf16d9e",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8i3sqp-e81a9890",
+      "workspace": "tr-plugin-openwiki",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "store-locked-in-same-route-admission",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "af02e4f0f3c6ee91a981a641d395371165cd7870405169fc0fe966b559b84471",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8i523u-b26d550c",
+      "workspace": "tr-plugin-openwiki",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "store-locked-in-same-route-admission",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "2ab73474bc81f12e7e7d8fddd44eafdaed2e1811c57878a56fa9d12484f24c2e",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8i5h9q-2efec04f",
+      "workspace": "tr-plugin-system-monitor",
+      "status": "running",
+      "needsReview": false,
+      "attempts": 0,
+      "reason": null,
+      "checkpoint": "executing",
+      "incident": false,
+      "auth": null,
+      "decision": "exclude",
+      "detail": "different-failure"
+    },
+    {
+      "id": "mx8i5x2z-47700adf",
+      "workspace": "tr-plugin-meta-harness",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "landing",
+      "checkpoint": "between-steps",
+      "incident": false,
+      "auth": null,
+      "decision": "exclude",
+      "detail": "different-failure"
+    },
+    {
+      "id": "mx8i6hxx-be5bd1cf",
+      "workspace": "tr-plugin-operator-alerts",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "native-cause-not-recorded",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "5506aced5170909a89eeeb0780f1eab6489e0643a0f10a595ffd3a130339491e",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8i7nl2-3f115c22",
+      "workspace": "tr-plugin-operator-alerts",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "native-cause-not-recorded",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "b2cf7567408dbcd729057869b9aa2faebd180b9990e240a63fb28eda162f1b01",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8i8dj3-084efef8",
+      "workspace": "tr-plugin-meta-harness",
+      "status": "cancelled",
+      "needsReview": false,
+      "attempts": 0,
+      "reason": "quota",
+      "checkpoint": null,
+      "incident": false,
+      "auth": null,
+      "decision": "exclude",
+      "detail": "different-failure"
+    },
+    {
+      "id": "mx8i8yai-4e91c345",
+      "workspace": "tr-plugin-page-notes",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "native-cause-not-recorded",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "b16e0aa57931a9387b1edf9d8443c8921bbfeaa585192f6e14f68219493bee5a",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8ia866-0c9939b1",
+      "workspace": "tr-plugin-phone",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "native-cause-not-recorded",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "793a4cc6aa5525cd89584c0866adf0ccb926d6afd5271ecd29643391c7dba0f8",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8ibjfo-df797ca4",
+      "workspace": "tr-plugin-phone",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "native-cause-not-recorded",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "5383d6015e78a1ba6796c2fb13d7a6529b53fdbe37e582acf1b1340a3b5387eb",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8icsap-c9206228",
+      "workspace": "tr-plugin-phone-companion",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "native-cause-not-recorded",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "e53051cfeb9cfee7af8c86360a1242d3a563e1d44a88d39cee7b5b94b99748d5",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8ie2j7-e74fe435",
+      "workspace": "tr-plugin-meta-harness",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "native-cause-not-recorded",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "227474f0b49b72a8ec69b6d5001a8365d1505dbe16f538883a180139a9b8c66c",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8iff4m-773877f9",
+      "workspace": "tr-plugin-plugin-manager",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "native-cause-not-recorded",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "92962e4858a19c74d6fd21ef58c0998bddf703d52756388afc757cb67dd924e7",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8ign7i-7ff2c054",
+      "workspace": "tr-plugin-security",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "native-cause-not-recorded",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "22232eebe2df73bd98b26d5b52e73072729672efd8c8b874b73ac47cc51b651f",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8ihylo-f466b020",
+      "workspace": "tr-plugin-meta-harness",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "native-cause-not-recorded",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "ef6292878424b807907dabe13c30a2d0fa24f828a841f7c516dc11b15f535c95",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8ij82k-b7b38711",
+      "workspace": "tr-plugin-security",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "native-cause-not-recorded",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "a1a41883cb350a1a5f98fc695d8805a3613104214c5851762e24243cc9059684",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8ikhwd-1ffe50c9",
+      "workspace": "tr-plugin-signing",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "native-cause-not-recorded",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "54a3307876d21d76eab12f09e50c0faec289f66458521ff79f3245484b16207b",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8iltr0-059f138f",
+      "workspace": "tr-plugin-skill-manager",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "native-cause-not-recorded",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "a1a6104fdb3e30cdfdf1eeca719f8e3eadd87d25c9039d15e23aaa88b85b9248",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8in1xp-87a66ab4",
+      "workspace": "tr-plugin-meta-harness",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "native-cause-not-recorded",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "6ae06b5aaf5f0b342258dfa8c2df5bde2ed8638a6c176dc732590540db11506c",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8ioca0-04ea278c",
+      "workspace": "tr-plugin-skill-manager",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "native-cause-not-recorded",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "72f09e9b55924a9232c6067e7827f07c044b33c008d6fec1c0c5d0d027088866",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8iocze-f93ca8ae",
+      "workspace": "tr-plugin-operator-alerts",
+      "status": "waiting",
+      "needsReview": false,
+      "attempts": 0,
+      "reason": "quota",
+      "checkpoint": "between-steps",
+      "incident": false,
+      "auth": null,
+      "decision": "exclude",
+      "detail": "different-failure"
+    },
+    {
+      "id": "mx8ion5v-edae4f6d",
+      "workspace": "total-recall",
+      "status": "waiting",
+      "needsReview": false,
+      "attempts": 0,
+      "reason": "quota",
+      "checkpoint": "between-steps",
+      "incident": false,
+      "auth": null,
+      "decision": "exclude",
+      "detail": "different-failure"
+    },
+    {
+      "id": "mx8ioww3-a03c0cd4",
+      "workspace": "tr-plugin-meta-harness",
+      "status": "running",
+      "needsReview": false,
+      "attempts": 1,
+      "reason": "review-unavailable",
+      "checkpoint": "between-steps",
+      "incident": false,
+      "auth": null,
+      "decision": "exclude",
+      "detail": "different-failure"
+    },
+    {
+      "id": "mx8ipmnj-2ec6f206",
+      "workspace": "tr-plugin-skill-manager",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "native-cause-not-recorded",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "7e562f72faa0b86a98a8f49f25cc63269f27a1d1dbe4962de94fdd06395961f3",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8iqxv0-8d41b4ed",
+      "workspace": "tr-plugin-ssss",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "native-cause-not-recorded",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "7ee7b31f5f664fc8f59c34a899c9a7e50e041bb04fb4fd84c6fb808451f849f4",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8is81a-33966313",
+      "workspace": "tr-plugin-stripe",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "native-cause-not-recorded",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "50dc8a311d42e144def967d1edd44ef12c3b319550be215a8bf84fc520c24966",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8it0m5-bab56464",
+      "workspace": "total-recall",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "landing",
+      "checkpoint": "between-steps",
+      "incident": false,
+      "auth": null,
+      "decision": "exclude",
+      "detail": "different-failure"
+    },
+    {
+      "id": "mx8ithc0-94f186ea",
+      "workspace": "tr-plugin-system-monitor",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "native-cause-not-recorded",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "c0af794abc5b66e374f2e8bd024e1be51efd1189025d1444c0ab49d038a53d39",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8iuref-436535fd",
+      "workspace": "tr-plugin-system-monitor",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "native-cause-not-recorded",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "a284b5aa32dc5ec9d336aaa08d59e404be0211aec233a2496eafab5086dc71c9",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8ivbbr-6c3e1d48",
+      "workspace": "tr-plugin-meta-harness",
+      "status": "running",
+      "needsReview": false,
+      "attempts": 0,
+      "reason": null,
+      "checkpoint": "executing",
+      "incident": false,
+      "auth": null,
+      "decision": "exclude",
+      "detail": "different-failure"
+    },
+    {
+      "id": "mx8iw286-a38dcfde",
+      "workspace": "tr-plugin-system-monitor",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "native-cause-not-recorded",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "a7299e46382ca0d5e9ce522103c8d4a98ff4f9bf669a177ccfaf29bc50209441",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8ixcnd-81b4a67a",
+      "workspace": "tr-plugin-text",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "native-cause-not-recorded",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "5a3e0f41d76379c0a1b226bcdc36b235eda48e432ba942b8246f9e17a92a643e",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8iynjo-f1bd6ec6",
+      "workspace": "tr-plugin-text",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "native-cause-not-recorded",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "ba388df9478c5baa4574c018d31b36b35dcce6886dd3e0e9e5e613e4a2d2dd98",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8iywmm-7adc12cf",
+      "workspace": "total-recall",
+      "status": "waiting",
+      "needsReview": false,
+      "attempts": 0,
+      "reason": "quota",
+      "checkpoint": "between-steps",
+      "incident": false,
+      "auth": null,
+      "decision": "exclude",
+      "detail": "different-failure"
+    },
+    {
+      "id": "mx8izmzo-b8776111",
+      "workspace": "portfolio-site",
+      "status": "running",
+      "needsReview": false,
+      "attempts": 0,
+      "reason": null,
+      "checkpoint": "executing",
+      "incident": false,
+      "auth": null,
+      "decision": "exclude",
+      "detail": "different-failure"
+    },
+    {
+      "id": "mx8izx9h-2ae623e3",
+      "workspace": "tr-plugin-tickets",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "native-cause-not-recorded",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "7cd593e56c1680aa078481cfd284a24c8077c5f9bff03d2cf99ca56979aef680",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8j17nt-c8791477",
+      "workspace": "tr-plugin-tr-transcribe",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "native-cause-not-recorded",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "c5ed91f0fce2c5559ac9ddf29ac42a5439485c2ae2f79000a7154d77d5987d22",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8j2hn9-08d28152",
+      "workspace": "tr-plugin-translator",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "native-cause-not-recorded",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "c31afac219195505c705576ee73d54a4dc58a3e3e22db06da63bb0430af96216",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8j3s8b-49d1f0a1",
+      "workspace": "tr-plugin-system-monitor",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "native-cause-not-recorded",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "7b0ea4e1a9322142c3d0a2700113aa50928c5cf4c4517be1f59340c1abacfd84",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8j52pw-5b734ab0",
+      "workspace": "tr-plugin-vibebrain-remote",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "native-cause-not-recorded",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "c1e99da9a6b564c0ff1c0df8b4cee03f9749ca2c48df3b5f36c0da9c869aff49",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8j6cpf-8e00541e",
+      "workspace": "festech.live",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "native-cause-not-recorded",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "63ad7dd1fcca646b0b49036d8524ece093161a0ed142365f5b096372f860bbb6",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8j7ou0-adafbd0c",
+      "workspace": "festech.live",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "native-cause-not-recorded",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "2e2ccdb66cde292654c09a8cbea04ecb987fac41df2afd552c5ac6b371127fb5",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8j8xi4-5f7db949",
+      "workspace": "festech.live",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "native-cause-not-recorded",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "56110bc34a577511c5daa4a5f2ca5fd324cec7d6c38d5097d7de3b9c3d26deab",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8j9abu-a46f813b",
+      "workspace": "tr-plugin-meta-harness",
+      "status": "running",
+      "needsReview": false,
+      "attempts": 0,
+      "reason": null,
+      "checkpoint": "executing",
+      "incident": false,
+      "auth": null,
+      "decision": "exclude",
+      "detail": "different-failure"
+    },
+    {
+      "id": "mx8ja7v1-0ce028aa",
+      "workspace": "tr-plugin-system-monitor",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "native-cause-not-recorded",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "32c159c2cd0046c572e955395d4eb2dd56c9ec5078e3dd5eec963395a88b4f35",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8jbirx-409a13f2",
+      "workspace": "festech.live",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "native-cause-not-recorded",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "f4d8a8e99bd638a6e347fc87fb9a4d2aa7d6c7514ab17cca7f7b0e0e710fb005",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8jcsm5-3a523f88",
+      "workspace": "festech.live",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "native-cause-not-recorded",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "b5a190658c61a7e119bd7e5aecb03641a9525e205157d0b84d9a4a75d27d025e",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8je2q2-f18677cd",
+      "workspace": "festech.live",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "native-cause-not-recorded",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "31a5f4fc481ca205f6b8e8327510d90e036cb7421f0e90ef404ea3fb35699a54",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8jfd87-9f526178",
+      "workspace": "festech.live",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "native-cause-not-recorded",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "1fb005c333a260c749300686bac2330bfb9a49543dadbb350d09a9e7f57ad34a",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8jfqgf-dfe2c978",
+      "workspace": "total-recall",
+      "status": "waiting",
+      "needsReview": false,
+      "attempts": 0,
+      "reason": "quota",
+      "checkpoint": "between-steps",
+      "incident": false,
+      "auth": null,
+      "decision": "exclude",
+      "detail": "different-failure"
+    },
+    {
+      "id": "mx8jgnym-781868e7",
+      "workspace": "portfolio-site",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "native-cause-not-recorded",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "cae40e663568eb27cd959832bb7ee869828b81a1c3619f41294f93abe422823d",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8jj0i8-a14f9024",
+      "workspace": "tr-plugin-meta-harness",
+      "status": "waiting",
+      "needsReview": false,
+      "attempts": 0,
+      "reason": "review-unavailable",
+      "checkpoint": "between-steps",
+      "incident": false,
+      "auth": null,
+      "decision": "exclude",
+      "detail": "different-failure"
+    },
+    {
+      "id": "mx8jjjsj-b9ad2899",
+      "workspace": "tr-plugin-meta-harness",
+      "status": "running",
+      "needsReview": false,
+      "attempts": 0,
+      "reason": null,
+      "checkpoint": "executing",
+      "incident": false,
+      "auth": null,
+      "decision": "exclude",
+      "detail": "different-failure"
+    },
+    {
+      "id": "mx8jkzt5-2e895a8b",
+      "workspace": "total-recall",
+      "status": "running",
+      "needsReview": false,
+      "attempts": 0,
+      "reason": null,
+      "checkpoint": "executing",
+      "incident": false,
+      "auth": null,
+      "decision": "exclude",
+      "detail": "different-failure"
+    },
+    {
+      "id": "mx8joe1g-0b76f50f",
+      "workspace": "tr-plugin-system-monitor",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "native-cause-not-recorded",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "b08813435abc85de4e14928e910bac083aa8272d15c54bf5ff3dbcf0d7db2aa9",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8jqxqd-27ccfa15",
+      "workspace": "portfolio-site",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "native-cause-not-recorded",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "9fffa616e1237ae5640a70c1f70eae0b91f6f9d5c786ce87cd2ce82a2992763d",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8jtew7-54434899",
+      "workspace": "portfolio-site",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "agent",
+      "checkpoint": "between-steps",
+      "incident": false,
+      "auth": null,
+      "decision": "exclude",
+      "detail": "different-failure"
+    },
+    {
+      "id": "mx8jxzsd-d1b31423",
+      "workspace": "portfolio-site",
+      "status": "running",
+      "needsReview": false,
+      "attempts": 0,
+      "reason": null,
+      "checkpoint": "executing",
+      "incident": false,
+      "auth": null,
+      "decision": "exclude",
+      "detail": "different-failure"
+    },
+    {
+      "id": "mx8jy92p-d5fcb8ae",
+      "workspace": "total-recall",
+      "status": "running",
+      "needsReview": false,
+      "attempts": 0,
+      "reason": null,
+      "checkpoint": "executing",
+      "incident": false,
+      "auth": null,
+      "decision": "exclude",
+      "detail": "different-failure"
+    },
+    {
+      "id": "mx8jyntn-91e8fb43",
+      "workspace": "portfolio-site",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "native-cause-not-recorded",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "445d7c57fe87367c6d274cdb2823f80875a6b0fb8fe163adc4b9e22a49271a39",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8k19y7-9beacf3c",
+      "workspace": "tr-plugin-system-monitor",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "native-cause-not-recorded",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "6e46376639d11998b3e43ee960ca41904c0e09e641152979df2f7ac99c1ac62c",
+        "completed": []
+      }
+    },
+    {
+      "id": "mx8k1grk-67589964",
+      "workspace": "total-recall",
+      "status": "waiting",
+      "needsReview": false,
+      "attempts": 0,
+      "reason": "quota",
+      "checkpoint": "between-steps",
+      "incident": false,
+      "auth": null,
+      "decision": "exclude",
+      "detail": "different-failure"
+    },
+    {
+      "id": "mx8k7okg-432360ba",
+      "workspace": "tr-plugin-system-monitor",
+      "status": "waiting",
+      "needsReview": true,
+      "attempts": 0,
+      "reason": "decision",
+      "checkpoint": "planning",
+      "incident": true,
+      "auth": {
+        "code": "auth_unavailable",
+        "stage": "credential_lookup",
+        "providerAttempted": false,
+        "legacy": true
+      },
+      "decision": "eligible",
+      "resumeAt": "planning",
+      "subtaskIds": [],
+      "evidence": {
+        "failedStage": "native-cause-not-recorded",
+        "terminalReceipt": true,
+        "capped": [],
+        "stateHash": "9599b181615baa1ea2e45334acb4542190640831f274a5361c8bee67210dd722",
+        "completed": []
+      }
+    }
+  ]
+}

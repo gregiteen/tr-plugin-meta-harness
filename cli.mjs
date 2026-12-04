@@ -36,6 +36,7 @@ const VALUE_FLAGS = ['--result-schema-json', '--goal', '--max-turns', '--max-bud
 VALUE_FLAGS.push('--k', '--repeats', '--catalog-samples', '--corpus', '--baseline', '--min-recall', '--min-mrr', '--max-p95-ms', '--max-recall-drop', '--core-root');
 VALUE_FLAGS.push('--enable', '--disable', '--max-usage-percent');
 VALUE_FLAGS.push('--configuration');
+VALUE_FLAGS.push('--ids', '--fingerprint');
 const EVALUATION_FLAGS = ['--baseline', '--candidate', '--node', '--source', '--verify-node', '--verify-source'];
 VALUE_FLAGS.push(...EVALUATION_FLAGS.filter(flag => !VALUE_FLAGS.includes(flag)));
 const BOOLEAN_VALUES = ['true', 'false'];
@@ -318,7 +319,7 @@ async function runOperation(argv, { background = false } = {}) {
     }
     else result = { user: await users.readAgentUser(), required: users.agentUserRequired() };
   }
-  else if (['usage-queue', 'usage-retry', 'usage-cancel', 'usage-reconcile', 'usage-drain'].includes(operation)) {
+  else if (['usage-queue', 'usage-retry', 'usage-cancel', 'usage-reconcile', 'usage-drain', 'usage-auth-preview', 'usage-auth-rearm'].includes(operation)) {
     const queue = await import('./src/usage-queue.mjs');
     if (operation === 'usage-queue') result = { ok: true, jobs: await queue.listIncludedJobs() };
     else if (operation === 'usage-drain') {
@@ -337,6 +338,11 @@ async function runOperation(argv, { background = false } = {}) {
       }
     }
     else if (operation === 'usage-reconcile') result = await queue.archiveUnreplayableReasoning({ apply: has('--apply') });
+    else if (operation === 'usage-auth-preview' || operation === 'usage-auth-rearm') {
+      if (positional.length) throw new Error('Supply parent IDs with --ids.');
+      result = await queue.recoverDecisionAuthParents({ ids: value('--ids')?.split(','), fingerprint: value('--fingerprint'),
+        apply: operation === 'usage-auth-rearm' });
+    }
     else if (!positional[0]) throw new Error('Choose a queued job ID.');
     else if (operation === 'usage-cancel') result = { ok: true, job: await queue.cancelIncludedJob(positional[0]) };
     else result = await queue.retryIncludedJob(positional[0]);

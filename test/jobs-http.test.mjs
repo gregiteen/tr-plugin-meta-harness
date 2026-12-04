@@ -22,6 +22,7 @@ const host = file => import(pathToFileURL(path.join(ROOT, file)).href);
 const express = createRequire(path.join(ROOT, 'package.json'))('express');
 const base = '/api/meta-harness/jobs';
 const checkout = fileURLToPath(new URL('../', import.meta.url));
+const httpDeadlineMs = 15_000;
 
 async function http(t) {
   const { enforceLogin } = await host('src/server/auth.mjs');
@@ -45,11 +46,13 @@ async function http(t) {
   await once(server, 'listening');
   t.after(() => { server.closeAllConnections(); return new Promise(resolve => server.close(resolve)); });
   const tokens = Object.fromEntries(['jobs:read', 'jobs:write', 'chat:write'].map(scope => [scope, issueKey(scope, { scopes: [scope] }).token]));
-  const request = (suffix = '', { scope = 'jobs:read', method = 'GET', body, headers = {} } = {}) => fetch(
+  const request = (suffix = '', {
+    scope = 'jobs:read', method = 'GET', body, headers = {}, signal = AbortSignal.timeout(httpDeadlineMs),
+  } = {}) => fetch(
     `http://127.0.0.1:${server.address().port}${base}${suffix}`,
     { method, headers: { ...(scope ? { Authorization: `Bearer ${tokens[scope]}` } : {}),
       ...(body === undefined ? {} : { 'Content-Type': 'application/json' }), ...headers },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }), signal: AbortSignal.timeout(15_000) },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }), signal },
   );
   return { request, post: (suffix, body, scope = 'jobs:write') => request(suffix, { method: 'POST', body, scope }) };
 }
@@ -150,7 +153,7 @@ test('HTTP quota retries retain included-only admission and the selected brain c
   } });
 });
 
-test('the live stream delivers status, activity, question, approval and cancellation with replay', { timeout: 20_000 }, async t => {
+test('the live stream delivers status, activity, question, approval and cancellation with replay', async t => {
   const { request, post } = await http(t);
   const id = 'http-control-fixture';
   const script = `
@@ -168,10 +171,23 @@ test('the live stream delivers status, activity, question, approval and cancella
   const worker = spawn(process.execPath, ['--input-type=module', '-e', script], { stdio: ['ignore', 'pipe', 'inherit'] });
   const exited = once(worker, 'exit');
   t.after(async () => { if (worker.exitCode === null && worker.signalCode === null) worker.kill('SIGKILL'); await exited; });
-  assert.equal(String((await once(worker.stdout, 'data'))[0]).trim(), 'ready');
-  const stream = await request(`/${id}/events`);
+  const [ready] = await once(worker.stdout, 'data', { signal: AbortSignal.timeout(httpDeadlineMs) });
+  assert.equal(String(ready).trim(), 'ready');
+
+  // The live subscription spans separately authenticated controls. Give opening
+  // and terminal readback their own deadlines instead of charging control time to the stream.
+  const subscription = new AbortController();
+  t.after(() => subscription.abort());
+  const streamStep = async (label, operation) => {
+    const timer = setTimeout(() => subscription.abort(new Error(label)), httpDeadlineMs);
+    try { return await operation(); }
+    finally { clearTimeout(timer); }
+  };
+  const stream = await streamStep('Jobs stream did not open', () =>
+    request(`/${id}/events`, { signal: subscription.signal }));
+  assert.equal(stream.status, 200);
   assert.match(stream.headers.get('content-type'), /^text\/event-stream/);
-  const payload = stream.text();
+  const payload = stream.text().then(body => ({ body }), error => ({ error }));
   appendEvent(id, { kind: 'message', text: 'Working' });
   appendEvent(id, { kind: 'question', requestId: 'a-question', text: 'Which option?' });
   appendEvent(id, { kind: 'approval', requestId: 'an-approval', text: 'Approve the build?' });
@@ -181,8 +197,13 @@ test('the live stream delivers status, activity, question, approval and cancella
   assert.equal((await post(`/${id}/reply`, { request_id: 'a-question', text: 'Duplicate reply' })).status, 409);
   assert.equal((await post(`/${id}/approve`, { request_id: 'an-approval', value: 'deny' })).status, 200);
   assert.equal((await post(`/${id}/cancel`)).status, 200);
-  assert.deepEqual(await exited, [0, null]);
-  const frames = readFrames(await payload);
+  const exit = worker.exitCode !== null || worker.signalCode !== null
+    ? [worker.exitCode, worker.signalCode]
+    : await once(worker, 'exit', { signal: AbortSignal.timeout(httpDeadlineMs) });
+  assert.deepEqual(exit, [0, null]);
+  const { body, error } = await streamStep('Jobs stream did not finish after cancellation', () => payload);
+  if (error) throw error;
+  const frames = readFrames(body);
   assert.ok(['status', 'event', 'question', 'approval', 'result'].every(type => frames.some(frame => frame.type === type)));
   assert.ok(frames.every(({ id: seq, data }, i) => data.job_id === id && data.seq === seq &&
     Date.parse(data.timestamp) > 0 && (i === 0 || seq > frames[i - 1].id)));

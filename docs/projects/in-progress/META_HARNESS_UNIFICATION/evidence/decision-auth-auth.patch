@@ -1,0 +1,271 @@
+diff --git a/src/secrets-gateway.mjs b/src/secrets-gateway.mjs
+index c4e1bff..eb0278c 100644
+--- a/src/secrets-gateway.mjs
++++ b/src/secrets-gateway.mjs
+@@ -15,6 +15,7 @@ import { encryptSecrets, decryptSecrets, encryptSecretsSync, decryptSecretsSync
+ import { DEFAULT_KEYCHAIN_SERVICE, readKeychainPassword } from './secrets-keychain.mjs';
+ import { writeFileSecure, appendFileSecure } from './secure-file.mjs';
+ import { appendAuthMetadata, appendAuthMetadataAsync } from './metadata-state.mjs';
++import { AuthStoreError } from './store-failure.mjs';
+ 
+ export const META_KEY = '__tr_secrets_meta';
+ 
+@@ -60,6 +61,7 @@ export function secretsPassword({
+   readKeychain = readTrKeychainPassword,
+   readEnvFile = readTrEnvFilePassword,
+   readLaunchAgent = readTrLaunchAgentPassword,
++  onCarrierUnavailable,
+ } = {}) {
+   const fromEnv = env.TR_SECRETS_PASSWORD || env.TR_MASTER_PASSWORD;
+   if (fromEnv) return fromEnv;
+@@ -67,7 +69,7 @@ export function secretsPassword({
+     let fromKeychain;
+     if (readKeychain !== readTrKeychainPassword) fromKeychain = readKeychain(env) || null;
+     else {
+-      if (keychainPassword === undefined) keychainPassword = readKeychain(env) || null;
++      if (keychainPassword === undefined) keychainPassword = readKeychain(env, { onUnavailable: onCarrierUnavailable }) || null;
+       fromKeychain = keychainPassword;
+     }
+     if (fromKeychain) return fromKeychain;
+@@ -77,7 +79,7 @@ export function secretsPassword({
+   // The single Keychain read above may have timed out on a loaded machine. With no file carrier to
+   // answer instead, ask the Keychain again with longer waits before concluding there is no password.
+   if (env.TR_SECRETS_NO_KEYCHAIN !== '1' && readKeychain === readTrKeychainPassword && !keychainPassword) {
+-    keychainPassword = readTrKeychainPassword(env, 3) || null;
++    keychainPassword = readTrKeychainPassword(env, { attempts: 3, onUnavailable: onCarrierUnavailable }) || null;
+     return keychainPassword;
+   }
+   return null;
+@@ -155,15 +157,17 @@ export function readTrEnvFilePassword(env = process.env) {
+   }
+ }
+ 
+-function readTrKeychainPassword(env, attempts = 2) {
++function readTrKeychainPassword(env, { attempts = 2, onUnavailable } = {}) {
+   if (process.platform !== 'darwin') return null;
+   try {
+     return readKeychainPassword({
+       service: env.TR_SECRETS_KEYCHAIN_SERVICE || DEFAULT_KEYCHAIN_SERVICE,
+       account: env.USER || os.userInfo().username,
+       attempts,
++      onUnavailable,
+     });
+   } catch {
++    onUnavailable?.();
+     return null;
+   }
+ }
+@@ -211,16 +215,24 @@ export function saveSecretsSync(brainDir, obj) {
+  * Load raw secrets object (values included). Caller must not log values.
+  * @param {string} brainDir
+  */
+-export async function loadSecrets(brainDir) {
++export async function loadSecrets(brainDir, { requireReady = false } = {}) {
+   const filePath = resolveSecretsPath(brainDir);
+-  if (!fs.existsSync(filePath)) return {};
++  if (!requireReady && !fs.existsSync(filePath)) return {};
+ 
+-  const buf = fs.readFileSync(filePath);
+-  const password = secretsPassword();
++  let buf;
++  try { buf = fs.readFileSync(filePath); }
++  catch (error) {
++    if (!requireReady) throw error;
++    throw new AuthStoreError(error.code === 'ENOENT' ? 'auth_store_uninitialized' : 'auth_store_unreadable');
++  }
++  let carrierUnavailable = false;
++  const password = secretsPassword({ onCarrierUnavailable: requireReady ? () => { carrierUnavailable = true; } : undefined });
+ 
+-  if (!password) throw new Error('Unlock auth to read the encrypted credential store');
+-  if (isPlainJsonStore(buf)) throw new Error('Plaintext credential store refused; encrypted native auth store required');
+-  return decryptSecrets(buf, password);
++  if (!password) throw new AuthStoreError(carrierUnavailable ? 'auth_carrier_unavailable' : 'auth_store_locked');
++  if (isPlainJsonStore(buf)) throw new AuthStoreError('auth_store_format_refused');
++  if (!requireReady) return decryptSecrets(buf, password);
++  try { return await decryptSecrets(buf, password); }
++  catch { throw new AuthStoreError('auth_store_decrypt_failed'); }
+ }
+ 
+ /**
+diff --git a/src/secrets-keychain.mjs b/src/secrets-keychain.mjs
+index 7bbe154..26887bc 100644
+--- a/src/secrets-keychain.mjs
++++ b/src/secrets-keychain.mjs
+@@ -42,7 +42,7 @@ export function keychainAvailable({ platform = process.platform } = {}) {
+  * Current password held for a service/account, or null when there is no entry.
+  * The value is returned, never logged — callers compare it, they do not print it.
+  */
+-export function readKeychainPassword({ service, account = process.env.USER, run = spawnSync, attempts = 3 }) {
++export function readKeychainPassword({ service, account = process.env.USER, run = spawnSync, attempts = 3, onUnavailable }) {
+   if (!service) throw new Error('Keychain carrier requires a service name');
+   let res;
+   // `security` answers in milliseconds; on a loaded machine it can fail to start in time. A helper that
+@@ -58,7 +58,10 @@ export function readKeychainPassword({ service, account = process.env.USER, run
+     if (res.status === 0 || res.status === ITEM_NOT_FOUND) break;
+     if (attempt + 1 < attempts) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 250 * (attempt + 1));
+   }
+-  if (res.status !== 0) return null;
++  if (res.status !== 0) {
++    if (res.status !== ITEM_NOT_FOUND) onUnavailable?.();
++    return null;
++  }
+   // `security` terminates the value with a newline that is not part of it.
+   return (res.stdout || '').replace(/\n$/, '') || null;
+ }
+diff --git a/src/secrets-store.mjs b/src/secrets-store.mjs
+index 8fcffeb..68b38ee 100644
+--- a/src/secrets-store.mjs
++++ b/src/secrets-store.mjs
+@@ -7,6 +7,7 @@ import YAML from 'yaml';
+ import { credentialOrigin } from './credential-origin.mjs';
+ import { authLedger, authLedgerTail, appendAuthMetadata, appendAuthMetadataAsync } from './metadata-state.mjs';
+ import { resolveSecretsPath, resolveAuditPath, resolveUsagePath, secretsPassword, readTrEnvFilePassword, isPlainJsonStore, loadSecretsSync, saveSecretsSync, loadSecrets, saveSecrets, validateSecretsBuffer, replaceSecretsBufferAtomic, ensureMeta, appendAudit, appendAuditAsync, META_KEY } from './secrets-gateway.mjs';
++import { AuthStoreError } from './store-failure.mjs';
+ export * from './secrets-gateway.mjs';
+ 
+ /**
+@@ -243,9 +244,9 @@ export function buildSharedValueIndex(rows = []) {
+  * List secret keys with rich metadata only (no values).
+  * Annotates shared-value groups (same credential material under multiple keys/apps).
+  */
+-export async function listSecretsMeta(brainDir) {
++export async function listSecretsMeta(brainDir, { requireReady = false } = {}) {
+   const { getProvider, providerForKeyName } = await import('./provider-catalog.mjs');
+-  const secrets = ensureMeta(await loadSecrets(brainDir));
++  const secrets = ensureMeta(await loadSecrets(brainDir, { requireReady }));
+   const meta = secrets[META_KEY].keys || {};
+   const usageByKey = summarizeUsageByKey(brainDir, { days: 30 });
+   const keys = Object.keys(secrets).filter((k) => k !== META_KEY);
+@@ -597,16 +598,22 @@ export async function resolveSecretKey(brainDir, key, repo) {
+  * Get a secret value (CLI only — do not inject into surfaces).
+  */
+ export async function getSecret(brainDir, key, opts = {}) {
+-  const secrets = await loadSecrets(brainDir);
++  const secrets = await loadSecrets(brainDir, { requireReady: opts.requireReady === true });
+   if (!(key in secrets) || key === META_KEY) {
+     return { found: false, key };
+   }
+-  await appendAuditAsync(brainDir, {
+-    action: opts.action || 'get',
+-    key,
+-    actor: opts.actor || 'cli',
+-    project_id: opts.project_id || null,
+-  });
++  try {
++    await appendAuditAsync(brainDir, {
++      action: opts.action || 'get',
++      key,
++      actor: opts.actor || 'cli',
++      project_id: opts.project_id || null,
++    });
++  } catch (error) {
++    if (!opts.requireReady) throw error;
++    const busy = error?.message === 'Plugin state mutation is busy; timed out waiting for the guard';
++    throw new AuthStoreError(busy ? 'auth_audit_busy' : 'auth_audit_unavailable');
++  }
+   return { found: true, key, value: secrets[key] };
+ }
+ 
+diff --git a/src/store-failure.mjs b/src/store-failure.mjs
+new file mode 100644
+index 0000000..2b927cb
+--- /dev/null
++++ b/src/store-failure.mjs
+@@ -0,0 +1,21 @@
++const failures = {
++  auth_store_uninitialized: ['store_read', 'The encrypted credential store has not been initialized'],
++  auth_store_unreadable: ['store_read', 'Could not read the encrypted credential store'],
++  auth_store_locked: ['store_unlock', 'Unlock auth to read the encrypted credential store'],
++  auth_carrier_unavailable: ['store_unlock', 'The credential store carrier did not answer successfully'],
++  auth_store_format_refused: ['store_read', 'Plaintext credential store refused; encrypted native auth store required'],
++  auth_store_decrypt_failed: ['store_decrypt', 'Failed to decrypt secrets store'],
++  auth_audit_busy: ['credential_audit', 'The Auth credential audit store is busy'],
++  auth_audit_unavailable: ['credential_audit', 'Could not record the Auth credential audit'],
++};
++
++/** Safe to propagate across plugin boundaries. Native messages can contain private paths. */
++export class AuthStoreError extends Error {
++  constructor(code) {
++    const [stage, message] = failures[code];
++    super(message);
++    this.name = 'AuthStoreError';
++    this.code = code;
++    this.stage = stage;
++  }
++}
+diff --git a/test/decision-credential-readiness.spec.mjs b/test/decision-credential-readiness.spec.mjs
+new file mode 100644
+index 0000000..c86a357
+--- /dev/null
++++ b/test/decision-credential-readiness.spec.mjs
+@@ -0,0 +1,70 @@
++import fs from 'node:fs';
++import os from 'node:os';
++import path from 'node:path';
++import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
++import { readKeychainPassword } from '../src/secrets-keychain.mjs';
++import { getSecret, listSecretsMeta, resolveSecretsPath, saveSecrets } from '../src/secrets-store.mjs';
++
++describe('native credential reads requiring a ready store', () => {
++  let brain;
++  const requireReady = { requireReady: true };
++
++  beforeEach(() => {
++    brain = fs.mkdtempSync(path.join(os.tmpdir(), 'auth-credential-readiness-'));
++    vi.stubEnv('TR_SECRETS_PASSWORD', 'fixture-store-password');
++    vi.stubEnv('TR_MASTER_PASSWORD', '');
++    vi.stubEnv('TR_SECRETS_NO_KEYCHAIN', '1');
++    vi.stubEnv('TR_SECRETS_NO_HOST_CARRIER', '1');
++    vi.stubEnv('TR_ENV_FILE', path.join(brain, 'absent.env'));
++  });
++
++  afterEach(() => {
++    vi.unstubAllEnvs();
++    fs.rmSync(brain, { recursive: true, force: true });
++  });
++
++  it('distinguishes an uninitialized store from an initialized store missing the configured key', async () => {
++    await expect(getSecret(brain, 'SCOPED_DECISION_KEY', requireReady)).rejects.toMatchObject({
++      name: 'AuthStoreError', code: 'auth_store_uninitialized', stage: 'store_read',
++    });
++    await expect(listSecretsMeta(brain, requireReady)).rejects.toMatchObject({ code: 'auth_store_uninitialized' });
++    await expect(getSecret(brain, 'SCOPED_DECISION_KEY')).resolves.toEqual({ found: false, key: 'SCOPED_DECISION_KEY' });
++    await saveSecrets(brain, { DIFFERENT_PROJECT_KEY: 'fixture-only-credential' });
++    await expect(getSecret(brain, 'SCOPED_DECISION_KEY', requireReady)).resolves.toEqual({ found: false, key: 'SCOPED_DECISION_KEY' });
++  });
++
++  it('distinguishes locked, unreadable and undecryptable stores', async () => {
++    await saveSecrets(brain, {});
++    vi.stubEnv('TR_SECRETS_PASSWORD', '');
++    await expect(getSecret(brain, 'SCOPED_DECISION_KEY', requireReady)).rejects.toMatchObject({
++      code: 'auth_store_locked', stage: 'store_unlock',
++    });
++    vi.stubEnv('TR_SECRETS_PASSWORD', 'wrong-fixture-store-password');
++    await expect(getSecret(brain, 'SCOPED_DECISION_KEY', requireReady)).rejects.toMatchObject({
++      code: 'auth_store_decrypt_failed', stage: 'store_decrypt', message: 'Failed to decrypt secrets store',
++    });
++    const file = resolveSecretsPath(brain);
++    fs.unlinkSync(file);
++    fs.mkdirSync(file);
++    await expect(getSecret(brain, 'SCOPED_DECISION_KEY', requireReady)).rejects.toMatchObject({
++      code: 'auth_store_unreadable', stage: 'store_read',
++    });
++  });
++
++  it('fails at the audit stage without returning the configured credential or leaking a path', async () => {
++    await saveSecrets(brain, { SCOPED_DECISION_KEY: 'fixture-only-credential' });
++    fs.writeFileSync(path.join(brain, 'logs'), '');
++    await expect(getSecret(brain, 'SCOPED_DECISION_KEY', requireReady)).rejects.toMatchObject({
++      code: 'auth_audit_unavailable', stage: 'credential_audit', message: 'Could not record the Auth credential audit',
++    });
++  });
++
++  it('reports a failed Keychain carrier separately from a missing item', () => {
++    const onUnavailable = vi.fn();
++    const options = { service: 'test-only-service', account: 'test', attempts: 1, onUnavailable };
++    expect(readKeychainPassword({ ...options, run: () => ({ status: 44 }) })).toBeNull();
++    expect(onUnavailable).not.toHaveBeenCalled();
++    expect(readKeychainPassword({ ...options, run: () => ({ status: null, error: new Error('nonpublic helper detail') }) })).toBeNull();
++    expect(onUnavailable).toHaveBeenCalledExactlyOnceWith();
++  });
++});

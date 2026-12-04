@@ -101,6 +101,8 @@ capsule. The reasoning allowance, one-turn limit and usage controls still apply.
 - Included usage never fails a job. A usage limit on one included harness moves the work to another included harness. A harness at a reported limit still counts as the later independent reviewer, so the other family works now and the finished branch lands after the reset. When no included harness has allowance, the job is held under its original ID: the result has `held: true`, `status: "held"`, `resetsAt` and a `message`, the attached `orchestrate` command exits 75, and no failure alert is sent. A held job needs no action. A finished branch whose review gave no verdict is reviewed again on each retry, five times at most, before it needs a person.
 - `active-sessions --json`: redacted managed jobs that are currently running or starting on this node, with the actual harness once a provider session is observed.
 - `usage-reconcile [--apply]`: preview or archive expired internal reasoning records that have no replay request. Their originating workflows own future retries.
+- `usage-auth-preview [--ids <comma-separated-parent-ids>]`: read Decision Auth recovery evidence. An exact-ID preview provides the fingerprint for that selection.
+- `usage-auth-rearm --ids <comma-separated-parent-ids> --fingerprint <preview-fingerprint>`: revalidate and arm the approved original parents in the existing queue. Start with a verified installed planner and choose each batch using current capacity and active claims.
 - `agent-user [<name>|--clear]`: the non-root user Claude runs as when Metaharness runs as root on Linux.
 - `docs-ensure [--agent <id>]`, `docs-sources`, `docs-read --agent <id> --url <url>`: refresh missing documentation, list approved sources, read cached pages.
 
