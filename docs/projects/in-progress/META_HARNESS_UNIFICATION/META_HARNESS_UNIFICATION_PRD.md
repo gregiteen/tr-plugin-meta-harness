@@ -504,3 +504,31 @@ An accepted orchestration owns recovery through verified completion. A failed pl
 - R-LOAD-3: background git reads in the operator's checkout take no optional lock.
 - R-LOAD-4: the deferred reviewer path has its own test.
 - Out of scope, recorded for its owner: the 60 second context limit in host preflight, and admission of new orchestrations by machine load.
+
+## R55 native Claude retry and historical outcomes
+
+- Carry a typed native rate-limit failure and canonical reset into the original job's quota path. A recovered retry clears transient failure evidence. Successful assistant text never creates quota evidence.
+- Reselect an admitted independent reviewer after automatic reviewer quota, preserve the reviewed snapshot and original retry identity, and keep explicit reviewer selection binding. Preserve completed work while review is held.
+- Preserve planner launch evidence and cumulative measured caps across failover and durable replay. Stop capped retries when the remaining allowance cannot be proved.
+- Verify the exact installed release and continuity on the Mac mini and Cloud. Reconcile both historical Cloud quota jobs, both Lesson Fix requests, and the VibeBrain Remote continuation against saved state and terminal successor evidence.
+
+## R55 gate and recovery acceptance
+
+- Execute every configured gate on the finalized clean Mac mini revision. Bound Node file concurrency while retaining the complete test glob and all assertions. Resolve the installed Decision client for the boundary case so it executes.
+- Use the Decision Auth owner's exact SSE patch. Give stream opening, terminal readback, and worker waits separate deadlines and tie the stream to test cleanup. Verify status, activity, authorizations, cancellation, and replay through the existing HTTP entry point.
+- Preserve native quota evidence and the exact pending candidate when reviewer eligibility changes. Keep the independent verdict requirement and preserve the durable review hold through capacity refusals without counting those refusals as completed reviews.
+- Verify one coordinated release on the Mac mini and Cloud using the exact landed and running source identities. Require observed scheduler execution and a terminal owner-linked receipt per original job.
+
+## Included usage replay and capacity recovery requirements (R57; audit A-146)
+
+### R57 — Retry safe work on current admitted capacity, retain limits, and expose unresolved blockers
+
+- A quota-held job remains attached to its original queue/orchestration ID and is reconsidered when any policy-approved included route can safely continue. A stored provider reset is evidence for its matching quota scope, not a global ban on retry. `usage-drain` and `usage-retry` must recheck current admission through the owning workflow before launch.
+- Replays preserve completed subtasks and successful goal checks, resume only saved continuations, and review or land a completed branch without rerunning its worker. Explicitly cancelled and completed jobs, legacy internal reasoning without a replay request, and uncertain writes remain non-replayable until a person verifies/resubmits them.
+- Provider quota evidence is scoped to its provider, model and limit window/bucket. Fresh admission may supersede an expired or same-scope stale wall only. Evidence from a different model or bucket must not clear a still-valid provider wall. Transport/frame/output caps, transport failures, shared-capacity circuit-breaker holds, authentication and billing-policy refusals remain distinct failure classes; only true provider quota creates a provider reset wall.
+- An orchestration containing safely recoverable quota holds reports `held`/waiting, retains its durable checkpoint and original thread identity, and exposes a useful retry time derived from the earliest relevant blocker. A capacity hold with no provider reset does not invent one. A hold is not recorded as a failed thread or sent as a failure alert.
+- Caller-provided token, turn and dollar limits remain attached to retries and saved-session continuations. A capped replay can launch only when measured cumulative usage proves the remaining allowance. When cumulative usage is incomplete or cannot be attributed, the workflow retains its record with a concrete verification hold and starts no unbounded attempt.
+- A provider interruption must leave a durable replay record, or return a concrete verification/storage blocker that points to the original attempt. Queue write failures must never be swallowed as ordinary quota results. An already-created orchestration record remains recoverable if finalization fails.
+- The original eight holds reported at 08:10 UTC and the additional hold observed in the live queue are verified through their original IDs; tests use fixtures and do not replay those production records. The completed Codex transport correction at `a00f3ac` remains distinct from provider quota repair.
+
+The shared release must include the saved scheduler owner's live-admission patch. A stored provider reset must not defer a job whose original operation can run on a currently admitted route. Keep the included-only admission check, atomic claim, saved candidate and session, and terminal protections.

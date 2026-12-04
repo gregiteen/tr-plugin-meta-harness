@@ -7,10 +7,66 @@ import path from 'node:path';
 import { bindClaudeIncludedKey, bindClaudeMaxPlan, bindOpenRouter, enforceIncludedUsage, evaluateCodexAllowance, includedAdmission, openRouterAdmission, readIncludedPolicy } from '../src/included-usage.mjs';
 import { dispatchWithReceipt } from '../src/dispatch.mjs';
 import { resolvePool } from '../src/pool.mjs';
-import { archiveUnreplayableReasoning, cancelIncludedJob, listIncludedJobs, retryIncludedJob, queueIncludedJob, nextPipelineRetry } from '../src/usage-queue.mjs';
+import { archiveUnreplayableReasoning, cancelIncludedJob, listIncludedJobs, retryIncludedJob, queueIncludedJob, nextPipelineRetry, recoverLegacyQuota } from '../src/usage-queue.mjs';
 import { configDir } from '../src/paths.mjs';
 import { PluginStateStore } from '../src/ssss-store.mjs';
 import { classifyFailure, INCLUDED_BILLING } from '../src/worker.mjs';
+import { jobSuccessors, startJob } from '../src/jobs.mjs';
+
+test('legacy native quota evidence queues the original job once and resumes its saved session', async () => {
+  await enforceIncludedUsage();
+  const workspace = process.cwd();
+  const job = startJob('dispatch', { id: 'legacy-native-quota', cwd: workspace });
+  const sessionId = 'native-claude-session';
+  const file = job.log.replace(/\.log$/, '.events.jsonl');
+  const writeSession = (directory, request = {}) => fs.writeFileSync(file.replace('.events.jsonl', '.session.json'),
+    JSON.stringify({ workspace: directory, request: { agent: 'claude', ...request } }));
+  writeSession(workspace);
+  const failure = { ok: false, failureKind: 'agent', error: "You've hit your session limit · resets 10:10pm (UTC)" };
+  job.finish(failure);
+  fs.writeFileSync(file.replace('.events.jsonl', '.status.json'), JSON.stringify({ state: 'failed', session_id: sessionId }));
+  const time = '2026-12-03T21:24:39.000Z';
+  const events = [{ kind: 'session', text: `Claude session ${sessionId}`, sessionId },
+    { kind: 'error', text: 'rate_limit' }, { kind: 'finish', ...failure }];
+  const writeEvents = () => fs.writeFileSync(file, events.map(event => JSON.stringify({ ...event, t: time })).join('\n'));
+  writeEvents();
+  const resetsAt = '2026-12-03T22:10:00.000Z';
+  await assert.rejects(recoverLegacyQuota(job.job, { resetsAt: '2026-12-03T17:10:00.000Z' }), /explicit UTC reset/);
+  events.splice(1, 0, { kind: 'step-start', tool: 'Bash' });
+  writeEvents();
+  assert.match((await recoverLegacyQuota(job.job, { resetsAt, apply: true })).error, /Prior tool use/);
+  events.splice(1, 1);
+  writeEvents();
+  writeSession(workspace, { maxTurns: 1, maxTokens: 24_000 });
+  assert.match((await recoverLegacyQuota(job.job, { resetsAt, apply: true })).error, /explicit cap/);
+  writeSession(path.join(configDir(), 'missing-publisher-workspace'));
+  assert.match((await recoverLegacyQuota(job.job, { resetsAt, apply: true })).error, /no longer exists/);
+  writeSession(workspace);
+  assert.equal((await recoverLegacyQuota(job.job, { resetsAt })).registered, false);
+  const registrations = await Promise.all([recoverLegacyQuota(job.job, { resetsAt, apply: true }),
+    recoverLegacyQuota(job.job, { resetsAt, apply: true })]);
+  assert.equal(registrations.filter(receipt => receipt.registered).length, 1);
+  const held = await retryIncludedJob(job.job, { now: Date.parse(time), resume: async (origin, _text, options) => {
+    assert.equal(origin, job.job);
+    assert.equal(options.includedUsageOnly, true);
+    return { ok: false, failureKind: 'quota', resetsAt, launchPrevented: true };
+  } });
+  assert.equal(held.job.status, 'waiting');
+  assert.equal(held.job.resetsAt, resetsAt);
+  assert.equal(held.job.successorJobId, null);
+  const result = await retryIncludedJob(job.job, { now: Date.parse(resetsAt) - 1, resume: async (origin, text, options) => {
+    assert.equal(origin, job.job);
+    assert.match(text, /saved session/);
+    assert.equal(options.includedUsageOnly, true);
+    return { ok: true, parentJob: origin, job: 'verified-successor' };
+  } });
+  assert.equal(result.job.status, 'completed');
+  assert.equal(result.job.recovery.sessionId, sessionId);
+  assert.equal(result.job.successorJobId, 'verified-successor');
+  const continuation = startJob('resume', { id: 'verified-successor', cwd: workspace, parentJob: job.job });
+  continuation.finish({ ok: true, parentJob: job.job });
+  assert.deepEqual(jobSuccessors(job.job, job.startedAt, sessionId).map(row => row.id), ['verified-successor']);
+});
 
 test('explicit OpenRouter binding is scoped and its quota cannot enter the subscription queue', async () => {
   const keyName = 'TEST_OPENROUTER_API_KEY';
@@ -173,7 +229,7 @@ test('included usage rejects a paid route even when explicitly requested', async
   assert.equal(direct.launchPrevented, true);
 });
 
-test('an exhausted job is durable, waits for reset, and has a single retry claim', async () => {
+test('an exhausted job is durable, rechecks live admission before reset, and has a single retry claim', async () => {
   const reset = Date.now() + 60000;
   const request = { agent: 'codex', cwd, prompt: 'inspect the CLI contract', permissions: { read: true } };
   const result = await dispatchWithReceipt(request, { role: 'Dispatch',
@@ -183,12 +239,11 @@ test('an exhausted job is durable, waits for reset, and has a single retry claim
   assert.equal(result.queued, true);
   assert.equal(result.launchPrevented, true);
   assert.ok((await listIncludedJobs()).some(job => job.id === result.queueId && job.status === 'waiting'));
-  await assert.rejects(retryIncludedJob(result.queueId), /reset time has not arrived/);
   let launches = 0;
   const dispatch = async replay => { assert.equal(replay.prompt, request.prompt); launches++; return { ok: true }; };
   const attempts = await Promise.allSettled([
-    retryIncludedJob(result.queueId, { now: reset + 1, dispatch }),
-    retryIncludedJob(result.queueId, { now: reset + 1, dispatch }),
+    retryIncludedJob(result.queueId, { now: reset - 1, dispatch }),
+    retryIncludedJob(result.queueId, { now: reset - 1, dispatch }),
   ]);
   assert.equal(launches, 1);
   assert.equal(attempts.filter(attempt => attempt.status === 'fulfilled').length, 1);
@@ -227,14 +282,14 @@ test('a timed Claude subscription limit is a quota refusal in the provider timez
   });
 });
 
-test('a capacity-held pipeline can be automatically retried without losing its controls', async () => {
+test('a capacity-held pipeline is retried by live admission without losing its controls', async () => {
   await enforceIncludedUsage();
   const controls = { execute: true, mode: 'pipeline', maxTokens: 1000 };
   const reset = Date.now() + 60000;
   const queued = await queueIncludedJob({ agent: 'codex', cwd, prompt: 'pipeline task' }, {
     failureKind: 'circuit-breaker', resetsAt: new Date(reset).toISOString(),
   }, { role: 'Coordinate', launchPrevented: true, replay: { kind: 'coordinate', controls } });
-  assert.equal(await nextPipelineRetry(reset - 1), null);
+  assert.equal(await nextPipelineRetry(reset - 1), queued.id);
   assert.equal(await nextPipelineRetry(reset + 1), queued.id);
   const first = await retryIncludedJob(queued.id, { now: reset + 1, coordinate: async (task, options) => {
     assert.equal(task, 'pipeline task');
@@ -242,6 +297,7 @@ test('a capacity-held pipeline can be automatically retried without losing its c
     return { ok: false, queued: true, failureKind: 'circuit-breaker' };
   } });
   assert.equal(first.usageJob.status, 'waiting');
+  assert.equal(first.usageJob.reason, 'shared-capacity');
   assert.equal(await nextPipelineRetry(Date.parse(first.usageJob.finishedAt) + 120000), null);
   assert.equal(await nextPipelineRetry(Date.parse(first.usageJob.finishedAt) + 300001), queued.id);
 });

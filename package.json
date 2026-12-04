@@ -4,7 +4,7 @@
   "description": "Total Recall Metaharness plugin",
   "type": "module",
   "scripts": {
-    "test": "node --import ./test/isolate.mjs --test test/*.test.mjs",
+    "test": "node --import ./test/isolate.mjs --test --test-concurrency=2 test/*.test.mjs",
     "ssss": "ssss",
     "ssss:validate": "node src/verify-ssss.mjs --target ."
   },

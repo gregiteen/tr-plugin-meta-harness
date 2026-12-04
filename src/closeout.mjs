@@ -61,7 +61,7 @@ async function removeJobBranch(cwd, branch, expected, { remote = true, protected
 }
 
 export async function closeOutJob({ cwd, branch, baseCommit, commit = baseCommit, author, task, evidence, threadId,
-  dispatchFn, reviewer, availableHarnesses, allowUnknownAuth, includedUsageOnly, reviewFn, superseded = [] }) {
+  dispatchFn, reviewer, availableHarnesses, allowUnknownAuth, includedUsageOnly, retryId, reviewFn, superseded = [] }) {
   let directory, review, landing;
   let phase = 'landing';
   try {
@@ -91,7 +91,7 @@ export async function closeOutJob({ cwd, branch, baseCommit, commit = baseCommit
       phase = 'review-unavailable';
       const { executeCodeReview, reviewUnavailable, reviewBlocksPush } = await import('./review.mjs');
       review = await (reviewFn || executeCodeReview)({ cwd, author, task, evidence, threadId,
-        target: `${target.commit}...${candidate}`, dispatchFn, reviewer, availableHarnesses, allowUnknownAuth, includedUsageOnly });
+        target: `${target.commit}...${candidate}`, dispatchFn, reviewer, availableHarnesses, allowUnknownAuth, includedUsageOnly, retryId });
       if (review?.ok !== true || reviewUnavailable(review)) {
         throw new Error(review?.error || review?.reviewStoreError || review?.review?.summary || 'The reviewer gave no verdict.');
       }

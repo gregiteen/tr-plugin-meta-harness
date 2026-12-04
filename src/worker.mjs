@@ -6,6 +6,8 @@ import { spawn, execFileSync } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import { randomUUID } from 'node:crypto';
 import { recordTestAlert } from './test-alerts.mjs';
+import { classifyFailure, parseResetTime } from './failure-classification.mjs';
+export { classifyFailure, parseResetTime } from './failure-classification.mjs';
 
 /** These adapters can be told not to write. Any other runs read-only work only inside a disposable checkout. */
 export const READ_ONLY_ADAPTERS = ['codex', 'claude', 'agy', 'muse', 'pi'];
@@ -499,44 +501,6 @@ export function runProcess(binary, args, { cwd, input = '', timeoutMs = 300000, 
 }
 
 const frameReason = frame => frame.finished_reason || frame.status || frame.type || null;
-/** Turn "Resets in 119h40m44s" or "try again at 6:24 PM" into an instant. Returns null when no time is stated. */
-export function parseResetTime(text, now = new Date()) {
-  const span = String(text).match(/resets? in\s+(?:(\d+)h)?\s*(?:(\d+)m)?\s*(?:(\d+)s)?/i);
-  if (span && (span[1] || span[2] || span[3])) return new Date(now.getTime() + ((+span[1] || 0) * 3600 + (+span[2] || 0) * 60 + (+span[3] || 0)) * 1000).toISOString();
-  const dated = String(text).match(/(?:try again at|resets)\s+([A-Z][a-z]{2,8})\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4}),?\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)/i);
-  if (dated) {
-    const at = new Date(`${dated[1]} ${dated[2]}, ${dated[3]} ${dated[4]}:${dated[5] || '00'} ${dated[6]}`);
-    if (!Number.isNaN(at.getTime())) return at.toISOString();
-  }
-  const clock = String(text).match(/(?:try again at|resets)\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)(?:\s*\(([\w/+.-]+)\))?/i);
-  if (clock) {
-    const hour = (+clock[1] % 12) + (/pm/i.test(clock[3]) ? 12 : 0);
-    const minute = +clock[2] || 0;
-    if (+clock[1] < 1 || +clock[1] > 12 || minute > 59) return null;
-    if (clock[4]) {
-      let time;
-      try { time = new Intl.DateTimeFormat('en-GB', { timeZone: clock[4], hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }); }
-      catch { return null; }
-      const target = `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
-      const first = (Math.floor(now.getTime() / 60000) + 1) * 60000;
-      for (let candidate = first; candidate < first + 48 * 3600_000; candidate += 60000) {
-        if (time.format(candidate) === target) return new Date(candidate).toISOString();
-      }
-      return null;
-    }
-    const at = new Date(now); at.setSeconds(0, 0);
-    at.setHours(hour, minute);
-    if (at <= now) at.setDate(at.getDate() + 1);
-    return at.toISOString();
-  }
-  return null;
-}
-export function classifyFailure(message, now) {
-  const text = String(message || '');
-  if (/resource_exhausted|quota|usage limit|rate.?limit|too many requests|\b429\b|out of (?:credits|extra usage|usage credits)|hit your (?:\d+[- ](?:hour|day|week) )?limit|insufficient credits|credit balance (?:is )?too low|credit_balance_exhausted|session limit|requires more credits|can only afford|\b402\b/i.test(text)) return { failureKind: 'quota', resetsAt: parseResetTime(text, now) };
-  if (/not logged in|not authenticated|unauthenticated|please (log|sign) in|failed to authenticate|\b(?:login|oauth (?:session|token)) (?:has )?expired\b|\b401\b|invalid api key|missing_credential|no api key/i.test(text)) return { failureKind: 'auth' };
-  return { failureKind: 'agent' };
-}
 function frameError(frame) {
   const value = frame.error ?? (frame.is_error ? frame.result : undefined) ?? (frame.type === 'error' ? frame.message : undefined);
   return typeof value === 'string' ? value : value?.message || null;

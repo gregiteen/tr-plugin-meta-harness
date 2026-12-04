@@ -16,6 +16,7 @@ import { cancelIncludedJob, eligibleRetries, nextPipelineRetry,orchestrationJob,
 import { enforceIncludedUsage } from '../src/included-usage.mjs';
 import { configDir } from '../src/paths.mjs';
 import { PluginStateStore } from '../src/ssss-store.mjs';
+import { getThread } from '../src/threads.mjs';
 
 const tmp = t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mh-orch-'));
@@ -163,7 +164,7 @@ test('the same orchestration job recovers from a planner timeout and a worker qu
   const goal = 'Publish three verified changes';
   const work = [];
   let plans = 0;
-  const reset = Date.now() + 60_000;
+  const reset = Date.now() + 2 * 60 * 60_000;
   const fixtures = {
     ...decisionFixture(['codex']),
     policy: { enabled: false },
@@ -207,15 +208,44 @@ test('the same orchestration job recovers from a planner timeout and a worker qu
   assert.equal(second.queueId, id);
   assert.equal(second.failureKind, 'quota');
   assert.deepEqual(work, ['First change', 'Second change']);
-  assert.equal(await nextPipelineRetry(reset - 1), null);
+  assert.equal(getThread(second.threadId).status, 'active', 'a recoverable hold remains an open thread');
   const afterHold = Date.parse((await orchestrationJob(id)).finishedAt) + 300_001;
   assert.equal(await nextPipelineRetry(afterHold), id);
+  assert.ok(afterHold < reset, 'the retry is eligible before the old provider reset');
   const completed = await retry(afterHold);
   assert.equal(completed.ok, true);
   assert.equal(completed.job, id);
   assert.equal((await orchestrationJob(id)).status, 'completed');
   assert.equal(completed.subtasks[1].landing.commit, 'verified-commit');
   assert.deepEqual(work, ['First change', 'Second change', 'Resumed second change', 'Third change']);
+});
+
+test('planner quota failover preserves explicit caps using measured usage', async t => {
+  const cwd = tmp(t);
+  let plannerCalls = 0;
+  const out = await orchestrateGoal('Plan and execute a bounded task', {
+    cwd, execute: true, orchestrationId: 'planner-explicit-budget', maxBudgetUsd: 10, maxTokens: 1000,
+    policy: { enabled: false }, notify: false, ...decisionFixture(['codex', 'claude']),
+    modelValidator: () => ({ ok: true, source: 'catalog' }),
+    dispatchFn: async request => {
+      plannerCalls += 1;
+      if (plannerCalls === 1) {
+        assert.equal(request.agent, 'codex');
+        assert.equal(request.maxBudgetUsd, 10);
+        assert.equal(request.maxTokens, 1000);
+        return { ok: false, failureKind: 'quota', error: 'Session limit', resetsAt: '2026-12-04T05:00:00Z',
+          usage: { costUsd: 2, inputTokens: 100, outputTokens: 50 } };
+      }
+      assert.equal(request.agent, 'claude');
+      assert.equal(request.maxBudgetUsd, 8);
+      assert.equal(request.maxTokens, 850);
+      return { ok: true, response: JSON.stringify({ subtasks: [{ id: 't1', task: 'Bounded implementation' }] }),
+        usage: { costUsd: 1, inputTokens: 40, outputTokens: 10 } };
+    },
+    routeFn: async () => ({ ok: true }),
+  });
+  assert.equal(out.ok, true, JSON.stringify(out));
+  assert.equal(plannerCalls, 2);
 });
 
 test('the scheduler recovers a lost planner and holds uncertain writes under their original IDs', async t => {
@@ -269,6 +299,9 @@ test('finished work whose reviewer is at its usage limit is held, then only revi
   const cwd = tmp(t);
   const id = 'held-for-review';
   const resetsAt = new Date(Date.now() - 1000).toISOString();
+  const review = { ok: false, failureKind: 'quota', resetsAt };
+  const gate = { passed: true, tier: 'full' };
+  const goalCheck = { met: true, evidence: ['Finished and gated'] };
   let runs = 0, closeouts = 0;
   const fixtures = {
     ...decisionFixture(['codex']), policy: { enabled: false }, modelValidator: () => ({ ok: true, source: 'catalog' }),
@@ -276,13 +309,17 @@ test('finished work whose reviewer is at its usage limit is held, then only revi
     routeFn: async () => {
       runs += 1;
       return { ok: false, failureKind: 'review-unavailable', needsLanding: true, resetsAt,
+        review, gate, goalCheck,
         error: 'The independent reviewer is waiting for included usage.',
         branch: 'meta-harness/finished', commit: 'c'.repeat(40), baseCommit: 'b'.repeat(40), harness: 'codex', attempts: [] };
     },
     closeFn: async request => {
       closeouts += 1;
+      assert.equal(request.retryId, id, 'saved pending landing retains its original parent queue owner');
       assert.deepEqual([request.branch, request.commit, request.baseCommit, request.author],
         ['meta-harness/finished', 'c'.repeat(40), 'b'.repeat(40), 'codex']);
+      assert.deepEqual(request.evidence, { gate, goalCheck });
+      if (closeouts === 1) return { ok: false, failureKind: 'review-unavailable', needsLanding: true, resetsAt, review };
       return { ok: true, landing: { commit: 'landed-commit', verified: true } };
     },
   };
@@ -293,22 +330,28 @@ test('finished work whose reviewer is at its usage limit is held, then only revi
   assert.equal(first.status, 'held');
   assert.equal(first.needsReview, false);
   assert.match(first.message, /Held, not failed/);
-  assert.equal(first.subtasks[0].pendingLanding.attempts, 1);
+  assert.equal(first.subtasks[0].pendingLanding.attempts, 0);
   const later = Date.parse((await orchestrationJob(id)).finishedAt) + 300_001;
   assert.ok((await eligibleRetries(later)).includes(id));
-  const completed = await retryIncludedJob(id, { now: later, orchestrate: (task, options) => orchestrateGoal(task, { ...options, ...fixtures }) });
+  const orchestrate = (task, options) => orchestrateGoal(task, { ...options, ...fixtures });
+  const stillHeld = await retryIncludedJob(id, { now: later, orchestrate });
+  assert.equal(stillHeld.held, true, JSON.stringify(stillHeld));
+  assert.equal(stillHeld.subtasks[0].pendingLanding.attempts, 0);
+  assert.deepEqual(stillHeld.subtasks[0].gate, gate);
+  assert.deepEqual(stillHeld.subtasks[0].goalCheck, goalCheck);
+  const completed = await retryIncludedJob(id, { now: later, orchestrate });
   assert.equal(completed.ok, true, JSON.stringify(completed));
   assert.equal(completed.subtasks[0].landing.commit, 'landed-commit');
   assert.equal(runs, 1, 'the agent must not redo finished work');
-  assert.equal(closeouts, 1);
+  assert.equal(closeouts, 2);
 });
 
-test('held jobs in different workspaces all start after their reset; one workspace runs one retry at a time', async t => {
+test('held jobs in different workspaces recheck live admission; one workspace runs one retry at a time', async t => {
   const now = Date.now();
   const [one, two] = [tmp(t), tmp(t)];
   const store = new PluginStateStore(path.join(configDir(), 'usage-queue.json'), 'meta-harness');
   const held = (id, workspace) => ({ id, task: 'Held objective', workspace, role: 'Orchestrator', status: 'waiting', ownerPid: null,
-    attempts: 0, needsReview: false, resetsAt: new Date(now - 1000).toISOString(), finishedAt: new Date(now - 600_000).toISOString(),
+    attempts: 0, needsReview: false, resetsAt: new Date(now + 60 * 60_000).toISOString(), finishedAt: new Date(now - 600_000).toISOString(),
     replay: { kind: 'orchestrate', controls: {}, checkpoint: { phase: 'planning' } } });
   store.write([...store.read([]), held('hold-a', one), held('hold-b', two), held('hold-c', one)]);
   t.after(async () => { for (const id of ['hold-a', 'hold-b', 'hold-c']) await cancelIncludedJob(id).catch(() => {}); });

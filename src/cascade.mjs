@@ -199,7 +199,8 @@ export async function executeRoutedTask(task, options = {}) {
       const closeout = await closeOutJob({ cwd, branch, baseCommit, commit: attempt.commit || baseCommit, author: harness, task,
         evidence: reviewEvidence(options.jobId || process.env.TR_METAHARNESS_JOB, attempt), superseded,
         dispatchFn: options.dispatchFn, reviewFn: options.reviewFn, reviewer: options.reviewer,
-        allowUnknownAuth: options.allowUnknownAuth === true, availableHarnesses: options.availableHarnesses });
+        allowUnknownAuth: options.allowUnknownAuth === true, availableHarnesses: options.availableHarnesses,
+        includedUsageOnly: selection.requiresIncludedUsage === true, retryId: options.retryId });
       Object.assign(attempt, { ok: closeout.ok, review: closeout.review, failureKind: closeout.failureKind, error: closeout.error,
         ...(closeout.needsLanding ? { needsLanding: true } : {}) });
       if (closeout.failureKind !== 'review') {
