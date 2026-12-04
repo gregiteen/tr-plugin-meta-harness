@@ -668,6 +668,8 @@ Update the Jobs owner and Remote prompt client. Verify in a real browser through
 Test ordered Decision transport fallback, fail-closed invalid selections, retryable prelaunch failure, and safe re-admission of historical parents. Run the existing owner gates on the Mini. Verify the original iiiii-holdco parent and both admitted subscription harnesses using installed routing and exact queue receipts.
 ## Automated placement and closeout (2026-12-04)
 
+Exercise the early refusal receipt and verified capacity-hold transition. Observe the next real usage-drain receipt and compare the original queue IDs.
+
 Read the installed Cloudroom account verdict, fix any verified schema mismatch, and run the original analysis through the existing fallback path.
 
 Add project identity resolution to the owner Jobs transport, place the existing capacity refresh on the cloud daemon, and verify automatic discovery and live load with the installed runtime.

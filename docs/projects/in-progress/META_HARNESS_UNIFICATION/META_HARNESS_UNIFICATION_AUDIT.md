@@ -1007,6 +1007,8 @@ The installed Mini quota status shows Codex ready with measured included allowan
 The full gate also caught a prelaunch brief-path failure when a real abbreviated Git commit contained only digits. The parser discarded the token before asking Git to resolve it and validated against only one end of the range.
 ## Automated placement and closeout (2026-12-04)
 
+The 11:50 Mini usage-drain slot failed when a detached retry exited before writing its PID receipt. Early admission failures could leave an empty reserved log. The capacity-hold transition also rejected verified pre-planner recoveries that the queue had already deemed retryable.
+
 Cloudroom returned a Claude usage limit during the live automatic placement check, with one closed attempt and no Codex attempt. The capability catalog's Codex auth flag proves that the API supports login. Account response evidence is needed before changing admission.
 
 Automatic analysis currently requires repeated workspace mappings. The Brain Registry has stable project IDs and verified local paths that can identify the same registered checkout on another trusted node. The cloud daemon listed the System Monitor fleet refresh task as unplaced.

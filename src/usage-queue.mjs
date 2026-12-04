@@ -41,6 +41,10 @@ function publicJob({ replay, task, ...job }) {
   return { ...job, task: task.slice(0, 160), canRetry: Boolean(replay) && !job.needsReview };
 }
 
+function mayRetry(job) {
+  return job.status === 'waiting' && Boolean(job.replay) && (!job.needsReview || safeDecisionPlanningReplay(job));
+}
+
 export async function startOrchestrationJob(id, task, workspace, controls) {
   return mutateQueue(jobs => {
     const prior = jobs.find(job => job.id === id);
@@ -76,7 +80,7 @@ export async function holdHostRetry(id, capacity) {
   const outcome = heldForCapacity(id, capacity);
   return mutateQueue(jobs => {
     updateJob(jobs, id, job => {
-      if (job.status !== 'waiting' || !job.replay || job.needsReview) throw new Error('Only a replayable waiting job can be held.');
+      if (!mayRetry(job)) throw new Error('Only a replayable waiting job can be held.');
       return { ...job, hostCapacity: capacity, hostCapacityPending: true };
     });
     return outcome;
@@ -88,7 +92,7 @@ export async function holdHostDrain(ids, capacity) {
   return mutateQueue(jobs => {
     let changed = false;
     for (const job of jobs) {
-      if (!eligible.has(job.id) || job.status !== 'waiting' || !job.replay || job.needsReview) continue;
+      if (!eligible.has(job.id) || !mayRetry(job)) continue;
       Object.assign(job, { hostCapacity: capacity, hostCapacityPending: true });
       changed = true;
     }
@@ -294,10 +298,9 @@ export async function eligibleRetries(now = Date.now()) {
   const eligible = [];
   for (const job of jobs) {
     const workspace = retryWorkspace(job);
-    if (job.status !== 'waiting' || !job.replay || busy.has(workspace) ||
+    if (!mayRetry(job) || busy.has(workspace) ||
         (job.lesson && Date.parse(job.resetsAt) > now) ||
-        Date.parse(job.finishedAt) > now - 5 * 60_000 ||
-        (job.needsReview && !safeDecisionPlanningReplay(job))) continue;
+        Date.parse(job.finishedAt) > now - 5 * 60_000) continue;
     busy.add(workspace);
     eligible.push(job.id);
   }
@@ -368,7 +371,7 @@ export async function retryIncludedJob(id, { dispatch, route, coordinate, orches
   const included = (await readIncludedPolicy()).enabled;
   const claimed = await mutateQueue(jobs => updateJob(jobs, id, job => {
     if (job.status !== 'waiting') throw new Error('Only a waiting job can be retried.');
-    if (!job.replay || (job.needsReview && !safeDecisionPlanningReplay(job))) {
+    if (!mayRetry(job)) {
       throw new Error('Review the prior attempt and resubmit this task from its original workspace.');
     }
     if (!included && job.reason !== 'host-capacity' && !externalPlacement(job)) throw new Error('Included usage policy must be enabled to retry.');

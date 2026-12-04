@@ -132,7 +132,7 @@ export async function run(argv = [], { backgroundJobId } = {}) {
     return;
   }
   stopOnTermination();
-  let job, result, reservation, preparedDispatch;
+  let job, result, reservation, preparedDispatch, details;
   const previousJob = process.env.TR_METAHARNESS_JOB;
   try {
     const operation = args[0];
@@ -146,7 +146,7 @@ export async function run(argv = [], { backgroundJobId } = {}) {
       const cwd = path.resolve(preparedDispatch?.cwd || value('--cwd') || process.cwd());
       const task = preparedDispatch?.prompt || positional.join(' ');
       const parentJob = ['resume', 'fork', 'usage-retry'].includes(operation) ? positional[0] : undefined;
-      const details = { id: backgroundJobId || newJobId(), title: preparedDispatch?.title || value('--title'), task, cwd, parentJob };
+      details = { id: backgroundJobId || newJobId(), title: preparedDispatch?.title || value('--title'), task, cwd, parentJob };
       const local = isLocalExecutionNode(preparedDispatch?.node || value('--node') || 'local');
       const offloaded = operation === 'orchestrate' && placementOptions({ value, has, controls: orchestrationOptions(value, has) }) ||
         operation === 'usage-retry' && (await (await import('./src/usage-queue.mjs')).offloadedRetries([parentJob], savedOffload)).has(parentJob);
@@ -174,6 +174,11 @@ export async function run(argv = [], { backgroundJobId } = {}) {
   catch (error) {
     const message = String(error?.message || error);
     result = { ok: false, error: message };
+    if (backgroundJobId && details && !job) {
+      job = startJob(command, details);
+      result.failureKind = 'admission-unavailable';
+      result.launchPrevented = true;
+    }
     if (!argv.includes('--json')) console.error(`meta-harness: ${message}`);
     process.exitCode = 1;
   }
@@ -456,18 +461,22 @@ async function runOperation(argv, { background = false, preparedDispatch, origin
         const offloaded = await queue.offloadedRetries(eligible, savedOffload);
         if (localHold) await queue.holdHostDrain(eligible.filter(id => !offloaded.has(id)), capacity);
         const started = [];
+        const failures = [];
         let blocked;
         for (const next of eligible) {
           if (!offloaded.has(next) && (localHold || breaker || blocked)) continue;
-          const attempt = await detachRun([...argv.slice(0, 3), 'usage-retry', next, '--background', '--json']);
-          if (attempt.held) {
-            blocked = attempt.capacity;
-            continue;
+          try {
+            const attempt = await detachRun([...argv.slice(0, 3), 'usage-retry', next, '--background', '--json']);
+            if (attempt.held) blocked = attempt.capacity;
+            else started.push({ ...attempt, queueId: next });
+          } catch (error) {
+            failures.push({ queueId: next, error: error.message });
           }
-          started.push({ ...attempt, queueId: next });
         }
-        result = { ok: true, status: started.length ? 'started' : localHold || blocked ? 'held' : breaker ? 'in-progress' : 'idle',
-          started, ...(localHold || blocked ? { capacity: blocked || capacity } : {}), ...(breaker ? { reason: 'shared-capacity' } : {}) };
+        result = { ok: failures.length === 0, status: started.length ? 'started' : failures.length ? 'failed'
+          : localHold || blocked ? 'held' : breaker ? 'in-progress' : 'idle', started,
+          ...(failures.length ? { failures } : {}),
+          ...(localHold || blocked ? { capacity: blocked || capacity } : {}), ...(breaker ? { reason: 'shared-capacity' } : {}) };
       }
     }
     else if (operation === 'usage-reconcile') result = await queue.archiveUnreplayableReasoning({ apply: has('--apply') });

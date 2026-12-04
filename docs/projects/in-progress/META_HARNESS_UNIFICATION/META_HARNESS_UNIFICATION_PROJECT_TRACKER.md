@@ -2,6 +2,8 @@
 
 ## Automated placement and closeout (2026-12-04)
 
+- [ ] Verify the scheduled drain remains active through early launch errors and retains a receipt for each failed retry.
+
 - [ ] Verify live Claude exhaustion leads to an eligible Codex Cloudroom attempt. Original test job `mx9c5qs9-db651171` showed a closed Claude quota refusal.
 
 - 2026-12-04T18:50Z — The installed Cloudroom account status verified Claude Max and returned `missing` for Codex. The public login capability flag had been mistaken for account readiness. Persist per-harness quota limits so another eligible destination can take a held job before Claude's reset. Cloudroom's actual Codex sign-in remains required.

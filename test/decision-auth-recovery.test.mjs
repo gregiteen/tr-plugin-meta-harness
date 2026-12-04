@@ -10,7 +10,8 @@ import { configDir } from '../src/paths.mjs';
 import { requestRoutingSelection } from '../src/routing-decision.mjs';
 import { safeDecisionPlanningReplay } from '../src/decision-auth-recovery.mjs';
 import { PluginStateStore } from '../src/ssss-store.mjs';
-import { cancelIncludedJob, eligibleRetries, finishOrchestrationJob, recoverDecisionAuthParents, retryIncludedJob } from '../src/usage-queue.mjs';
+import { cancelIncludedJob, eligibleRetries, finishOrchestrationJob, holdHostDrain, holdHostRetry,
+  recoverDecisionAuthParents, retryIncludedJob } from '../src/usage-queue.mjs';
 
 const run = promisify(execFile);
 const workspace = process.cwd();
@@ -76,6 +77,20 @@ test('safe planning replay accepts only a verified original selection outage wit
     phase: 'planning', plannerLaunched: true,
   } } }, read), false);
   assert.equal(safeDecisionPlanningReplay(job, () => ({ result: { ...terminal, error: 'different result' } })), false);
+});
+
+test('destination admission can hold an automatically recoverable legacy planner', async () => {
+  const ready = parent('capacity-held-legacy-planner');
+  const unsafe = parent('capacity-refused-legacy-planner');
+  legacyReceipt(ready);
+  writeRows([ready, unsafe]);
+  const capacity = { verdict: 'hold', reasons: ['load-per-core-limit'] };
+  assert.ok((await eligibleRetries()).includes(ready.id));
+  assert.equal((await holdHostRetry(ready.id, capacity)).queued, true);
+  await assert.rejects(holdHostRetry(unsafe.id, capacity), /replayable waiting job/);
+  await holdHostDrain([ready.id, unsafe.id], capacity);
+  assert.deepEqual(readRows().find(job => job.id === ready.id).hostCapacity, capacity);
+  assert.equal(readRows().find(job => job.id === unsafe.id).hostCapacity, undefined);
 });
 
 test('preview and concurrent rearm preserve the original request, enforce approval and allow one claim', async () => {
