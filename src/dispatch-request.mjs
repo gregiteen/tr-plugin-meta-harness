@@ -17,11 +17,14 @@ const PUBLIC_FIELDS = [
   'agent', 'cwd', 'prompt', 'permissions', 'node', 'allowUnknownAuth', 'timeoutMs',
   'model', 'tools', 'settingSources', 'allowedTools',
   'goal', 'maxTurns', 'maxTokens', 'maxBudgetUsd', 'resultSchema', 'approvalPolicy', 'questionTimeoutMs', 'effort', 'fallbackModel', 'name',
-  'internalReasoning', 'includedPlanOnly', 'backgroundKey', 'queueIfExhausted', 'allowMissingPaths', 'priority', 'role',
+  'internalReasoning', 'includedPlanOnly', 'backgroundKey', 'queueIfExhausted', 'allowMissingPaths', 'priority', 'role', 'offloaded',
 ];
 
-/** Queue order for held work. Critical is reserved for operator alert responses and always drains first. */
-export const PRIORITIES = ['critical', 'high', 'normal', 'background'];
+/**
+ * Queue order for held work. `mission` is work Greg names mission-critical and drains first, ahead of
+ * operator alerts (Greg, 2026-12-04); not every Chat job is mission work. `critical` is operator alert responses, next.
+ */
+export const PRIORITIES = ['mission', 'critical', 'high', 'normal', 'background'];
 
 /** The plugin host stops a foreground command after 10 minutes; a detached background job is not under that limit. */
 export const FOREGROUND_TIMEOUT_MAX_MS = 540000;
@@ -60,6 +63,8 @@ export function validateDispatchRequest(request, { background = false } = {}) {
   const local = request.node === undefined || request.node === 'local';
   if (request.includedPlanOnly !== undefined && typeof request.includedPlanOnly !== 'boolean') throw new Error('includedPlanOnly must be a boolean');
   if (request.allowMissingPaths !== undefined && typeof request.allowMissingPaths !== 'boolean') throw new Error('allowMissingPaths must be a boolean');
+  // Set by mesh offload (AH-08): a full destination refuses the job instead of queueing or forwarding it.
+  if (request.offloaded !== undefined && typeof request.offloaded !== 'boolean') throw new Error('offloaded must be a boolean');
   if (request.priority !== undefined && !PRIORITIES.includes(request.priority)) throw new Error(`priority must be ${PRIORITIES.join(', ')}`);
   if (request.role !== undefined && (typeof request.role !== 'string' || !/^[A-Za-z][A-Za-z ]{0,39}$/.test(request.role))) throw new Error('role must be a short name');
   const roleRefusal = repairModelRefusal(request.agent, request.model, request.role)

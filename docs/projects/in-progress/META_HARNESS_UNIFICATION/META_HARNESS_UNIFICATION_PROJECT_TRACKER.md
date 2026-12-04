@@ -1210,3 +1210,17 @@ R55 coordination boundary: the continuation owner retains native quota classific
 - AH-09 is no longer an operator gate: the Codex login reaches Cloudroom through mesh Auth (tr-plugin-auth AUTH_CARD).
 
 - 2026-12-04T21:32Z — Claude (Opus 5.5, Chat session, at Greg's direction: "DID YOU FIX THE CACHE", "THE MESH OWNS AUTH AND ALL THE SECRETS"). Recorded AH-14 from the live cache miss and corrected AH-09 before any source change.
+
+- [ ] **AH-16:** `mission` priority drains ahead of operator alerts, for work Greg names mission-critical; Lesson Review keeps its place after alerts.
+- [ ] **AH-15:** Hosted Cloudroom account and Claude and Codex cloud runs as offload destinations.
+
+- 2026-12-04T21:50Z — Claude (Opus 5.5, Chat session, at Greg's direction: "WHAT WE ARE DOING IS MISSION CRITICAL FUCKIGN WORK RIGHT NOW", "NOT AL JOBS IN THE CHAT ARE"). Recorded AH-15 and AH-16 and the AH-08 placement findings. Implemented AH-08 and AH-16 in source. Moved eight Lesson Review rows and eleven older alert rows to `critical` with `usage-priority`; four of the Lesson rows are `needsReview` and need an owner decision. On Gregorys-Mac-mini.local with the isolate loader: `drain-order` 7/7, `fleet-placement` 9/9, the new `jobs-http` offload test 1/1. The refused-create test fails with the fix removed.
+- 2026-12-04T22:05Z — Claude (Opus 5.5). Independent review of the AH-08 diff found six defects, all fixed before release:
+  1. A destination could queue an offloaded job, and the origin re-offloaded it, which duplicated or orphaned it. Fixed with the `offloaded` marker, so a full destination refuses the job.
+  2. Offload observers counted as local managed jobs. Fixed with `observerOnly`.
+  3. Jobs could hop between nodes without limit. Fixed by the same marker.
+  4. Unregistered checkouts ran in a peer's home directory. Fixed: only home-directory work goes to the peer's global workspace.
+  5. Jobs API validation errors surfaced as server errors, which blocked failover. They now return 400.
+  6. The retry flag was not reset between runs. It is now reset each run.
+
+  Already-held rows now offload through the drain (AH-08 drain path). Focused files `fleet-placement`, `jobs-http` and `drain-order` pass 26/26 on Gregorys-Mac-mini.local. `host-admission` passes after an offload attempt that finds no node was made to restore the row's attempts and `finishedAt`.

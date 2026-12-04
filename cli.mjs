@@ -8,7 +8,7 @@ import { inspectNode, listTargets, executeCommand, executeOnNode, hostModule, re
 import { DOC_SOURCES } from './src/documentation.mjs';
 import { runDocumentationCommand } from './src/documentation-authority.mjs';
 import { manageRuntime, validateRuntimeOperation } from './src/runtime.mjs';
-import { dispatchRequest, launchBackgroundDispatch, launchDetachedJob, runDispatch } from './src/background-dispatch.mjs';
+import { dispatchRequest, launchBackgroundDispatch, launchDetachedJob, offloadHeldDispatch, runDispatch } from './src/background-dispatch.mjs';
 import { briefPathRefusal } from './src/brief-paths.mjs';
 import { PRIORITIES } from './src/dispatch-request.mjs';
 import { setupIntegrations } from './src/setup.mjs';
@@ -27,7 +27,7 @@ import { executeCodeReview } from './src/review.mjs';
 import { stopOnTermination, finishCancellation } from './src/termination.mjs';
 import { cancellationResult, readProgressStatus } from './src/worker.mjs';
 import { startJob, recordHeldJob, newJobId, cancelJob, exactJob, resolveJob, jobForBranch, jobSuccessors, jobSummary } from './src/jobs.mjs';
-import { readCapacityStatus, readFleetCapacity, readManagedJobCount, reserveCapacity } from './src/capacity.mjs';
+import { heldForCapacity, readCapacityStatus, readFleetCapacity, readManagedJobCount, reserveCapacity } from './src/capacity.mjs';
 import { appendCommand, waitingRequests } from './src/control.mjs';
 import { sessionOptions } from './src/session/run.mjs';
 import { placementOptions } from './src/fleet-placement.mjs';
@@ -47,6 +47,8 @@ VALUE_FLAGS.push('--priority', '--role');
 const EVALUATION_FLAGS = ['--baseline', '--candidate', '--node', '--source', '--verify-node', '--verify-source'];
 VALUE_FLAGS.push(...EVALUATION_FLAGS.filter(flag => !VALUE_FLAGS.includes(flag)));
 const BOOLEAN_VALUES = ['true', 'false'];
+// Set when a usage retry of a held read-only dispatch has no local capacity: the retry offers it to the mesh.
+let heldRetryCapacity = null;
 
 /** A boolean flag is on when present, unless an explicit `false` follows it (`--background false`). */
 export function flagOn(args, name) {
@@ -135,6 +137,7 @@ export async function run(argv = [], { backgroundJobId } = {}) {
   }
   stopOnTermination();
   let job, result, reservation, preparedDispatch, details;
+  heldRetryCapacity = null;
   const previousJob = process.env.TR_METAHARNESS_JOB;
   try {
     const operation = args[0];
@@ -156,8 +159,11 @@ export async function run(argv = [], { backgroundJobId } = {}) {
       if (task && !offloaded && (operation === 'orchestrate' || operation === 'usage-retry' ||
           local && (PLAN_OPERATIONS.includes(operation) || operation === 'dispatch'))) {
         reservation = await reserveCapacity(details.id);
-        if (!reservation.release) {
-          const queue = await import('./src/usage-queue.mjs');
+        const queue = reservation.release ? null : await import('./src/usage-queue.mjs');
+        // A held read-only dispatch retries by offering itself to an admitting mesh node (AH-08).
+        if (queue && operation === 'usage-retry' && (await queue.offloadableRetries([parentJob])).has(parentJob)) {
+          heldRetryCapacity = reservation.capacity;
+        } else if (queue) {
           const replay = preparedDispatch ? { kind: 'host-dispatch', request: preparedDispatch }
             : { kind: 'host-command', operation, argv: replayArguments(args, cwd) };
           result = { ...(operation === 'usage-retry' ? await queue.holdHostRetry(parentJob, reservation.capacity)
@@ -168,7 +174,7 @@ export async function run(argv = [], { backgroundJobId } = {}) {
         }
       }
       if (!result) {
-        job = startJob(operation, { ...details, observerOnly: Boolean(offloaded) });
+        job = startJob(operation, { ...details, observerOnly: Boolean(offloaded || heldRetryCapacity) });
         process.env.TR_METAHARNESS_JOB = job.job;
       }
     }
@@ -268,6 +274,12 @@ function savedOffload(args) {
   const { value, has } = parseArguments(args);
   try { return Boolean(placementOptions({ value, has, controls: orchestrationOptions(value, has) })); }
   catch { return false; }
+}
+
+/** Place a held read-only dispatch on the mesh; when no node takes it, it stays held under its original ID. */
+async function offloadRetry(request, queueId) {
+  const placed = await offloadHeldDispatch(request, process.env.TR_METAHARNESS_JOB);
+  return placed.fallbackSafe ? { ...heldForCapacity(queueId, heldRetryCapacity), reports: placed.reports } : placed;
 }
 
 function timeoutOption(value) {
@@ -482,12 +494,18 @@ async function runOperation(argv, { background = false, preparedDispatch, origin
         const localHold = capacity.verdict !== 'admit';
         const breaker = !localHold && evaluateRunawayBreakers().tripped;
         const offloaded = await queue.offloadedRetries(eligible, savedOffload);
-        if (localHold) await queue.holdHostDrain(eligible.filter(id => !offloaded.has(id)), capacity);
+        // Held read-only dispatches go to an admitting mesh node (AH-08), a few per pass; the destination's
+        // own capacity reading admits each one, and the rest wait for the next pass.
+        const offloadable = localHold && !breaker ? await queue.offloadableRetries(eligible) : new Set();
+        const admitting = offloadable.size ? (await readFleetCapacity()).nodes.filter(({ self, capacity: peer }) =>
+          !self && peer?.verdict === 'admit' && peer.saturated === false).length : 0;
+        const meshOffload = new Set(eligible.filter(id => offloadable.has(id) && !offloaded.has(id)).slice(0, Math.min(4, admitting)));
+        if (localHold) await queue.holdHostDrain(eligible.filter(id => !offloaded.has(id) && !meshOffload.has(id)), capacity);
         const started = [];
         const failures = [];
         let blocked;
         for (const next of eligible) {
-          if (!offloaded.has(next) && (localHold || breaker || blocked)) continue;
+          if (!offloaded.has(next) && !meshOffload.has(next) && (localHold || breaker || blocked)) continue;
           try {
             const attempt = await detachRun([...argv.slice(0, 3), 'usage-retry', next, '--background', '--json']);
             if (attempt.held) blocked = attempt.capacity;
@@ -521,7 +539,7 @@ async function runOperation(argv, { background = false, preparedDispatch, origin
     else result = await queue.retryIncludedJob(positional[0], {
       retryJobId: process.env.TR_METAHARNESS_JOB,
       replayHostCommand: (saved, options) => runOperation([...argv.slice(0, 3), ...saved], options),
-      replayHostDispatch: (request, options) => runDispatch(request, { ...options, jobId: process.env.TR_METAHARNESS_JOB }),
+      replayHostDispatch: (request, options) => heldRetryCapacity ? offloadRetry(request, options.retryId) : runDispatch(request, { ...options, jobId: process.env.TR_METAHARNESS_JOB }),
     });
     if (!result.ok) process.exitCode = 1;
   }

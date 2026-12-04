@@ -270,3 +270,27 @@ test('Mesh qualifies peer IDs, forwards controls to the installed owner, and ref
     job.finish({ ok: true });
   }
 });
+
+test('an offloaded dispatch keeps its result contract and role, and an unregistered origin uses the global workspace', async () => {
+  let launched;
+  const resultSchema = { type: 'object', properties: { verdict: { type: 'string' } }, required: ['verdict'] };
+  const created = await createDispatchJob({ prompt: 'Review notes.', brain: 'global', agent: 'codex', resultSchema, role: 'Reviewer', offloaded: true }, {
+    usagePolicy: async () => ({ enabled: true }),
+    resolve: async brain => { assert.equal(brain, 'global'); return { cwd: checkout }; },
+    launch: async request => { launched = request; return { job: 'offloaded.job' }; },
+  });
+  assert.equal(created.job_id, 'offloaded.job');
+  assert.deepEqual(launched.resultSchema, resultSchema);
+  assert.equal(launched.role, 'Reviewer');
+  assert.equal(launched.offloaded, true);
+  await assert.rejects(createDispatchJob({ prompt: 'Review notes.', brain: 'global', role: 'not a valid role!' }, {
+    usagePolicy: async () => ({ enabled: true }), resolve: async () => ({ cwd: checkout }), launch: async () => assert.fail('must not launch'),
+  }), error => error.status === 400);
+  await assert.rejects(createDispatchJob({ prompt: 'Review notes.', brain: 'global', resultSchema: ['not', 'an', 'object'] }, {
+    usagePolicy: async () => ({ enabled: true }), launch: async () => assert.fail('must not launch'),
+  }), /Invalid result schema/);
+  const global = await runJobAction('workspace', { brain: 'global' });
+  assert.equal(typeof global.cwd, 'string');
+  assert.ok(path.isAbsolute(global.cwd));
+  await assert.rejects(runJobAction('workspace', { brain: 'project:other' }), /registered project ID|Unsupported|Invalid/);
+});

@@ -74,7 +74,12 @@ function recoveryReason(recovery) {
 }
 
 export async function createDispatchJob(body, { launch = launchBackgroundDispatch, resolve = resolveSelection, usagePolicy = readIncludedPolicy } = {}) {
-  const { prompt, brain, agent = 'codex', model, cwd } = jobBody(body, ['prompt', 'brain', 'agent', 'model', 'cwd']);
+  // A held dispatch offloaded from a saturated origin keeps its structured result contract and model role.
+  const { prompt, brain, agent = 'codex', model, cwd, resultSchema, role, offloaded } =
+    jobBody(body, ['prompt', 'brain', 'agent', 'model', 'cwd', 'resultSchema', 'role', 'offloaded']);
+  if (resultSchema !== undefined && (!resultSchema || typeof resultSchema !== 'object' || Array.isArray(resultSchema))) {
+    throw jobError(400, 'Invalid result schema.');
+  }
   jobText(prompt, 'prompt');
   if (!/^[a-z][a-z0-9-]{0,63}$/.test(jobText(agent, 'agent', 64))) throw jobError(400, 'Invalid agent.');
   if (model !== undefined) jobText(model, 'model', 256);
@@ -84,10 +89,17 @@ export async function createDispatchJob(body, { launch = launchBackgroundDispatc
     throw jobError(403, 'This job requires included usage on its execution node.');
   }
   const selection = await resolve(brain, cwd);
-  const request = validateDispatchRequest({
-    prompt, agent, ...(model === undefined ? {} : { model }), cwd: cwd === undefined ? selection.cwd : workspace(cwd),
-    approvalPolicy: 'operator',
-  }, { background: true });
+  let request;
+  try {
+    request = validateDispatchRequest({
+      prompt, agent, ...(model === undefined ? {} : { model }), cwd: cwd === undefined ? selection.cwd : workspace(cwd),
+      approvalPolicy: 'operator', ...(resultSchema ? { resultSchema } : {}), ...(role === undefined ? {} : { role }),
+      ...(offloaded === undefined ? {} : { offloaded }),
+    }, { background: true });
+  } catch (error) {
+    // An invalid request is a refusal the caller can act on, never a server failure.
+    throw error.status ? error : jobError(400, error.message);
+  }
   const launchResult = await launch(request, { selection });
   if (!launchResult.held) return { job_id: launchResult.job };
   const recovery = heldForCapacity(launchResult.job, launchResult.capacity);
@@ -235,6 +247,8 @@ function eventBatch(snapshot, cursor) {
 export async function runJobAction(action, args) {
   if (action === 'create') return createDispatchJob(args);
   if (action === 'workspace') {
+    // Read-only work from a workspace with no registered project runs in the destination's global brain workspace.
+    if (args?.brain === 'global' && Object.keys(args).length === 1) return resolveSelection('global');
     const { projectId } = jobBody(args, ['projectId']);
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(jobText(projectId, 'project ID', 36))) {
       throw jobError(400, 'An exact registered project ID is required.');

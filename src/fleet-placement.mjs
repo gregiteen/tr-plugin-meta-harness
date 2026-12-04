@@ -1,5 +1,6 @@
 import path from 'node:path';
 import fs from 'node:fs';
+import os from 'node:os';
 import { setTimeout as wait } from 'node:timers/promises';
 import { hostModule, readPeerMetaHarness } from './executor.mjs';
 import { createJobTransport } from './jobs-mesh.mjs';
@@ -62,13 +63,23 @@ async function destinationCapacity(target, mesh) {
     : readPeerMetaHarness(target, ['capacity-status'], { mesh });
 }
 
-async function destinationRoute(operation, task, { node, cwd }) {
-  if (node !== 'local') return forwardRemoteOperation(operation, task, { node, cwd });
+async function destinationRoute(operation, task, { node, cwd, role }) {
+  if (node !== 'local') return forwardRemoteOperation(operation, task, { node, cwd, ...(role ? { role } : {}) });
   const { routeTask } = await import('./router.mjs');
-  return routeTask(task, { cwd, node, permissions: { read: true, write: false } });
+  return routeTask(task, { cwd, node, permissions: { read: true, write: false }, ...(role ? { role } : {}) });
 }
 
+// The destination refused the request itself (invalid, forbidden, missing workspace, switched-off brain): nothing started.
+const refusedCreate = new Set([400, 403, 404, 409]);
+
+/**
+ * `request` carries what the destination job keeps from the original dispatch: the model role
+ * (repair jobs), the structured result contract, and `offloaded`, which makes a full destination refuse
+ * the job instead of queueing or forwarding it. Work from the origin's own global workspace (its home
+ * directory) runs from the peer's global workspace; any other unregistered workspace stays on the origin.
+ */
 export async function placeFleetJob(task, { node, entries, discover }, { jobId, cwd: localCwd = process.cwd(), transport = createJobTransport(),
+  request = {}, homeDir = os.homedir(),
   loadMesh = () => hostModule('mesh'), chooseRoute = destinationRoute,
   readCapacity = destinationCapacity, projectIdFor = workspaceProjectId,
   cancelled = cancellationResult,
@@ -86,6 +97,10 @@ export async function placeFleetJob(task, { node, entries, discover }, { jobId, 
     try { projectId = await projectIdFor(localCwd); }
     catch (error) { reports.push({ node: 'local', reason: error.message }); }
   }
+  let globalOrigin = false;
+  if (discover && !projectId) {
+    try { globalOrigin = fs.realpathSync(localCwd) === fs.realpathSync(homeDir); } catch { globalOrigin = false; }
+  }
   const mapped = discover
     ? mesh.listEnrichedMeshNodes().map(target => ({ peer: target.hostname, target, cwd: target.self ? localCwd : null }))
     : entries.map(([peer, cwd]) => ({ peer, cwd, target: mesh.findMeshNode(peer) }));
@@ -98,7 +113,7 @@ export async function placeFleetJob(task, { node, entries, discover }, { jobId, 
       reports.push({ node: peer, reason: 'Mesh peer is offline or has no recorded access.' });
       return null;
     }
-    if (!cwd && !projectId) {
+    if (!cwd && !projectId && !globalOrigin) {
       reports.push({ node: peer, reason: 'The origin workspace has no matching registered project ID.' });
       return null;
     }
@@ -117,9 +132,10 @@ export async function placeFleetJob(task, { node, entries, discover }, { jobId, 
         return null;
       }
       const registryLookup = !cwd;
-      const workspace = cwd || (await transport('workspace', { projectId }, id)).cwd;
+      const brain = projectId ? `project:${projectId}` : 'global';
+      const workspace = cwd || (await transport('workspace', projectId ? { projectId } : { brain }, id)).cwd;
       if (typeof workspace !== 'string' || !path.isAbsolute(workspace)) throw new Error('The destination has no verified workspace.');
-      return { node: id, cwd: workspace, capacity, ...(registryLookup ? { brain: `project:${projectId}` } : {}) };
+      return { node: id, cwd: workspace, capacity, ...(registryLookup ? { brain } : {}) };
     } catch (error) {
       reports.push({ node: target.hostname, reason: error.message });
       return null;
@@ -136,7 +152,7 @@ export async function placeFleetJob(task, { node, entries, discover }, { jobId, 
     const prompt = offloadBrief(task);
     let route;
     try {
-      route = await chooseRoute('route', prompt, { node: peer, cwd });
+      route = await chooseRoute('route', prompt, { node: peer, cwd, ...(request.role ? { role: request.role } : {}) });
     } catch (error) {
       reports.push({ node: peer, reason: error.message });
       continue;
@@ -153,8 +169,12 @@ export async function placeFleetJob(task, { node, entries, discover }, { jobId, 
     let peerJob;
     try {
       peerJob = await transport('create', { prompt, ...(candidate.brain ? { brain: candidate.brain } : { cwd }),
-        agent: route.selected, model: route.model }, peer);
+        agent: route.selected, model: route.model,
+        ...(request.resultSchema ? { resultSchema: request.resultSchema } : {}), ...(request.role ? { role: request.role } : {}),
+        ...(request.offloaded ? { offloaded: true } : {}) }, peer);
     } catch (error) {
+      // An explicit refusal proves nothing started there, so the next destination may take the job.
+      if (refusedCreate.has(error.status)) { reports.push({ node: peer, reason: error.message }); continue; }
       return { ok: false, failureKind: 'transport', error: error.message, execution: { remote: peer !== 'local', node: peer, workspace: cwd } };
     }
     const execution = { remote: peer !== 'local', node: peer, workspace: cwd, remoteJob: peerJob.job_id };

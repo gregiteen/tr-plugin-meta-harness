@@ -192,12 +192,12 @@ export const isolatedReplay = job => job.replay?.kind === 'orchestrate' ||
 
 export { PRIORITIES };
 /**
- * Operator alert responses (critical) always drain first, then Lesson Review repairs with high,
- * then normal; Project Manager bulk work submits as background.
+ * Mission-critical work Greg names drains first, then operator alert responses (critical), then Lesson
+ * Review repairs with high, then normal; Project Manager bulk work submits as background.
  */
 export function retryPriority(job) {
   const priority = job.priority || job.replay?.controls?.priority || job.replay?.request?.priority;
-  if (priority === 'critical') return 0;
+  if (['mission', 'critical'].includes(priority)) return PRIORITIES.indexOf(priority);
   if (job.lesson) return PRIORITIES.indexOf('high');
   return PRIORITIES.includes(priority) ? PRIORITIES.indexOf(priority) : PRIORITIES.indexOf('normal');
 }
@@ -361,6 +361,18 @@ export async function offloadedRetries(eligible, savedOffload) {
     .map(job => job.id));
 }
 
+/**
+ * A read-only dispatch held on this node may run on an admitting mesh node instead (AH-08). The drain
+ * launches these even while local capacity is held; the retry places them or returns them to waiting.
+ */
+export const offloadableDispatch = job => job.replay?.kind === 'host-dispatch' &&
+  job.replay.request?.permissions?.write !== true && [undefined, 'local'].includes(job.replay.request?.node);
+
+export async function offloadableRetries(eligible) {
+  const ids = new Set(eligible);
+  return new Set(readRows(await queueStore()).filter(job => ids.has(job.id) && offloadableDispatch(job)).map(job => job.id));
+}
+
 /** Preserve legacy, non-replayable attempts before removing them from the waiting count. */
 export async function archiveUnreplayableReasoning({ apply = false, now = Date.now() } = {}) {
   const eligible = job => job.status === 'waiting' && job.role === 'Reasoning' && job.reason === 'included-usage-exhausted'
@@ -467,7 +479,9 @@ export async function retryIncludedJob(id, { dispatch, route, coordinate, orches
   } catch (error) {
     result = { ok: false, failureKind: 'execution', error: error.message };
   }
-  const held = claimed.replay.kind === 'coordinate' ? result.queued === true : ['quota', 'billing-policy', 'auth'].includes(result.failureKind);
+  // A held dispatch that no mesh node took stays waiting for capacity under its original ID.
+  const held = claimed.replay.kind === 'coordinate' ? result.queued === true
+    : ['quota', 'billing-policy', 'auth', 'host-capacity'].includes(result.failureKind);
   const updated = await mutateQueue(jobs => updateJob(jobs, id, job => {
     if (job.status !== 'running') throw new Error('Included usage job lost its claim.');
     return { ...job, ownerPid: null, status: result.cancelled ? 'cancelled' : result.ok ? 'completed' : held ? 'waiting' : 'failed',
@@ -478,7 +492,10 @@ export async function retryIncludedJob(id, { dispatch, route, coordinate, orches
           job.replay.request?.permissions?.write === true)),
       lastError: result.ok ? null : result.error,
       ...(job.replay.kind === 'legacy-quota' ? { successorJobId: retryJobId || result.job || null } : {}),
-      replay: held ? job.replay : null, finishedAt: new Date().toISOString() };
+      replay: held ? job.replay : null, finishedAt: new Date().toISOString(),
+      // No mesh node took the held dispatch and nothing launched: it stays exactly as a plain capacity hold.
+      ...(result.failureKind === 'host-capacity' && result.launchPrevented
+        ? { attempts: job.attempts - 1, finishedAt: job.finishedAt, hostCapacity: result.capacity, hostCapacityPending: true } : {}) };
   }));
   return { ...result, job: publicJob(updated), ...(claimed.replay.kind === 'coordinate' ? { usageJob: publicJob(updated) } : {}) };
 }

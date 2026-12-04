@@ -1,7 +1,7 @@
 {
   "id": "meta-harness",
   "name": "Metaharness",
-  "version": "0.5.41",
+  "version": "0.5.42",
   "description": "Discover, configure, document, track, and run coding agent harnesses through Total Recall across mesh nodes.",
   "configuration": {
     "fields": [
@@ -1012,7 +1012,7 @@
       },
       {
         "name": "usage-priority",
-        "description": "Change a waiting job's queue priority; critical (operator alerts) drains first",
+        "description": "Change a waiting job's queue priority: mission (work the owner names mission-critical) drains first, then critical (operator alerts)",
         "effect": "write",
         "output": "json",
         "args": [

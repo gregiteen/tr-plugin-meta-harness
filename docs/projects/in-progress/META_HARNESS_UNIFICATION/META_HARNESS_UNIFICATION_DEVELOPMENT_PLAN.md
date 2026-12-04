@@ -700,3 +700,9 @@ Work in worktree `mh-admission-all-load`, so the live linked checkout never load
 ## Documentation cache coverage — 2026-12-04
 
 AH-14: extend `test/documentation-collapse.test.mjs` with a catalog source whose index omits a page that a cached Markdown page links to; assert the page is cached under its `.md` URL, an extensionless duplicate is not cached twice, and a dead discovered link is skipped. Run the documentation tests and the fast gate on the Mac mini, release, then run `docs-refresh --agent codex` and verify `docs-read` returns `auth/ci-cd-auth.md`.
+
+## Mission priority and offload destinations — 2026-12-04
+
+1. AH-16: add `mission` ahead of `critical`; test the order in `test/drain-order.test.mjs`; document it in the skill and manifest; correct the global rules `chat-jobs-front-of-metaharness-queue` and `alerts-front-of-metaharness-queue`; after release, raise this thread's waiting jobs to `mission`.
+2. AH-08: tests in `test/fleet-placement.test.mjs` (global workspace, carried role and result schema, refused-create failover, offload guard) and `test/jobs-http.test.mjs` (create and workspace actions). Release with AH-14 and AH-16 as one version.
+3. AH-15: after the Cloudroom parity orchestration lands, add hosted Cloudroom and the Claude and Codex cloud task CLIs as placement candidates, each admitted on included usage only.

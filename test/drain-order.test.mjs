@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { configDir } from '../src/paths.mjs';
 import { PluginStateStore } from '../src/ssss-store.mjs';
-import { eligibleRetries, retryPriority, isolatedReplay, setIncludedJobPriority } from '../src/usage-queue.mjs';
+import { eligibleRetries, retryPriority, isolatedReplay, setIncludedJobPriority, offloadableRetries, retryIncludedJob, listIncludedJobs } from '../src/usage-queue.mjs';
 import { readManagedJobCount, registerExternalLoad } from '../src/capacity.mjs';
 
 const workspace = process.cwd();
@@ -56,8 +56,10 @@ test('the drain orders alert responses first, then Lesson Review and high, then 
     orchestration('alert-lesson', { lesson: { id: 'lesson-fix-y' }, priority: 'critical', startedAt: '2026-12-04T20:30:00.000Z' }),
   ]);
   assert.deepEqual(await eligibleRetries(), ['alert', 'alert-lesson', 'high', 'lesson', 'plain', 'pm', 'controls']);
-  assert.equal(retryPriority({ replay: { kind: 'host-dispatch', request: { priority: 'critical' } } }), 0);
-  assert.equal(retryPriority({ priority: 'unknown' }), 2);
+  assert.equal(retryPriority({ replay: { kind: 'host-dispatch', request: { priority: 'mission' } } }), 0);
+  assert.equal(retryPriority({ replay: { kind: 'host-dispatch', request: { priority: 'critical' } } }), 1);
+  assert.equal(retryPriority({ priority: 'mission', lesson: { id: 'lesson-fix-m' } }), 0);
+  assert.equal(retryPriority({ priority: 'unknown' }), 3);
   assert.equal(isolatedReplay({ replay: { kind: 'dispatch', request: { permissions: { write: true } } } }), false);
   assert.equal(isolatedReplay({ replay: { kind: 'route' } }), false);
 });
@@ -74,6 +76,17 @@ test('a waiting job moved to critical drains ahead of everything else', async ()
   await assert.rejects(setIncludedJobPriority('held-alert', 'urgent'), /Priority must be/);
   writeQueue([inPlace('done', { status: 'completed' })]);
   await assert.rejects(setIncludedJobPriority('done', 'critical'), /Only a waiting job/);
+});
+
+test('a mission-critical job drains ahead of operator alerts and Lesson Review', async () => {
+  writeQueue([
+    orchestration('lesson', { lesson: { id: 'lesson-fix-m' }, priority: 'high' }),
+    readOnly('alert', { priority: 'critical' }),
+    orchestration('chat-mission'),
+  ]);
+  assert.deepEqual(await eligibleRetries(), ['alert', 'lesson', 'chat-mission']);
+  assert.equal((await setIncludedJobPriority('chat-mission', 'mission')).priority, 'mission');
+  assert.deepEqual(await eligibleRetries(), ['chat-mission', 'alert', 'lesson']);
 });
 
 test('read-only alert responses in one workspace all lead the drain together', async () => {
@@ -95,4 +108,26 @@ test('external load counts as a managed job until released', async () => {
   await gate.release();
   assert.equal((await readManagedJobCount()).runningManagedJobs, before);
   await assert.rejects(registerExternalLoad('bad id with spaces'), /stable ID/);
+});
+
+test('held read-only dispatches are offered to the mesh, and one no node takes returns to waiting under its ID', async () => {
+  writeQueue([
+    readOnly('reader'),
+    inPlace('writer'),
+    readOnly('remote', { replay: { kind: 'host-dispatch', request: { agent: 'codex', cwd: workspace, prompt: 'x', node: 'macbook',
+      permissions: { read: true, write: false } } } }),
+    orchestration('orchestration'),
+  ]);
+  assert.deepEqual([...await offloadableRetries(['reader', 'writer', 'remote', 'orchestration'])], ['reader']);
+  const capacity = { verdict: 'hold', reasons: ['load'], loadPerCore: 1.2 };
+  const result = await retryIncludedJob('reader', { replayHostDispatch: async (request, { retryId }) => {
+    assert.equal(request.permissions.write, false);
+    assert.equal(retryId, 'reader');
+    return { ok: false, held: true, failureKind: 'host-capacity', launchPrevented: true, error: 'held', capacity };
+  } });
+  assert.equal(result.held, true);
+  const row = (await listIncludedJobs()).find(job => job.id === 'reader');
+  assert.deepEqual([row.status, row.reason, row.needsReview, row.canRetry, row.hostCapacityPending], ['waiting', 'host-capacity', false, true, true]);
+  assert.equal(row.attempts, 0);
+  assert.equal(row.finishedAt, undefined);
 });

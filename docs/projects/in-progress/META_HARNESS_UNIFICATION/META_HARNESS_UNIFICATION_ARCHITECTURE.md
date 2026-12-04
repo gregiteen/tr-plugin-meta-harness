@@ -732,3 +732,20 @@ Mesh offload reuses `placeFleetJob`. A held read-only local dispatch (worker hol
 ## Documentation cache coverage — 2026-12-04
 
 For a `catalog` source, `refreshDocumentation` also follows in-content links from each cached Markdown page (URL ending in `.md`), not only from `llms.txt`. HTML pages of a catalog source still contribute no links, because their navigation carries obsolete marketing links. An extensionless link found in a Markdown page is requested as its `.md` export, which is how the vendor serves Markdown and how catalog URLs are written, so a linked page and its catalog entry share one URL. Links found this way are `discovered`: a 404 or 410 is skipped and reported, not a refresh failure. The prefix filter and the page budget are unchanged.
+
+## Mission priority and offload destinations — 2026-12-04
+
+`PRIORITIES` is `mission, critical, high, normal, background`. `retryPriority` returns the index of `mission` or `critical` before the Lesson Review rule, so a mission or critical Lesson Review row keeps its level (AH-16).
+
+AH-08 as built: the background dispatch worker's hold branch starts the job record, then calls `offloadHeldDispatch` (`src/background-dispatch.mjs`) for a dispatch without write permission. That calls `placeFleetJob(prompt, { node: 'auto', discover: true }, { jobId, cwd, request: { resultSchema, role } })`. A result without `fallbackSafe` is the job's result; otherwise the worker holds the job locally as before and finishes the started record with the held result. In placement, an unregistered workspace asks the destination for `workspace { brain: 'global' }` and creates with `brain: 'global'`; `route` and `create` carry `role` and `resultSchema`; a create error with status 400, 403, 404 or 409 records a report and tries the next candidate. `runJobAction('workspace', { brain: 'global' })` resolves the global selection; `createDispatchJob` accepts and validates `resultSchema` and `role`.
+
+AH-15 destinations will be further placement candidates after mesh nodes, through their owners: Cloudroom for the hosted account, and the vendors' cloud task CLIs for Claude and Codex cloud runs.
+
+Drain path for rows already held (AH-08): `offloadableDispatch` marks a waiting `host-dispatch` row without write permission whose node is local. While local capacity is held and the breaker is clear, `usage-drain` launches up to four such rows per pass and marks the rest held as before. In `usage-retry`, a refused reservation for such a row no longer calls `holdHostRetry`; the retry claims the row and replays it through `offloadRetry`, which calls `offloadHeldDispatch`. A `fallbackSafe` placement returns `heldForCapacity`, and `retryIncludedJob` treats `host-capacity` as held: the row returns to `waiting` under its ID with `hostCapacityPending`, and the five-minute retry spacing applies.
+
+Ownership rules added after independent review (AH-08):
+- Every offloaded create carries `offloaded: true`. A destination worker that cannot reserve capacity for such a job finishes it as `not-ready` with `launchPrevented`. It never queues the job locally and never offloads it again. Placement then tries the next candidate or returns `fallbackSafe`, so the origin is the only owner that can hold the job, and a job moves at most one hop.
+- The origin's job record for an offload attempt is `observerOnly`, so remote work does not count toward the origin's managed jobs.
+- Placement uses a peer's global workspace only when the origin job ran in its own home directory, which is the origin's global workspace. Any other unregistered workspace stays on the origin.
+- The Jobs API maps a request validation error to HTTP 400, so placement fails over instead of reporting a transport failure.
+- The drain offers at most one held row per admitting peer in each pass, up to four, using `readFleetCapacity`.

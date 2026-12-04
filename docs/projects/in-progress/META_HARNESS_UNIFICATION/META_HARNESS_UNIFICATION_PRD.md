@@ -626,3 +626,11 @@ The recurring load on each node is reduced at the owner of each scheduled task, 
 ## Documentation cache coverage — 2026-12-04
 
 The documentation cache holds every official page that the vendor's catalog lists and every official page that a cached Markdown page links to under the same documentation prefix. A harness question answered from the cache must not fall through to the web because the vendor's catalog left a linked page out (AH-14).
+
+## Mission priority and offload destinations — 2026-12-04
+
+Work that Greg names mission-critical drains first, ahead of operator alerts (`--priority mission`). Not every Chat job is mission work. Operator alert responses drain next (`critical`), then Lesson Review and `high`, then normal, then `background` (AH-16).
+
+A held read-only dispatch keeps its result contract and model role on the destination. Work from a workspace with no registered project runs from the destination's global brain workspace. A destination that refuses the job passes it to the next admitted node (AH-08).
+
+Offload destinations include the hosted Cloudroom account and Greg's Claude and Codex cloud runs, each admitted only on included subscription usage (AH-15).

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import os from 'node:os';
 import test from 'node:test';
 import { placementOptions, placeFleetJob } from '../src/fleet-placement.mjs';
 import { placeSandboxJob } from '../src/sandbox-placement.mjs';
@@ -163,4 +164,95 @@ test('Cloudroom confirms closure before retrying the brief with another included
   assert.equal(result.ok, true);
   assert.equal(result.attempts[0].failureKind, 'quota');
   assert.deepEqual(calls, ['codex', 'close', 'claude-code', 'close']);
+});
+
+test('work from the origin home workspace runs from the peer global brain and keeps the role, result contract and offload marker', async () => {
+  const calls = [];
+  const resultSchema = { type: 'object', properties: { verdict: { type: 'string' } } };
+  const result = await placeFleetJob('Review notes.', { node: 'auto', discover: true }, {
+    cwd: os.tmpdir(), homeDir: os.tmpdir(),
+    request: { resultSchema, role: 'Reviewer', offloaded: true },
+    loadMesh: async () => ({ listEnrichedMeshNodes: () => [
+      { hostname: 'origin', online: true, self: true },
+      { hostname: 'peer', online: true, ip: 'peer', access: { ssh_user: 'reader' } },
+    ] }),
+    projectIdFor: async () => null,
+    readCapacity: async target => ({ ok: true, verdict: target.self ? 'hold' : 'admit', saturated: target.self === true,
+      loadObservedAt: new Date().toISOString(), loadPerCore: 0.2, runningManagedJobs: 0 }),
+    chooseRoute: async (_operation, _task, options) => {
+      assert.deepEqual(options, { node: 'peer', cwd: '/peer/global', role: 'Reviewer' });
+      return { ok: true, selected: 'codex', model: 'account-model', requiresIncludedUsage: true };
+    },
+    transport: async (action, data) => {
+      calls.push({ action, data });
+      if (action === 'workspace') return { cwd: '/peer/global' };
+      if (action === 'create') return { job_id: 'peer.job' };
+      return { frames: [{ type: 'result', data: { seq: 1, result: { ok: true, response: '{"verdict":"ok"}' } } }] };
+    },
+  });
+  assert.equal(result.ok, true);
+  assert.deepEqual(calls[0], { action: 'workspace', data: { brain: 'global' } });
+  const create = calls.find(({ action }) => action === 'create').data;
+  assert.equal(create.brain, 'global');
+  assert.equal(create.cwd, undefined);
+  assert.deepEqual(create.resultSchema, resultSchema);
+  assert.equal(create.role, 'Reviewer');
+  assert.equal(create.offloaded, true);
+});
+
+test('any other unregistered workspace stays on the origin', async () => {
+  const result = await placeFleetJob('Review notes.', { node: 'auto', discover: true }, {
+    cwd: os.tmpdir(), homeDir: '/nonexistent-home',
+    loadMesh: async () => ({ listEnrichedMeshNodes: () => [
+      { hostname: 'origin', online: true, self: true },
+      { hostname: 'peer', online: true, ip: 'peer', access: { ssh_user: 'reader' } },
+    ] }),
+    projectIdFor: async () => null,
+    readCapacity: async target => ({ ok: true, verdict: target.self ? 'hold' : 'admit', saturated: target.self === true,
+      loadObservedAt: new Date().toISOString(), loadPerCore: 0.2, runningManagedJobs: 0 }),
+    chooseRoute: async () => assert.fail('must not route'),
+    transport: async () => assert.fail('must not reach the peer'),
+  });
+  assert.equal(result.fallbackSafe, true);
+  assert.ok(result.reports.some(({ node, reason }) => node === 'peer' && /registered project/.test(reason)));
+});
+
+test('a destination that refuses the create passes the job to the next admitted node', async () => {
+  const created = [];
+  const result = await placeFleetJob('Review notes.', { node: 'auto', entries: [['first', '/repo1'], ['second', '/repo2']] }, {
+    loadMesh: async () => ({ findMeshNode: hostname => ({ hostname, ip: hostname, online: true, access: { ssh_user: 'reader' } }) }),
+    readCapacity: async ({ hostname }) => ({ ok: true, verdict: 'admit', saturated: false, loadObservedAt: new Date().toISOString(),
+      loadPerCore: hostname === 'first' ? 0.1 : 0.5, runningManagedJobs: 0 }),
+    chooseRoute: async () => ({ ok: true, selected: 'codex', model: 'account-model', requiresIncludedUsage: true }),
+    transport: async (action, _data, node) => {
+      if (action === 'create') {
+        created.push(node);
+        if (node === 'first') throw Object.assign(new Error('Brain is switched off.'), { status: 409 });
+        return { job_id: 'second.job' };
+      }
+      return { frames: [{ type: 'result', data: { seq: 1, result: { ok: true, response: 'done' } } }] };
+    },
+  });
+  assert.equal(result.ok, true);
+  assert.deepEqual(created, ['first', 'second']);
+  assert.equal(result.execution.node, 'second');
+});
+
+test('a held dispatch offloads only read-only work and falls back to the local hold on any failure', async () => {
+  const { offloadHeldDispatch } = await import('../src/background-dispatch.mjs');
+  let placed;
+  const writer = await offloadHeldDispatch({ prompt: 'p', cwd: '/repo', permissions: { write: true } }, 'job-1',
+    { place: async () => { throw new Error('must not place a writer'); } });
+  assert.equal(writer.fallbackSafe, true);
+  const reader = await offloadHeldDispatch({ prompt: 'Review.', cwd: '/repo', permissions: { read: true, write: false },
+    resultSchema: { type: 'object' }, role: 'Reviewer' }, 'job-2', { place: async (task, options, context) => {
+    placed = { task, options, context };
+    return { ok: true, execution: { node: 'peer' } };
+  } });
+  assert.equal(reader.ok, true);
+  assert.deepEqual(placed, { task: 'Review.', options: { node: 'auto', discover: true },
+    context: { jobId: 'job-2', cwd: '/repo', request: { resultSchema: { type: 'object' }, role: 'Reviewer', offloaded: true } } });
+  const broken = await offloadHeldDispatch({ prompt: 'Review.', cwd: '/repo' }, 'job-3',
+    { place: async () => { throw new Error('mesh unavailable'); } });
+  assert.deepEqual([broken.ok, broken.fallbackSafe, broken.error], [false, true, 'mesh unavailable']);
 });
