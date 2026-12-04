@@ -522,3 +522,7 @@ Focused verification covers the authenticated stream assertions and original-ID 
 ### Fleet discovery and sandbox placement
 
 Fleet status and peer admission must use live Mesh evidence on the first command. Route explicitly read-only jobs to eligible mapped peers. Keep development, builds, tests and quality gates on the Mini. Preserve the actual execution target in the result. Offer Cloudroom as a separate sandbox target, with explicit workspace, contained capabilities, acknowledged completion and cleanup.
+
+### MH-STASH-01 acceptance
+
+Protect the checkout and its dependency source while managed setup or execution owns either path. Verify that System Monitor can read the ownership and respects it at cleanup time. Retain automatic job-branch sweeping and require the existing review, test and authorization checks for landing. Keep a repeated refusal from extending an old quota wall. Verify that any early recheck preserves the original job and its usage limits. Account for all 19 stash paths before retiring the saved copy.

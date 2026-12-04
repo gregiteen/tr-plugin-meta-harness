@@ -632,3 +632,7 @@ Auth owns encrypted-store readiness and audit. Decision owns typed selection, cr
 The existing queue and daemon own retry admission. Reconcile the Auth-specific review release and fingerprint guards with the adjacent quota work before activation. The live-stream fixture uses phase-local deadlines for opening and draining the authenticated subscription, retaining the real Jobs router and child process.
 
 The landed R57 transport timeout remains in the Metaharness caller. The adjacent quota patch removes the reset-time veto at the same claim boundary where Auth recovery adds replay validation. Integration must retain live route admission and the Auth fingerprint guard. The installed queue batches use current capacity and the existing daemon placement.
+
+## MH-STASH-01 ownership boundaries
+
+Metaharness owns workspace claims and exposes the versioned inventory to System Monitor. System Monitor owns removal and checks ownership at the point of removal. The portable worker bundle must include any module that local dispatch imports. Keep branch inspection within the existing maintenance path and review any landing behavior against the existing closeout path. Compare the stored quota evidence, live admission and retry scheduler as one path before changing quota expiry.

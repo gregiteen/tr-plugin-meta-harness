@@ -917,3 +917,10 @@ A-D03 readback at 06:11:51 UTC and candidate preview at 06:13:11 UTC agree on al
 - The live-status fix initially made the maintenance HTTP router depend on live Mesh at module import. On the isolated test host, the router did not mount. Load its Mesh owner without probing and await discovery only for authenticated maintenance requests.
 - The orchestrator defaults to local execution. It has no configured peer workspaces or admission for offloaded work. Existing route execution creates an implementer branch and can run local builds and gates wherever the routed job runs.
 - Cloudroom Core responds to ready, capability and session reads. The installed plugin owns authenticated session creation, prompts, events and close. A configured Core or advertised model alone does not prove subscription eligibility or isolation from the host checkout. The environment supports direct workspaces as documented in the [Cloudroom Core setup](https://github.com/davidondrej/cloudroom/blob/main/core/docs/setup.md).
+
+## MH-STASH-01 intake
+
+- Stash `62a1dce7937f10ef5174597e24d488c3357d27c7` contains 19 paths, including two untracked files, and starts from `88e01b7`. Intake compared it with local `391881f` and verified remote `main` at `486f62f`.
+- Automatic branch sweeping already landed in `88e01b7`. The stash adds branch inspection and a manual landing path. The saved landing path pushes and deletes refs, so it must be checked against the existing closeout, test, review and authorization contract before reuse.
+- System Monitor's checkout cleanup loads `workspaceOwnership` and `beginWorkspaceRemoval` from the installed Metaharness owner. The Metaharness source on `main` lacks that module. The stash supplies it and adds claims to worktree creation, dependency provisioning and dispatch. This is source evidence. Installed compatibility and the cleanup race still need verification.
+- The stash suppresses refusals that echo an existing quota wall and proposes early rechecks. The history ending at `e3ee53a` has separate planner and retry accounting. Compare the two paths with the current queue before deciding where an early check belongs.

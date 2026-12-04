@@ -583,3 +583,10 @@ Correct native Claude quota classification and planner goal scope. Connect recov
 4. Verify current capacity, existing claims and a fresh exact-ID preview before rearming each approved batch through the installed operation. Capture its receipt and re-read all 76 original IDs. The coordinating Chat owns subsequent cloud installation.
 
 The source reconciliation, fixture repair and focused verification are recorded in the [recovery handoff](evidence/decision-auth-recovery-handoff-2026-12-04.md). The handoff pins the candidate trees and lists the Mini install, managed planning probe, exact preview, rearm and readback commands.
+
+## MH-STASH-01 reconciliation
+
+1. Compare each saved path against the current default branch. Preserve the stash while accounting for every path.
+2. Reconcile workspace claims with managed setup and the portable worker. Verify the versioned System Monitor contract and ownership at the removal boundary.
+3. Compare the saved branch maintenance commands with the automatic sweep and normal closeout. Compare the saved quota-wall changes with the retry branch ending at `e3ee53a` and preserve planner and usage accounting.
+4. Run focused Mac mini checks for workspace ownership, cleanup, branch maintenance and quota admission. Record the disposition of each saved path and the result of the integration checks in the tracker.
