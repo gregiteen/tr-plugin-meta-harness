@@ -1224,3 +1224,11 @@ R55 coordination boundary: the continuation owner retains native quota classific
   6. The retry flag was not reset between runs. It is now reset each run.
 
   Already-held rows now offload through the drain (AH-08 drain path). Focused files `fleet-placement`, `jobs-http` and `drain-order` pass 26/26 on Gregorys-Mac-mini.local. `host-admission` passes after an offload attempt that finds no node was made to restore the row's attempts and `finishedAt`.
+- 2026-12-04T22:15Z — Claude (Opus 5.5). Released 0.5.42 (`c8aff28`).
+  - On Gregorys-Mac-mini.local: full suite 728 tests, 726 pass, 0 fail, 2 skipped; `ssss:validate` ok.
+  - `release all`: published and confirmed on npm. Propagation's one failure is unrelated: in `documenso`, the `shiki/dist` module is missing from `node_modules`.
+  - Mac mini runs 0.5.42. The MacBook and cloud node stayed on 0.5.41 after `plugin update`.
+  - AH-12 root cause: installed core `total-recall-brain` 3.52.20 marks every default plugin ID `package` before reading its install source. A git-installed Metaharness is never compared with its remote, and the bundled refresh only replaces older versions, so a peer never updates.
+  - The unreleased core fix `4708296f` checks git sources but returns `held` on automatic runs, so peers still need a manual update. Remaining AH-12 work belongs to Total Recall core: automatic updates must move git-sourced defaults that are behind, and reconciliation must not rewrite git sources to bundled. It goes to the orchestrator.
+  - Peers were moved with `plugin install <git> --replace` (atomic, previous copy retained). MacBook verified at 0.5.42 `c8aff28`.
+  - `mx9i0o55-0c99eff7` (Auth and Cloudroom) is held with work remaining, and its priority is now `mission`.
