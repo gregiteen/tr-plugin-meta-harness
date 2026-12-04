@@ -86,10 +86,11 @@ export async function closeOutJob({ cwd, branch, baseCommit, commit = baseCommit
     checkedGit(cwd, ['merge-base', '--is-ancestor', baseCommit, commit], 'Verifying the job base');
     const patch = checkedGit(cwd, ['diff', '--binary', '--full-index', '--no-ext-diff', '--no-textconv', baseCommit, commit, '--'], 'Reading the completed job changes');
     if (!patch) {
+      landing = { commit: baseCommit, noChanges: true };
       phase = 'cleanup';
       for (const prior of superseded) await removeJobBranch(cwd, prior.branch, prior.commit, { remote: false });
       await removeJobBranch(cwd, branch, commit, { remote: false });
-      return { ok: true, landing: { commit: baseCommit, noChanges: true, branchDeleted: true } };
+      return { ok: true, landing: { ...landing, branchDeleted: true } };
     }
     if (!autoLand) {
       await approve(`${baseCommit}...${commit}`);
@@ -119,8 +120,19 @@ export async function closeOutJob({ cwd, branch, baseCommit, commit = baseCommit
 
       phase = 'landing';
       const beforePush = remoteHead(cwd);
-      if (beforePush.ref !== target.ref || beforePush.commit !== target.commit) throw new Error('The remote default changed during review.');
-      await guardedPush(cwd, [REMOTE, `${candidate}:${target.ref}`], 'Pushing the reviewed job to the default branch');
+      if (beforePush.ref !== target.ref) throw new Error('The repository changed its default branch during review.');
+      if (beforePush.commit !== target.commit) {
+        phase = 'landing-advanced';
+        throw new Error('The remote default changed during review.');
+      }
+      try {
+        await guardedPush(cwd, [REMOTE, `${candidate}:${target.ref}`], 'Pushing the reviewed job to the default branch');
+      } catch (error) {
+        // Re-read after a push failure. The remote may have accepted it or another closeout may have won the race.
+        const observed = remoteHead(cwd);
+        if (observed.ref === target.ref && observed.commit !== target.commit) phase = 'landing-advanced';
+        throw error;
+      }
     }
 
     const published = remoteHead(cwd);

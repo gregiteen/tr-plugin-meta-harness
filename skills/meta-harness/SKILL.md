@@ -1,7 +1,7 @@
 ---
 name: meta-harness
 description: Discover, route, coordinate, review and run coding agent harnesses through Total Recall across mesh nodes.
-version: 0.5.35
+version: 0.5.36
 repo_scoped: false
 ---
 
@@ -93,14 +93,14 @@ Included-plan reasoning budgets reserve space for the full Total Recall startup
 capsule. The reasoning allowance, one-turn limit and usage controls still apply.
 
 - `orchestrate "<task>" [--orchestrator <id>] [--execute] [--auto-review] [--gate] [--allow-same-family] [--wait|--background]`: the required job submission command. The orchestrator assigns work and returns the verified result to Chat.
-- `orchestrate "<task>" --execute --read-only --node auto --peer-workspaces '{"peer-a":"/absolute/repo","peer-b":"/absolute/repo"}'`: place an analysis job on a mapped peer with included usage. A recorded peer ID selects just that peer. The destination owns its read-only dispatch and the origin mirrors its events and terminal receipt.
+- `orchestrate "<task>" --execute --read-only`: rank local and eligible mesh workspaces by fresh load and active managed jobs. Discover peers by the same registered project ID. Use Cloudroom with an isolated analysis workspace when no suitable mesh route is available. Use `--peer-workspaces` for explicit workspace mappings and add `--sandbox-workspace` to allow Cloudroom fallback for those mappings. A recorded peer ID selects just that peer. The destination admits and runs the work. The origin mirrors the events and terminal receipt.
 - `orchestrate "<task>" --execute --read-only --node cloudroom --sandbox-workspace <name>`: use a new sandbox workspace. Start only after the sandbox proves an included subscription and an exact supported model. Supply the material to analyze in the brief. Run builds, test suites and quality gates on the designated build machine.
 - `process <action> [target] [task] [--node] [--cwd] [--name] [--tools] [--setting-sources] [--model] [--tail] [--read-only] [--no-detach] [--allow-unknown-auth]`: manage owned agent processes with SSSS lifecycle records.
 - `run-command` (JSON on stdin): run an explicit plugin command through the selected agent and node.
 - `chat-target --brains <list>`, `chat-default <adapter> [--url <url>]`: the default Chat harness for the selected brains.
 - `priority-cache [--add <checkout>|--remove <checkout>]`: operator only; show or change prioritized checkouts.
 - `included-status [--probe codex]`, `included-enforce`, `included-bind-claude`, `included-bind-claude-plan`, `included-bind-claude-token --key <name>`, `included-bind-agy`, `openrouter-bind <agent> <key> --model <id>`: the billing policy and its evidence. Operator only. `included-bind-agy` lets Antigravity run on the signed-in personal Google plan (Free, Pro or Ultra); a bound run is launched with the plan forced and with no Google API key or Cloud project in its environment, and it is refused while Antigravity's saved settings select an API key, paid AI credits or a Cloud project.
-- `capacity-status --json`: live load per core, CPU saturation, active managed jobs, and the admission verdict for this node. Add `--count-only` for the compact managed-job count. The plugin settings `maxLoadPerCore` and `maxManagedJobs` default to 0.85 and 4 on every node.
+- `capacity-status --json`: live load per core, CPU saturation, active managed jobs, and the admission verdict for this node. Add `--all` to include every recorded mesh node and explicit offline or missing-data statuses. Add `--count-only` for just the local managed-job count. The plugin settings `maxLoadPerCore` and `maxManagedJobs` default to 0.85 and 4 on every node.
 - `usage-queue`, `usage-retry <job>`, `usage-cancel <job>`: jobs waiting for host capacity or included usage. A capacity hold reports its reason and keeps the original job ID. Follow that ID with `watch`.
 - `successors <original-job>`: find newer receipts on the owning node from explicit parent links and the recorded native session. Verify each matching job's objective and result before deciding whether to continue.
 - `usage-recover <original-job> --resets-at <UTC timestamp> [--apply]`: preview or register a historical Claude dispatch that ended as an agent error despite a recorded native quota failure. The owner checks the exact saved session, reset, newer receipts, workspace, and prior tool use. Applying a verified recovery queues the original ID for the normal usage drain. A missing workspace or uncertain write needs the originating owner's continuation procedure.

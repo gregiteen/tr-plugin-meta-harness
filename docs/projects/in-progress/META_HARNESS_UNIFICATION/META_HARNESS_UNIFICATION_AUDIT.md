@@ -1005,3 +1005,8 @@ Finding: a background Lesson Review stopped on a 5-hour included-usage limit ("Y
 The installed Mini quota status shows Codex ready with measured included allowance and Claude ready. A route in the iiiii-holdco workspace admitted exact models on both. The original CTO parent `mx8g07e5-e034dc0c` remained queued with a Decision availability error before a planner launched. The configured `decision/default` profile had a primary and an Auth-backed fallback. Metaharness passed an explicit provider and disabled fallback, which reduced the profile to the primary. Its planner classified Decision unavailability as requiring review. The daemon therefore omitted otherwise safe original jobs.
 
 The full gate also caught a prelaunch brief-path failure when a real abbreviated Git commit contained only digits. The parser discarded the token before asking Git to resolve it and validated against only one end of the range.
+## Automated placement and closeout (2026-12-04)
+
+Automatic analysis currently requires repeated workspace mappings. The Brain Registry has stable project IDs and verified local paths that can identify the same registered checkout on another trusted node. The cloud daemon listed the System Monitor fleet refresh task as unplaced.
+
+Metaharness applies the origin host reservation before checking explicit mesh and Cloudroom placement. The peer selector compares job counts and has no destination load check. A Cloudroom startup exception refers to an undeclared variable and can hide its cleanup. Closeout holds an immutable branch when a reviewer is unavailable. Publication races and cleanup failures lack comparable durable retry handling.

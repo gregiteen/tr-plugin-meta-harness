@@ -593,3 +593,8 @@ A Lesson Review that hits a harness quota or 5-hour limit must fail over immedia
 ## Decision availability and original parent recovery (2026-12-04)
 
 Try the configured approved Decision profile targets in order. Accept only an exact pair admitted from the current destination inventory. A temporary selection failure before any new work preserves the original parent for automatic recovery. Keep jobs with uncertain prior effects, invalid selections or an unproven explicit limit under review.
+## Automated placement and closeout (2026-12-04)
+
+An automatic read-only job should use suitable registered checkouts across the mesh without the caller supplying peer paths. Only the exact project identity may be used for discovery. When suitable mesh capacity is unavailable, a dedicated Cloudroom analysis workspace may take the brief.
+
+Consider current destination load and verified model availability for eligible work. Route to the next safe destination when an admission attempt is refused, including the configured Cloudroom workspace. Continue publication and cleanup for the exact reviewed job branch through the existing scheduler. Persist the outcome of each step.

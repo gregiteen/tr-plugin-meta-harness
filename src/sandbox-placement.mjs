@@ -8,6 +8,7 @@ import { jobPaths } from './control.mjs';
 
 const harnesses = { codex: 'codex', claude: 'claude-code' };
 const terminal = new Set(['completed', 'failed', 'cancelled', 'interrupted']);
+const retryableAdmission = new Set(['quota', 'auth', 'model', 'not-ready', 'billing-policy']);
 
 async function configuredClient() {
   const { loadPluginModule } = await hostModule('plugin-runtime');
@@ -35,13 +36,19 @@ export async function placeSandboxJob(task, { sandbox }, { jobId, client: suppli
   cancelled = cancellationResult, pause = wait,
   progress = jobId ? createProgress({ file: jobPaths(jobId).events, harness: 'orchestrate', startFields: { mirror: true } }) : null,
 } = {}) {
-  const client = suppliedClient || await configuredClient();
-  const [ready, caps] = await Promise.all([client.getReady(), client.getCapabilities()]);
+  let client, ready, caps;
+  try {
+    client = suppliedClient || await configuredClient();
+    [ready, caps] = await Promise.all([client.getReady(), client.getCapabilities()]);
+  } catch (error) {
+    return { ok: false, failureKind: 'not-ready', launchPrevented: true, error: error.message };
+  }
   if (!ready.ready || caps.direct_workspaces !== true || caps.command_guard !== true) {
-    return { ok: false, failureKind: 'not-ready', error: 'The sandbox needs a ready Core with direct workspaces and the command guard.' };
+    return { ok: false, failureKind: 'not-ready', launchPrevented: true,
+      error: 'The sandbox needs a ready Core with direct workspaces and the command guard.' };
   }
   const inventory = Array.isArray(caps.harnesses) ? caps.harnesses : [];
-  const approvedPairs = (await Promise.all(Object.entries(harnesses).map(async ([harness, external]) => {
+  const accounts = await Promise.allSettled(Object.entries(harnesses).map(async ([harness, external]) => {
     const entry = inventory.find(candidate => candidate.id === external);
     if (!entry || caps[`${harness}_auth`] !== true) return [];
     const account = await client.getAccountStatus(harness);
@@ -49,35 +56,58 @@ export async function placeSandboxJob(task, { sandbox }, { jobId, client: suppli
     return (entry.models || []).flatMap(({ model }) =>
       typeof model === 'string' && model.trim() && (harness !== 'claude' || model.startsWith('claude-'))
         ? [{ harness, model }] : []);
-  }))).flat();
+  }));
+  let approvedPairs = accounts.flatMap(account => account.status === 'fulfilled' ? account.value : []);
   if (!approvedPairs.length) {
+    if (accounts.some(account => account.status === 'rejected')) {
+      return { ok: false, failureKind: 'not-ready', launchPrevented: true, error: 'Cloudroom could not verify its subscription accounts.' };
+    }
     return { ok: false, failureKind: 'billing-policy', error: 'No sandbox harness proved a connected subscription and an exact model inventory.' };
   }
-  const selection = await route(task, { approvedPairs, availableHarnesses: [...new Set(approvedPairs.map(pair => pair.harness))],
-    includedUsageOnly: true, permissions: { read: true, write: false } });
-  const pair = approvedPairs.find(({ harness, model }) => harness === selection.selected && model === selection.model);
-  if (!selection.ok || !pair || selection.requiresIncludedUsage !== true) {
-    return { ok: false, failureKind: selection.failureKind || selection.deferred?.failureKind || 'not-ready',
-      resetsAt: selection.deferred?.resetsAt ?? null, error: selection.error || 'No sandbox model passed subscription admission.' };
-  }
+  const prompt = offloadBrief(task);
+  if (Buffer.byteLength(prompt) > 32768) return { ok: false, failureKind: 'brief', error: 'The sandbox brief exceeds 32,768 bytes.' };
+  const attempts = [];
+  while (approvedPairs.length) {
+    if (cancelled()) return cancelled();
+    const selection = await route(task, { approvedPairs, availableHarnesses: [...new Set(approvedPairs.map(pair => pair.harness))],
+      includedUsageOnly: true, permissions: { read: true, write: false } });
+    const pair = approvedPairs.find(({ harness, model }) => harness === selection.selected && model === selection.model);
+    if (!selection.ok || !pair || selection.requiresIncludedUsage !== true) {
+      return { ok: false, failureKind: selection.failureKind || selection.deferred?.failureKind || 'not-ready',
+        launchPrevented: !attempts.length, resetsAt: selection.deferred?.resetsAt ?? null,
+        ...(selection.decisionUnavailable ? { decisionUnavailable: true } : {}),
+        error: selection.error || 'No sandbox model passed subscription admission.', attempts };
+    }
+    const result = await runSandboxAttempt(client, sandbox, pair, prompt, { cancelled, pause, progress });
+    const outcome = { ...result, ...pair, decisionId: selection.decisionId ?? null };
+    attempts.push(outcome);
+    if (outcome.ok || outcome.cancelled || !retryableAdmission.has(outcome.failureKind) ||
+        !['closed', 'absent'].includes(outcome.cleanup)) return { ...outcome, attempts };
 
+    // Account exhaustion cannot be cleared by selecting another model on the same subscription.
+    approvedPairs = approvedPairs.filter(candidate => outcome.failureKind === 'model'
+      ? candidate.model !== pair.model || candidate.harness !== pair.harness : candidate.harness !== pair.harness);
+  }
+  const resetsAt = attempts.map(attempt => attempt.resetsAt).filter(at => Number.isFinite(Date.parse(at))).sort()[0];
+  return { ...(attempts.findLast(attempt => attempt.failureKind === 'quota') || attempts.at(-1)), resetsAt, attempts };
+}
+
+async function runSandboxAttempt(client, sandbox, pair, prompt, { cancelled, pause, progress }) {
   const nonce = randomUUID().replaceAll('-', '');
   const startId = `mh-start-${nonce}`;
   const promptId = `mh-prompt-${nonce}`;
   const workspace = `mh-${nonce}`;
   const execution = { node: 'cloudroom', workspace, sessionId: `cr_${startId}`, remote: true };
-  const prompt = offloadBrief(task);
-  if (Buffer.byteLength(prompt) > 32768) return { ok: false, failureKind: 'brief', error: 'The sandbox brief exceeds 32,768 bytes.' };
   if (cancelled()) return cancelled();
 
-  let needsClose = false;
+  let creating = true;
   let result;
   try {
-    needsClose = true;
     const accepted = await client.createSession({ requestId: startId, harness: harnesses[pair.harness], model: pair.model,
       workspace, workspaceName: sandbox, commandGuard: true,
       systemPrompt: 'Use only the information supplied in the prompt. Return text without calling tools, reading files, changing files or executing commands.' });
     if (accepted?.session_id !== execution.sessionId) throw new Error('Sandbox start returned an unexpected session ID.');
+    creating = false;
     progress?.event({ kind: 'placement', text: 'Sandbox accepted job', ...execution });
     if (cancelled()) result = cancelled();
     else {
@@ -85,30 +115,28 @@ export async function placeSandboxJob(task, { sandbox }, { jobId, client: suppli
       result = await followPrompt(client, execution.sessionId, promptId, { pause, cancelled, progress });
     }
   } catch (error) {
-    // With no definitive HTTP rejection, the start may have reached Core. Retain its deterministic ID.
-    created ||= !error.status;
-    result = { ok: false, failureKind: 'transport', error: error.message };
+    const failureKind = creating ? { 401: 'auth', 403: 'billing-policy', 429: 'quota' }[error.status] : null;
+    result = { ok: false, failureKind: failureKind || 'transport', error: error.message };
   }
   let cleanup;
-  if (needsClose) {
-    try {
-      await client.closeSession(execution.sessionId, { requestId: `mh-close-${nonce}` });
-      const deadline = Date.now() + 20000;
-      for (;;) {
-        const status = await client.getSession(execution.sessionId);
-        if ((status.session || status).state === 'closed') {
-          cleanup = 'closed';
-          break;
-        }
-        if (Date.now() >= deadline) throw new Error('The sandbox session did not confirm closure.');
-        await pause(500);
+  // An unanswered request may have created a session. Always reconcile its exact ID.
+  try {
+    await client.closeSession(execution.sessionId, { requestId: `mh-close-${nonce}` });
+    const deadline = Date.now() + 20000;
+    for (;;) {
+      const status = await client.getSession(execution.sessionId);
+      if ((status.session || status).state === 'closed') {
+        cleanup = 'closed';
+        break;
       }
-    } catch (error) {
-      cleanup = error.status === 404 ? 'absent' : error.message;
-      if (result.ok) result = { ...result, ok: false, failureKind: 'cleanup', error: cleanup };
+      if (Date.now() >= deadline) throw new Error('The sandbox session did not confirm closure.');
+      await pause(500);
     }
+  } catch (error) {
+    cleanup = error.status === 404 ? 'absent' : error.message;
+    if (result.ok) result = { ...result, ok: false, failureKind: 'cleanup', error: cleanup };
   }
-  return { ...result, execution, harness: pair.harness, model: pair.model, decisionId: selection.decisionId ?? null, cleanup };
+  return { ...result, execution, cleanup };
 }
 
 async function followPrompt(client, session, request, { pause, cancelled, progress }) {

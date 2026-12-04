@@ -155,6 +155,7 @@ test('a stale remote branch cannot be overwritten after the review', async t => 
   } });
   assert.equal(result.ok, false);
   assert.match(result.error, /changed during review/);
+  assert.equal(result.failureKind, 'landing-advanced');
   assert.equal(fixture.remoteGit('rev-parse', 'HEAD').trim(), otherCommit);
   assert.equal(fixture.git('rev-parse', job.branch).trim(), job.commit);
 });

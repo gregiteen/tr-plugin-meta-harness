@@ -9,6 +9,13 @@ test('offload requires an explicit read-only job, with separate peer and sandbox
   assert.deepEqual(placementOptions(options), { node: 'auto', entries: [['macbook', '/build/repo'], ['cloud', '/srv/repo']] });
   assert.throws(() => placementOptions({ ...options, controls: { gate: true } }), /build host/);
   assert.throws(() => placementOptions({ ...options, has: () => false }), /read-only/);
+  assert.deepEqual(placementOptions({ ...options, value: () => undefined }),
+    { node: 'auto', discover: true, sandbox: 'metaharness-analysis' });
+  source['--sandbox-workspace'] = 'review';
+  assert.equal(placementOptions(options).sandbox, 'review');
+  source['--node'] = 'macbook';
+  assert.throws(() => placementOptions(options), /--node auto/);
+  delete source['--sandbox-workspace'];
   source['--peer-workspaces'] = '{"macbook":"relative"}';
   assert.throws(() => placementOptions(options), /absolute peer path/);
   delete source['--peer-workspaces'];
@@ -17,17 +24,54 @@ test('offload requires an explicit read-only job, with separate peer and sandbox
   assert.deepEqual(placementOptions(options), { node: 'cloudroom', sandbox: 'read-only' });
 });
 
-test('automatic fleet routing selects an idle eligible peer and follows its real receipt', async () => {
+test('automatic discovery uses the destination registration for the exact project identity', async () => {
+  const projectId = '6426db71-e695-4edc-a325-4b711a490920';
   const calls = [];
-  const result = await placeFleetJob('Summarize the supplied notes.', { node: 'auto', entries: [['busy', '/repo1'], ['idle', '/repo2']] }, {
+  const result = await placeFleetJob('Review notes.', { node: 'auto', discover: true }, {
+    cwd: '/origin/checkouts/repo',
+    loadMesh: async () => ({ listEnrichedMeshNodes: () => [
+      { hostname: 'origin', online: true, self: true },
+      { hostname: 'peer', online: true, ip: 'peer', access: { ssh_user: 'reader' } },
+    ] }),
+    projectIdFor: async cwd => {
+      assert.equal(cwd, '/origin/checkouts/repo');
+      return projectId;
+    },
+    readCapacity: async target => ({ ok: true, verdict: target.self ? 'hold' : 'admit', saturated: target.self === true,
+      loadObservedAt: new Date().toISOString(), loadPerCore: target.self ? 1.5 : 0.2, runningManagedJobs: 0 }),
+    chooseRoute: async (_operation, _task, { node, cwd }) => {
+      assert.equal(node, 'peer');
+      assert.equal(cwd, '/peer/registered/repo');
+      return { ok: true, selected: 'codex', model: 'account-model', requiresIncludedUsage: true };
+    },
+    transport: async (action, data) => {
+      calls.push({ action, data });
+      if (action === 'workspace') return { cwd: '/peer/registered/repo' };
+      if (action === 'create') return { job_id: 'peer.job' };
+      return { frames: [{ type: 'result', data: { seq: 1, result: { ok: true, response: 'Reviewed.' } } }] };
+    },
+  });
+  assert.equal(result.ok, true);
+  assert.deepEqual(calls[0], { action: 'workspace', data: { projectId } });
+  assert.equal(calls[1].data.brain, `project:${projectId}`);
+  assert.equal(calls[1].data.cwd, undefined);
+});
+
+test('automatic fleet routing filters held destinations, ranks fresh load, and follows the peer receipt', async () => {
+  const calls = [];
+  const result = await placeFleetJob('Summarize the supplied notes.', { node: 'auto',
+    entries: [['busy', '/repo1'], ['idle', '/repo2'], ['loaded', '/repo3'], ['stale', '/repo4']] }, {
     loadMesh: async () => ({ findMeshNode: host => ({ hostname: host, ip: host, online: true, access: { ssh_user: 'reader' } }) }),
+    readCapacity: async ({ hostname }) => ({ ok: true, verdict: hostname === 'busy' ? 'hold' : 'admit',
+      loadObservedAt: new Date(Date.now() - (hostname === 'stale' ? 300_000 : 0)).toISOString(),
+      loadPerCore: { busy: 1.4, idle: 0.2, loaded: 0.7, stale: 0.01 }[hostname],
+      saturated: hostname === 'busy', runningManagedJobs: hostname === 'idle' ? 2 : 0 }),
     chooseRoute: async (_operation, _task, { node }) => {
       assert.equal(node, 'idle');
       return { ok: true, selected: 'codex', model: 'account-model', requiresIncludedUsage: true };
     },
     transport: async (action, data, node) => {
       calls.push({ action, data, node });
-      if (action === 'list') return { jobs: node === 'busy' ? [{ state: 'running' }] : [] };
       if (action === 'create') return { job_id: 'idle.job' };
       return { frames: [{ type: 'result', data: { seq: 12, result: { ok: true, response: 'summary' } } }] };
     },
@@ -36,6 +80,19 @@ test('automatic fleet routing selects an idle eligible peer and follows its real
   assert.deepEqual(result.execution, { remote: true, node: 'idle', workspace: '/repo2', remoteJob: 'idle.job' });
   assert.equal(calls.filter(({ action }) => action === 'create').length, 1);
   assert.match(calls.find(({ action }) => action === 'create').data.prompt, /Do not run builds, tests, quality gates/);
+});
+
+test('an unanswered peer create stops failover and retains the destination', async () => {
+  const result = await placeFleetJob('Review notes.', { node: 'auto', entries: [['peer', '/repo']] }, {
+    loadMesh: async () => ({ findMeshNode: hostname => ({ hostname, ip: hostname, online: true, access: { ssh_user: 'reader' } }) }),
+    readCapacity: async () => ({ ok: true, verdict: 'admit', saturated: false, loadObservedAt: new Date().toISOString(),
+      loadPerCore: 0.1, runningManagedJobs: 0 }),
+    chooseRoute: async () => ({ ok: true, selected: 'codex', model: 'account-model', requiresIncludedUsage: true }),
+    transport: async () => { throw new Error('Connection interrupted'); },
+  });
+  assert.equal(result.failureKind, 'transport');
+  assert.equal(result.fallbackSafe, undefined);
+  assert.equal(result.execution.node, 'peer');
 });
 
 test('sandbox verifies the exact subscription model, the prompt receipt, and closed state', async () => {
@@ -72,4 +129,38 @@ test('sandbox verifies the exact subscription model, the prompt receipt, and clo
   assert.equal(result.cleanup, 'closed');
   assert.equal(calls[0].commandGuard, true);
   assert.equal(calls[1], 'close');
+});
+
+test('Cloudroom confirms closure before retrying the brief with another included account', async () => {
+  const calls = [];
+  let requestId, active;
+  const result = await placeSandboxJob('Review the supplied notes.', { sandbox: 'review' }, {
+    client: {
+      getReady: async () => ({ ready: true }),
+      getCapabilities: async () => ({ direct_workspaces: true, command_guard: true, codex_auth: true, claude_auth: true,
+        harnesses: [{ id: 'codex', models: [{ model: 'codex-plan-model' }] },
+          { id: 'claude-code', models: [{ model: 'claude-plan-model' }] }] }),
+      getAccountStatus: async () => ({ state: 'connected', plan: 'pro' }),
+      createSession: async options => {
+        active = options.harness;
+        calls.push(active);
+        return { session_id: `cr_${options.requestId}` };
+      },
+      sendPrompt: async (_session, options) => { requestId = options.requestId; },
+      getEvents: async () => ({ events: active === 'codex'
+        ? [{ sequence: 1, kind: 'usage_limited', data: { request_id: requestId } }]
+        : [{ sequence: 1, kind: 'text_delta', data: { request_id: requestId, delta: 'Reviewed.' } },
+          { sequence: 2, kind: 'receipt', data: { request_id: requestId, state: 'completed' } }] }),
+      closeSession: async () => { calls.push('close'); },
+      getSession: async () => ({ state: 'closed' }),
+    },
+    route: async (_task, { approvedPairs }) => {
+      const { harness, model } = approvedPairs[0];
+      return { ok: true, selected: harness, model, requiresIncludedUsage: true };
+    },
+  });
+  assert.equal(result.harness, 'claude');
+  assert.equal(result.ok, true);
+  assert.equal(result.attempts[0].failureKind, 'quota');
+  assert.deepEqual(calls, ['codex', 'close', 'claude-code', 'close']);
 });

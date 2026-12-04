@@ -157,8 +157,10 @@ async function recoverAbandonedJobs(jobs, now) {
   return mutateQueue(rows => {
     for (const job of rows.filter(abandoned)) {
       const checkpoint = job.replay?.checkpoint;
+      const closeouts = new Set(checkpoint?.outcomes?.filter(outcome => outcome.pendingLanding).map(outcome => outcome.id));
       const executionUncertain = job.replay?.kind !== 'orchestrate' ||
-        (checkpoint?.phase === 'executing' && checkpoint.inFlight?.length !== 0);
+        (checkpoint?.phase === 'executing' && (!Array.isArray(checkpoint.inFlight) ||
+          checkpoint.inFlight.some(id => !closeouts.has(id))));
       updateJob(rows, job.id, current => ({ ...current, status: 'waiting', ownerPid: null, reason: 'lost',
         needsReview: executionUncertain, finishedAt: new Date(now).toISOString(),
         lastError: executionUncertain ? 'Worker execution was interrupted. Verify the saved attempt before replay.'
@@ -171,6 +173,9 @@ async function recoverAbandonedJobs(jobs, now) {
 function retryInProgress(job) {
   return job.status === 'running' && job.ownerPid != null && (job.role !== 'Orchestrator' || job.attempts > 0);
 }
+
+const externalPlacement = job => job.replay?.kind === 'orchestrate' && Boolean(job.replay.controls?.placement);
+const retryWorkspace = job => `${externalPlacement(job) ? 'analysis' : 'local'}:${job.workspace}`;
 
 export async function queueIncludedJob(request, result, { role, replay, launchPrevented = false, includedUsageOnly = false } = {}) {
   const workspace = request.contextCwd || request.cwd;
@@ -285,14 +290,15 @@ export async function recoverLegacyQuota(id, { resetsAt, apply = false } = {}) {
 /** Recheck every settled replay against live admission; reset times never substitute for route admission. */
 export async function eligibleRetries(now = Date.now()) {
   const jobs = await recoverAbandonedJobs(readRows(await queueStore()), now);
-  const busy = new Set(jobs.filter(retryInProgress).map(job => job.workspace));
+  const busy = new Set(jobs.filter(retryInProgress).map(retryWorkspace));
   const eligible = [];
   for (const job of jobs) {
-    if (job.status !== 'waiting' || !job.replay || busy.has(job.workspace) ||
-        (job.lesson && Date.parse(job.resetsAt) > now) ||
+    const workspace = retryWorkspace(job);
+    if (job.status !== 'waiting' || !job.replay || busy.has(workspace) ||
+        ((job.lesson || job.replay.controls?.placement) && Date.parse(job.resetsAt) > now) ||
         Date.parse(job.finishedAt) > now - 5 * 60_000 ||
         (job.needsReview && !safeDecisionPlanningReplay(job))) continue;
-    busy.add(job.workspace);
+    busy.add(workspace);
     eligible.push(job.id);
   }
   return eligible;
@@ -304,8 +310,16 @@ export async function nextPipelineRetry(now = Date.now()) {
 
 export async function drainableJobs(eligible) {
   if ((await readIncludedPolicy()).enabled) return eligible;
-  const hostHeld = new Set(readRows(await queueStore()).filter(job => job.reason === 'host-capacity').map(job => job.id));
+  const hostHeld = new Set(readRows(await queueStore()).filter(job => job.reason === 'host-capacity' || externalPlacement(job)).map(job => job.id));
   return eligible.filter(id => hostHeld.has(id));
+}
+
+export async function offloadedRetries(eligible, savedOffload) {
+  const ids = new Set(eligible);
+  return new Set(readRows(await queueStore()).filter(({ id, replay }) => ids.has(id) &&
+    (externalPlacement({ replay }) ||
+     replay?.kind === 'host-command' && replay.operation === 'orchestrate' && savedOffload(replay.argv)))
+    .map(job => job.id));
 }
 
 /** Preserve legacy, non-replayable attempts before removing them from the waiting count. */
@@ -357,8 +371,8 @@ export async function retryIncludedJob(id, { dispatch, route, coordinate, orches
     if (!job.replay || (job.needsReview && !safeDecisionPlanningReplay(job))) {
       throw new Error('Review the prior attempt and resubmit this task from its original workspace.');
     }
-    if (!included && job.reason !== 'host-capacity') throw new Error('Included usage policy must be enabled to retry.');
-    if (jobs.some(row => retryInProgress(row) && row.workspace === job.workspace)) {
+    if (!included && job.reason !== 'host-capacity' && !externalPlacement(job)) throw new Error('Included usage policy must be enabled to retry.');
+    if (jobs.some(row => retryInProgress(row) && retryWorkspace(row) === retryWorkspace(job))) {
       throw new Error('Another retry is already running in this workspace.');
     }
     const recovery = job.decisionAuthRecovery;

@@ -91,7 +91,7 @@ function repoLabel(cwd) {
   return base;
 }
 
-function jobRecord(operation, { id = newJobId(), title, task, cwd, parentJob } = {}) {
+function jobRecord(operation, { id = newJobId(), title, task, cwd, parentJob, observerOnly } = {}) {
   if (!/^[a-z0-9-]+$/.test(id)) throw new Error('Invalid job ID.');
   const repo = repoLabel(cwd);
   const explicitTitle = typeof title === 'string' && title.trim().length > 0;
@@ -105,6 +105,7 @@ function jobRecord(operation, { id = newJobId(), title, task, cwd, parentJob } =
     ...(explicitTitle ? { explicitTitle: true } : {}),
     ...(repo ? { repo } : {}),
     ...(validJobId(parentJob) ? { parentJob } : {}),
+    ...(observerOnly ? { observerOnly: true } : {}),
   };
 }
 
@@ -357,7 +358,15 @@ function* liveManagedJobs(directory, isAlive) {
 }
 
 export function activeManagedJobIds({ directory = jobsDir(), isAlive = pidAlive } = {}) {
-  return [...liveManagedJobs(directory, isAlive)].map(({ job }) => job);
+  return [...liveManagedJobs(directory, isAlive)].filter(({ job }) => {
+    try {
+      const header = fs.readFileSync(path.join(directory, `${job}.log`), 'utf8').split('\n', 1)[0];
+      return JSON.parse(header)?.observerOnly !== true;
+    } catch (error) {
+      if (error.code !== 'ENOENT' && !(error instanceof SyntaxError)) throw error;
+      return true;
+    }
+  }).map(({ job }) => job);
 }
 
 /** Redacted current local jobs plus recent finished runs. Native interactive and remote jobs have separate owners. */

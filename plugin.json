@@ -1,7 +1,7 @@
 {
   "id": "meta-harness",
   "name": "Metaharness",
-  "version": "0.5.35",
+  "version": "0.5.36",
   "description": "Discover, configure, document, track, and run coding agent harnesses through Total Recall across mesh nodes.",
   "configuration": {
     "fields": [
@@ -377,11 +377,12 @@
       },
       {
         "name": "capacity-status",
-        "description": "Read normalized load, saturation, active managed jobs and the admission verdict",
+        "description": "Read normalized load, saturation, active managed jobs and admission across the mesh",
         "effect": "read",
         "output": "json",
         "args": [
-          { "name": "countOnly", "flag": "--count-only", "type": "boolean", "label": "Return only the active managed-job count" }
+          { "name": "countOnly", "flag": "--count-only", "type": "boolean", "label": "Return only the active managed-job count" },
+          { "name": "all", "flag": "--all", "type": "boolean", "label": "Read all recorded mesh nodes" }
         ]
       },
       {
@@ -1615,7 +1616,7 @@
             "name": "sandboxWorkspace",
             "flag": "--sandbox-workspace",
             "type": "string",
-            "label": "Dedicated sandbox workspace ID"
+            "label": "Dedicated Cloudroom workspace ID, including fallback for automatic peer placement"
           },
           {
             "name": "background",

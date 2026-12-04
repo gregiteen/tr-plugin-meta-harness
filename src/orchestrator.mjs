@@ -17,6 +17,7 @@ import { continueJob } from './session-jobs.mjs';
 import { isGitRepo, isDirty, headCommit } from './worktree.mjs';
 import { reviewBlocksPush } from './review.mjs';
 import { closeOutJob } from './closeout.mjs';
+import { runQualityGate } from './gate.mjs';
 import { lastJsonWith } from './json-reply.mjs';
 import { summarizeTaskTitle } from './jobs.mjs';
 import { createThread, appendThreadTurn, updateThread } from './threads.mjs';
@@ -316,10 +317,18 @@ async function runOrchestration(goal, options, save = async () => {}) {
     const { placement } = options;
     const run = options.placeJob || (placement.node === 'cloudroom' ? (await import('./sandbox-placement.mjs')).placeSandboxJob
       : (await import('./fleet-placement.mjs')).placeFleetJob);
-    const result = await run(goal, placement, { jobId });
-    // A held peer retains its own retry. A closed sandbox can be restarted safely at a reported reset.
-    const recoverable = placement.node === 'cloudroom' && result.failureKind === 'quota' &&
-      Boolean(result.resetsAt) && result.cleanup === 'closed';
+    let result = await run(goal, placement, { jobId, cwd: options.cwd });
+    if (placement.node !== 'cloudroom' && placement.sandbox && result.fallbackSafe && !result.cancelled) {
+      const sandbox = options.placeSandbox || (await import('./sandbox-placement.mjs')).placeSandboxJob;
+      const fleetReports = result.reports;
+      result = { ...await sandbox(goal, placement, { jobId }), fleetReports };
+    }
+    // A live peer owns its retry. Reapply placement after a known refusal or confirmed quota shutdown.
+    const recoverable = !result.cancelled && (result.fallbackSafe === true ||
+      (result.launchPrevented === true && (result.decisionUnavailable ||
+        ['not-ready', 'quota', 'admission-unavailable'].includes(result.failureKind))) ||
+      (result.failureKind === 'quota' && Boolean(result.resetsAt) && ['closed', 'absent'].includes(result.cleanup)));
+    if (recoverable) await save({ phase: 'between-steps', inFlight: [] });
     return { ...result, mode: 'orchestrate', recoverable };
   }
   const started = Date.now();
@@ -518,21 +527,24 @@ async function runOrchestration(goal, options, save = async () => {}) {
       const waitingReview = saved?.pendingLanding;
       let resumedContinuation = Boolean(saved?.continuation && !waitingReview);
       try {
-        // Finished work that only lacked its review is reviewed and landed; the agent does not run again.
-        runResult = waitingReview
-          ? { ...await closeFn({ cwd: subtask.cwd, branch: waitingReview.branch, baseCommit: waitingReview.baseCommit,
+        // Resume closeout from the committed job branch and its saved verification.
+        if (waitingReview) {
+          const closeout = await closeFn({ cwd: subtask.cwd, branch: waitingReview.branch, baseCommit: waitingReview.baseCommit,
             commit: waitingReview.commit, author: waitingReview.author, task: subtask.task, threadId,
             evidence: { goalCheck: saved.goalCheck ?? null, gate: saved.gate ?? null }, dispatchFn: options.dispatchFn,
+            ...(routeOpts.gate ? { verifyCandidate: directory => runQualityGate(directory, routeOpts.gateOptions) } : {}),
             allowUnknownAuth: options.allowUnknownAuth === true, availableHarnesses: options.availableHarnesses,
-            retryId: options.orchestrationId, ...(options.lesson ? { autoLand: false, includedUsageOnly: true } : {}) }),
-          branch: waitingReview.branch, commit: waitingReview.commit, baseCommit: waitingReview.baseCommit, harness: waitingReview.author,
-          gate: saved.gate, goalCheck: saved.goalCheck }
-          : saved?.continuation
-          ? await resumeFn(options.orchestrationId, `Continue the saved work and verify completion of "${subtask.title}". Prior failure: ${saved.error}`, {
+            retryId: options.orchestrationId });
+          runResult = { ...closeout, branch: waitingReview.branch, commit: waitingReview.commit,
+            baseCommit: waitingReview.baseCommit, harness: waitingReview.author, gate: closeout.gate ?? saved.gate, goalCheck: saved.goalCheck };
+        } else if (saved?.continuation) {
+          runResult = await resumeFn(options.orchestrationId, `Continue the saved work and verify completion of "${subtask.title}". Prior failure: ${saved.error}`, {
             recordedAttempt: saved.continuation, gate: routeOpts.gate, gateOptions: routeOpts.gateOptions,
             ...(routeOpts.timeoutMs ? { deadlineMs: routeOpts.timeoutMs } : {}),
-          })
-          : await routeFn(subtask.task, routeOpts);
+          });
+        } else {
+          runResult = await routeFn(subtask.task, routeOpts);
+        }
       } catch (error) {
         runResult = { ok: false, error: String(error?.message || error), failureKind: 'agent', attempts: [] };
       }
@@ -576,8 +588,9 @@ async function runOrchestration(goal, options, save = async () => {}) {
       const landingBase = runResult?.baseCommit || saved?.pendingLanding?.baseCommit;
       const author = runResult?.harness || lastAttempt?.harness || saved?.pendingLanding?.author;
       const landingAttempts = (saved?.pendingLanding?.attempts || 0) + (review?.failureKind === 'quota' ? 0 : 1);
-      // An unreviewed finished branch waits for its reviewer; five reviews without a verdict need a person.
-      const pendingLanding = !options.lesson && !runResult?.ok && failureKind === 'review-unavailable' && runResult?.needsLanding &&
+      const retryCloseout = runResult?.needsLanding && ['review-unavailable', 'landing-advanced'].includes(failureKind) ||
+        failureKind === 'cleanup' && (runResult?.landing?.verified || runResult?.landing?.noChanges);
+      const pendingLanding = !options.lesson && !runResult?.ok && retryCloseout &&
         branch && landingCommit && landingBase && author && landingAttempts <= MAX_LANDING_REVIEWS
         ? { branch, commit: landingCommit, baseCommit: landingBase, author, attempts: landingAttempts } : null;
       const recoverable = !runResult?.ok && !stalledContinuation && (pendingLanding || continuation && (RETRYABLE_PLANNING.has(failureKind) || failureKind === 'gate') ||

@@ -26,9 +26,10 @@ import { executeCodeReview } from './src/review.mjs';
 import { stopOnTermination, finishCancellation } from './src/termination.mjs';
 import { cancellationResult, readProgressStatus } from './src/worker.mjs';
 import { startJob, recordHeldJob, newJobId, cancelJob, exactJob, resolveJob, jobForBranch, jobSuccessors, jobSummary } from './src/jobs.mjs';
-import { readCapacityStatus, readManagedJobCount, reserveCapacity } from './src/capacity.mjs';
+import { readCapacityStatus, readFleetCapacity, readManagedJobCount, reserveCapacity } from './src/capacity.mjs';
 import { appendCommand, waitingRequests } from './src/control.mjs';
 import { sessionOptions } from './src/session/run.mjs';
+import { placementOptions } from './src/fleet-placement.mjs';
 import { continueJob } from './src/session-jobs.mjs';
 
 import { chatTarget, setChatDefault } from './src/chat.mjs';
@@ -137,7 +138,7 @@ export async function run(argv = [], { backgroundJobId } = {}) {
     const operation = args[0];
     const { executes, detached } = taskMode(args);
     if (executes && !detached && !args.includes('--help') && !args.includes('-h')) {
-      const { positional, value } = parseArguments(args);
+      const { positional, value, has } = parseArguments(args);
       if (operation === 'dispatch') {
         preparedDispatch = dispatchRequest(readDispatchBody(args), commandControls(value), value('--model'),
           { background: Boolean(backgroundJobId) });
@@ -147,7 +148,9 @@ export async function run(argv = [], { backgroundJobId } = {}) {
       const parentJob = ['resume', 'fork', 'usage-retry'].includes(operation) ? positional[0] : undefined;
       const details = { id: backgroundJobId || newJobId(), title: preparedDispatch?.title || value('--title'), task, cwd, parentJob };
       const local = isLocalExecutionNode(preparedDispatch?.node || value('--node') || 'local');
-      if (task && (operation === 'orchestrate' || operation === 'usage-retry' ||
+      const offloaded = operation === 'orchestrate' && placementOptions({ value, has, controls: orchestrationOptions(value, has) }) ||
+        operation === 'usage-retry' && (await (await import('./src/usage-queue.mjs')).offloadedRetries([parentJob], savedOffload)).has(parentJob);
+      if (task && !offloaded && (operation === 'orchestrate' || operation === 'usage-retry' ||
           local && (PLAN_OPERATIONS.includes(operation) || operation === 'dispatch'))) {
         reservation = await reserveCapacity(details.id);
         if (!reservation.release) {
@@ -162,7 +165,7 @@ export async function run(argv = [], { backgroundJobId } = {}) {
         }
       }
       if (!result) {
-        job = startJob(operation, details);
+        job = startJob(operation, { ...details, observerOnly: Boolean(offloaded) });
         process.env.TR_METAHARNESS_JOB = job.job;
       }
     }
@@ -234,6 +237,28 @@ async function observeManagedJob(launch, operation) {
   }
 }
 
+function orchestrationOptions(value, has) {
+  return { ...commandControls(value), execute: has('--execute'), orchestrator: value('--orchestrator'),
+    autoReview: has('--auto-review'), gate: has('--gate'), gateOptions: { tier: value('--tier') || 'fast' },
+    allowSameFamily: has('--allow-same-family'), node: value('--node') || 'local', cwd: value('--cwd'),
+    allowUnknownAuth: has('--allow-unknown-auth'), model: value('--model'),
+    ...timeoutOption(value) };
+}
+
+function savedOffload(args) {
+  const { value, has } = parseArguments(args);
+  try { return Boolean(placementOptions({ value, has, controls: orchestrationOptions(value, has) })); }
+  catch { return false; }
+}
+
+function timeoutOption(value) {
+  const raw = value('--timeout-ms');
+  if (raw === undefined) return {};
+  const timeoutMs = Number(raw);
+  if (!Number.isInteger(timeoutMs)) throw new Error('--timeout-ms must be a whole number of milliseconds');
+  return { timeoutMs };
+}
+
 function commandControls(value) {
   return sessionOptions({ cwd: value('--cwd') || process.cwd(),
     ...(value('--result-schema-json') !== undefined ? { resultSchema: JSON.parse(value('--result-schema-json')) } : {}),
@@ -252,13 +277,7 @@ function readDispatchBody(args) {
 async function runOperation(argv, { background = false, preparedDispatch, originalJobId } = {}) {
   const args = argv.slice(3); const operation = args[0] || 'status';
   const { positional, value, has } = parseArguments(args);
-  const remoteTimeout = () => {
-    const raw = value('--timeout-ms');
-    if (raw === undefined) return {};
-    const timeoutMs = Number(raw);
-    if (!Number.isInteger(timeoutMs)) throw new Error('--timeout-ms must be a whole number of milliseconds');
-    return { timeoutMs };
-  };
+  const remoteTimeout = () => timeoutOption(value);
   // Help anywhere in the arguments prints usage; it must never run an operation.
   if (operation === 'help' || args.some(arg => arg === '--help' || arg === '-h')) {
     const manifest=JSON.parse(fs.readFileSync(new URL('./plugin.json',import.meta.url),'utf8'));
@@ -354,10 +373,11 @@ async function runOperation(argv, { background = false, preparedDispatch, origin
   }
   else if (operation === 'nodes') result = await listTargets();
   else if (operation === 'capacity-status') {
-    if (args.slice(1).some(arg => !['--count-only', '--json'].includes(arg))) {
-      throw new Error('capacity-status accepts --count-only and --json');
+    if (args.slice(1).some(arg => !['--count-only', '--all', '--json'].includes(arg)) || has('--count-only') && has('--all')) {
+      throw new Error('capacity-status accepts --count-only or --all with --json');
     }
-    result = has('--count-only') ? await readManagedJobCount() : await readCapacityStatus();
+    result = has('--all') ? await readFleetCapacity() : has('--count-only') ? await readManagedJobCount() : await readCapacityStatus();
+    if (!result.ok) process.exitCode = 1;
   }
   else if (operation === 'workspace-ownership') {
     if (args.slice(1).some(arg => arg !== '--json')) throw new Error('workspace-ownership accepts only --json');
@@ -423,26 +443,27 @@ async function runOperation(argv, { background = false, preparedDispatch, origin
     const queue = await import('./src/usage-queue.mjs');
     if (operation === 'usage-queue') result = { ok: true, jobs: await queue.listIncludedJobs() };
     else if (operation === 'usage-drain') {
-      const eligible = await queue.eligibleRetries();
+      const eligible = await queue.drainableJobs(await queue.eligibleRetries());
       if (!eligible.length) result = { ok: true, status: 'idle' };
       else {
         const capacity = await readCapacityStatus();
-        if (capacity.verdict === 'hold') {
-          await queue.holdHostDrain(eligible, capacity);
-          result = { ok: true, status: 'held', capacity, started: [] };
-        }
-        else if (evaluateRunawayBreakers().tripped) result = { ok: true, status: 'in-progress', reason: 'shared-capacity' };
-        else {
-          const started = [];
-          let blocked;
-          for (const next of await queue.drainableJobs(eligible)) {
-            const attempt = await detachRun([...argv.slice(0, 3), 'usage-retry', next, '--background', '--json']);
-            if (attempt.held) { blocked = attempt.capacity; break; }
-            started.push({ ...attempt, queueId: next });
+        const localHold = capacity.verdict !== 'admit';
+        const breaker = !localHold && evaluateRunawayBreakers().tripped;
+        const offloaded = await queue.offloadedRetries(eligible, savedOffload);
+        if (localHold) await queue.holdHostDrain(eligible.filter(id => !offloaded.has(id)), capacity);
+        const started = [];
+        let blocked;
+        for (const next of eligible) {
+          if (!offloaded.has(next) && (localHold || breaker || blocked)) continue;
+          const attempt = await detachRun([...argv.slice(0, 3), 'usage-retry', next, '--background', '--json']);
+          if (attempt.held) {
+            blocked = attempt.capacity;
+            continue;
           }
-          result = { ok: true, status: started.length ? 'started' : blocked ? 'held' : 'idle', started,
-            ...(blocked ? { capacity: blocked } : {}) };
+          started.push({ ...attempt, queueId: next });
         }
+        result = { ok: true, status: started.length ? 'started' : localHold || blocked ? 'held' : breaker ? 'in-progress' : 'idle',
+          started, ...(localHold || blocked ? { capacity: blocked || capacity } : {}), ...(breaker ? { reason: 'shared-capacity' } : {}) };
       }
     }
     else if (operation === 'usage-reconcile') result = await queue.archiveUnreplayableReasoning({ apply: has('--apply') });
@@ -491,13 +512,9 @@ async function runOperation(argv, { background = false, preparedDispatch, origin
     const task = positional.join(' ');
     if (!task) throw new Error('orchestrate requires a task description');
     const options = {
-      ...controls(), execute: has('--execute'), orchestrator: value('--orchestrator'),
+      ...orchestrationOptions(value, has),
       orchestrationId: originalJobId || process.env.TR_METAHARNESS_JOB,
-      autoReview: has('--auto-review'), gate: has('--gate'), gateOptions: { tier: value('--tier') || 'fast' },
-      allowSameFamily: has('--allow-same-family'), node: value('--node') || 'local', cwd: value('--cwd'),
-      allowUnknownAuth: has('--allow-unknown-auth'), ...modelOption(), ...remoteTimeout(),
     };
-    const { placementOptions } = await import('./src/fleet-placement.mjs');
     const placement = placementOptions({ value, has, controls: options });
     const { orchestrateGoal } = await import('./src/orchestrator.mjs');
     result = await orchestrateGoal(task, { ...options, ...(placement ? { placement } : {}) });

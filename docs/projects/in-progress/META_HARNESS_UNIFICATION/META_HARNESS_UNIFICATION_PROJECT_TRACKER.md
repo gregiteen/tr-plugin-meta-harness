@@ -1,5 +1,15 @@
 # META_HARNESS_UNIFICATION — Project Tracker
 
+## Automated placement and closeout (2026-12-04)
+
+- [ ] Verify automatic analysis discovery, Cloudroom fallback and scheduled fleet capacity refresh from real receipts.
+
+- 2026-12-04T18:33Z — The cloud daemon's System Monitor capacity refresh was unplaced. Placed the existing task on `cloud.mesh.ultrachat.app` and verified its fleet snapshot. The MacBook needed the current System Monitor source at the same package version. After replacement, its installed capacity command returned 0.509 load per core, zero active jobs and an admit verdict. The snapshot also recorded both overloaded hosts and offline devices.
+
+- [x] Trace admission, mesh load ranking, Cloudroom cleanup and closeout receipts.
+- [ ] Fix the native placement and closeout paths and verify owner gates.
+- [ ] Read live placement, landing, deployment and retirement evidence.
+
 ## Decision availability and original parent recovery (2026-12-04)
 
 - [x] Verify the configured fallback, the admitted Codex and Claude models, and the original queued CTO parent.

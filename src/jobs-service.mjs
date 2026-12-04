@@ -234,6 +234,13 @@ function eventBatch(snapshot, cursor) {
 /** This exact owner operation runs locally and on a selected Mesh peer. */
 export async function runJobAction(action, args) {
   if (action === 'create') return createDispatchJob(args);
+  if (action === 'workspace') {
+    const { projectId } = jobBody(args, ['projectId']);
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(jobText(projectId, 'project ID', 36))) {
+      throw jobError(400, 'An exact registered project ID is required.');
+    }
+    return resolveSelection(`project:${projectId}`);
+  }
   if (action === 'list') {
     const ids = jobPage({ limit: args.limit + 1, offset: args.offset });
     const jobs = (await Promise.all(ids.slice(0, args.limit).map(async id => {

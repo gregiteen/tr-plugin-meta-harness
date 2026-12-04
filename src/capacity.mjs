@@ -77,6 +77,36 @@ export async function readCapacityStatus() {
   return measure((await readManagedJobCount()).runningManagedJobs);
 }
 
+export async function readFleetCapacity() {
+  const { hostModule, readPeerMetaHarness } = await import('./executor.mjs');
+  const local = await readCapacityStatus();
+  let mesh, targets;
+  try {
+    mesh = await hostModule('mesh');
+    targets = mesh.listEnrichedMeshNodes();
+  } catch (error) {
+    return { ok: false, nodes: [{ node: 'local', self: true, capacity: local }], error: error.message };
+  }
+  const nodes = await Promise.all(targets.map(async target => {
+    const node = target.hostname;
+    if (target.self) return { node, self: true, capacity: local };
+    if (!target.online || !target.ip || !target.access?.ssh_user) {
+      return { node, status: target.online ? 'access-unavailable' : 'offline' };
+    }
+    try {
+      const capacity = await readPeerMetaHarness(target, ['capacity-status'], { mesh });
+      if (capacity.ok !== true || !['admit', 'hold'].includes(capacity.verdict)) {
+        throw new Error(capacity.error || 'Invalid capacity result.');
+      }
+      return { node, capacity };
+    } catch (error) {
+      return { node, status: 'unavailable', error: error.message };
+    }
+  }));
+  if (!targets.some(target => target.self)) nodes.unshift({ node: 'local', self: true, capacity: local });
+  return { ok: true, observedAt: new Date().toISOString(), nodes };
+}
+
 async function mutateReservations(change) {
   for (;;) {
     const store = await reservationStore();
