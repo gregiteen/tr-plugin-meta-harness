@@ -296,7 +296,7 @@ test('the cascade reviews after the gate and blocks a push on blocking findings'
   const { remoteGit } = attachTestRemote(t, root);
   const initial = remoteGit('rev-parse', 'HEAD');
   const order = [];
-  const run = blocking => executeRoutedTask('reviewed task', { cwd: root, route: { selected: 'claude' }, pool: ['claude'], gate: true,
+  const run = blocking => executeRoutedTask('reviewed task', { cwd: root, route: { selected: 'claude' }, pool: ['claude'], maxAttempts: 1, gate: true,
     dispatchFn: async req => { order.push('dispatch'); fs.writeFileSync(path.join(req.cwd, 'edit.txt'), 'edit'); return { ok: true, goalCheck: { met: true, evidence: [], remaining: [] } }; },
     gateFn: () => { order.push('gate'); return { status: 'passed', passed: true }; },
     reviewFn: async options => {

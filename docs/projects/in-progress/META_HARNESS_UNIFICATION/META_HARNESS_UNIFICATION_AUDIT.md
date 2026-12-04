@@ -1,3 +1,7 @@
+## Release gate fixture failures
+
+The clean full gate at `52114368fa33fe2df15045129c75f05ee4db99ea` recorded 649 passes, one failure, one cancellation and one skip (`5f28ccdf-5ec0-4aa1-8dd5-1b696ce90563`). SSSS validation passed. The pipeline cancellation fixture stalled before its fake worker initialized, and the cascade review fixture timed out after the blocking review entered unrelated escalation routing. Both failures repeated in a serial two-case run. The pipeline fixture lacks the isolated Decision dependencies used by the coordinator suite. The cascade case intends to test one candidate and leaves additional selection enabled.
+
 ## Public package project labels — 2026-12-03
 
 The Core shipped-path check flags a private repository alias embedded in `src/jobs.mjs` in Metaharness 0.5.32. The formatter already has a generic fallback for repository slugs.

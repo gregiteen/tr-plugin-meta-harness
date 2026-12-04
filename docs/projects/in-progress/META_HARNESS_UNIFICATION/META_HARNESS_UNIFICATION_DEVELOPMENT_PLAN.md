@@ -1,3 +1,8 @@
+## Release gate fixture repair
+
+1. Apply isolated Decision fixtures to pipeline cancellation and restrict the cascade review fixture to its single candidate.
+2. Re-run the two reproduced cases and their owning test files on the Mini, then verify the integrated source through the full gate before activating the cloud plugin.
+
 ## Public package project labels — 2026-12-03
 
 Remove the alias, verify a generic CRM repository label and existing plugin labels, then gate and publish the owner patch. Regenerate Core's bundle through its pinned sync and rerun its shipped-path check.

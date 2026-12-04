@@ -1,3 +1,7 @@
+## Release gate fixture requirements
+
+The pipeline cancellation test must exercise the real cancellation, WIP retention and checkout cleanup path with deterministic harness admission and Decision selection. The cascade review test must verify gate and review order, blocked publication and successful publication for its single candidate. Both cases must complete without consulting live harness capacity or provider credentials.
+
 ## Public package project labels — 2026-12-03
 
 Job labels must display ordinary repository slugs and uppercase common acronyms without baking private project names into the package.

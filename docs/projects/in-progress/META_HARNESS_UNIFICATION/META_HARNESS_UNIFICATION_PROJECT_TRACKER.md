@@ -1,5 +1,11 @@
 # META_HARNESS_UNIFICATION — Project Tracker
 
+## Release gate fixture repair
+
+- [x] Record clean failed gate `5f28ccdf-5ec0-4aa1-8dd5-1b696ce90563` for `5211436` and reproduce both failures in a serial two-case run.
+- [x] The two previously failing cases passed in isolation. All 46 tests in `test/cancellation.test.mjs` and `test/session-dispatch.test.mjs` passed on the Mini with the fixes. Manifest validation and `git diff --check` passed.
+- [ ] Obtain release-gate rerun approval, verify the full gate for the clean revision and verify the cloud installation.
+
 ## Derived goal length repair — 0.4.8, 2026-11-16
 
 - [x] Audit inherited fallback caps, unchanged explicit-goal validator and version-only manifest diff.

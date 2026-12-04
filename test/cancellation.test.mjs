@@ -11,6 +11,7 @@ import { runProcess, readProgress } from '../src/worker.mjs';
 
 const source = new URL('../src/', import.meta.url).href;
 const cli = new URL('../cli.mjs', import.meta.url).href;
+const decisionFixture = new URL('./decision-fixture.mjs', import.meta.url).href;
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 async function until(check) {
   const deadline = Date.now() + 12_000;
@@ -43,6 +44,7 @@ async function runningJob(t, mode = 'route') {
     import { runProcess, createProgress } from ${JSON.stringify(source + 'worker.mjs')};
     import { stopOnTermination, finishCancellation } from ${JSON.stringify(source + 'termination.mjs')};
     import { startJob } from ${JSON.stringify(source + 'jobs.mjs')};
+    import { decisionFixture } from ${JSON.stringify(decisionFixture)};
     stopOnTermination();
     const job = startJob(${JSON.stringify(mode)}, { id: ${JSON.stringify(id)} });
     const dispatchFn = async req => {
@@ -64,7 +66,10 @@ async function runningJob(t, mode = 'route') {
       cwd:${JSON.stringify(cwd)}, route:{selected:'codex'}, pool:['codex','claude'], dispatchFn
     });
     else if (${JSON.stringify(mode)} === 'pipeline') result = await coordinateTask('cancel pipeline', {
-      cwd:${JSON.stringify(cwd)}, execute:true, availableHarnesses:['claude','codex'], notify: async alert => ({ok:true,recorded:true,testSink:true,eventId:alert.eventId}), dispatchFn
+      ...decisionFixture(['claude', 'codex']),
+      cwd:${JSON.stringify(cwd)}, execute:true, availableHarnesses:['claude','codex'],
+      modelValidator: () => ({ ok: true, source: 'catalog' }),
+      notify: async alert => ({ok:true,recorded:true,testSink:true,eventId:alert.eventId}), dispatchFn
     });
     else result = await dispatchWithReceipt({agent:'codex', cwd:${JSON.stringify(cwd)}, prompt:'cancel dispatch', permissions:{read:true,write:true}}, {dispatchFn, manageWrites:true});
     result = finishCancellation(result);

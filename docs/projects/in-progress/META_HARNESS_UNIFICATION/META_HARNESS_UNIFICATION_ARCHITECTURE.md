@@ -1,3 +1,7 @@
+## Release gate fixture dependencies
+
+Use the existing `decisionFixture` and model validator seam in the pipeline cancellation child process. Bound the cascade review fixture to one candidate using its existing attempt option. The test harness continues to exercise real worktree and publication operations.
+
 ## Public package project labels — 2026-12-03
 
 The owner job formatter applies casing to generic slug segments. It retains the existing declared plugin display names.
