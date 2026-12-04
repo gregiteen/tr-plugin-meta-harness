@@ -614,3 +614,11 @@ Consider current destination load and verified model availability for eligible w
 ## Whole-host admission — 2026-12-04
 
 Metaharness manages all heavy work on a node so the host never saturates. Code Quality gates register with Metaharness admission for their whole run and count as managed jobs. Isolated orchestrations retry in parallel across one workspace; in-place jobs keep one retry per workspace. The queue drains by priority: Lesson Review and `--priority high` first, normal next, `--priority background` (Project Manager bulk work) last, oldest attempt first within a priority.
+
+## Operator alert response — 2026-12-04
+
+Operator alert responses are priority 1 (Greg, 2026-12-04, saved as the global rule `alerts-front-of-metaharness-queue`). They drain ahead of all other queued work, an operator can raise a waiting job's priority, and read-only responses in one workspace do not wait on each other (AH-05, AH-07).
+
+Metaharness never runs held work on a saturated host when another node can take it. A held read-only dispatch goes to the least-loaded mesh node whose live capacity admits it, then to Cloudroom when no mesh node can. The job keeps its original ID and terminal receipt, and the origin mirrors the destination's events (AH-08). Work with write permission still runs only on its owning checkout.
+
+The recurring load on each node is reduced at the owner of each scheduled task, so capacity holds are rare and clear automatically (AH-10). Pre-existing test and release-propagation failures are fixed at their source (AH-11, AH-12). Every change is pushed and released in the same pass (global rule `always-push-and-release-never-local-commits`).

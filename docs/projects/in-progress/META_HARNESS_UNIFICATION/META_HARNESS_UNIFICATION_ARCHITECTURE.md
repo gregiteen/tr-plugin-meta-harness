@@ -722,3 +722,9 @@ The existing mesh capacity operation reports admissibility on the destination. R
 ## Whole-host admission — 2026-12-04
 
 `src/capacity.mjs` adds `registerExternalLoad(id)`: it records a reservation for the calling process without an admission check and returns a release. Reservations already count toward `runningManagedJobs`, so a running gate takes a managed-job slot and the drain admits fewer jobs. Code Quality loads the declared `capacity` runtime module and registers before running gates. `src/usage-queue.mjs` treats orchestrate replays (`orchestrate` and `host-command` orchestrate) as isolated: they neither wait for nor block the workspace. A row's `priority` comes from `lesson` (high) or the orchestrate `--priority` flag, saved on the held row and in orchestration controls.
+
+## Operator alert response — 2026-12-04
+
+`PRIORITIES` in `src/dispatch-request.mjs` is `critical, high, normal, background`; a dispatch may carry `priority`, held dispatches record it, and `retryPriority` sorts critical first (also from `replay.request.priority`). `setIncludedJobPriority` backs `usage-priority`. `isolatedReplay` treats a read-only `dispatch`/`host-dispatch` as isolated.
+
+Mesh offload reuses `placeFleetJob`. A held read-only local dispatch (worker hold path and the `host-dispatch` replay) calls it with automatic discovery instead of waiting. Placement already ranks nodes by fresh load and managed jobs, excludes held destinations, and mirrors events and the terminal result under the origin job ID. Two gaps to close in placement: a workspace with no registered project ID must still be placeable on a peer's default workspace for read-only work, and the dispatch's `resultSchema` must reach the destination so the alert responder still receives its structured resolution. A `fallbackSafe` refusal keeps today's local hold. Writing dispatches are unchanged.

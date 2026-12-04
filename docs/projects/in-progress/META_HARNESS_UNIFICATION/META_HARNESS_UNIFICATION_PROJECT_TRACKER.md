@@ -1191,3 +1191,16 @@ R55 coordination boundary: the continuation owner retains native quota classific
 - [x] **AH-06:** System Monitor repair jobs run only on Claude Opus or Codex `gpt-6.2-sol`. `src/model-policy.mjs` adds the `repair` role (`isRepairRole`, `isRepairModel`, `repairModelRefusal`, `roleModelRefusal`). `routeTask` excludes every other pair for `role: repair`, `route --role repair` passes the role, and a dispatch request takes `role`; validation refuses a repair dispatch whose model or fallback is outside the two. Operator Alerts sends `--role repair` and `role: 'repair'` for alerts whose source is `system-monitor`.
 - 2026-12-04T21:15Z — Claude (Opus 5.5, Chat session, at Greg's direction: "repair jobs should use opus and gpt 6.2 sol", "any job that comes from the system monitor"). Implemented AH-06 in Metaharness and Operator Alerts; `test/repair-model-policy.test.mjs` 3/3 locally (unit only). Full suites on the Mac mini, release and live route check follow.
 - 2026-12-04T21:20Z — Claude (Opus 5.5). The full suite had one failure that the committed HEAD `7e156e1` also has: `approved Lesson Review passes only goal and measured size to Decision…` (`test/internal-reasoning.test.mjs`) expected Decision to choose Claude, but `routeTask` now runs the first admitted Lesson Review profile pair without Decision (asserted in `test/routing-decision.test.mjs`). Rewrote the test to that contract: Codex, the first admitted pair once metered dsh is excluded, runs with the full request, and Decision is never called.
+
+## Operator alert response — 2026-12-04
+
+- [x] **AH-07:** `usage-priority <job> --priority <level>` reorders a waiting job; read-only dispatches retry in parallel within one workspace. Released in 0.5.39.
+- [ ] **AH-08:** A held read-only dispatch offloads to an admitting mesh node through `placeFleetJob` instead of waiting on a saturated origin. Carry `resultSchema` to the destination; allow a peer's default workspace for unregistered read-only work; keep the local hold on a `fallbackSafe` refusal. Writing dispatches are unchanged.
+- [ ] **AH-08V:** Focused placement and drain tests on the Mac mini; release; verify live that a held alert job runs on the MacBook or cloud node under its origin job ID.
+- [ ] **AH-09 (operator gate):** Codex sign-in on Cloudroom (`account-not-connected`). Greg's action.
+- [ ] **AH-10:** Trace each recurring Mac mini load source (`plugin-runner-child` bursts, `plugin refresh --global`, the OpenClaw gateway) with `automations activity` and fix it at its owning plugin.
+- [x] **AH-11:** `test/internal-reasoning.test.mjs` failure. Closed by `9725b0d` (concurrent AH-06 session).
+- [ ] **AH-12:** Identify the registered repository whose propagation failed in the 0.5.38 `release all`, and fix it at its owner.
+- [ ] **AH-13 (operator gate):** Alerts arrive from the Hermes Telegram bot token. Sender identity is Greg's decision; owner Operator Alerts.
+
+- 2026-12-04T21:20Z — Claude (Opus 5.5, Chat session, at Greg's direction: "ALL THE TASKS IN THIS CHAT SHOULD BE IN THE DOCS"). Recorded AH-07–AH-13 in the audit, PRD, architecture, development plan and this tracker before any AH-08 source change. Next: AH-08 ("YOU NEED TO FIX THAT FIRST").

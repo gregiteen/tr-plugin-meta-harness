@@ -687,3 +687,12 @@ Connect destination capacity to peer placement, skip the origin capacity gate fo
 ## Whole-host admission — 2026-12-04
 
 Work in worktree `mh-admission-all-load`, so the live linked checkout never loads partial edits. Add a focused `test/drain-order.test.mjs` covering isolated parallel retry, in-place serialization, priority order and external load registration counted by `readManagedJobCount`. Declare `--priority` in the manifest. Run the focused tests and the configured fast gate on the Mac mini, land on `main`, then register gates from Code Quality and verify the live drain starts the held Lesson Review jobs.
+
+## Operator alert response — 2026-12-04
+
+1. Done: AH-05 critical priority (0.5.38) and AH-07 `usage-priority` plus parallel read-only retries (0.5.39).
+2. AH-08: add the offload path for held read-only dispatches through `placeFleetJob`, carry `resultSchema` to the destination, allow a peer's default workspace for unregistered read-only work, and keep the local hold on a `fallbackSafe` refusal. Test with the existing placement fixtures; verify live that a held alert job runs on the MacBook or cloud node under its original ID.
+3. AH-10: trace each recurring load source with `automations activity` and fix it at its owning plugin.
+4. AH-11 and AH-12: fix the reasoning test and identify the propagation failure.
+5. Operator gates: AH-09 Cloudroom Codex sign-in; AH-13 alert sender identity.
+6. Coordinate with the concurrent AH-06 session in this checkout: commit only files this work changes.
