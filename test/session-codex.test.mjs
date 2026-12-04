@@ -108,6 +108,13 @@ rl.on('line', line => {
         process.stdout.write(buffer.subarray(0, at));
         setImmediate(() => { process.stdout.write(buffer.subarray(at)); result('café ✓'); });
       }
+      if (mode === 'chatty') {
+        // A noisy command: total output far beyond the frame cap, in small notifications.
+        notify('item/started', { item: { id: 'search', type: 'commandExecution', command: 'rg docs', status: 'inProgress' } });
+        for (let i = 0; i < 400; i += 1) notify('item/commandExecution/outputDelta', { itemId: 'search', delta: 'x'.repeat(1000) + '\n' });
+        result('Searched.');
+      }
+      if (mode === 'oversize') process.stdout.write('{"method":"item/agentMessage/delta","params":{"delta":"' + 'y'.repeat(200000));
       if (mode === 'malformed') process.stdout.write('{invalid JSON\n');
       if (mode === 'crash') process.exitCode = 7, process.stdin.destroy(), rl.close();
       if (mode === 'invalid-schema') result('not JSON');
@@ -172,6 +179,23 @@ function fixture(t, mode = 'control', options = {}, observe = () => {}) {
   });
   return { driver, events, launches, codexHome, wire: () => fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n').map(JSON.parse) : [] };
 }
+
+test('Codex bounds one protocol message, not the total output of a long or noisy job', { timeout: 8000 }, async t => {
+  const { driver } = fixture(t, 'chatty', { maxFrameBytes: 64 * 1024 });
+  await driver.start('Search the docs.');
+  const result = await driver.done;
+  assert.equal(result.ok, true, result.error);
+  assert.equal(result.response, 'Searched.');
+});
+
+test('Codex fails a single protocol message over the frame cap as a transport fault', { timeout: 8000 }, async t => {
+  const { driver } = fixture(t, 'oversize', { maxFrameBytes: 64 * 1024 });
+  await driver.start('Send one huge message.');
+  const result = await driver.done;
+  assert.equal(result.ok, false);
+  assert.equal(result.failureKind, 'transport');
+  assert.match(result.error, /single protocol message over 65536 bytes/);
+});
 
 test('Codex requests the exact selected model and refuses a replacement before the turn', async t => {
   const { driver, wire } = fixture(t, 'different-model', { exactModel: 'selected-exact' });
