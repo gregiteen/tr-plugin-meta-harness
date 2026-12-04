@@ -5,7 +5,7 @@
 - [x] Trace direct lesson dispatch, keyed job storage and automatic route publication.
 - [x] Implement keyed orchestration, bounded workspace permissions and durable result retrieval.
 - [x] Verify policy, replay, review and command evidence with focused tests on the Mac mini.
-- [ ] Pass the configured full gate.
+- [x] Pass the configured full gate.
 - [ ] Read back a live production handoff after authorized activation.
 
 ## MH-WORKTREE-01 — Temporary checkout disposal
@@ -1082,3 +1082,4 @@ R55 coordination boundary: the continuation owner retains native quota classific
 - 2026-12-04T08:56Z — Codex, Mac mini, MH-WORKTREE-01. Added bounded retries for recursive worktree removal. Focused isolation and ownership tests exited 0 with six passed and one opt-in test skipped. The regression exercises the Git worktree removal path and verifies the Node retry options and workspace claim release.
 - 2026-12-04T09:08Z — Codex, Mac mini, MH-WORKTREE-01. Code Quality receipt `59855a38-f657-4465-be1e-35f95123f561` passed both gates on clean `fc7910a`, with zero skips and findings. The installed plugin links to this checkout. The old Portfolio job remains a historical failure and its temporary directory is absent.
 - 2026-12-04T10:29Z — Codex, Mac mini, Lesson Review. The 55-test orchestration, closeout, jobs and cascade run passed on the implementation before the final receipt and reset assertions. The final focused run passed all five lesson cases, and the configured SSSS validation passed. The full gate attempt exited 3 because the machine-wide checker lock was still owned by PID 4956. These checks exercised local fixtures and do not establish a production handoff.
+- 2026-12-04T10:43Z — Codex, Mac mini, Lesson Review. Full Code Quality run `6b689fea-e8a7-439f-9990-88512141146a` passed both configured gates on clean revision `b36b8ece7ab0f7bc239dbbb1f3abb4266c660591` with exit 0 and zero findings. The linked owner accepted the real candidate job `request-1c80631be7169158e14179373f4e69a5`. Its terminal receipt records a Decision Auth audit failure before provider execution and no registration.
