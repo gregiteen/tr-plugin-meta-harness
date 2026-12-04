@@ -6,6 +6,10 @@
 
 - 2026-12-04T18:33Z — The cloud daemon's System Monitor capacity refresh was unplaced. Placed the existing task on `cloud.mesh.ultrachat.app` and verified its fleet snapshot. The MacBook needed the current System Monitor source at the same package version. After replacement, its installed capacity command returned 0.509 load per core, zero active jobs and an admit verdict. The snapshot also recorded both overloaded hosts and offline devices.
 
+- 2026-12-04T18:39Z — Live read-only test `mx9bt90u-098f7801` completed on Cloudroom using Claude. Its exact provider prompt receipt completed and the isolated session closed. Live placement test `mx9bu3ac-3bd7e1ad` selected the MacBook at 0.392 load per core with no active managed jobs, chose Codex and returned the requested response from destination job `mx9bun54-de996d30`.
+
+- 2026-12-04T18:42Z — Full gate `4b42974e-f37d-4ac3-a170-eddf694cb2d3` exposed a timing race in the Codex JSONL test server. The fixture now completes only after receiving all expected replies, including the protocol error for the unknown method. The test continues asserting the full reply payloads.
+
 - [x] Trace admission, mesh load ranking, Cloudroom cleanup and closeout receipts.
 - [ ] Fix the native placement and closeout paths and verify owner gates.
 - [ ] Read live placement, landing, deployment and retirement evidence.

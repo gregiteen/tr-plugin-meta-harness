@@ -181,7 +181,9 @@ export async function run(argv = [], { backgroundJobId } = {}) {
     result = finishCancellation(result);
     if (result !== undefined) {
       if (job) {
-        if (result.execution?.remote && result.job && !result.execution.remoteJob) result.execution = { ...result.execution, remoteJob: result.job };
+        if (result.execution?.remote && result.job && !result.execution.remoteJob && !result.execution.sessionId) {
+          result.execution = { ...result.execution, remoteJob: result.job };
+        }
         result = { ...result, job: job.job };
       }
       job?.finish(result);

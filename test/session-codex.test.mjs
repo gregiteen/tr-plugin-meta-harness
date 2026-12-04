@@ -13,7 +13,7 @@ import assert from 'node:assert/strict';
 import { createInterface } from 'node:readline';
 const mode = process.env.FAKE_MODE, log = process.env.FAKE_LOG;
 assert.deepEqual(process.argv.slice(2, 5), ['app-server', '--listen', 'stdio://']);
-let initialized = false, handshake = false, turns = 0, active = null, answers = 0;
+let initialized = false, handshake = false, turns = 0, active = null, answers = 0, unknownAnswered = false;
 const write = message => process.stdout.write(JSON.stringify(message) + '\n');
 const notify = (method, params) => write({ method, params: { threadId: 'thread-main', ...params } });
 const reply = (id, result) => write({ id, result });
@@ -64,10 +64,14 @@ rl.on('line', line => {
     if (method === 'initialized') { assert.equal(handshake, true); initialized = true; return; }
     assert.equal(initialized, true, 'initialized must precede all thread operations');
     if (!method) {
-      if (id === 'unknown') { assert.equal(message.error.code, -32601); return; }
-      assert.ok(Object.hasOwn(message, 'result'));
-      answers += 1;
-      if (answers === 5) result('Questions answered.');
+      if (id === 'unknown') {
+        assert.equal(message.error.code, -32601);
+        unknownAnswered = true;
+      } else {
+        assert.ok(Object.hasOwn(message, 'result'));
+        answers += 1;
+      }
+      if (answers === 5 && unknownAnswered) result('Questions answered.');
       return;
     }
     if (method === 'thread/start' || method === 'thread/resume') {
