@@ -54,6 +54,12 @@ MH-MAINT-01. Add tests for a timed-out installer followed by another harness and
 
 # META_HARNESS_UNIFICATION — Development Plan
 
+## Fleet discovery and sandbox placement
+
+1. Fix the shared Mesh import and verify live discovery and real peer access.
+2. Add read-only peer placement for registered target workspaces. Require explicit job eligibility and preserve the Mini gate boundary.
+3. Connect the Cloudroom owner capability as an explicit sandbox target and verify its authenticated lifecycle, cancellation and result provenance. Run regression tests and quality gates on the Mini.
+
 ## Derived goal length steps — 0.4.8, 2026-11-16
 
 1. Audit inherited fallback caps, explicit validation, regression specs and the four version-only edits.

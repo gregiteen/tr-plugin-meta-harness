@@ -37,6 +37,7 @@ VALUE_FLAGS.push('--k', '--repeats', '--catalog-samples', '--corpus', '--baselin
 VALUE_FLAGS.push('--enable', '--disable', '--max-usage-percent');
 VALUE_FLAGS.push('--configuration');
 VALUE_FLAGS.push('--ids', '--fingerprint', '--resets-at');
+VALUE_FLAGS.push('--peer-workspaces', '--sandbox-workspace');
 const EVALUATION_FLAGS = ['--baseline', '--candidate', '--node', '--source', '--verify-node', '--verify-source'];
 VALUE_FLAGS.push(...EVALUATION_FLAGS.filter(flag => !VALUE_FLAGS.includes(flag)));
 const BOOLEAN_VALUES = ['true', 'false'];
@@ -130,7 +131,7 @@ export async function run(argv = [], { backgroundJobId } = {}) {
   result = finishCancellation(result);
   if (result !== undefined) {
     if (job) {
-      if (result.execution?.remote && result.job) result.execution = { ...result.execution, remoteJob: result.job };
+      if (result.execution?.remote && result.job && !result.execution.remoteJob) result.execution = { ...result.execution, remoteJob: result.job };
       result = { ...result, job: job.job };
     }
     job?.finish(result);
@@ -387,15 +388,18 @@ async function runOperation(argv, { background = false } = {}) {
   else if (operation === 'orchestrate') {
     const task = positional.join(' ');
     if (!task) throw new Error('orchestrate requires a task description');
-    const { orchestrateGoal } = await import('./src/orchestrator.mjs');
-    result = await orchestrateGoal(task, {
+    const options = {
       ...controls(), execute: has('--execute'), orchestrator: value('--orchestrator'),
       orchestrationId: process.env.TR_METAHARNESS_JOB,
       autoReview: has('--auto-review'), gate: has('--gate'), gateOptions: { tier: value('--tier') || 'fast' },
       allowSameFamily: has('--allow-same-family'), node: value('--node') || 'local', cwd: value('--cwd'),
       allowUnknownAuth: has('--allow-unknown-auth'), ...modelOption(), ...remoteTimeout(),
-    });
-    if (!result.ok) process.exitCode = 1;
+    };
+    const { placementOptions } = await import('./src/fleet-placement.mjs');
+    const placement = placementOptions({ value, has, controls: options });
+    const { orchestrateGoal } = await import('./src/orchestrator.mjs');
+    result = await orchestrateGoal(task, { ...options, ...(placement ? { placement } : {}) });
+    if (!result.ok) process.exitCode = result.held ? 75 : 1;
   }
   else if (operation === 'threads') {
     const sub = args[1] || 'list';

@@ -550,3 +550,7 @@ The shared release must include the saved scheduler owner's live-admission patch
 The release must retain Decision Auth preview and rearm alongside exact-ID native quota recovery and successor lookup. Every armed Decision Auth retry must still validate its saved fingerprint and checkpoint.
 
 The authenticated maintenance route must mount at server startup. A valid request must check current Mesh identity and peer admission before it claims or runs maintenance. Unavailable Mesh status returns HTTP 503.
+
+### Fleet discovery and sandbox placement
+
+Fleet status and peer admission must use live Mesh evidence on the first command. Route explicitly read-only jobs to eligible mapped peers. Keep development, builds, tests and quality gates on the Mini. Preserve the actual execution target in the result. Offer Cloudroom as a separate sandbox target, with explicit workspace, contained capabilities, acknowledged completion and cleanup.

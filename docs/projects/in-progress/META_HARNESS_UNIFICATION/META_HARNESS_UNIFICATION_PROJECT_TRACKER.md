@@ -1,5 +1,7 @@
 # META_HARNESS_UNIFICATION — Project Tracker
 
+> **Project status**: On hold for Project Manager dispatch. Development and verification continue directly under the Total Recall rule `metaharness-work-direct-only`.
+
 ## Saved-session retry verification
 
 - [x] Reproduce the duplicate resume from the original job and its durable retry receipts.
@@ -7,6 +9,16 @@
 - [x] Verify existing quota and successful-resume behavior.
 
 The focused orchestration and included-usage suites passed 24 tests on the Mac mini. Both new regressions failed with the exhausted-session classification disabled. The implementation and tests leave an uncertain attempt in the existing owner-review state.
+
+## Fleet discovery and sandbox placement
+
+- [x] Verify fresh Mesh discovery and remote lookup from the Mini.
+- [x] Execute an eligible read-only job on each mapped peer and check placement receipts.
+- [ ] Verify a contained Cloudroom sandbox job and cleanup. Run builds and quality gates on the Mini.
+
+The MacBook completed `mx8mwtqt-23eba1e0` and the droplet completed `mx8mwtqr-ea4d62f4`; destination receipts `run-mx8my18d-dpzmy8` and `run-mx8myky4-wqo87i` recorded their successful text responses. Cloudroom job `mx8mxytn-725d3168` started an authenticated session, reached Claude’s subscription limit at the provider, and verified closure of that exact session. A successful sandbox response still requires available included capacity.
+
+Automatic placement completed job `mx8n0zj8-d4fc2e57` on the MacBook with destination receipt `run-mx8n2dsb-ttukl6`. Cloudroom job `mx8n0zj5-d9175c80` verified both closed state and a durable hold under the same job ID through the provider's 09:40 UTC reset. A separate gate request was refused before placement.
 
 ## Managed Decision Auth recovery
 
@@ -1018,3 +1030,8 @@ R55 coordination boundary: the continuation owner retains native quota classific
 - 2026-12-04T07:03Z — The clean `d530076` gate passed both checks with exit 0 and zero skips in receipt `fd599cfd-03b3-4bd6-8510-3376aa3c5f6c`. Integrated subsequent `origin/main` commit `7f17abf` as `8d4a185`. Full gate receipt `c743c2bf-72d1-4e93-b573-5fdeee22a243` recorded three HTTP tests failing the common fleet route mount assertion. The failure follows an eager live Mesh probe in the maintenance router's module import. Fix and recheck remain open.
 - 2026-12-04T07:06Z — Moved the live Mesh lookup behind the fleet maintenance route's authentication middleware. The focused 32-test run passed, including the cold route mount, all three original HTTP failures and the authenticated no-roster response with no dispatch. The release candidate still needs a clean full gate and independent approval.
 - 2026-12-04T07:06Z — The Cloud failure `mx7mepgf-631cbf6c` matches the Portfolio publisher's December 3 briefing step in `2026-12-03-daily-a2fbda67-be8`. The private owner run failed at 13:59:43 UTC. The owner later completed a December 3 brief at 03:53:04 UTC on December 4. The list of source URLs has a different digest, and the later daily run stopped downstream. Keep the exact original briefing recovery open.
+
+- 2026-12-04T07:05Z — Codex, Mac mini. Landed the Mesh fix at `7f17abf` and updated the installed plugins on the MacBook and droplet. Verified successful read-only receipts on both nodes, a live automatic placement and a Cloudroom start, quota hold and confirmed close. The included Claude quota prevents a successful live Cloudroom response before reset. Completed focused regressions on the Mini. A machine-wide quality gate blocked attempts to start a second full gate.
+
+- 2026-12-04T07:09Z — Codex, Mac mini. The full gate `edadc8d3-c16a-45fb-9551-8bb0a84ff714` exposed a maintenance router import when Mesh was unavailable. Restored router loading and made authenticated maintenance requests wait for live status before checking peer identity. Re-ran the isolated router, Mesh and executor tests.
+- 2026-12-04T07:16Z — The clean `4cacb2b` full gate passed both configured checks. The Mac mini receipt `0c8a9151-2ea3-4921-a183-c0542447db83` records 671 tests passing and the optional Decision client test skipped. The installed Decision client passed that boundary test in a separate targeted run. Reconciled the candidate with `59e7d54`, preserving the newly landed fleet placement and selected-model behavior alongside the authenticated maintenance fix. The resolved revision needs its own full gate and review.

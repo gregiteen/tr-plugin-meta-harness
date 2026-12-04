@@ -950,3 +950,11 @@ The scheduler owner `mx8kp2p1-0e3f9d9f` retained its queue and thread repair at 
 The default branch advanced to `4ba11cb` before the R55 check completed. The two revisions overlap in the CLI and queue. The clean `e2a1aa9` Mac mini full-gate receipt `c252a5fb-9207-4d44-90df-19ffbd77ac90` passes both configured checks. The combined revision still requires its own gate and review.
 
 Full gate `c743c2bf-72d1-4e93-b573-5fdeee22a243` on `8d4a185` reports three failures with the same missing fleet route. `7f17abf` made `hostModule('mesh')` wait for a live roster. The maintenance router calls it during module import, which prevents registration when live Mesh status is unavailable.
+
+## Fleet discovery and sandbox placement
+
+- Cold Metaharness commands reported every registered node offline, including the Mini itself. The Mesh CLI reported the Mini, MacBook and droplet online. Direct Mesh execution on the MacBook and droplet succeeded. The cloud job `mx8le0jd-5c6fb9ee` failed before provider launch with “The requested MetaHarness node is unavailable.”
+- The Mesh owner awaits `ensureMeshStatus()` before synchronous reads. Metaharness imports its getters through a compatibility module and reads without that refresh. The fleet listing, remote execution and peer controls share that dependency.
+- The live-status fix initially made the maintenance HTTP router depend on live Mesh at module import. On the isolated test host, the router did not mount. Load its Mesh owner without probing and await discovery only for authenticated maintenance requests.
+- The orchestrator defaults to local execution. It has no configured peer workspaces or admission for offloaded work. Existing route execution creates an implementer branch and can run local builds and gates wherever the routed job runs.
+- Cloudroom Core responds to ready, capability and session reads. The installed plugin owns authenticated session creation, prompts, events and close. A configured Core or advertised model alone does not prove subscription eligibility or isolation from the host checkout. The environment supports direct workspaces as documented in the [Cloudroom Core setup](https://github.com/davidondrej/cloudroom/blob/main/core/docs/setup.md).

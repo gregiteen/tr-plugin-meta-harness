@@ -91,6 +91,8 @@ Included-plan reasoning budgets reserve space for the full Total Recall startup
 capsule. The reasoning allowance, one-turn limit and usage controls still apply.
 
 - `orchestrate "<task>" [--orchestrator <id>] [--execute] [--auto-review] [--gate] [--allow-same-family] [--wait|--background]`: the required job submission command. The orchestrator assigns work and returns the verified result to Chat.
+- `orchestrate "<task>" --execute --read-only --node auto --peer-workspaces '{"peer-a":"/absolute/repo","peer-b":"/absolute/repo"}'`: place an analysis job on a mapped peer with included usage. A recorded peer ID selects just that peer. The destination owns its read-only dispatch and the origin mirrors its events and terminal receipt.
+- `orchestrate "<task>" --execute --read-only --node cloudroom --sandbox-workspace <name>`: use a new sandbox workspace. Start only after the sandbox proves an included subscription and an exact supported model. Supply the material to analyze in the brief. Run builds, test suites and quality gates on the designated build machine.
 - `process <action> [target] [task] [--node] [--cwd] [--name] [--tools] [--setting-sources] [--model] [--tail] [--read-only] [--no-detach] [--allow-unknown-auth]`: manage owned agent processes with SSSS lifecycle records.
 - `run-command` (JSON on stdin): run an explicit plugin command through the selected agent and node.
 - `chat-target --brains <list>`, `chat-default <adapter> [--url <url>]`: the default Chat harness for the selected brains.
