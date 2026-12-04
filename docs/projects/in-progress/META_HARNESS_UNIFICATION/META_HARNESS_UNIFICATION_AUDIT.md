@@ -948,3 +948,5 @@ Source findings:
 The scheduler owner `mx8kp2p1-0e3f9d9f` retained its queue and thread repair at `67738d8fb3990d0de9250d716c000dbb4a82fc32`. Its latest owner record reports a quota hold until 09:40 UTC. The saved change replaces the reset-only eligibility and claim condition with the existing live-admission retry path. Its changes overlap R55 only at surrounding queue and test context. The held row remains the source of the original operation and constraints.
 
 The default branch advanced to `4ba11cb` before the R55 check completed. The two revisions overlap in the CLI and queue. The clean `e2a1aa9` Mac mini full-gate receipt `c252a5fb-9207-4d44-90df-19ffbd77ac90` passes both configured checks. The combined revision still requires its own gate and review.
+
+Full gate `c743c2bf-72d1-4e93-b573-5fdeee22a243` on `8d4a185` reports three failures with the same missing fleet route. `7f17abf` made `hostModule('mesh')` wait for a live roster. The maintenance router calls it during module import, which prevents registration when live Mesh status is unavailable.

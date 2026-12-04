@@ -114,6 +114,8 @@ test('the destination authenticates a recorded source and runs fixed local maint
   const app = express();
   const calls = [];
   let source = self.ip;
+  let meshAvailable = false;
+  let meshReads = 0;
   app.use(express.json());
   app.use(createHarnessMaintenanceRouter({ Router: express.Router,
     meshAuth: {
@@ -123,7 +125,11 @@ test('the destination authenticates a recorded source and runs fixed local maint
       },
       normalizeRemoteAddress: () => source,
     },
-    mesh: { getMeshSelf: () => peer('destination', 7), getMeshPeers: () => [self] },
+    async loadMesh() {
+      meshReads += 1;
+      if (!meshAvailable) throw new Error('Mesh unavailable');
+      return { getMeshSelf: () => peer('destination', 7), getMeshPeers: () => [self] };
+    },
     dispatchLocal: async options => {
       calls.push(options);
       const payload = result({ openclaw: 'failed', pi: 'busy', muse: 'managed' });
@@ -138,6 +144,10 @@ test('the destination authenticates a recorded source and runs fixed local maint
     method: 'POST', headers: { Authorization: credential, 'Content-Type': 'application/json' }, body: JSON.stringify(body),
   });
   assert.equal((await post(request, 'wrong')).status, 401);
+  assert.equal(meshReads, 0);
+  assert.equal((await post(request)).status, 503);
+  assert.equal(calls.length, 0);
+  meshAvailable = true;
   source = '100.64.0.11';
   assert.equal((await post(request)).status, 403);
   source = self.ip;

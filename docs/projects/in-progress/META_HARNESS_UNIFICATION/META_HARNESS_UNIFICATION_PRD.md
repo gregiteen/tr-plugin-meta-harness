@@ -548,3 +548,5 @@ Focused verification covers the authenticated stream assertions and original-ID 
 The shared release must include the saved scheduler owner's live-admission patch. A stored provider reset must not defer a job whose original operation can run on a currently admitted route. Keep the included-only admission check, atomic claim, saved candidate and session, and terminal protections.
 
 The release must retain Decision Auth preview and rearm alongside exact-ID native quota recovery and successor lookup. Every armed Decision Auth retry must still validate its saved fingerprint and checkpoint.
+
+The authenticated maintenance route must mount at server startup. A valid request must check current Mesh identity and peer admission before it claims or runs maintenance. Unavailable Mesh status returns HTTP 503.

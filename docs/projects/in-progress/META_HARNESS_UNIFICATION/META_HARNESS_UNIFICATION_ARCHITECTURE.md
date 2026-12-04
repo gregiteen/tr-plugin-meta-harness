@@ -652,3 +652,5 @@ The original controls and observed usage remain in the durable checkpoint. Befor
 The integrated queue retains the legacy quota successor field from R55 and the latest typed hold reason from `67738d8`. Eligibility and atomic claims call the existing workflow operation to recheck current capacity. Source integration does not alter any live queue row or policy.
 
 Use one queue claim for both recovery paths. The Decision Auth path validates its armed checkpoint inside that claim. Both paths use live admission and retain the included-only policy, saved controls and workspace ownership.
+
+Load the Mesh Auth middleware at module initialization. Defer the live Mesh roster read to the authenticated maintenance request. Keep the existing claim, deadline and recorded-peer checks.

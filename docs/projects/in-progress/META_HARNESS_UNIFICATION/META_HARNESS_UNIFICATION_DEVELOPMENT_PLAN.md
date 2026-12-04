@@ -606,3 +606,5 @@ The source reconciliation, fixture repair and focused verification are recorded 
 Integrate the saved availability patch in the R55 candidate. Resolve only shared queue and test context, retain both owners' regressions, and rerun the full Mac mini gate with the installed Decision client. After exact-source review and activation, observe the new drain handling an eligible held ID before the recorded reset only when real admission allows that attempt. Keep the original parent and other queued IDs.
 
 Reconcile the CLI and queue changes on top of `4ba11cb`. Run the full configured gate on the exact combined commit and use that commit for independent review and activation.
+
+Move fleet roster loading behind the maintenance route's authentication middleware. Verify that cold startup mounts the route, a missing credential triggers no roster read, and unavailable Mesh status starts no maintenance. Rerun the full Mac mini gate.
