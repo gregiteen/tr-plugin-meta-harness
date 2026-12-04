@@ -10,7 +10,7 @@ import { randomUUID } from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { brainDir } from './paths.mjs';
 import { appendEvent, jobPaths, tailInbox } from './control.mjs';
-import { notifyAlert } from './alerts.mjs';
+import { recordTestAlert } from './test-alerts.mjs';
 
 const execute = promisify(execFile);
 export const QUESTION_TIMEOUT_MS = 10 * 60_000;
@@ -50,7 +50,8 @@ export function mcpConfigFor(job, options = {}) {
 export function deliverMcpAlert(event, { job = process.env.TR_METAHARNESS_JOB, alertFn, signal, run = execute } = {}) {
   if (alertFn) return Promise.resolve().then(() => alertFn(event));
   const alert = { title: `Metaharness: ${event.kind}`, message: `Job ${job}: ${event.text}`, severity: 'info' };
-  if (process.env.TR_META_HARNESS_TEST_MODE === '1' || process.env.TR_META_HARNESS_ALERT_TEST_SINK) return notifyAlert(alert);
+  const recorded = recordTestAlert(alert);
+  if (recorded) return Promise.resolve(recorded);
   return run(process.env.TOTAL_RECALL_BIN || 'total-recall',
     ['alerts', 'send', '--title', alert.title, '--message', alert.message, '--severity', 'info', '--source', 'meta-harness'],
     { timeout: 15_000, maxBuffer: 65536, signal });

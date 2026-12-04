@@ -505,3 +505,4 @@ Reproduce the one-turn false failure, verify one completed native reply with the
 3. Verify the blocked path cannot invoke a CLI, the explicit sink records, and production mode forwards to a disposable fake CLI.
 4. Run only the guarded no-delivery regression suites and compare the operator alert ledger before and after.
 5. Exercise the MCP outbound callback with test mode set and the sink missing; verify that its CLI adapter is never invoked.
+6. Resolve independent review finding by extracting test-sink behavior to a built-ins-only helper, including it in the portable worker bundle, and verifying the bundled worker starts plus all guarded alert suites pass.

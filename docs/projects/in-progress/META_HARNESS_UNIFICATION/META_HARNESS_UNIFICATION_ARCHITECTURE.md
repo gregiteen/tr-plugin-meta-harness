@@ -571,3 +571,5 @@ Propagate the test sink path through `mcpConfigFor()` only when the parent expli
 ### R54 — Test notification boundary
 
 `notifyAlert` checks explicit test mode before any external CLI call. With test mode enabled, it records to the explicit private JSONL sink or returns a blocked receipt if that sink is absent. MCP child configuration forwards both test mode and sink settings. Fixture entry points inject in-memory recorders. With test mode absent, the existing Total Recall alert CLI path remains intact.
+
+The boundary implementation is a built-ins-only `test-alerts.mjs` helper included in `workerProgram()`'s explicit portable module bundle. The worker and MCP outbound callers invoke this helper before their existing CLI path, so tests fail closed without importing the non-portable full alert subsystem; production calls pass through to the established CLI when no test marker or sink exists.
