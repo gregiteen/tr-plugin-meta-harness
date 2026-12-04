@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import test from 'node:test';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { beginWorkspaceRemoval, claimWorkspaces, workspaceOwnership } from '../src/workspace-ownership.mjs';
 import { provideDependencies } from '../src/worktree.mjs';
 
@@ -73,4 +74,34 @@ test('a new process publishes ownership and waits for an intersecting removal', 
     if (worker.exitCode === null && worker.signalCode === null) worker.kill();
     await completed;
   }
+});
+
+const systemMonitor = process.env.TR_TEST_SYSTEM_MONITOR_CLEANUP;
+test('System Monitor discovers the linked owner and protects its claimed checkout', { skip: !systemMonitor }, async t => {
+  const { cleanup } = await import(pathToFileURL(systemMonitor));
+  const root = fixture(t);
+  const brainDir = path.join(root, 'brain');
+  const plugins = path.join(brainDir, 'plugins');
+  fs.mkdirSync(plugins, { recursive: true });
+  const checkout = fs.mkdirSync(path.join(root, 'checkout'), { recursive: true });
+  const modules = fs.mkdirSync(path.join(checkout, 'node_modules'), { recursive: true });
+  fs.writeFileSync(path.join(modules, 'fixture.js'), 'export {};\n');
+  fs.symlinkSync(fileURLToPath(new URL('../', import.meta.url)), path.join(plugins, 'meta-harness'));
+  const git = (...args) => execFileSync('git', ['-C', checkout, ...args], { stdio: 'pipe' });
+  git('init', '-q');
+  git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-qm', 'test checkout', '--allow-empty');
+  const plan = () => cleanup({
+    brainDir, home: root, tmpDir: root, extraRoots: [checkout], dryRun: true, runningPaths: [],
+    now: new Date(Date.now() + 10 * 24 * 60 * 60_000), freeFn: () => 80 * 1024 ** 3,
+  });
+  assert.equal(plan().node_modules.find(item => item.repo === checkout)?.action, 'remove');
+  const release = claimWorkspaces([checkout], path.join(brainDir, 'config', 'meta-harness', 'workspace-ownership'));
+  try {
+    const checked = plan();
+    assert.deepEqual(checked.errors, []);
+    const item = checked.node_modules.find(row => row.repo === checkout);
+    assert.equal(item?.action, 'keep');
+    assert.equal(item?.reason, 'owned by a managed workspace');
+    assert.ok(fs.existsSync(modules));
+  } finally { release(); }
 });
