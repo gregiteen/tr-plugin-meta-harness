@@ -71,7 +71,8 @@ export function runDispatch(request, { jobId, selection, retryId } = {}) {
     // A read-only brief that names a missing file is refused before any agent starts.
     const refusal = briefPathRefusal(request);
     if (refusal) return Promise.resolve(refusal);
-    const { allowMissingPaths: _checked, ...launch } = request;
+    // Priority orders the capacity queue only; the agent never sees it.
+    const { allowMissingPaths: _checked, priority: _queued, ...launch } = request;
     request = { ...launch, node };
   }
   const progressFile = node === 'local'

@@ -28,7 +28,7 @@ try {
   if (isLocalExecutionNode(dispatch.node)) reservation = await reserveCapacity(details.id);
   if (reservation && !reservation.release) {
     const replay = { kind: 'host-dispatch', request: dispatch, ...(selection ? { selection } : {}) };
-    result = { ...await holdHostJob({ id: details.id, task: dispatch.prompt, workspace: dispatch.cwd, replay },
+    result = { ...await holdHostJob({ id: details.id, task: dispatch.prompt, workspace: dispatch.cwd, replay, priority: dispatch.priority },
       reservation.capacity), job: details.id };
     recordHeldJob('dispatch', details, result);
   } else {

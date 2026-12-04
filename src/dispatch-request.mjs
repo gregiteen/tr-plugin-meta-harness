@@ -16,8 +16,11 @@ const PUBLIC_FIELDS = [
   'agent', 'cwd', 'prompt', 'permissions', 'node', 'allowUnknownAuth', 'timeoutMs',
   'model', 'tools', 'settingSources', 'allowedTools',
   'goal', 'maxTurns', 'maxTokens', 'maxBudgetUsd', 'resultSchema', 'approvalPolicy', 'questionTimeoutMs', 'effort', 'fallbackModel', 'name',
-  'internalReasoning', 'includedPlanOnly', 'backgroundKey', 'queueIfExhausted', 'allowMissingPaths',
+  'internalReasoning', 'includedPlanOnly', 'backgroundKey', 'queueIfExhausted', 'allowMissingPaths', 'priority',
 ];
+
+/** Queue order for held work. Critical is reserved for operator alert responses and always drains first. */
+export const PRIORITIES = ['critical', 'high', 'normal', 'background'];
 
 /** The plugin host stops a foreground command after 10 minutes; a detached background job is not under that limit. */
 export const FOREGROUND_TIMEOUT_MAX_MS = 540000;
@@ -56,6 +59,7 @@ export function validateDispatchRequest(request, { background = false } = {}) {
   const local = request.node === undefined || request.node === 'local';
   if (request.includedPlanOnly !== undefined && typeof request.includedPlanOnly !== 'boolean') throw new Error('includedPlanOnly must be a boolean');
   if (request.allowMissingPaths !== undefined && typeof request.allowMissingPaths !== 'boolean') throw new Error('allowMissingPaths must be a boolean');
+  if (request.priority !== undefined && !PRIORITIES.includes(request.priority)) throw new Error(`priority must be ${PRIORITIES.join(', ')}`);
   if (request.includedPlanOnly && (!local || request.allowUnknownAuth)) throw new Error('Included-plan dispatch requires a verified local harness');
   if (request.backgroundKey !== undefined && (!background || !local || typeof request.backgroundKey !== 'string' || !/^[a-f0-9]{32}$/.test(request.backgroundKey))) {
     throw new Error('backgroundKey must be 32 lowercase hexadecimal characters on a local background dispatch');

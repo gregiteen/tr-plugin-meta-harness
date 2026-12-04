@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { configDir } from './paths.mjs';
-import { destinationDispatchRequest } from './dispatch-request.mjs';
+import { destinationDispatchRequest, PRIORITIES } from './dispatch-request.mjs';
 import { readIncludedPolicy } from './included-usage.mjs';
 import { heldForCapacity } from './capacity.mjs';
 import { decisionAuthDiagnostic } from './routing-decision.mjs';
@@ -186,12 +186,16 @@ const retryWorkspace = job => `${externalPlacement(job) ? 'analysis' : 'local'}:
 export const isolatedReplay = job => job.replay?.kind === 'orchestrate' ||
   (job.replay?.kind === 'host-command' && job.replay.operation === 'orchestrate');
 
-export const PRIORITIES = ['high', 'normal', 'background'];
-/** Lesson Review repairs drain first; Project Manager bulk work submits as background. */
+export { PRIORITIES };
+/**
+ * Operator alert responses (critical) always drain first, then Lesson Review repairs with high,
+ * then normal; Project Manager bulk work submits as background.
+ */
 export function retryPriority(job) {
-  if (job.lesson) return 0;
-  const priority = job.priority || job.replay?.controls?.priority;
-  return PRIORITIES.includes(priority) ? PRIORITIES.indexOf(priority) : 1;
+  const priority = job.priority || job.replay?.controls?.priority || job.replay?.request?.priority;
+  if (priority === 'critical') return 0;
+  if (job.lesson) return PRIORITIES.indexOf('high');
+  return PRIORITIES.includes(priority) ? PRIORITIES.indexOf(priority) : PRIORITIES.indexOf('normal');
 }
 
 const workspaceConflict = (jobs, job) => !isolatedReplay(job) &&

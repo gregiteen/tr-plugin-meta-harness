@@ -43,16 +43,19 @@ test('in-place jobs stay one per workspace and are not blocked by an isolated or
   assert.deepEqual(await eligibleRetries(), ['iso']);
 });
 
-test('the drain orders Lesson Review and high first, then normal, then background', async () => {
+test('the drain orders alert responses first, then Lesson Review and high, then normal, then background', async () => {
   writeQueue([
     orchestration('pm', { priority: 'background' }),
     orchestration('plain'),
     orchestration('high', { priority: 'high' }),
     orchestration('lesson', { lesson: { id: 'lesson-fix-x' }, startedAt: '2026-12-04T19:00:00.000Z' }),
     orchestration('controls', { replay: { kind: 'orchestrate', controls: { priority: 'background' } }, startedAt: '2026-12-04T10:00:00.000Z' }),
+    inPlace('alert', { priority: 'critical', startedAt: '2026-12-04T20:00:00.000Z' }),
+    orchestration('alert-lesson', { lesson: { id: 'lesson-fix-y' }, priority: 'critical', startedAt: '2026-12-04T20:30:00.000Z' }),
   ]);
-  assert.deepEqual(await eligibleRetries(), ['high', 'lesson', 'plain', 'pm', 'controls']);
-  assert.equal(retryPriority({ priority: 'unknown' }), 1);
+  assert.deepEqual(await eligibleRetries(), ['alert', 'alert-lesson', 'high', 'lesson', 'plain', 'pm', 'controls']);
+  assert.equal(retryPriority({ replay: { kind: 'host-dispatch', request: { priority: 'critical' } } }), 0);
+  assert.equal(retryPriority({ priority: 'unknown' }), 2);
   assert.equal(isolatedReplay({ replay: { kind: 'dispatch' } }), false);
 });
 

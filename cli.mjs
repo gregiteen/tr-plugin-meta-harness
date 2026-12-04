@@ -10,6 +10,7 @@ import { runDocumentationCommand } from './src/documentation-authority.mjs';
 import { manageRuntime, validateRuntimeOperation } from './src/runtime.mjs';
 import { dispatchRequest, launchBackgroundDispatch, launchDetachedJob, runDispatch } from './src/background-dispatch.mjs';
 import { briefPathRefusal } from './src/brief-paths.mjs';
+import { PRIORITIES } from './src/dispatch-request.mjs';
 import { setupIntegrations } from './src/setup.mjs';
 import { maintainIntegrations } from './src/maintenance.mjs';
 import { inspectUpstreamFleet, getAgentChangelog } from './src/tracker.mjs';
@@ -148,7 +149,7 @@ export async function run(argv = [], { backgroundJobId } = {}) {
       const task = preparedDispatch?.prompt || positional.join(' ');
       const parentJob = ['resume', 'fork', 'usage-retry'].includes(operation) ? positional[0] : undefined;
       details = { id: backgroundJobId || newJobId(), title: preparedDispatch?.title || value('--title'), task, cwd, parentJob,
-        ...(operation === 'orchestrate' ? { priority: priorityOption(value) } : {}) };
+        ...(operation === 'orchestrate' ? { priority: priorityOption(value) } : preparedDispatch?.priority ? { priority: preparedDispatch.priority } : {}) };
       const local = isLocalExecutionNode(preparedDispatch?.node || value('--node') || 'local');
       const offloaded = operation === 'orchestrate' && placementOptions({ value, has, controls: orchestrationOptions(value, has) }) ||
         operation === 'usage-retry' && (await (await import('./src/usage-queue.mjs')).offloadedRetries([parentJob], savedOffload)).has(parentJob);
@@ -255,11 +256,11 @@ function orchestrationOptions(value, has) {
     ...timeoutOption(value) };
 }
 
-/** Queue priority for a held orchestration: high, normal (default) or background. */
+/** Queue priority for a held orchestration: critical (operator alerts), high, normal (default) or background. */
 function priorityOption(value) {
   const priority = value('--priority');
   if (priority === undefined) return undefined;
-  if (!['high', 'normal', 'background'].includes(priority)) throw new Error('--priority must be high, normal or background');
+  if (!PRIORITIES.includes(priority)) throw new Error(`--priority must be ${PRIORITIES.join(', ')}`);
   return priority;
 }
 

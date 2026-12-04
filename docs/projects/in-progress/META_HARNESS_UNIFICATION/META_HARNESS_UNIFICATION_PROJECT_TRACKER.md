@@ -1183,3 +1183,6 @@ R55 coordination boundary: the continuation owner retains native quota classific
 - [ ] **AH-V:** Focused tests and fast gate on the Mac mini, landed on `main`, live drain verified.
 
 - 2026-12-04T20:30Z — Claude (Opus 5.5, Chat session). Recorded AH-01–AH-04 from the live Mac mini queue and capacity reads before any source change.
+
+- [x] **AH-05:** Operator alert responses are priority 1. A new `critical` priority (dispatch field `priority` and `--priority critical`) drains ahead of Lesson Review, high, normal and background. The alert responder submits every response as `critical`.
+- 2026-12-04T20:45Z — Claude (Opus 5.5, Chat session, at Greg's direction). Live read: four alert-responder jobs held for host capacity with no priority, behind other queued work. Added `critical` to `PRIORITIES` in `src/dispatch-request.mjs`, `retryPriority` sorts it first (including a held dispatch's `replay.request.priority`), held dispatches record it, and the agent never receives it. On Gregorys-Mac-mini.local: `drain-order`, `host-admission`, `dispatch-admission` tests exit 0, 12/12. Operator Alerts `responder.spec.mjs` 21/21.
