@@ -218,6 +218,35 @@ test('the same orchestration job recovers from a planner timeout and a worker qu
   assert.deepEqual(work, ['First change', 'Second change', 'Resumed second change', 'Third change']);
 });
 
+test('a confirmed closed sandbox keeps its original job through a quota retry', async t => {
+  const cwd = tmp(t);
+  const id = 'sandbox-hold-retry';
+  const task = 'Summarize the notes';
+  const placement = { node: 'cloudroom', sandbox: 'notes' };
+  const resetsAt = new Date(Date.now() + 60000).toISOString();
+  let attempts = 0;
+  const placeJob = async (brief, selectedPlacement, { jobId }) => {
+    assert.equal(brief, task);
+    assert.equal(jobId, id);
+    assert.deepEqual(selectedPlacement, placement);
+    attempts += 1;
+    return attempts === 1
+      ? { ok: false, failureKind: 'quota', error: 'Session limit.', cleanup: 'closed', resetsAt }
+      : { ok: true, response: 'Summary.', cleanup: 'closed' };
+  };
+  await enforceIncludedUsage();
+  const first = await orchestrateGoal(task, { cwd, execute: true, orchestrationId: id, placement, placeJob });
+  assert.equal(first.held, true);
+  assert.equal(first.queueId, id);
+  assert.equal(first.resetsAt, resetsAt);
+  const final = await retryIncludedJob(id, { now: Date.parse(resetsAt) + 300001,
+    orchestrate: (brief, options) => orchestrateGoal(brief, { ...options, placeJob }) });
+  assert.equal(final.ok, true);
+  assert.equal(final.job, id);
+  assert.equal(final.response, 'Summary.');
+  assert.equal(attempts, 2);
+});
+
 for (const initialFailure of ['agent', 'quota']) {
   test(`a saved turn without a result requires review after a prior ${initialFailure} failure`, async t => {
     const cwd = tmp(t);

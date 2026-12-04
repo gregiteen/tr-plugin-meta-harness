@@ -518,3 +518,7 @@ Rearm only the 74 exact IDs selected from the first 76 incident rows in the save
 The Jobs HTTP live-stream fixture must preserve real host authentication, auth scopes, event order and cursor assertions, controls, cancellation and terminal replay. Bound each operation and let the live subscription span the intervening control operations.
 
 Focused verification covers the authenticated stream assertions and original-ID recovery in isolated state. The production acceptance still requires the installed planner receipt, batch receipts and final original-ID readback. [Recovery handoff](evidence/decision-auth-recovery-handoff-2026-12-04.md)
+
+### Fleet discovery and sandbox placement
+
+Fleet status and peer admission must use live Mesh evidence on the first command. Route explicitly read-only jobs to eligible mapped peers. Keep development, builds, tests and quality gates on the Mini. Preserve the actual execution target in the result. Offer Cloudroom as a separate sandbox target, with explicit workspace, contained capabilities, acknowledged completion and cleanup.

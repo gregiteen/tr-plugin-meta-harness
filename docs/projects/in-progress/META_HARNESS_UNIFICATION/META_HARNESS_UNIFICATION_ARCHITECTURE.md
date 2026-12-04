@@ -613,6 +613,10 @@ For a no-charge local candidate, admission also requires adapter capability evid
 
 Keep the planner goal scoped to the plan. Reuse the SSSS retry ledger and daemon drain for the parent orchestration. Persist the plan, successful outcomes, and saved continuation evidence. A retry must preserve dependency order and withhold re-execution of an uncertain write. Use the existing stall watchdog for the planner and orchestration workers. Keep requested deadlines explicit at the session boundary.
 
+### Fleet discovery and sandbox placement
+
+Load the installed Mesh owner and await its first observation before synchronous lookups. Use the existing Mesh transport and destination admission for mapped read-only jobs. Place Cloudroom behind the installed owner capability and reuse its Auth client. Explicitly admit supported job types and record destination and provider receipts at the owning boundary.
+
 ### Included usage holds — December 4, 2026
 
 `router.mjs` admits an implementer when its independent verifier is excluded only by a quota wall. `cascade.mjs` disables per-attempt queueing, continues selection after a quota result and returns one hold for the route when no included harness remains. `review.mjs` returns a `quota` result with `resetsAt` when the reviewer is deferred, and `closeout.mjs` passes that reset on. `orchestrator.mjs` saves `pendingLanding` (branch, commit, base, author) for a `review-unavailable` subtask and, on replay, runs only the closeout again, at most five times. `usage-queue.mjs` lists every eligible retry and blocks only a second retry in the same workspace; `usage-drain` starts each one.

@@ -1,5 +1,7 @@
 # META_HARNESS_UNIFICATION — Project Tracker
 
+> **Project status**: On hold for Project Manager dispatch. Development and verification continue directly under the Total Recall rule `metaharness-work-direct-only`.
+
 ## Saved-session retry verification
 
 - [x] Reproduce the duplicate resume from the original job and its durable retry receipts.
@@ -7,6 +9,16 @@
 - [x] Verify existing quota and successful-resume behavior.
 
 The focused orchestration and included-usage suites passed 24 tests on the Mac mini. Both new regressions failed with the exhausted-session classification disabled. The implementation and tests leave an uncertain attempt in the existing owner-review state.
+
+## Fleet discovery and sandbox placement
+
+- [x] Verify fresh Mesh discovery and remote lookup from the Mini.
+- [x] Execute an eligible read-only job on each mapped peer and check placement receipts.
+- [ ] Verify a contained Cloudroom sandbox job and cleanup. Run builds and quality gates on the Mini.
+
+The MacBook completed `mx8mwtqt-23eba1e0` and the droplet completed `mx8mwtqr-ea4d62f4`; destination receipts `run-mx8my18d-dpzmy8` and `run-mx8myky4-wqo87i` recorded their successful text responses. Cloudroom job `mx8mxytn-725d3168` started an authenticated session, reached Claude’s subscription limit at the provider, and verified closure of that exact session. A successful sandbox response still requires available included capacity.
+
+Automatic placement completed job `mx8n0zj8-d4fc2e57` on the MacBook with destination receipt `run-mx8n2dsb-ttukl6`. Cloudroom job `mx8n0zj5-d9175c80` verified both closed state and a durable hold under the same job ID through the provider's 09:40 UTC reset. A separate gate request was refused before placement.
 
 ## Managed Decision Auth recovery
 
@@ -965,3 +977,5 @@ Plan:
 - 2026-12-04T06:13Z — Codex, Mac mini. Metaharness accepted R55 reply `c921919d-5722-4924-96d3-38100fc36d0d`. Installed queue readback confirmed all 76 original rows before activation. The first candidate preview launcher lacked the host plugin record and exited before reading. Selecting the already-installed plugin metadata and the assigned-checkout source through the native runner then verified 74 eligible and two cancelled. A second exact preview of only the 74 approved IDs returned zero exclusions. No live queue mutation.
 - 2026-12-04T06:15Z — Codex, Mac mini. Focused six-file run exited 0 with 58 passes and one environment-gated skip. The installed Decision-client boundary run passed 4/4 including the skipped case. Manifest and skill passed 5/5. SSSS validation requires the host root in this isolated checkout. It passed with the installed Total Recall host and `git diff --check` passed. Re-read earlier native candidate receipt `run-mx8k7445-uu25x0` from the owner ledger. The shared Mini installation still lacks the recovery command. Current quota and active sessions do not establish batch capacity.
 - 2026-12-04T06:15Z — Codex, Mac mini. Compared the active quota patch with recovered Auth-specific changes. The quota reset veto removal is adjacent to the fingerprint guard. Keep both at integration. Prepared reproducible owner tree IDs from known defaults and recovered patch bytes and recorded literal Mini activation and rearm commands in the [handoff](evidence/decision-auth-recovery-handoff-2026-12-04.md). The harness owns commits and the coordinating Chat owns the approved full gate and cloud install.
+
+- 2026-12-04T07:05Z — Codex, Mac mini. Landed the Mesh fix at `7f17abf` and updated the installed plugins on the MacBook and droplet. Verified successful read-only receipts on both nodes, a live automatic placement and a Cloudroom start, quota hold and confirmed close. The included Claude quota prevents a successful live Cloudroom response before reset. Completed focused regressions on the Mini. A machine-wide quality gate blocked attempts to start a second full gate.

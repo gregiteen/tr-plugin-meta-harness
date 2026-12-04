@@ -273,9 +273,10 @@ export async function orchestrateGoal(goal, options = {}) {
   const id = options.orchestrationId;
   if (!id || options.execute !== true) return runOrchestration(goal, options);
   if (!options.retry) {
-    const { cwd, node, timeoutMs, gate, gateOptions, allowUnknownAuth, allowSameFamily, autoReview, model, orchestrator } = options;
+    const { cwd, node, timeoutMs, gate, gateOptions, allowUnknownAuth, allowSameFamily, autoReview, model, orchestrator, placement } = options;
     await startOrchestrationJob(id, goal, path.resolve(cwd || process.cwd()), {
       ...sessionOptions(options), node, timeoutMs, gate, gateOptions, allowUnknownAuth, allowSameFamily, autoReview, model, orchestrator,
+      ...(placement ? { placement } : {}),
     });
   }
   let result;
@@ -298,6 +299,18 @@ export async function orchestrateGoal(goal, options = {}) {
 
 async function runOrchestration(goal, options, save = async () => {}) {
   if (cancellationResult()) return cancellationResult();
+  if (options.placement) {
+    await save({ phase: 'executing', inFlight: ['offload'] });
+    const jobId = options.orchestrationId;
+    const { placement } = options;
+    const run = options.placeJob || (placement.node === 'cloudroom' ? (await import('./sandbox-placement.mjs')).placeSandboxJob
+      : (await import('./fleet-placement.mjs')).placeFleetJob);
+    const result = await run(goal, placement, { jobId });
+    // A held peer retains its own retry. A closed sandbox can be restarted safely at a reported reset.
+    const recoverable = placement.node === 'cloudroom' && result.failureKind === 'quota' &&
+      Boolean(result.resetsAt) && result.cleanup === 'closed';
+    return { ...result, mode: 'orchestrate', recoverable };
+  }
   const started = Date.now();
   const cwd = path.resolve(options.cwd || process.cwd());
   const limits = Object.fromEntries([...LIMIT_FIELDS, 'approvalPolicy', 'questionTimeoutMs']
