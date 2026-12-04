@@ -227,26 +227,47 @@ async function runApprovedLessonReview(text, config, dependencies) {
   const timeoutMs = (config.timeout || 300) * 1000;
   const maxTokens = config.maxTokens ?? DEFAULT_REASONING_MAX_TOKENS;
   const permissions = { read: true, write: false };
-  const route = await routeTask(goal, {
-    ...dependencies.routing, policy: await (dependencies.readPolicy || readIncludedPolicy)(),
-    cwd, role: 'Lesson Review', reviewContext: { type: 'lesson-review', goal, size: { inputBytes: Buffer.byteLength(text, 'utf8') } },
-    approvedPairs, availableHarnesses: approvedPairs.map(pair => pair.harness),
-    includedPlanOnly: true, permissions, maxTurns: 1, maxTokens, timeoutMs, maxUsagePercent: config.maxUsagePercent,
-  });
-  const defer = (error, resetsAt) => {
-    const remaining = Date.parse(resetsAt) - Date.now();
-    throw Object.assign(new Error(error), { code: 'REASONING_DEFERRED',
-      retryAfterMs: remaining > 0 ? Math.max(60_000, remaining) : REASONING_HOLD_MS });
-  };
-  if (route.deferred) defer(route.deferred.reason, route.deferred.resetsAt);
-  if (!route.ok) throw Object.assign(new Error(route.error), { code: 'REASONING_SELECTION_FAILED', failureKind: route.failureKind });
-  const result = await (dependencies.dispatch || dispatchTask)(route.selected, text, {
-    cwd, node: 'local', timeoutMs, model: route.model, write: false, role: 'Lesson Review', allowUnknownAuth: false,
-    internalReasoning: true, includedPlanOnly: true, maxTurns: 1, maxTokens, contextTask: goal, selection: route,
-  });
-  if (result.ok === true || result.success === true) return result.response || '';
-  if (result.failureKind === 'quota' || result.failureKind === 'circuit-breaker') defer(result.error, result.resetsAt);
-  throw Object.assign(new Error(result.queueError || result.error || 'Lesson Review launch failed.'), { failureKind: result.failureKind });
+  const route = dependencies.route || routeTask;
+  const policy = await (dependencies.readPolicy || readIncludedPolicy)();
+  const dispatch = dependencies.dispatch || dispatchTask;
+  // A harness that hits its included-usage limit is dropped for this review and the next approved pair runs.
+  // Its quota receipt may not be written yet, so exclusion is explicit rather than left to routing.
+  const exhausted = [];
+  let pairs = approvedPairs;
+  while (pairs.length) {
+    const selection = await route(goal, {
+      ...dependencies.routing, policy,
+      cwd, role: 'Lesson Review', reviewContext: { type: 'lesson-review', goal, size: { inputBytes: Buffer.byteLength(text, 'utf8') } },
+      approvedPairs: pairs, availableHarnesses: pairs.map(pair => pair.harness),
+      includedPlanOnly: true, permissions, maxTurns: 1, maxTokens, timeoutMs, maxUsagePercent: config.maxUsagePercent,
+    });
+    if (selection.deferred) {
+      exhausted.push({ reason: selection.deferred.reason, resetsAt: selection.deferred.resetsAt });
+      break;
+    }
+    if (!selection.ok) throw Object.assign(new Error(selection.error), { code: 'REASONING_SELECTION_FAILED', failureKind: selection.failureKind });
+    const result = await dispatch(selection.selected, text, {
+      cwd, node: 'local', timeoutMs, model: selection.model, write: false, role: 'Lesson Review', allowUnknownAuth: false,
+      internalReasoning: true, includedPlanOnly: true, maxTurns: 1, maxTokens, contextTask: goal, selection,
+    });
+    if (result.ok === true || result.success === true) return result.response || '';
+    if (result.failureKind === 'circuit-breaker') deferLessonReview([{ reason: result.error, resetsAt: result.resetsAt }]);
+    if (result.failureKind === 'quota') {
+      exhausted.push({ reason: `${selection.selected}: ${result.error || 'included usage exhausted'}`, resetsAt: result.resetsAt });
+      pairs = pairs.filter(pair => pair.harness !== selection.selected);
+      continue;
+    }
+    throw Object.assign(new Error(result.queueError || result.error || 'Lesson Review launch failed.'), { failureKind: result.failureKind });
+  }
+  deferLessonReview(exhausted);
+}
+
+/** Every approved harness is exhausted or deferred: wait for the earliest reset that frees one of them. */
+function deferLessonReview(exhausted) {
+  const resets = exhausted.map(item => Date.parse(item.resetsAt)).filter(Number.isFinite);
+  const remaining = resets.length ? Math.min(...resets) - Date.now() : NaN;
+  throw Object.assign(new Error(exhausted.map(item => item.reason).join('; ') || 'Lesson Review is deferred.'), { code: 'REASONING_DEFERRED',
+    retryAfterMs: remaining > 0 ? Math.max(60_000, remaining) : REASONING_HOLD_MS });
 }
 
 /** The Lesson Review caller explicitly opts in with pairs approved against the Lessons profile. */

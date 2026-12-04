@@ -657,3 +657,9 @@ Implement durable remote receipts and bounded observation, then verify disconnec
 ## Capacity-held prompt verification — 2026-12-04
 
 Update the Jobs owner and Remote prompt client. Verify in a real browser through the mounted Jobs service and authenticated stream. Run an isolated actual Automations scheduler on the Mac mini through consecutive due slots with a high then lower measured load. Record the hold, scheduler receipt, worker start count and public ID in both owner trackers.
+
+## Lesson Review usage-limit failover — 2026-12-04
+
+1. Change `runApprovedLessonReview` in `src/reasoning.mjs` to loop over approved pairs with an excluded-harness set and an injectable `dependencies.route`.
+2. Add a focused failover test to `test/reasoning.test.mjs`: quota on the first harness must dispatch the next approved pair and return its response; with no pair left, it must defer to the earliest reset.
+3. Run the focused test and the reasoning test file in the isolated checkout, then the repository gate on the Mac mini. Record receipts in the tracker.

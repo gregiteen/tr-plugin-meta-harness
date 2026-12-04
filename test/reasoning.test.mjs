@@ -164,3 +164,51 @@ test('Codex limit windows are named by their length, not their slot', () => {
   assert.deepEqual(codexWindowsByLength({ primary: { used_percent: 5 }, secondary: { used_percent: 6 } }),
     { fiveHour: { used_percent: 5 }, weekly: { used_percent: 6 } });
 });
+
+test('Lesson Review fails over from an exhausted harness to the next approved pair', async () => {
+  const routed = [], attempts = [];
+  const resetsAt = new Date(Date.now() + 2 * 3600_000).toISOString();
+  const config = { lessonReview: true, timeout: 5, agents: [{ name: 'codex', model: 'codex-fixture' }, { name: 'claude', model: 'claude-fixture' }] };
+  const dependencies = {
+    enforceBreaker: async () => {},
+    readPolicy: async () => ({ enabled: true }),
+    route: async (goal, options) => {
+      routed.push(options.availableHarnesses.slice());
+      const pair = options.approvedPairs[0];
+      return { ok: true, selected: pair.harness, model: pair.model };
+    },
+    dispatch: async (id, prompt, options) => {
+      attempts.push({ id, model: options.model, role: options.role });
+      return id === 'codex' ? { ok: false, failureKind: 'quota', error: "You've hit your 5-hour limit", resetsAt }
+        : { ok: true, response: 'lesson review analysis' };
+    },
+  };
+  assert.equal(await callLocalRuntime('session transcript', 'context', config, dependencies), 'lesson review analysis');
+  assert.deepEqual(attempts.map(attempt => attempt.id), ['codex', 'claude']);
+  assert.equal(attempts[1].model, 'claude-fixture');
+  assert.equal(attempts[1].role, 'Lesson Review');
+  assert.deepEqual(routed, [['codex', 'claude'], ['claude']]);
+});
+
+test('Lesson Review defers to the earliest reset only when every approved harness is exhausted', async () => {
+  const attempts = [];
+  const config = { lessonReview: true, timeout: 5, agents: [{ name: 'codex', model: 'codex-fixture' }, { name: 'claude', model: 'claude-fixture' }] };
+  const dependencies = {
+    enforceBreaker: async () => {},
+    readPolicy: async () => ({ enabled: true }),
+    route: async (goal, options) => ({ ok: true, selected: options.approvedPairs[0].harness, model: options.approvedPairs[0].model }),
+    dispatch: async (id) => {
+      attempts.push(id);
+      const hours = id === 'codex' ? 2 : 1;
+      return { ok: false, failureKind: 'quota', error: `${id} limit`, resetsAt: new Date(Date.now() + hours * 3600_000).toISOString() };
+    },
+  };
+  await assert.rejects(callLocalRuntime('session transcript', '', config, dependencies), error => {
+    assert.equal(error.code, 'REASONING_DEFERRED');
+    assert.ok(error.retryAfterMs > 55 * 60_000 && error.retryAfterMs <= 60 * 60_000, `retryAfterMs ${error.retryAfterMs}`);
+    assert.match(error.message, /codex limit/);
+    assert.match(error.message, /claude limit/);
+    return true;
+  });
+  assert.deepEqual(attempts, ['codex', 'claude']);
+});

@@ -586,3 +586,7 @@ Executing remote work must register its durable node and ID before waiting, pres
 ## Capacity-held prompt verification — 2026-12-04
 
 The interactive prompt must show the hold reason and keep the original public ID through running and completion. A scheduled slot must start the persisted request after host capacity recovers without a direct drain command.
+
+## Lesson Review usage-limit failover — 2026-12-04
+
+A Lesson Review that hits a harness quota or 5-hour limit must fail over immediately to the next approved exact harness and model that has included usage, in the operator's configured order. It defers to the earliest reset only when no approved pair remains ready. Circuit-breaker deferrals and the operator's approval rules do not change. The review then runs to completion and returns its output.

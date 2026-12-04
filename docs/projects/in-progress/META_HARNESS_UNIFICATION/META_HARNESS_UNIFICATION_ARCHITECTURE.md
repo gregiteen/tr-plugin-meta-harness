@@ -694,3 +694,7 @@ Use the destination's detached launch and exact job record. Bound each transport
 ## Capacity-held prompt verification — 2026-12-04
 
 Send an authoritative, unnumbered SSE status snapshot alongside the existing numbered journal. Project an operator-readable capacity reason from the System Monitor verdict. Keep the journal cursor and peer job ID contract. Verify autonomous recovery with the real Automations scheduler, Metaharness plugin runner, and System Monitor capacity interface.
+
+## Lesson Review usage-limit failover — 2026-12-04
+
+Decision: keep the approved pair list as the only candidate set. On a `quota` dispatch failure, add that harness to an excluded set, re-run `routeTask` restricted to the remaining approved pairs, and dispatch again. Exclusion is explicit so a receipt that has not yet been written cannot reselect the same harness. `routeTask` is injectable through `dependencies.route` so the failover is tested without a live pool. Circuit-breaker failures keep their current defer path.
