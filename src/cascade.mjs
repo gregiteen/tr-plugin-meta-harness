@@ -246,7 +246,9 @@ export async function executeRoutedTask(task, options = {}) {
       stageContext: { ...options.stageContext, previousAttempt: { harness, model: model ?? null, diagnostic, failureKind: attempt.failureKind ?? null } },
     });
     if (!selection.selected) selectionFailure = selection;
-    else alerts.push(await notifyAlert({ title: 'Metaharness: escalating', message: `${previous} failed on "${task.slice(0, 60)}"; escalating to ${selection.selected}.`, severity: 'warning' }));
+    else if (!options.orchestration) {
+      alerts.push(await notifyAlert({ title: 'Metaharness: escalating', message: `${previous} failed on "${task.slice(0, 60)}"; escalating to ${selection.selected}.`, severity: 'warning' }));
+    }
   }
   const lastAttempt = attempts.at(-1);
   const walls = attempts.filter(prior => prior.failureKind === 'quota');

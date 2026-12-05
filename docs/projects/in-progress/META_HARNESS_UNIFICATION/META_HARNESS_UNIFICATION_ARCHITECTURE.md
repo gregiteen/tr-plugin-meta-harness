@@ -1,3 +1,7 @@
+## Owned follow-ups and repeated alerts
+
+Orchestration and pipeline outcome alerts use the producer's job identity and opt out of independent alert response. The orchestrator records attempt details and controls its subtask cascade. Operator Alerts continues to own delivery and per-channel deduplication.
+
 ## Routing and release closeout
 
 Verify process start time at the jobs owner boundary before counting, resolving a live attempt or cancelling it. A persisted route result identifies its exact recorded attempt even after the process exits.

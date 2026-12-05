@@ -2,6 +2,13 @@
 
 > **Project status**: On hold for Project Manager dispatch. Development and verification continue directly under the Total Recall rule `metaharness-work-direct-only`.
 
+## Owned follow-ups and repeated alerts
+
+- [x] Verify one outcome notification for each orchestration or pipeline, including retry and queue behavior.
+- [ ] Verify the installed behavior and record the release evidence.
+
+The Mac mini passed 65 existing alert, cascade, coordinator, and orchestrator tests. Four targeted tests also passed after adding the hold and harness handoff cases.
+
 ## Routing and release closeout
 
 - [x] Published and verified 0.5.46 at `5199371` after the full Mac mini gate, run `37321e77-14d1-4582-9ce8-524ec246c037`. All three online nodes reported 0.5.46.

@@ -8,6 +8,7 @@ import { execFileSync } from 'node:child_process';
 import { choosePair, decisionFixture } from './decision-fixture.mjs';
 import { coordinateTask as runCoordinate } from '../src/coordinator.mjs';
 import { getThread, listThreads } from '../src/threads.mjs';
+import { cancelIncludedJob } from '../src/usage-queue.mjs';
 import { notReady } from '../src/worker.mjs';
 import { resolvePool } from '../src/pool.mjs';
 import { attachTestRemote, approveReview } from './git-remote-fixture.mjs';
@@ -171,8 +172,23 @@ test('terminal failures stop the run and report the failed stage through Operato
   assert.equal(result.error, 'agent interrupted unexpectedly');
   assert.equal(result.alert.ok, false);
   assert.equal(alerts[0].severity, 'critical');
-  assert.equal(alerts[0].failure, true);
+  assert.equal(alerts[0].respond, false);
+  assert.equal(alerts[0].eventId, `meta-harness-pipeline-${result.threadId}-failed`);
   assert.equal(getThread(result.threadId).status, 'failed');
+});
+
+test('a newly queued pipeline hold leaves follow-up to Metaharness without sending an alert', async t => {
+  const { cwd } = gitFixture(t);
+  const alerts = [];
+  const result = await coordinateTask('hold until usage is available', {
+    execute: true, cwd, availableHarnesses: pool,
+    dispatchFn: async () => ({ ok: false, failureKind: 'quota', error: 'included usage exhausted', launchPrevented: true }),
+    notify: async alert => { alerts.push(alert); return { ok: true }; },
+  });
+  if (result.queueId) t.after(() => cancelIncludedJob(result.queueId));
+  assert.equal(result.queued, true);
+  assert.equal(result.alert, null);
+  assert.deepEqual(alerts, []);
 });
 
 test('an operational implementation proceeds to verification without file changes', async t => {

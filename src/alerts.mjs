@@ -106,13 +106,15 @@ export const DEFAULT_BREAKER_LIMITS = Object.freeze({
   maxHourlyTokenBurn: 15_000_000,
 });
 
-export async function notifyAlert({ title = 'Metaharness', message = '', severity = 'info', eventId, dryRun = false, failure = false } = {}) {
-  const recorded = recordTestAlert({ title, message, severity, eventId, dryRun, failure });
+export async function notifyAlert({ title = 'Metaharness', message = '', severity = 'info', eventId, dryRun = false,
+  failure = false, respond } = {}) {
+  const recorded = recordTestAlert({ title, message, severity, eventId, dryRun, failure, respond });
   if (recorded) return recorded;
   const args = ['alerts', 'send', '--title', title, '--message', message, '--severity', SEVERITY[severity] || 'info', '--source', 'meta-harness', '--json'];
   if (eventId) args.push('--event-id', eventId);
   if (dryRun) args.push('--dry-run');
-  if (failure) args.push('--failure');
+  if (respond === false) args.push('--no-respond');
+  else if (failure) args.push('--failure');
   try {
     const output = execFileSync(process.env.TOTAL_RECALL_BIN || 'total-recall', args, { encoding: 'utf8', stdio: 'pipe', timeout: 15000 });
     const receipts = JSON.parse(output).map(({ channel, status }) => ({ channel, status }));

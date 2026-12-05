@@ -1,3 +1,7 @@
+## Owned follow-ups and repeated alerts
+
+On December 4, the Mac mini sent an orchestration outcome and later sent a separate responder escalation for the same run. Both orchestration and pipeline outcome senders requested an independent response. The cascade also sent a new message for each automatic harness handoff. A pipeline with a newly queued capacity hold sent a failure message before its original job could retry.
+
 ## Routing and release closeout — December 4, 2026
 
 The live December 3 job `mx7mu8ag-c396d18b` was terminal in its receipt but running in the progress file. The old PID now belongs to a Claude desktop process started December 4 on the operator clock. The capacity counter checks PID existence and matching progress metadata without verifying ownership.

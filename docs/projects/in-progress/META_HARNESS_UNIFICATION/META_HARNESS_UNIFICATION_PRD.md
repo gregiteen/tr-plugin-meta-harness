@@ -1,3 +1,7 @@
+## Owned follow-ups and repeated alerts
+
+The orchestrator owns recovery of its jobs. Record automatic handoffs and capacity holds in the job history. Send one operator notification per job outcome when applicable. Give the operator the original job reference for any required decision.
+
 ## Routing and release closeout
 
 Count only an active job whose process started in the recorded job's time window. Keep read-only admission independent of host load. Resolve old route attempts through exact owner receipts before acting on them.

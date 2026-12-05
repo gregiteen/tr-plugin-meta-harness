@@ -856,7 +856,7 @@ async function runOrchestration(goal, options, save = async () => {}) {
         ...((options.orchestrationId || threadId) ? {
           eventId: `meta-harness-orchestration-${options.orchestrationId || threadId}`,
         } : {}),
-        failure: true,
+        respond: false,
         message: failed.map(f => `${f.title}: ${f.error}`).join('\n').slice(0, 600),
       });
     } catch { /* alert delivery is best-effort */ }

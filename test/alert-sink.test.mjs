@@ -70,6 +70,12 @@ test('without the test sink the normal notifier forwards through the configured 
   assert.match(args, /--title Production path check/);
   assert.match(args, /--severity high/);
   assert.match(args, /--event-id boundary-test/);
+
+  await notifyAlert({ title: 'Managed outcome', eventId: 'managed-run', failure: true, respond: false });
+  const managedArgs = fs.readFileSync(capture, 'utf8');
+  assert.match(managedArgs, /--event-id managed-run/);
+  assert.match(managedArgs, /--no-respond/);
+  assert.doesNotMatch(managedArgs, /--failure/);
 });
 
 test('test mode without a sink blocks at the outbound boundary before invoking any CLI', async t => {

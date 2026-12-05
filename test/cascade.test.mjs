@@ -173,6 +173,17 @@ test('a gate failure escalates, carries edits, and retires both branches after l
   assert.equal(git('show', `${result.landing.commit}:dsh.txt`), 'x', 'the escalation started from the failed attempt');
 });
 
+test('an orchestrated subtask records a harness handoff without notifying the operator', async t => {
+  const { cwd } = repo(t);
+  const result = await executeRoutedTask('task', {
+    cwd, route, pool: ['dsh', 'codex'], orchestration: true,
+    dispatchFn: req => req.agent === 'dsh' ? { ok: false, failureKind: 'agent', error: 'first attempt failed' } : write(req),
+  });
+  assert.equal(result.ok, true);
+  assert.equal(result.attempts[1].escalatedFrom, 'dsh');
+  assert.deepEqual(result.alerts, []);
+});
+
 test('a timed-out attempt keeps its unfinished work and output, and the next attempt continues it (A-101..A-103)', async t => {
   const { cwd, git } = repo(t);
   const seen = [];

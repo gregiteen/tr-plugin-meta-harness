@@ -1,3 +1,7 @@
+## Owned follow-ups and repeated alerts
+
+Verify that automatic subtask handoffs and queued pipeline holds skip delivery. Verify that terminal outcomes opt out of responder dispatch and retain their IDs across retries. Run the notification, coordinator, cascade, and orchestration tests through the sanctioned Mac mini workflow.
+
 ## Verify routing and release closeout
 
 Verify that a reused PID does not consume an admission slot, receive a cancellation, or select an unrelated saved session. Exercise the retained attempt and mirrored owner receipt through the normal job APIs.
