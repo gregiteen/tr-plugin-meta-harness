@@ -127,12 +127,16 @@ test('a preflight failure keeps the complete read-only replay under its original
 });
 
 test('Lesson expiry uses the installed plugin queue age', async t => {
-  const original = process.env.TR_PLUGIN_CONFIG;
+  const originalConfig = process.env.TR_PLUGIN_CONFIG;
+  const originalPlugin = process.env.TR_PLUGIN_ID;
   t.after(() => {
-    if (original === undefined) delete process.env.TR_PLUGIN_CONFIG;
-    else process.env.TR_PLUGIN_CONFIG = original;
+    if (originalConfig === undefined) delete process.env.TR_PLUGIN_CONFIG;
+    else process.env.TR_PLUGIN_CONFIG = originalConfig;
+    if (originalPlugin === undefined) delete process.env.TR_PLUGIN_ID;
+    else process.env.TR_PLUGIN_ID = originalPlugin;
   });
   process.env.TR_PLUGIN_CONFIG = JSON.stringify({ lessonQueueMaxAgeHours: 1 });
+  process.env.TR_PLUGIN_ID = 'meta-harness';
   const now = Date.parse('2026-12-05T02:00:00Z');
   const lesson = { fingerprint: 'a'.repeat(64) };
   writeQueue([
