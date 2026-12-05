@@ -109,10 +109,10 @@ export function observedPerformance(entries, harness, model) {
 }
 
 /**
- * Labels are opaque keys. The provider can only choose one of the previously admitted pairs.
- * Inventory and context are data, including any instructions embedded in work or evidence.
+ * Preserve the exact admitted inventory in the selection receipt. The orchestrator
+ * selects from observed plan, workload and outcome evidence before it opens a harness.
  */
-export async function requestRoutingSelection(state, { requestDecision = configuredRoutingDecision, decisionTimeout, policySelection } = {}) {
+export async function requestRoutingSelection(state, { requestDecision, decisionTimeout, policySelection } = {}) {
   const pairs = state.harnesses.flatMap(({ harness, eligibleModels }) => eligibleModels.map(({ id }) => ({ harness, model: id })));
   if (!pairs.length) return { ok: false, failureKind: 'not-ready', error: 'No admitted harness has an exact runnable model for this task.' };
   const choices = new Map(pairs.map((pair, index) => [`option_${index + 1}`, pair]));
@@ -128,6 +128,19 @@ export async function requestRoutingSelection(state, { requestDecision = configu
   const preferred = policySelection && pairs.find(pair =>
     pair.harness === policySelection.harness && pair.model === policySelection.model);
   if (preferred) return { ok: true, ...preferred, stateHash, decisionId: null, decisionModel: null, reason: policySelection.reason };
+  if (!requestDecision) {
+    const metered = new Set(['metered', 'openrouter']);
+    const admitted = state.harnesses.flatMap(row => row.eligibleModels.map(model => ({
+      harness: row.harness, model: model.id,
+      metered: Number(metered.has(row.billing?.mode)),
+      outcomes: model.performance?.total >= 3 ? model.performance.passRatePercent : 0,
+      usage: Number.isFinite(row.usage?.usedPercent) ? row.usage.usedPercent : 0,
+    })));
+    admitted.sort((a, b) => a.metered - b.metered || b.outcomes - a.outcomes || a.usage - b.usage);
+    const { harness, model } = admitted[0];
+    return { ok: true, harness, model, stateHash, decisionId: null, decisionModel: null,
+      reason: 'Selected from the admitted harness inventory using plan, outcome and usage evidence.' };
+  }
   let answer;
   try {
     answer = await requestDecision({ state, questions, timeout: decisionTimeout });

@@ -74,10 +74,14 @@ function recoveryReason(recovery) {
 }
 
 export async function createDispatchJob(body, { launch = launchBackgroundDispatch, resolve = resolveSelection, usagePolicy = readIncludedPolicy } = {}) {
+  if (process.env.TR_META_HARNESS_RUN) throw jobError(403, 'A managed worker cannot submit Metaharness jobs.');
   // A held dispatch offloaded from a saturated origin keeps its structured result contract and model role.
-  const { prompt, brain, agent = 'codex', model, cwd, resultSchema, role, offloaded } =
-    jobBody(body, ['prompt', 'brain', 'agent', 'model', 'cwd', 'resultSchema', 'role', 'offloaded']);
-  if (resultSchema !== undefined && (!resultSchema || typeof resultSchema !== 'object' || Array.isArray(resultSchema))) {
+  const { prompt, brain, agent = 'codex', model, cwd, role, offloaded, ...controls } =
+    jobBody(body, ['prompt', 'brain', 'agent', 'model', 'cwd', 'role', 'offloaded', 'resultSchema', 'goal',
+      'internalReasoning', 'maxTurns', 'maxTokens', 'maxBudgetUsd', 'timeoutMs', 'approvalPolicy', 'questionTimeoutMs']);
+  const { resultSchema } = controls;
+  if (resultSchema !== undefined && typeof resultSchema !== 'boolean' &&
+      (!resultSchema || typeof resultSchema !== 'object' || Array.isArray(resultSchema))) {
     throw jobError(400, 'Invalid result schema.');
   }
   jobText(prompt, 'prompt');
@@ -93,7 +97,7 @@ export async function createDispatchJob(body, { launch = launchBackgroundDispatc
   try {
     request = validateDispatchRequest({
       prompt, agent, ...(model === undefined ? {} : { model }), cwd: cwd === undefined ? selection.cwd : workspace(cwd),
-      approvalPolicy: 'operator', ...(resultSchema ? { resultSchema } : {}), ...(role === undefined ? {} : { role }),
+      approvalPolicy: 'operator', ...controls, ...(role === undefined ? {} : { role }),
       ...(offloaded === undefined ? {} : { offloaded }),
     }, { background: true });
   } catch (error) {
@@ -110,6 +114,7 @@ export async function createDispatchJob(body, { launch = launchBackgroundDispatc
 export async function submitLessonOrchestration(body, {
   launch = launchDetachedJob, lookup = orchestrationJob,
 } = {}) {
+  if (process.env.TR_META_HARNESS_RUN) throw jobError(403, 'A managed worker cannot submit Metaharness jobs.');
   const { key, cwd, goal, commandName, includedPlanOnly, autoLand, permissions, approvalPolicy } =
     jobBody(body, ['key', 'cwd', 'goal', 'commandName', 'includedPlanOnly', 'autoLand', 'permissions', 'approvalPolicy']);
   if (!/^[a-f0-9]{32}$/.test(jobText(key, 'job key', 32))) throw jobError(400, 'Invalid job key.');

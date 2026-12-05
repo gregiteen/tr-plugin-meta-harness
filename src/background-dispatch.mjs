@@ -12,6 +12,9 @@ import { isLocalExecutionNode } from './pool.mjs';
 
 /** Reserve the familiar job log and wait only for the detached owner's PID receipt. */
 export async function launchDetachedJob(args, { input = null, key } = {}) {
+  if (process.env.TR_META_HARNESS_RUN) {
+    throw Object.assign(new Error('A managed worker cannot submit Metaharness jobs.'), { status: 403 });
+  }
   if (key !== undefined && (typeof key !== 'string' || !/^[a-f0-9]{32}$/.test(key))) {
     throw new Error('Invalid background job key');
   }
@@ -72,14 +75,20 @@ export function dispatchRequest(body, controls, model, { background } = {}) {
  */
 export async function offloadHeldDispatch(request, jobId, { place } = {}) {
   if (!readOnlyDispatch(request)) return { ok: false, fallbackSafe: true, error: 'Dispatches with side effects run only on their owning checkout.' };
+  if (request.includedPlanOnly) return { ok: false, fallbackSafe: true, error: 'This dispatch requires a verified local plan.' };
   const placeFleetJob = place || (await import('./fleet-placement.mjs')).placeFleetJob;
   try {
     return await placeFleetJob(request.prompt, { node: 'auto', discover: true }, {
-      jobId, cwd: request.cwd, request: { resultSchema: request.resultSchema, role: request.role, offloaded: true },
+      jobId, cwd: request.cwd, request: { role: request.role, offloaded: true, controls: dispatchControlsForPeer(request) },
     });
   } catch (error) {
     return { ok: false, failureKind: 'transport', error: error.message };
   }
+}
+
+function dispatchControlsForPeer(request) {
+  return Object.fromEntries(['goal', 'internalReasoning', 'maxTurns', 'maxTokens', 'maxBudgetUsd', 'timeoutMs',
+    'approvalPolicy', 'questionTimeoutMs', 'resultSchema'].filter(name => request[name] !== undefined).map(name => [name, request[name]]));
 }
 
 export function runDispatch(request, { jobId, selection, retryId } = {}) {

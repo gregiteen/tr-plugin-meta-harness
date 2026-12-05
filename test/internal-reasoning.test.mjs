@@ -57,21 +57,20 @@ test('ordinary sessions keep their goal, native goal option and goal check', asy
   assert.deepEqual(result.goalCheck, { met: true, evidence: ['done'], remaining: [] });
 });
 
-test('included-plan reasoning accounts for the full bootstrap while retaining its one-turn job bound', async t => {
+test('bounded reasoning accounts for the full bootstrap on either billing route', async t => {
   const bootstrapPrefix = 'Required rule text.\n'.repeat(8000);
   const request = { internalReasoning: true, maxTurns: 1, maxTokens: 64000, bootstrapPrefix };
   const usage = { inputTokens: 63783, outputTokens: 4211 };
-  const full = await run(t, { ...request, includedPlanOnly: true, usage });
-  assert.equal(full.result.ok, true);
-  assert.ok(full.record.brief.includes(bootstrapPrefix));
-  assert.equal(full.record.options.maxTurns, 1);
-  assert.deepEqual(full.record.nexts, []);
-  const ordinary = await run(t, { ...request, usage });
-  assert.equal(ordinary.result.failureKind, 'limit');
-  assert.equal(ordinary.record.options.maxTokens, 64000);
-  const exceeded = await run(t, { ...request, includedPlanOnly: true,
-    usage: { ...usage, inputTokens: full.record.options.maxTokens } });
-  assert.equal(exceeded.result.failureKind, 'limit');
+  for (const includedPlanOnly of [true, false]) {
+    const full = await run(t, { ...request, includedPlanOnly, usage });
+    assert.equal(full.result.ok, true);
+    assert.ok(full.record.brief.includes(bootstrapPrefix));
+    assert.equal(full.record.options.maxTurns, 1);
+    assert.deepEqual(full.record.nexts, []);
+    const exceeded = await run(t, { ...request, includedPlanOnly,
+      usage: { ...usage, inputTokens: full.record.options.maxTokens } });
+    assert.equal(exceeded.result.failureKind, 'limit');
+  }
 });
 
 test('internalReasoning crosses request validation and the destination bundle', () => {

@@ -70,15 +70,17 @@ test('legacy native quota evidence queues the original job once and resumes its 
 
 test('explicit OpenRouter binding is scoped and its quota cannot enter the subscription queue', async () => {
   const keyName = 'TEST_OPENROUTER_API_KEY';
-  const model = 'provider/approved-model';
+  const model = 'deepseek/deepseek-v4.1-flash';
   const key = 'sk-or-v1-test';
-  await assert.rejects(bindOpenRouter('codex', keyName, model, { verify: () => assert.fail('unexpected key read') }), /supported OpenRouter harness/);
-  await bindOpenRouter('pi', keyName, model, { verify: async name => name === keyName });
+  await assert.rejects(bindOpenRouter('pi', keyName, model, { verify: () => assert.fail('unexpected key read') }), /requires DSH/);
+  await assert.rejects(bindOpenRouter('dsh', keyName, 'provider/other', { verify: () => assert.fail('unexpected key read') }), /requires DSH/);
+  await bindOpenRouter('dsh', keyName, model, { verify: async name => name === keyName });
   const policy = await readIncludedPolicy();
-  assert.deepEqual(policy.openRouter.pi, { keyName, model });
+  assert.deepEqual(policy.openRouter.dsh, { keyName, model });
   assert.equal((await openRouterAdmission('hermes', policy, { readKey: () => assert.fail('unexpected key read') })).ok, false);
-  const result = await dispatchWithReceipt({ agent: 'pi', cwd: process.cwd(), prompt: 'OpenRouter probe', permissions: { write: false } }, {
+  const result = await dispatchWithReceipt({ agent: 'dsh', cwd: process.cwd(), prompt: 'OpenRouter probe', permissions: { write: false } }, {
     usagePolicy: async () => policy,
+    includedRoute: async () => ({ ok: false, failureKind: 'not-ready', candidates: [] }),
     admit: () => assert.fail('must not use subscription admission'),
     admitOpenRouter: (agent, state) => openRouterAdmission(agent, state, { readKey: async name => name === keyName ? key : '' }),
     dispatchFn: async request => {
@@ -189,14 +191,15 @@ test('bound Max dispatch verifies the same native account and clears paid creden
     assert.equal(settings.apiKeyHelper, '');
     assert.equal(options.env.ANTHROPIC_API_KEY, undefined);
     assert.equal(options.cwd, root);
-    assert.equal(args[args.indexOf('--setting-sources') + 1], 'project');
+    assert.equal(args.includes('--setting-sources'), false);
+    assert.equal(args.includes('--tools'), false);
     if (args.includes('auth')) return { exitCode: 0, stdout: JSON.stringify({
       loggedIn: true, authMethod: 'claude.ai', apiProvider: 'firstParty', subscriptionType: 'max', orgId: active,
     }) };
     attempts.push(args);
     return { exitCode: 0, stdout: '{"type":"result","subtype":"success","result":"ready"}' };
   };
-  const dispatch = () => dispatchWithReceipt({ agent: 'claude', cwd: root, prompt: 'verify plan', settingSources: 'project' }, {
+  const dispatch = () => dispatchWithReceipt({ agent: 'claude', cwd: root, prompt: 'verify plan', tools: 'none', settingSources: 'project' }, {
     usagePolicy: async () => policy,
     admit: (agent, directory, selected) => includedAdmission(agent, directory, selected, {
       readKey: () => assert.fail('a subscription run read an API key'), receipts: async () => [],
@@ -204,7 +207,8 @@ test('bound Max dispatch verifies the same native account and clears paid creden
     dispatchFn: request => dispatchAgent(request, { probe, env: { PATH: root, ANTHROPIC_API_KEY: 'ambient' }, bootstrap: async () => 'verify plan' }),
     record: async () => {},
   });
-  assert.equal((await dispatch()).response, 'ready');
+  const result = await dispatch();
+  assert.equal(result.response, 'ready', result.error);
   active = 'different-native-account';
   assert.equal((await dispatch()).failureKind, 'auth');
   assert.equal(attempts.length, 1);

@@ -1,7 +1,7 @@
 {
   "id": "meta-harness",
   "name": "Metaharness",
-  "version": "0.5.45",
+  "version": "0.5.46",
   "description": "Discover, configure, document, track, and run coding agent harnesses through Total Recall across mesh nodes.",
   "configuration": {
     "fields": [
@@ -1982,7 +1982,7 @@
       "schedule": "*/5 * * * *",
       "command": "alerts check",
       "placement": "selected-node",
-      "timeout_ms": 60000
+      "timeout_ms": 120000
     },
     {
       "intent": "Resume held managed jobs when host capacity and included usage allow",

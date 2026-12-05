@@ -1,7 +1,11 @@
 /** The orchestrator owns review, publication and cleanup of completed write jobs. */
-import { commitAll, createWorktree, removeWorktree, runWorktreeGit } from './worktree.mjs';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { commitAll, createWorktree, isDirty, linkDependencies, removeWorktree, runWorktreeGit } from './worktree.mjs';
 import { cancellationResult, runProcess } from './worker.mjs';
 import { sweepAfterJob } from './job-branches.mjs';
+import { runQualityGate } from './gate.mjs';
 
 const REMOTE = 'origin';
 const SHA = '(?:[0-9a-f]{40}|[0-9a-f]{64})';
@@ -60,9 +64,68 @@ async function removeJobBranch(cwd, branch, expected, { remote = true, protected
   if (exists && localJobRef(cwd, branch, expected).exists) checkedGit(cwd, ['update-ref', '-d', ref, expected], 'Removing the local job branch');
 }
 
+function packageRelease(directory) {
+  const file = path.join(directory, 'package.json');
+  if (!fs.existsSync(file)) return null;
+  const { name, version, private: privatePackage, publishConfig } = JSON.parse(fs.readFileSync(file, 'utf8'));
+  if (privatePackage || publishConfig?.access !== 'public') return null;
+  if (!/^(?:@[a-z0-9._-]+\/)?[a-z0-9][a-z0-9._-]*$/.test(name) ||
+      !/^\d+\.\d+\.\d+(?:-[\w.-]+)?$/.test(version)) {
+    throw new Error('The publishable package needs a valid name and release version.');
+  }
+  return { name, version };
+}
+
+export async function npmRelease(directory, { name, version }, commit, { publish = false, run = runProcess } = {}) {
+  const spec = `${name}@${version}`;
+  const registry = () => run('npm', ['view', spec, 'version', 'gitHead', '--json', '--prefer-online'], {
+    cwd: directory, timeoutMs: 60_000, maxBytes: 128 * 1024,
+  });
+  const readRegistry = result => {
+    if (result.exitCode !== 0 || !result.stdout.trim()) return null;
+    return JSON.parse(result.stdout);
+  };
+  const before = await registry();
+  const published = readRegistry(before);
+  if (published && (published.version !== version || published.gitHead !== commit)) {
+    throw new Error(`Registry version ${spec} has a different or unverified commit. Bump the package version.`);
+  }
+  if (!published && before.exitCode !== 0 && !/E404|No match found for version/i.test(before.stderr)) {
+    throw new Error(`Could not verify whether ${spec} is already on npm.`);
+  }
+  if (!publish) return;
+  const release = async (action, cwd) => {
+    const result = await run(process.env.TOTAL_RECALL_BIN || 'total-recall',
+      ['release', action, name, '--version', version, ...(action === 'publish' ? ['--apply'] : []), '--json'],
+      { cwd, timeoutMs: 45 * 60_000, maxBytes: 1024 * 1024 });
+    if (result.exitCode !== 0 || result.reason) throw new Error(`Release ${action} failed for ${spec}: ${String(result.stderr || result.reason || result.stdout).trim().slice(-600)}`);
+  };
+  if (!published) {
+    // npm requires a regular Git directory to attach gitHead to the published artifact.
+    const staging = fs.mkdtempSync(path.join(os.tmpdir(), 'meta-harness-release-'));
+    try {
+      checkedGit(directory, ['clone', '--shared', '--no-checkout', directory, staging], 'Staging the exact npm release');
+      checkedGit(staging, ['checkout', '--detach', commit], 'Checking out the verified publication commit');
+      if (!fs.statSync(path.join(staging, '.git')).isDirectory() ||
+          checkedGit(staging, ['rev-parse', 'HEAD'], 'Verifying the npm source revision').trim() !== commit) {
+        throw new Error('The npm staging checkout does not match the gated commit.');
+      }
+      linkDependencies(directory, staging);
+      await release('publish', staging);
+    } finally {
+      fs.rmSync(staging, { recursive: true, force: true, maxRetries: 5 });
+    }
+  }
+  await release('verify', directory);
+  const after = readRegistry(await registry());
+  if (after?.version !== version || after.gitHead !== commit) throw new Error(`Registry version ${spec} did not verify at commit ${commit}.`);
+  return { package: name, version, commit, verified: true };
+}
+
 export async function closeOutJob({ cwd, branch, baseCommit, commit = baseCommit, author, task, evidence, threadId, verifyCandidate,
-  dispatchFn, reviewer, availableHarnesses, allowUnknownAuth, includedUsageOnly, retryId, reviewFn, superseded = [], autoLand = true }) {
-  let directory, review, landing, gate;
+  dispatchFn, reviewer, availableHarnesses, allowUnknownAuth, includedUsageOnly, retryId, reviewFn, superseded = [], autoLand = true,
+  publishedCommit, releaseFn = npmRelease }) {
+  let directory, review, landing, gate, release;
   let phase = 'landing';
   const approve = async target => {
     phase = 'review-unavailable';
@@ -100,27 +163,45 @@ export async function closeOutJob({ cwd, branch, baseCommit, commit = baseCommit
 
     const target = remoteHead(cwd);
     fetchDefault(cwd, target.ref);
-    directory = createWorktree(cwd, { ref: target.commit, prefix: 'meta-harness-landing-' });
+    const releaseConfig = `branch.${branch}.metaharnessReleaseCommit`;
+    const retainedRelease = runWorktreeGit(cwd, ['config', '--local', '--get', releaseConfig]).stdout?.trim();
+    if (!publishedCommit && retainedRelease && oid.test(retainedRelease) &&
+        runWorktreeGit(cwd, ['merge-base', '--is-ancestor', retainedRelease, target.commit]).status === 0) {
+      publishedCommit = retainedRelease;
+    }
+    if (publishedCommit) {
+      if (!oid.test(publishedCommit)) throw new Error('Release recovery needs the exact published Git commit.');
+      checkedGit(cwd, ['merge-base', '--is-ancestor', publishedCommit, target.commit], 'Verifying the release recovery commit');
+    }
+    directory = createWorktree(cwd, { ref: publishedCommit || target.commit, prefix: 'meta-harness-landing-' });
     // The job is already landed when its own commit is in the remote history (a worker that
     // pushed its work itself, with later commits on top) or when the remote tip already holds the patch.
-    const existing = runWorktreeGit(cwd, ['merge-base', '--is-ancestor', commit, target.commit]).status === 0
+    const existing = Boolean(publishedCommit) || runWorktreeGit(cwd, ['merge-base', '--is-ancestor', commit, target.commit]).status === 0
       || runWorktreeGit(directory, ['apply', '--reverse', '--check', '--index', '-'], 30000, { input: patch }).status === 0;
-    let candidate = target.commit;
+    let candidate = publishedCommit || target.commit;
     if (!existing) {
       checkedGit(directory, ['apply', '--3way', '--index', '-'], 'Applying the job to the remote default branch', { input: patch });
       candidate = commitAll(directory, `Metaharness: ${String(task || 'reviewed job').replace(/\s+/g, ' ').trim().slice(0, 80)}`);
       if (!candidate) throw new Error('The job patch did not produce a landing commit.');
 
-      if (verifyCandidate) {
-        phase = 'gate';
-        gate = await verifyCandidate(directory);
-        if (!gate.passed) return { ok: false, failureKind: 'gate', needsLanding: true, error: gate.summary, gate };
-        evidence = { ...evidence, gate };
+    }
+    const pkg = packageRelease(directory);
+    if (!existing || publishedCommit) {
+      phase = 'gate';
+      linkDependencies(cwd, directory);
+      gate = await (verifyCandidate || (workspace => runQualityGate(workspace, { tier: 'full' })))(directory);
+      if (!gate.passed || isDirty(directory) || checkedGit(directory, ['rev-parse', 'HEAD'], 'Verifying the gated commit').trim() !== candidate) {
+        return { ok: false, failureKind: 'gate', needsLanding: true,
+          error: gate.passed ? 'Code Quality changed the release checkout.' : gate.summary, gate };
       }
-
+      evidence = { ...evidence, gate };
+    }
+    if (!existing) {
       await approve(`${target.commit}...${candidate}`);
       if (cancellationResult()) return { ...cancellationResult(), review };
 
+      phase = 'release-preflight';
+      if (pkg) await releaseFn(directory, pkg, candidate);
       phase = 'landing';
       const beforePush = remoteHead(cwd);
       if (beforePush.ref !== target.ref) throw new Error('The repository changed its default branch during review.');
@@ -128,6 +209,7 @@ export async function closeOutJob({ cwd, branch, baseCommit, commit = baseCommit
         phase = 'landing-advanced';
         throw new Error('The remote default changed during review.');
       }
+      if (pkg) checkedGit(cwd, ['config', '--local', releaseConfig, candidate], 'Recording the pending package release');
       try {
         await guardedPush(cwd, [REMOTE, `${candidate}:${target.ref}`], 'Pushing the reviewed job to the default branch');
       } catch (error) {
@@ -145,16 +227,28 @@ export async function closeOutJob({ cwd, branch, baseCommit, commit = baseCommit
       checkedGit(cwd, ['merge-base', '--is-ancestor', candidate, published.commit], 'Verifying the reviewed commit on the remote');
     }
     landing = { remote: REMOTE, branch: target.ref.slice('refs/heads/'.length), commit: candidate, verified: true, alreadyLanded: existing };
+    if (pkg && (!existing || publishedCommit)) {
+      phase = 'release';
+      release = await releaseFn(directory, pkg, candidate, { publish: true });
+      if (release?.verified !== true) throw new Error('The package release did not verify.');
+    }
     phase = 'cleanup';
+    removeWorktree(cwd, directory);
+    const worktrees = checkedGit(cwd, ['worktree', 'list', '--porcelain'], 'Verifying the landing worktree was removed');
+    if (worktrees.split('\n').includes(`worktree ${directory}`)) throw new Error('The landing worktree is still registered.');
+    directory = null;
     for (const prior of superseded) await removeJobBranch(cwd, prior.branch, prior.commit, { protectedRef: target.ref });
     await removeJobBranch(cwd, branch, commit, { protectedRef: target.ref });
-    return { ok: true, review, ...(gate ? { gate } : {}), landing: { ...landing, branchDeleted: true }, push: { pushed: !existing, ...landing } };
+    if (release || retainedRelease) runWorktreeGit(cwd, ['config', '--local', '--unset', releaseConfig]);
+    return { ok: true, review, ...(gate ? { gate } : {}), ...(release ? { release } : {}),
+      landing: { ...landing, branchDeleted: true }, push: { pushed: !existing, ...landing } };
   } catch (error) {
-    return { ok: false, failureKind: phase, needsLanding: !landing, error: error.message, review, ...(gate ? { gate } : {}), ...(landing ? { landing } : {}),
+    return { ok: false, failureKind: phase, needsLanding: !landing || phase === 'release', error: error.message, review,
+      ...(gate ? { gate } : {}), ...(landing ? { landing } : {}), ...(release ? { release } : {}),
       ...(phase === 'review-unavailable' && review?.failureKind === 'quota' ? { resetsAt: review.resetsAt ?? null } : {}) };
   } finally {
     if (directory) removeWorktree(cwd, directory);
     // Every job end clears branches that hold nothing unlanded, so none accumulate when a closeout fails.
-    sweepAfterJob(cwd);
+    if (phase !== 'release') sweepAfterJob(cwd);
   }
 }

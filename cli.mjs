@@ -83,6 +83,7 @@ export function parseArguments(args) {
 
 const TASK_OPERATIONS = ['dispatch', 'fork', 'resume', 'usage-retry', 'review'];
 const PLAN_OPERATIONS = ['route', 'coordinate', 'orchestrate'];
+const WORKER_BLOCKED_OPERATIONS = new Set(['usage-drain', 'evaluation-run', 'profile-evaluation-run', 'profile-study-round']);
 
 function taskMode(args) {
   const [operation] = args;
@@ -109,6 +110,14 @@ export async function run(argv = [], { backgroundJobId } = {}) {
   const args = argv.slice(3);
   const [command] = args;
   const { executes, detached } = taskMode(args);
+  const help = args.includes('--help') || args.includes('-h');
+  if (process.env.TR_META_HARNESS_RUN && !help && (executes || WORKER_BLOCKED_OPERATIONS.has(command) ||
+      (command === 'process' && parseArguments(args).positional[0] === 'spawn'))) {
+    process.exitCode = 1;
+    console.log(JSON.stringify({ ok: false, failureKind: 'worker-submission',
+      error: 'A managed worker cannot submit Metaharness jobs. Continue the current assignment.' }));
+    return;
+  }
   if (!backgroundJobId && executes && !detached && !['fork', 'resume'].includes(command) &&
       !args.some(arg => arg === '--help' || arg === '-h') &&
       (['dispatch', 'review'].includes(command) || parseArguments(args).positional.length > 0)) {
@@ -503,16 +512,21 @@ async function runOperation(argv, { background = false, preparedDispatch, origin
         const breaker = !localHold && evaluateRunawayBreakers().tripped;
         const offloaded = await queue.offloadedRetries(eligible, savedOffload);
         const readOnly = await queue.readOnlyRetries(eligible);
+        let readOnlySlots = Math.max(0, (capacity.limits?.maxManagedJobs ?? 1) - await queue.runningReadOnlyRetries());
         if (localHold) await queue.holdHostDrain(eligible.filter(id => !offloaded.has(id) && !readOnly.has(id)), capacity);
         const started = [];
         const failures = [];
         let blocked;
         for (const next of eligible) {
           if (!offloaded.has(next) && !readOnly.has(next) && (localHold || breaker || blocked)) continue;
+          if (readOnly.has(next) && readOnlySlots <= 0) continue;
           try {
             const attempt = await detachRun([...argv.slice(0, 3), 'usage-retry', next, '--background', '--json']);
             if (attempt.held) blocked = attempt.capacity;
-            else started.push({ ...attempt, queueId: next });
+            else {
+              started.push({ ...attempt, queueId: next });
+              if (readOnly.has(next)) readOnlySlots -= 1;
+            }
           } catch (error) {
             failures.push({ queueId: next, error: error.message });
             try { await queue.recordDrainLaunchFailure(next); }

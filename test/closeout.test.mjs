@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { closeOutJob } from '../src/closeout.mjs';
+import { closeOutJob, npmRelease } from '../src/closeout.mjs';
 import { dispatchWithReceipt } from '../src/dispatch.mjs';
+import { sweepJobBranches } from '../src/job-branches.mjs';
 import { attachTestRemote, approveReview, gitAt } from './git-remote-fixture.mjs';
 
 test('lesson closeout reviews the exact local diff without requiring or publishing to a remote', async t => {
@@ -121,6 +122,83 @@ test('manual closeout gates the integrated candidate before review or publicatio
   assert.equal(result.needsLanding, true);
   assert.equal(fixture.git('rev-parse', job.branch).trim(), job.commit);
   assert.equal(fixture.remoteGit('rev-parse', 'HEAD').trim(), before);
+});
+
+test('a package release retries its exact gated and pushed commit before removing its branch and worktree', async t => {
+  const fixture = repo(t);
+  const job = changedJob(fixture, 'package.json');
+  fixture.git('switch', job.branch);
+  fs.writeFileSync(path.join(job.cwd, 'package.json'), JSON.stringify({
+    name: 'fixture-package', version: '1.0.1', publishConfig: { access: 'public' },
+  }));
+  fixture.git('add', 'package.json');
+  fixture.git('commit', '-qm', 'release version');
+  job.commit = fixture.git('rev-parse', 'HEAD').trim();
+  fixture.git('switch', 'local');
+
+  const calls = [];
+  const worktrees = [];
+  let candidate;
+  const options = {
+    ...job,
+    verifyCandidate: async directory => {
+      calls.push('gate');
+      worktrees.push(directory);
+      candidate = gitAt(directory, 'rev-parse', 'HEAD').trim();
+      return { passed: true };
+    },
+    reviewFn: async () => { calls.push('review'); return approveReview(); },
+    releaseFn: async (_directory, pkg, commit, { publish = false } = {}) => {
+      assert.deepEqual(pkg, { name: 'fixture-package', version: '1.0.1' });
+      assert.equal(commit, candidate);
+      if (!publish) {
+        assert.equal(fixture.remoteGit('rev-parse', 'HEAD').trim(), job.baseCommit);
+        calls.push('preflight');
+        return;
+      }
+      assert.equal(fixture.remoteGit('rev-parse', 'HEAD').trim(), candidate);
+      assert.equal(fixture.git('rev-parse', job.branch).trim(), job.commit);
+      calls.push('release');
+      if (calls.filter(call => call === 'release').length === 1) throw new Error('Registry temporarily unavailable');
+      return { ...pkg, commit, verified: true };
+    },
+  };
+  const first = await closeOutJob(options);
+  assert.equal(first.failureKind, 'release');
+  assert.equal(first.needsLanding, true);
+  const sweep = sweepJobBranches(job.cwd);
+  assert.ok(sweep.kept.some(entry => entry.branch === job.branch && entry.reason === 'has a pending package release'));
+
+  const second = await closeOutJob(options);
+  assert.equal(second.ok, true, second.error);
+  assert.equal(second.release.commit, first.landing.commit);
+  assert.deepEqual(calls, ['gate', 'review', 'preflight', 'release', 'gate', 'release']);
+  assert.equal(fixture.git('branch', '--list', job.branch).trim(), '');
+  assert.ok(worktrees.every(directory => !fs.existsSync(directory)));
+});
+
+test('npm publication stages the gated commit in a regular checkout and verifies its registry gitHead', async t => {
+  const fixture = repo(t);
+  const { cwd, commit } = changedJob(fixture);
+  let staged;
+  let published = false;
+  const result = await npmRelease(cwd, { name: 'fixture-package', version: '1.0.1' }, commit, {
+    publish: true,
+    run: async (_binary, args, options) => {
+      if (args[0] === 'view') return published ? { exitCode: 0, stdout: JSON.stringify({ version: '1.0.1', gitHead: commit }) }
+        : { exitCode: 1, stdout: '', stderr: 'E404' };
+      if (args[1] === 'publish') {
+        staged = options.cwd;
+        assert.notEqual(staged, cwd);
+        assert.ok(fs.statSync(path.join(staged, '.git')).isDirectory());
+        assert.equal(gitAt(staged, 'rev-parse', 'HEAD').trim(), commit);
+        published = true;
+      }
+      return { exitCode: 0, stdout: '' };
+    },
+  });
+  assert.equal(result.verified, true);
+  assert.equal(fs.existsSync(staged), false);
 });
 
 test('manual closeout returns the passing candidate gate and gives it to independent review', async t => {

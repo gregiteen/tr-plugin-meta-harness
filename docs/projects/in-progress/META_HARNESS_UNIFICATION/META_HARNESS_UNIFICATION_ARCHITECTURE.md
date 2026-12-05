@@ -1,3 +1,7 @@
+## Routing and release closeout
+
+Use typed Decision for exact harness and model selection. Admission and launch independently verify the DSH binding. The existing closeout owns the gate, Git verification, and release receipt, retaining the job branch if release needs recovery.
+
 ## AH-18 — Read-only host admission
 
 For a contained read-only dispatch, prefer an admitting peer after local capacity is exhausted. If placement confirms it owns no running peer job, reserve and run on the origin through the same dispatch path. Read-only placement prefers admitting destinations and can use a verified busy destination. Already-held read-only dispatches use this path under their original queue IDs.
@@ -5,6 +9,8 @@ For a contained read-only dispatch, prefer an admitting peer after local capacit
 Classify dispatches by side-effect permissions. Normalize new requests and stored retries to the same baseline CLI access at shared dispatch, before launching the native harness.
 
 ## Saved-work handoff
+
+For a retryable read-only quota outcome, keep the parent queue claim and structured job controls while the orchestrator chooses an alternate route. Use the existing typed routing decision and billing admission checks. Managed CLI processes use the existing worker environment marker to refuse job creation at the command boundary.
 
 The Metaharness quota operation reads a local plan reset report from its existing SSSS plugin-state storage and exposes the provider windows separately. AI Models carries the same fields from the quota response.
 

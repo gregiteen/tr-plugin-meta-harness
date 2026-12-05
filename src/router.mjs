@@ -79,17 +79,18 @@ async function cachedMeteredQuota(options) {
 }
 
 /** Metered balance, from the provider. */
-async function readMeteredQuota(options) {
+export async function readMeteredQuota(options = {}) {
   let meteredQuota = { billingModel: 'metered', creditRemainingUSD: null, usageUSD: null, usageDailyUSD: null, usageWeeklyUSD: null, usagePercent: null, quotaNote: 'No OpenRouter key in the auth store', status: 'unconfigured' };
   try {
     const key = options.openRouterKey !== undefined ? options.openRouterKey : runHostCli(['auth', 'secret', 'get', 'OPENROUTER_API_KEY']);
     if (key) {
-      const response = await (options.fetchImpl || fetch)('https://openrouter.ai/api/v1/auth/key', { headers: { Authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(6000) });
+      const response = await (options.fetchImpl || fetch)('https://openrouter.ai/api/v1/key', { headers: { Authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(6000) });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const data = (await response.json()).data || {};
       const usage = typeof data.usage === 'number' ? +data.usage.toFixed(4) : null;
       meteredQuota = {
         billingModel: 'metered', creditRemainingUSD: typeof data.limit_remaining === 'number' ? +data.limit_remaining.toFixed(4) : null,
+        keyRemainingUSD: typeof data.limit_remaining === 'number' ? data.limit_remaining : null,
         usageUSD: usage, usageDailyUSD: data.usage_daily ?? null, usageWeeklyUSD: data.usage_weekly ?? null,
         limitUSD: data.limit ?? null, limitReset: data.limit_reset ?? null,
         usagePercent: data.limit && usage !== null ? Math.min(100, Math.round((usage / data.limit) * 100)) : null,
@@ -109,6 +110,7 @@ async function readMeteredQuota(options) {
       const { total_credits: credits, total_usage: used } = (await response.json()).data || {};
       if (typeof credits === 'number' && typeof used === 'number') {
         meteredQuota.creditRemainingUSD = +(credits - used).toFixed(2);
+        meteredQuota.accountBalanceUSD = credits - used;
         meteredQuota.quotaNote = `Account balance $${meteredQuota.creditRemainingUSD} of $${credits}`;
         if (credits - used <= 0) meteredQuota.status = 'exhausted';
       }

@@ -63,6 +63,9 @@ export function sweepJobBranches(cwd, { apply = true } = {}) {
   for (const item of branches) {
     let reason = null;
     if (item.worktree) decided.set(item.ref, { keep: 'in use by a running job' });
+    else if (text(cwd, ['config', '--local', '--get', `branch.${item.branch}.metaharnessReleaseCommit`])) {
+      decided.set(item.ref, { keep: 'has a pending package release' });
+    }
     else if (pinned.has(item.branch)) decided.set(item.ref, { keep: 'pinned with totalrecall.keepBranch' });
     else if (!targets.length) decided.set(item.ref, { keep: 'no default branch to compare with' });
     else {
@@ -128,15 +131,10 @@ export async function landJobBranch(cwd, name, { apply = false } = {}) {
     return { ...plan, ok: false, error: 'Landing requires a finished job receipt matching the exact branch tip.' };
   }
   const { closeOutJob } = await import('./closeout.mjs');
-  const { linkDependencies } = await import('./worktree.mjs');
-  const { runQualityGate } = await import('./gate.mjs');
   return closeOutJob({
     cwd, branch: plan.branch, baseCommit: outcome.baseCommit, commit: plan.commit, author,
     task: job.record.title, evidence: { goalCheck: outcome.goalCheck }, includedUsageOnly: true,
-    verifyCandidate: directory => {
-      linkDependencies(cwd, directory);
-      return runQualityGate(directory, { tier: 'full' });
-    },
+    ...(result.failureKind === 'release' && result.landing?.verified ? { publishedCommit: result.landing.commit } : {}),
   });
 }
 

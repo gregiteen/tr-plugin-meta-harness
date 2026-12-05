@@ -12,19 +12,21 @@ import { execFileSync } from 'node:child_process';
 import { dispatchWithReceipt } from './dispatch.mjs';
 import { executeRoutedTask } from './cascade.mjs';
 import { localExecutionNode } from './pool.mjs';
-import { routeTask } from './router.mjs';
+import { routeTask, readMeteredQuota } from './router.mjs';
 import { continueJob } from './session-jobs.mjs';
 import { isGitRepo, isDirty, headCommit, runWorktreeGit } from './worktree.mjs';
 import { reviewBlocksPush } from './review.mjs';
 import { closeOutJob } from './closeout.mjs';
-import { runQualityGate } from './gate.mjs';
 import { lastJsonWith } from './json-reply.mjs';
 import { summarizeTaskTitle } from './jobs.mjs';
 import { createThread, appendThreadTurn, updateThread } from './threads.mjs';
 import { notifyAlert } from './alerts.mjs';
-import { cancellationResult, readProgressStatus } from './worker.mjs';
+import { cancellationResult, inspectAgents, readProgressStatus, runProcess } from './worker.mjs';
 import { configDir } from './paths.mjs';
 import { sessionOptions } from './session/run.mjs';
+import { readOnlyDispatch } from './dispatch-request.mjs';
+import { allowedOpenRouterBinding, DSH_OPENROUTER_MODEL, readIncludedPolicy } from './included-usage.mjs';
+import { requestRoutingSelection } from './routing-decision.mjs';
 import { startOrchestrationJob, checkpointOrchestrationJob, finishOrchestrationJob,
   canInspectContinuation, retryableDecisionOutcome } from './usage-queue.mjs';
 
@@ -34,6 +36,78 @@ const NO_COMPLETED_RESULT = 'Agent returned no completed result.';
 const LIMIT_FIELDS = ['maxBudgetUsd', 'maxTokens', 'maxTurns'];
 const MAX_SUBTASKS = 12;
 const MAX_LANDING_REVIEWS = 5;
+
+async function selectMeteredRecovery(request, excluded) {
+  const policy = await readIncludedPolicy();
+  const binding = policy.openRouter?.dsh;
+  if (!policy.enabled || excluded.has('dsh') || !allowedOpenRouterBinding('dsh', binding) || binding.keyName !== 'OPENROUTER_API_KEY') {
+    return { ok: false, reason: 'No eligible DSH OpenRouter binding for DeepSeek V4.1 Flash.' };
+  }
+  const [quota, inventory, profile] = await Promise.all([
+    readMeteredQuota(), inspectAgents({ cwd: request.cwd, ids: ['dsh'], openRouterAgents: ['dsh'] }),
+    runProcess(process.env.TOTAL_RECALL_BIN || 'total-recall', ['dsh', 'model', '--json'], { cwd: request.cwd, timeoutMs: 15_000 }),
+  ]);
+  const billing = { mode: 'openrouter', accountBalanceUSD: quota.accountBalanceUSD ?? null, keyRemainingUSD: quota.keyRemainingUSD ?? null };
+  if (quota.status !== 'ready' || !(billing.accountBalanceUSD > 0) ||
+      (quota.limitUSD !== null && !(billing.keyRemainingUSD > 0))) {
+    return { ok: false, reason: 'OpenRouter account and key headroom could not be verified.', billing };
+  }
+  const defaults = profile.exitCode === 0 ? JSON.parse(profile.stdout).defaults : [];
+  if (!inventory.agents.some(agent => agent.id === 'dsh' && agent.installed && agent.versionVerified) ||
+      !defaults?.some(row => row.home === '~/.dsh' && row.profile === 'headless' && row.provider === 'openrouter' && row.model === binding.model)) {
+    return { ok: false, reason: 'DSH did not verify the bound OpenRouter model in its headless profile.', billing };
+  }
+  const selection = await requestRoutingSelection({
+    task: { brief: request.prompt, goal: request.goal ?? null },
+    stage: { role: request.role ?? 'Read-only dispatch recovery' },
+    constraints: { node: 'local', maxTokens: request.maxTokens ?? null, maxTurns: request.maxTurns ?? null,
+      timeoutMs: request.timeoutMs ?? null, permissions: request.permissions ?? null },
+    harnesses: [{ harness: 'dsh', billing, eligibleModels: [{ id: binding.model, support: 'Verified DSH headless profile and Auth binding' }] }],
+  });
+  return { ...selection, selected: selection.harness, billing };
+}
+
+/** Select alternates for the same claim after an admission-only quota refusal. */
+export async function recoverReadOnlyDispatch(request, original, { includedUsageOnly = false, retryId,
+  jobId, route = routeTask, metered = selectMeteredRecovery, launch = dispatchWithReceipt } = {}) {
+  if (original.failureKind !== 'quota' || original.launchPrevented !== true || !readOnlyDispatch(request) ||
+      request.model !== undefined || ![undefined, 'local'].includes(request.node)) return original;
+  const excluded = new Set([request.agent]);
+  const decisions = [];
+  const controls = { ...sessionOptions(request), cwd: request.cwd, permissions: request.permissions,
+    role: request.role || 'Read-only dispatch recovery', timeoutMs: request.timeoutMs, includedUsageOnly: true,
+    stageContext: { previousAttempt: { harness: request.agent, failureKind: 'quota', resetsAt: original.resetsAt ?? null } } };
+  let last = original;
+  let useMetered = false;
+  const mayUseMetered = !includedUsageOnly && !request.includedPlanOnly && request.maxBudgetUsd === undefined;
+  while (!cancellationResult()) {
+    let decision;
+    try {
+      decision = useMetered ? await metered(request, excluded) : await route(request.prompt, {
+        ...controls, excludeHarnesses: [...excluded], includedPlanOnly: request.includedPlanOnly === true,
+      });
+    } catch (error) {
+      decision = { ok: false, failureKind: 'decision', error: error.message };
+    }
+    decisions.push({ ...decision, task: undefined, billing: decision.billing ?? { mode: useMetered ? 'openrouter' : 'included' } });
+    if (useMetered && (decision.selected !== 'dsh' || decision.model !== DSH_OPENROUTER_MODEL)) break;
+    if (!decision.ok || !decision.selected || !decision.model || excluded.has(decision.selected)) {
+      if (useMetered || !mayUseMetered || decision.failureKind === 'decision' || decision.decisionUnavailable || decision.candidates?.length) break;
+      useMetered = true;
+      continue;
+    }
+    excluded.add(decision.selected);
+    const { fallbackModel: _nativeFallback, ...saved } = request;
+    last = await launch({ ...saved, agent: decision.selected, model: decision.model, node: 'local', jobId },
+      { retryId, role: controls.role, includedUsageOnly: !useMetered, selection: decision });
+    decisions[decisions.length - 1].result = { ok: last.ok, reason: last.error ?? null, failureKind: last.failureKind ?? null };
+    if (last.bootstrapFailed || !['quota', 'auth', 'not-ready', 'billing-policy', 'model'].includes(last.failureKind) || !last.launchPrevented) {
+      return { ...last, recoveryDecisions: decisions };
+    }
+  }
+  return { ...(cancellationResult() || original), recoveryDecisions: decisions,
+    ...(last !== original ? { lastRecoveryFailure: { kind: last.failureKind, error: last.error } } : {}) };
+}
 
 function branchTip(workspace, branch) {
   return runWorktreeGit(workspace, ['rev-parse', '--verify', `refs/heads/${branch}^{commit}`]).stdout?.trim();
@@ -584,7 +658,7 @@ async function runOrchestration(goal, options, save = async () => {}) {
           const closeout = await closeFn({ cwd: subtask.cwd, branch: waitingReview.branch, baseCommit: waitingReview.baseCommit,
             commit: waitingReview.commit, author: waitingReview.author, task: subtask.task, threadId,
             evidence: { goalCheck: saved.goalCheck ?? null, gate: saved.gate ?? null }, dispatchFn: options.dispatchFn,
-            ...(routeOpts.gate ? { verifyCandidate: directory => runQualityGate(directory, routeOpts.gateOptions) } : {}),
+            ...(waitingReview.publishedCommit ? { publishedCommit: waitingReview.publishedCommit } : {}),
             allowUnknownAuth: options.allowUnknownAuth === true, availableHarnesses: options.availableHarnesses,
             retryId: options.orchestrationId });
           runResult = { ...closeout, branch: waitingReview.branch, commit: waitingReview.commit,
@@ -698,11 +772,12 @@ async function runOrchestration(goal, options, save = async () => {}) {
       const landingBase = runResult?.baseCommit || saved?.pendingLanding?.baseCommit;
       const author = runResult?.harness || lastAttempt?.harness || saved?.pendingLanding?.author;
       const landingAttempts = (saved?.pendingLanding?.attempts || 0) + (review?.failureKind === 'quota' ? 0 : 1);
-      const retryCloseout = runResult?.needsLanding && ['review-unavailable', 'landing-advanced'].includes(failureKind) ||
+      const retryCloseout = runResult?.needsLanding && ['review-unavailable', 'landing-advanced', 'release'].includes(failureKind) ||
         failureKind === 'cleanup' && (runResult?.landing?.verified || runResult?.landing?.noChanges);
       const pendingLanding = !options.lesson && !runResult?.ok && retryCloseout &&
         branch && landingCommit && landingBase && author && landingAttempts <= MAX_LANDING_REVIEWS
-        ? { branch, commit: landingCommit, baseCommit: landingBase, author, attempts: landingAttempts } : null;
+        ? { branch, commit: landingCommit, baseCommit: landingBase, author, attempts: landingAttempts,
+          ...(failureKind === 'release' && runResult.landing?.verified ? { publishedCommit: runResult.landing.commit } : {}) } : null;
       const retryInspection = (stalledContinuation || (inspectSaved && retryableDecisionOutcome(runResult))) &&
         continuation && LIMIT_FIELDS.every(field => options[field] === undefined);
       const recoverable = retryInspection || (options.lesson && missingLessonOutcome && continuation) ||
@@ -725,6 +800,7 @@ async function runOrchestration(goal, options, save = async () => {}) {
         ...(runResult?.gate || lastAttempt?.gate ? { gate: runResult?.gate || lastAttempt.gate } : {}),
         ...(review ? { review } : {}),
         ...(runResult?.publication ? { publication: runResult.publication } : {}),
+        ...(runResult?.release ? { release: runResult.release } : {}),
         ...(lessonOutcome ? { lessonOutcome } : {}),
         ...(recovery ? { recovery: { recovered: recovery.recovered, strategy: recovery.strategy, diagnosis: recovery.diagnosis } } : {}),
         ...(landing || runResult?.landing ? { landing: landing || runResult.landing } : {}),

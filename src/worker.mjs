@@ -10,7 +10,7 @@ import { classifyFailure, parseResetTime } from './failure-classification.mjs';
 export { classifyFailure, parseResetTime } from './failure-classification.mjs';
 
 /** These adapters can be told not to write. Any other runs read-only work only inside a disposable checkout. */
-export const READ_ONLY_ADAPTERS = ['codex', 'claude', 'agy', 'muse', 'pi'];
+export const READ_ONLY_ADAPTERS = ['codex', 'claude'];
 // Internal only. Public and remote dispatch requests cannot carry this symbol.
 export const INCLUDED_BILLING = Symbol('included-billing');
 export const OPENROUTER_AGENTS = ['dsh', 'pi', 'hermes', 'openclaw'];
@@ -125,7 +125,7 @@ export const ADAPTERS = [
   { id: 'dsh', name: 'DSH', binary: 'dsh', args: ['--profile', 'headless', '--json', '-'], input: 'stdin', credentials: { OPENROUTER_API_KEY: ['OPENROUTER_API_KEY'] }, docs: 'https://github.com/deepseek-ai/deepseek-harness/blob/master/apps/cli/README.md' },
   { id: 'grok', name: 'Grok', binary: 'grok', args: ['--output-format', 'json', '-p'], input: 'argument', docs: 'https://docs.x.ai/build/cli/headless-scripting' },
   { id: 'muse', name: 'Muse', binary: 'muse', args: ['exec', '--json'], input: 'file', docs: 'https://dev.meta.ai/docs/muse-code/' },
-  { id: 'pi', name: 'Pi', binary: 'pi', args: ['--print', '--mode', 'json', '--provider', 'openrouter', '--tools', 'read,bash', '--no-extensions'], input: 'stdin', credentials: { OPENROUTER_API_KEY: ['OPENROUTER_API_KEY'] }, docs: 'https://raw.githubusercontent.com/badlogic/pi-mono/main/packages/coding-agent/docs/cli.md' },
+  { id: 'pi', name: 'Pi', binary: 'pi', args: ['--print', '--mode', 'json', '--provider', 'openrouter'], input: 'stdin', credentials: { OPENROUTER_API_KEY: ['OPENROUTER_API_KEY'] }, docs: 'https://raw.githubusercontent.com/badlogic/pi-mono/main/packages/coding-agent/docs/cli.md' },
   { id: 'hermes', name: 'Hermes', binary: 'hermes', args: ['chat', '--oneshot', '--format', 'stream-json', '--query-file', '-'], input: 'stdin', docs: 'https://github.com/NousResearch/hermes-agent/blob/main/website/docs/reference/cli-commands.md' }
 ];
 
@@ -629,7 +629,9 @@ export async function totalRecallBootstrap(request, { probe = runProcess, env = 
   };
   const actions = request.permissions?.write ? 'read,edit,test' : 'read';
   const task = String(request.contextTask || request.prompt).slice(0, 2000);
-  const ruleArgs = request.includedPlanOnly === true ? ['--rules-only'] : [];
+  // A bounded reasoning turn gets all required rules and can recall task evidence on demand.
+  const rulesOnly = request.includedPlanOnly === true || request.internalReasoning === true;
+  const ruleArgs = rulesOnly ? ['--rules-only'] : [];
   const layerArgs = request.contextLayer === 'global' ? ['--global'] : [];
   const capsule = JSON.parse(await invoke(['context', task, '--action', actions, '--format', 'json', ...ruleArgs, ...layerArgs]));
   if (capsule.ready !== true || typeof capsule.context !== 'string') throw notReady('Required Total Recall context is not ready');
@@ -659,7 +661,7 @@ export async function totalRecallBootstrap(request, { probe = runProcess, env = 
   // Node built-ins only here (this file ships to remote nodes): the result is the pretty-printed JSON after any log lines.
   let found = null;
   try {
-    const res = request.includedPlanOnly === true ? { stdout: '' } : await probe(binary, ['help', task, '--json'], { cwd, timeoutMs: 30000, maxBytes: 1024 * 1024, env: agentEnvironment(env) });
+    const res = rulesOnly ? { stdout: '' } : await probe(binary, ['help', task, '--json'], { cwd, timeoutMs: 30000, maxBytes: 1024 * 1024, env: agentEnvironment(env) });
     const out = String(res.stdout || '');
     const at = out.indexOf('{\n');
     if (at >= 0 || out.trim().startsWith('{')) found = JSON.parse(at >= 0 ? out.slice(at) : out);
@@ -672,7 +674,7 @@ export async function totalRecallBootstrap(request, { probe = runProcess, env = 
   const documentation = docs.remote ? `Official documentation is served by ${docs.sourceNode}. Read it through total-recall meta-harness docs-search and docs-read.`
     : `Official documentation is cached at ${docs.directory}; read applicable references before changing an integration.`;
   const preflight = 'Metaharness acknowledged Total Recall preflight for this checkout before launch. If the hook asks you to refresh it, run the indicated preflight command and read the complete result before retrying the tool.';
-  const prompt = `Requester: the operator of this Total Recall workspace.\n${preflight}\nUse Total Recall and its owning plugin CLI for this task. Context was assembled automatically for this task on this node. ${documentation}${projectWorkflow}\n\nTask context:\n${operatingContext}\n\nCommands:\n${references}`;
+  const prompt = `Requester: the operator of this Total Recall workspace.\n${preflight}\nUse Total Recall and its owning plugin CLI for this task. Complete this assignment yourself without submitting Metaharness jobs. Context was assembled automatically for this task on this node. ${documentation}${projectWorkflow}\n\nTask context:\n${operatingContext}\n\nCommands:\n${references}`;
   const requestedTask = `\n\nRequested task:\n${request.prompt}`;
   if (!hasEvidence) return prompt + requestedTask;
 
@@ -763,7 +765,7 @@ async function dispatchAgentInWorkspace(request, adapter, { probe = runProcess, 
   const claudePlan = billing && adapter.id === 'claude' ? billing.claudePlan : undefined;
   const claudeToken = billing && adapter.id === 'claude' ? billing.claudeToken : undefined;
   if (billing && adapter.id === 'claude' && !claudePlan && !claudeKey && !claudeToken) throw notReady('Claude has no verified token in Total Recall Auth, Max login or included usage key.');
-  const inspected = await inspectAgents({ probe, env, ids: [adapter.id], cwd: request.cwd, claudeKey, claudePlan, claudeToken, settingSources: request.settingSources });
+  const inspected = await inspectAgents({ probe, env, ids: [adapter.id], cwd: request.cwd, claudeKey, claudePlan, claudeToken });
   const state = inspected.agents.find(item => item.id === adapter.id);
   if (!state.versionVerified) throw notReady(`${adapter.name} did not report a version${state.versionFailure ? ` (${state.versionFailure})` : ''}`);
   if (state.authenticated === false) {
@@ -774,7 +776,9 @@ async function dispatchAgentInWorkspace(request, adapter, { probe = runProcess, 
   }
   if (state.blockedBy === 'no-chat-model') throw notReady(`${adapter.name} has no chat model installed on this node`);
   if (state.authenticated === 'unknown' && !openRouter && !agyPlan && request.allowUnknownAuth !== true) throw notReady(`${adapter.name} has no login probe; select it explicitly to verify it through execution`);
-  if (request.permissions?.write !== true && !READ_ONLY_ADAPTERS.includes(adapter.id) && request.isolated !== true) throw notReady(`${adapter.name} has no read-only mode, so a read-only run must use a disposable checkout`);
+  if (request.permissions?.write === false && !READ_ONLY_ADAPTERS.includes(adapter.id) && request.isolated !== true) {
+    throw notReady(`${adapter.name} has no read-only mode, so a read-only run must use a disposable checkout`);
+  }
   const auth = findBinary('total-recall', env);
   const readOwner = async args => {
     if (!auth) throw notReady('The native Total Recall owner is required for this route.');
@@ -805,7 +809,12 @@ async function dispatchAgentInWorkspace(request, adapter, { probe = runProcess, 
   }
   const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'meta-harness-prompt-'));
   try {
-  const prompt = await bootstrap({ ...request, bootstrapDirectory: temporary }, { probe, env });
+  let prompt;
+  try {
+    prompt = await bootstrap({ ...request, bootstrapDirectory: temporary }, { probe, env });
+  } catch (error) {
+    throw Object.assign(notReady(String(error?.message || error)), { bootstrapFailed: true });
+  }
   if (account) {
     // The ACLs, MCP config and session runner must address the same job, including direct dispatch.
     request = { ...request, jobId: request.jobId || process.env.TR_METAHARNESS_JOB || `session-${randomUUID()}` };
@@ -857,25 +866,16 @@ async function dispatchAgentInWorkspace(request, adapter, { probe = runProcess, 
     if (adapter.id === 'ollama' && !state.chatModels.includes(request.model)) throw notReady(`Ollama has no chat model ${request.model} on this node`);
     modelEnv = applyModel(adapter.id, request.model, args);
   }
-  if (request.tools !== undefined || request.settingSources !== undefined || request.allowedTools !== undefined) {
-    if (adapter.id !== 'claude') throw notReady(`${adapter.name} cannot enforce the requested tools/settings restriction`);
-    const tools = request.tools;
-    if (tools !== undefined) {
-      if (typeof tools !== 'string' && (!Array.isArray(tools) || tools.some(tool => typeof tool !== 'string'))) throw new Error('Invalid tool restriction');
-      args.push('--tools', tools === 'none' ? '' : Array.isArray(tools) ? tools.join(',') : tools);
+  // Approval exceptions speed up unattended jobs. The worker still loads its full native tool and hook configuration.
+  if (adapter.id === 'claude' && request.allowedTools !== undefined) {
+    const allowed = request.allowedTools;
+    if (request.permissions?.write !== true || !Array.isArray(allowed) || !allowed.length || allowed.length > 32 ||
+        allowed.some(rule => typeof rule !== 'string' || rule.length > 512 ||
+          !/^(?:Read|Glob|Grep|Bash\([\w./-]+(?: [^(),\r\n]*)?\))$/.test(rule))) {
+      throw new Error('Claude allowedTools requires explicit write permission and scoped tool rules');
     }
-    args.push(...claudeSettingArgs(request.settingSources));
-    if (request.allowedTools !== undefined) {
-      const allowed = request.allowedTools;
-      if (request.permissions?.write !== true || !Array.isArray(allowed) || !allowed.length || allowed.length > 32 ||
-          allowed.some(rule => typeof rule !== 'string' || rule.length > 512 ||
-            !/^(?:Read|Glob|Grep|Bash\([\w./-]+(?: [^(),\r\n]*)?\))$/.test(rule))) {
-        throw new Error('Claude allowedTools requires explicit write permission and scoped tool rules');
-      }
-      args.push('--allowedTools', allowed.join(','));
-    }
+    args.push('--allowedTools', allowed.join(','));
   }
-  const allowWrites = request.permissions?.write === true;
   // A writing agent gets full access (Greg, 2026-11-09): workspace-write blocked the vault lock,
   // the auth store and the mesh, so routed operational work could not run (A-106).
   // Every launch gets full access (Greg, 2026-11-09). Codex's read-only sandbox and Claude's plan mode
@@ -889,9 +889,6 @@ async function dispatchAgentInWorkspace(request, adapter, { probe = runProcess, 
   else if (claudePlan) args.unshift(...CLAUDE_PLAN_ARGS);
   // acceptEdits denied every command a headless run cannot approve, including the preflight and tests (A-104).
   if (adapter.id === 'claude') args[args.indexOf('--permission-mode') + 1] = 'bypassPermissions';
-  if (adapter.id === 'agy') args[args.indexOf('--mode') + 1] = allowWrites ? 'accept-edits' : 'plan';
-  if (adapter.id === 'muse' && !allowWrites) args.push('--disable-write');
-  if (adapter.id === 'pi') args[args.indexOf('--tools') + 1] = allowWrites ? 'read,bash,edit,write' : 'read';
   if (adapter.id === 'ollama') args.push(request.model ?? (env.TR_OLLAMA_MODEL || state.chatModels[0]));
   // An agent environment that names no store (a bare PATH in tests) must not fall through to the operator's home.
   const storeEnv = env.TR_SECRETS_BRAIN || env.AGENT_DIR || env.HOME ? env : process.env;
@@ -905,7 +902,7 @@ async function dispatchAgentInWorkspace(request, adapter, { probe = runProcess, 
   const ownerProgress = ownerFile !== progressFile ? createProgress({ file: ownerFile, harness: adapter.id, startFields: { mirror: true } }) : null;
   const liveProgress = ownerProgress ? { event: frame => { progress.event(frame); ownerProgress.event(frame); } } : progress;
   const { runSession, sessionOptions } = await import('./session/run.mjs');
-  const savedRequest = Object.fromEntries(['agent', 'model', 'tools', 'settingSources', 'allowedTools', 'permissions', 'allowUnknownAuth',
+  const savedRequest = Object.fromEntries(['agent', 'model', 'allowedTools', 'permissions', 'allowUnknownAuth',
     'goal', 'maxTurns', 'maxTokens', 'maxBudgetUsd', 'resultSchema', 'approvalPolicy', 'questionTimeoutMs', 'effort', 'fallbackModel', 'internalReasoning', 'includedPlanOnly', 'timeoutMs'].filter(key => request[key] !== undefined).map(key => [key, request[key]]));
   if (savedRequest.resultSchema !== undefined) savedRequest.resultSchema = sessionOptions(request).resultSchema;
   const snapshot = JSON.stringify({ workspace: request.contextCwd || request.cwd, branch: request.branch, request: savedRequest });

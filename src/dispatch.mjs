@@ -1,4 +1,7 @@
 /** One path for every agent run: contain it if needed, dispatch it, classify the outcome, write its receipt. */
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { executeOnNode } from './executor.mjs';
 import { classifyFailure, INCLUDED_BILLING, READ_ONLY_ADAPTERS, cancellationResult, readClaudeAccountModels } from './worker.mjs';
 import { codexModelRefusal } from './codex-models.mjs';
@@ -7,7 +10,7 @@ import { isGitRepo, createWorktree, removeWorktree, commitAll, deleteBranch, git
 import { closeOutJob } from './closeout.mjs';
 import { sweepAfterJob } from './job-branches.mjs';
 import { randomUUID } from 'node:crypto';
-import { INCLUDED_AGENTS, includedAdmission, openRouterAdmission, readIncludedPolicy } from './included-usage.mjs';
+import { allowedOpenRouterBinding, DSH_OPENROUTER_MODEL, INCLUDED_AGENTS, includedAdmission, openRouterAdmission, readIncludedPolicy } from './included-usage.mjs';
 import { queueIncludedJob } from './usage-queue.mjs';
 import { createModelValidator } from './model-selection.mjs';
 import { ensureAgyCatalog } from './model-catalog.mjs';
@@ -19,8 +22,14 @@ export function allowsIncludedDispatch(agent, policy) {
   return policy.enabled && INCLUDED_AGENTS.includes(agent) && !Object.hasOwn(policy.openRouter ?? {}, agent);
 }
 
+async function findIncludedRoute(request) {
+  const { routeTask } = await import('./router.mjs');
+  return routeTask(request.prompt, { cwd: request.cwd, role: request.role, permissions: request.permissions, includedUsageOnly: true });
+}
+
 export async function dispatchWithReceipt(request, { dispatchFn, reviewFn, node = request.node || 'local', role, complexityScore, escalatedFrom, includedUsageOnly = false,
-  record = recordRunReceipt, replay, retryId, manageWrites = false, validateModel, usagePolicy = readIncludedPolicy, admit = includedAdmission, admitOpenRouter = openRouterAdmission, enforceBreaker = enforceVelocityCircuitBreaker, selection } = {}) {
+  record = recordRunReceipt, replay, retryId, manageWrites = false, validateModel, usagePolicy = readIncludedPolicy, admit = includedAdmission,
+  admitOpenRouter = openRouterAdmission, enforceBreaker = enforceVelocityCircuitBreaker, includedRoute = findIncludedRoute, selection } = {}) {
   const started = Date.now();
   if (cancellationResult()) return cancellationResult();
   if (request.permissions?.read === false) {
@@ -42,6 +51,7 @@ export async function dispatchWithReceipt(request, { dispatchFn, reviewFn, node 
   if (selected && request.fallbackModel !== undefined) {
     return { ok: false, failureKind: 'decision', error: 'A Decision-selected run cannot specify a fallback model.', launchPrevented: true };
   }
+  const selectedOpenRouter = Boolean(selected && selection.billing?.mode === 'openrouter');
   // Normal operator/coding dispatches are never stopped by the background token breaker; only autonomous internal reasoning is gated here.
   if (request.internalReasoning) {
     try { await enforceBreaker({ kind: 'reasoning' }); } catch (error) {
@@ -54,7 +64,8 @@ export async function dispatchWithReceipt(request, { dispatchFn, reviewFn, node 
   }
   // A model this harness must not or cannot run is refused before launch; it says nothing about the harness, so no receipt.
   const checkClaudeAccount = selected && request.agent === 'claude' && node === 'local' && !validateModel;
-  if (request.model !== undefined && !checkClaudeAccount) {
+  if (request.model !== undefined && !checkClaudeAccount && !selectedOpenRouter &&
+      !(request.agent === 'dsh' && request.model === DSH_OPENROUTER_MODEL)) {
     const agy = request.agent === 'agy' && node === 'local';
     const catalog = !validateModel && agy ? await ensureAgyCatalog() : null;
     const check = (validateModel || createModelValidator({
@@ -67,8 +78,9 @@ export async function dispatchWithReceipt(request, { dispatchFn, reviewFn, node 
     }
   }
   // A harness that cannot be told not to write does read-only work in a checkout that is thrown away.
-  const contain = node === 'local' && request.permissions?.write !== true && !READ_ONLY_ADAPTERS.includes(request.agent) && request.isolated !== true && isGitRepo(request.cwd);
-  const ownWrites = manageWrites && node === 'local' && request.permissions?.write === true && isGitRepo(request.cwd);
+  const contain = node === 'local' && request.permissions?.write !== true && !READ_ONLY_ADAPTERS.includes(request.agent) && request.isolated !== true;
+  const gitWorkspace = node === 'local' && (contain || (manageWrites && request.permissions?.write === true)) && isGitRepo(request.cwd);
+  const ownWrites = manageWrites && gitWorkspace && request.permissions?.write === true;
   if (request.backgroundKey && request.permissions?.write === true && !ownWrites) {
     return { ok: false, failureKind: 'workspace', error: 'Keyed background writes require an isolated Git workspace.', launchPrevented: true };
   }
@@ -78,7 +90,13 @@ export async function dispatchWithReceipt(request, { dispatchFn, reviewFn, node 
     const policy = await usagePolicy();
     const openRouter = Object.hasOwn(policy.openRouter ?? {}, request.agent);
     const planOnly = request.includedPlanOnly === true;
-    if (includedUsageOnly && (node !== 'local' || !allowsIncludedDispatch(request.agent, policy))) {
+    const binding = policy.openRouter?.[request.agent];
+    if ((selectedOpenRouter || openRouter || (policy.enabled && ['dsh', 'pi'].includes(request.agent))) &&
+        (!policy.enabled || node !== 'local' || !allowedOpenRouterBinding(request.agent, binding) ||
+          (request.model !== undefined && request.model !== binding.model) || request.fallbackModel !== undefined)) {
+      result = { ok: false, failureKind: 'billing-policy', error: 'Metaharness OpenRouter access requires DSH and its bound DeepSeek V4.1 Flash model.' };
+      launchPrevented = true;
+    } else if (includedUsageOnly && (node !== 'local' || !allowsIncludedDispatch(request.agent, policy))) {
       result = { ok: false, failureKind: 'billing-policy', error: 'This job requires included usage on its execution node.' };
       launchPrevented = true;
     } else if (planOnly && (!policy.enabled || node !== 'local' || openRouter)) {
@@ -86,14 +104,21 @@ export async function dispatchWithReceipt(request, { dispatchFn, reviewFn, node 
       launchPrevented = true;
     } else if (policy.enabled && node === 'local') {
       billingMode = openRouter ? 'openrouter' : 'included';
-      const admission = openRouter ? await admitOpenRouter(request.agent, policy) : await admit(request.agent, request.cwd, planOnly ? { ...policy, claude: undefined } : policy);
+      let admission;
+      if (openRouter && !selectedOpenRouter) {
+        const plan = await includedRoute({ ...request, role });
+        if (plan.ok || plan.candidates?.length || plan.failureKind !== 'not-ready') {
+          admission = { ok: false, failureKind: 'billing-policy', error: 'An available included route takes precedence over DSH OpenRouter use.' };
+        }
+      }
+      admission ??= openRouter ? await admitOpenRouter(request.agent, policy) : await admit(request.agent, request.cwd, planOnly ? { ...policy, claude: undefined } : policy);
       if (!admission.ok) {
         result = { ...admission, agent: request.agent, exitCode: null };
         launchPrevented = true;
       } else effective = { ...effective, [INCLUDED_BILLING]: { key: admission.key, claudePlan: admission.claudePlan, claudeToken: admission.claudeToken, openRouter: admission.openRouter, agy: admission.agy } };
     }
     if (checkClaudeAccount && !result) {
-      const inventory = await readClaudeAccountModels({ cwd: request.cwd, admission: effective[INCLUDED_BILLING], settingSources: request.settingSources });
+      const inventory = await readClaudeAccountModels({ cwd: request.cwd, admission: effective[INCLUDED_BILLING] });
       if (!inventory.ids.includes(request.model)) {
         result = { ok: false, failureKind: 'model', error: inventory.error || 'Exact model is absent from the current Claude Code account list.', exitCode: null };
         launchPrevented = true;
@@ -104,7 +129,9 @@ export async function dispatchWithReceipt(request, { dispatchFn, reviewFn, node 
       if (contain || ownWrites) {
         branch = ownWrites ? `meta-harness/dispatch-${randomUUID()}` : null;
         if (branch) baseCommit = headCommit(request.cwd);
-        scratch = createWorktree(request.cwd, { ...(branch ? { branch, ref: baseCommit } : {}), prefix: ownWrites ? 'meta-harness-dispatch-' : 'meta-harness-readonly-' });
+        const prefix = ownWrites ? 'meta-harness-dispatch-' : 'meta-harness-readonly-';
+        scratch = gitWorkspace ? createWorktree(request.cwd, { ...(branch ? { branch, ref: baseCommit } : {}), prefix })
+          : fs.mkdtempSync(path.join(os.tmpdir(), prefix));
         effective = { ...effective, ...(branch ? { branch } : {}), cwd: scratch, contextCwd: request.contextCwd || request.cwd, isolated: true };
       }
       result = dispatchFn ? await dispatchFn(effective) : await executeOnNode(node, { ...effective, operation: 'dispatch' });
@@ -112,11 +139,13 @@ export async function dispatchWithReceipt(request, { dispatchFn, reviewFn, node 
         result = { ...result, ok: false, failureKind: 'model', error: `The runtime reported ${result.model} for selected model ${selected.model}.` };
       }
       if (cancellationResult()) result = { ...result, ...cancellationResult() };
-      if (contain) result = { ...result, readOnly: 'disposable-checkout' };
+      if (contain) result = { ...result, readOnly: gitWorkspace ? 'disposable-checkout' : 'disposable-workspace' };
     }
   } catch (error) {
     const message = String(error?.message || error);
-    result = { ok: false, error: message, agent: request.agent, ...(error?.code === 'NOT_READY' ? { failureKind: 'not-ready' } : classifyFailure(message)) };
+    launchPrevented ||= error?.code === 'NOT_READY';
+    result = { ok: false, error: message, agent: request.agent, ...(error?.code === 'NOT_READY' ? { failureKind: 'not-ready' } : classifyFailure(message)),
+      ...(error?.bootstrapFailed ? { bootstrapFailed: true } : {}) };
   } finally {
     if (scratch) {
       let keep = false;
@@ -134,7 +163,8 @@ export async function dispatchWithReceipt(request, { dispatchFn, reviewFn, node 
         result = { ...result, ok: false, failureKind: 'security', error: String(error.message), branch, keptWorktree: scratch };
       } finally {
         if (!keep) {
-          removeWorktree(request.cwd, scratch);
+          if (gitWorkspace) removeWorktree(request.cwd, scratch);
+          else fs.rmSync(scratch, { recursive: true, force: true });
           if (branch && !result?.branch) deleteBranch(request.cwd, branch);
           if (branch && !result?.ok) sweepAfterJob(request.cwd);
         }

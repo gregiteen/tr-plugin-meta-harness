@@ -82,7 +82,13 @@ rl.on('line', line => {
       reply(id, { thread: { id: 'thread-main', sessionId: 'root-session', ...(params.ephemeral && mode !== 'ignore-ephemeral' ? { ephemeral: true } : {}) },
         ...(mode === 'different-model' ? { model: 'unselected' } : {}) }); return;
     }
-    if (method === 'thread/name/set' || method === 'thread/goal/set') { reply(id, {}); return; }
+    if (method === 'thread/name/set') { reply(id, {}); return; }
+    if (method === 'thread/goal/set') {
+      reply(id, {});
+      // The server starts a goal continuation turn by itself as soon as the goal is set.
+      if (mode === 'goal-start-continuation') { active = 'continuation'; notify('turn/started', { turn: { id: active, status: 'inProgress', items: [] } }); }
+      return;
+    }
     if (method === 'thread/fork') {
       notify('thread/started', { thread: { id: 'thread-fork', sessionId: 'root-session' } });
       notify('turn/completed', { threadId: 'thread-fork', turn: { id: 'unrelated', status: 'failed', items: [] } });
@@ -91,7 +97,7 @@ rl.on('line', line => {
     if (method === 'turn/start') {
       assert.equal(params.threadId, 'thread-main');
       // A thread goal lets the server continue on its own; a schema turn is then refused while it runs.
-      if (mode === 'goal-continuation' && active && params.outputSchema) {
+      if (['goal-continuation', 'goal-start-continuation'].includes(mode) && active && params.outputSchema) {
         write({ id, error: { code: -32600, message: 'failed to submit turn input: ActiveTurnOutputSchemaMismatch' } }); return;
       }
       turns += 1; active = 'turn-' + turns;
@@ -100,6 +106,7 @@ rl.on('line', line => {
       if (mode === 'early-complete') { result('Early completion.'); reply(id, { turn }); return; }
       reply(id, { turn });
       if (mode === 'goal-continuation' && params.outputSchema) { result('{"met":true}'); return; }
+      if (mode === 'goal-start-continuation' && params.outputSchema) { result('{"answer":"verified"}'); return; }
       if (mode === 'goal-continuation' && turns === 1) {
         result('Work done.');
         setTimeout(() => { turns += 1; active = 'turn-' + turns; notify('turn/started', { turn: { id: active, status: 'inProgress', items: [] } }); }, 10);
@@ -199,6 +206,20 @@ test('Codex fails a single protocol message over the frame cap as a transport fa
   assert.equal(result.ok, false);
   assert.equal(result.failureKind, 'transport');
   assert.match(result.error, /single protocol message over 65536 bytes/);
+});
+
+test('Codex recovers when a goal continuation already holds the thread at the first schema turn', { timeout: 8000 }, async t => {
+  const schema = { type: 'object', properties: { answer: { type: 'string' } }, required: ['answer'], additionalProperties: false };
+  const { driver, wire } = fixture(t, 'goal-start-continuation', { goal: 'Finish the job', resultSchema: schema });
+  await driver.start('Answer with the schema.');
+  const result = await driver.done;
+  assert.equal(result.ok, true, result.error);
+  assert.deepEqual(result.structured, { answer: 'verified' });
+  const methods = wire().map(message => message.method);
+  // The continuation is interrupted either before the first turn/start or after its refusal; the schema turn must come last.
+  const afterGoal = methods.slice(methods.indexOf('thread/goal/set') + 1);
+  assert.equal(afterGoal.includes('turn/interrupt'), true);
+  assert.equal(afterGoal.at(-1), 'turn/start');
 });
 
 test('Codex requests the exact selected model and refuses a replacement before the turn', async t => {

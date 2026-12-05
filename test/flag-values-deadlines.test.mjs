@@ -1,7 +1,24 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { spawnSync } from 'node:child_process';
 import { parseArguments, flagOn, withoutFlag } from '../cli.mjs';
 import { validateDispatchRequest, continuationTimeoutMs, FOREGROUND_TIMEOUT_MAX_MS } from '../src/dispatch-request.mjs';
+
+test('managed workers can discover Metaharness and cannot submit jobs', () => {
+  const cli = new URL('../cli.mjs', import.meta.url).href;
+  const workerCli = args => spawnSync(process.execPath, ['--input-type=module', '-e',
+    `import { run } from ${JSON.stringify(cli)}; await run(['node', 'total-recall', 'meta-harness', ...${JSON.stringify(args)}]);`],
+  { env: { ...process.env, TR_META_HARNESS_RUN: '1' }, encoding: 'utf8' });
+  for (const args of [['orchestrate', 'work', '--execute'], ['usage-drain'], ['dispatch', '--stdin', '--background'],
+    ['process', 'spawn', 'codex', 'work']]) {
+    const result = workerCli(args);
+    assert.equal(result.status, 1);
+    assert.equal(JSON.parse(result.stdout).failureKind, 'worker-submission');
+  }
+  const help = workerCli(['dispatch', '--help']);
+  assert.equal(help.status, 0);
+  assert.match(help.stdout, /Every agent receives Total Recall bootstrap/);
+});
 
 test('an explicit boolean value is the flag value, never a positional, in either order', () => {
   for (const args of [

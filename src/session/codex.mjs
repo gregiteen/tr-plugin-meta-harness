@@ -251,7 +251,7 @@ export function createCodexDriver({ harness, binary = 'codex', args = [], cwd, e
         if (activeTurn) await interruptTurn();
         await startTurn(text);
       }
-    } finally { queued -= 1; }
+    } finally { queued -= 1; finishWhenIdle(); }
   }
   async function interruptTurn() {
     const turnId = activeTurn;
@@ -430,7 +430,7 @@ export function createCodexDriver({ harness, binary = 'codex', args = [], cwd, e
         const review = await rpc('review/start', { threadId: sessionId, delivery: 'inline', target: options.reviewTarget });
         if (!review?.turn?.id) throw new Error('Codex review/start returned no turn ID.');
         if (!completedTurns.has(review.turn.id)) activeTurn = review.turn.id;
-      } else await startTurn(brief);
+      } else await startNextTurn(brief);
     })();
     try { await started; }
     catch (error) { fail(error, error.failureKind || 'protocol'); throw error; }

@@ -264,24 +264,28 @@ test('the gate reads an unconfigured repository as unconfigured, and text like "
 test('a checkout carries the mandatory skills for the agent preflight, and they stay out of the commit', async t => {
   const { cwd, git } = repo(t);
   for (const name of ['total-recall', 'ssss']) { fs.mkdirSync(path.join(cwd, `.agent/skills/${name}`), { recursive: true }); fs.writeFileSync(path.join(cwd, `.agent/skills/${name}/SKILL.md`), name); }
-  fs.writeFileSync(path.join(cwd, '.gitignore'), ''); git('add', '.gitignore'); git('commit', '-qm', 'g');
+  fs.writeFileSync(path.join(cwd, '.gitignore'), '.agent/\n'); git('add', '.gitignore'); git('commit', '-qm', 'Ignore generated hooks');
+  git('push', 'origin', 'main');
   let seen = false;
   const result = await executeRoutedTask('task', { cwd, route, pool: ['dsh'], dispatchFn: async req => { seen = fs.existsSync(path.join(req.cwd, '.agent/skills/ssss/SKILL.md')); return write(req); } });
   assert.equal(seen, true);
-  assert.equal(result.ok, true);
+  assert.equal(result.ok, true, result.error);
   assert.ok(!git('show', '--name-only', '--format=', result.landing.commit).includes('SKILL.md'));
 });
 
 test('the gate configuration reaches the checkout only for the gate, not the agent', async t => {
-  const { cwd } = repo(t);
+  const { cwd, git } = repo(t);
   fs.mkdirSync(path.join(cwd, '.agent/skills/code-quality'), { recursive: true });
   fs.writeFileSync(path.join(cwd, '.agent/skills/code-quality/config.json'), '{}');
   fs.writeFileSync(path.join(cwd, '.gitignore'), '.agent/\n');
+  git('add', '.gitignore');
+  git('commit', '-qm', 'Ignore generated gate files');
+  git('push', 'origin', 'main');
   let duringAgent, duringGate;
   const result = await executeRoutedTask('task', { cwd, route, pool: ['dsh'], gate: true,
     dispatchFn: async req => { duringAgent = fs.existsSync(path.join(req.cwd, '.agent/skills/code-quality/config.json')); return write(req); },
     gateFn: directory => { duringGate = fs.existsSync(path.join(directory, '.agent/skills/code-quality/config.json')); return { status: 'passed', passed: true, summary: 'ok' }; } });
-  assert.equal(result.ok, true);
+  assert.equal(result.ok, true, result.error);
   assert.equal(duringAgent, false);
   assert.equal(duringGate, true);
 });

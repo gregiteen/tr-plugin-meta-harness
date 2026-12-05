@@ -1,3 +1,7 @@
+## Routing and release closeout
+
+Prefer admitted subscription harnesses. For permitted metered recovery, use DSH with its configured OpenRouter DeepSeek V4.1 Flash model. Successful coding runs with changes automatically run full Code Quality on the landing candidate, push the approved result, and verify the applicable release.
+
 ## AH-18 — Read-only host admission
 
 Read-only dispatches and explicit read-only placement may use any eligible execution node even when the measured host is full. Continue to verify workspace, enforce read-only permissions, and apply the existing included-usage and authentication requirements. Keep host capacity holds for jobs authorized to write, send or perform destructive operations.
@@ -5,6 +9,8 @@ Read-only dispatches and explicit read-only placement may use any eligible execu
 Every managed dispatch has the shared Total Recall context and CLI as its baseline. Older requests with read access disabled inherit that baseline on retry. Permissions for side effects remain tied to the work the job is authorized to perform.
 
 ## Continue work across usage limits
+
+The orchestrator owns retry selection and records admitted alternates, selected model, billing mode and why each fallback was declined. Managed workers keep the normal tool and hook environment, and the worker CLI refuses nested Metaharness job submission.
 
 Show provider reset timestamps and timestamped operator-reported discretionary reset counts in Metaharness and AI Models. Keep the report informational. It never spends a reset or affects admission.
 

@@ -59,7 +59,7 @@ async function sandboxAdmission(suppliedClient) {
     const pairs = (entry.models || []).flatMap(({ model }) =>
       typeof model === 'string' && model.trim() && (harness !== 'claude' || model.startsWith('claude-')) ? [{ harness, model }] : []);
     if (account?.state !== 'connected') return { ...admission, reason: 'account-not-connected', pairs: [] };
-    if (!/^(?:plus|pro|max(?:\s?(?:5x|20x))?|team|business|enterprise|edu)$/i.test(account.plan || '')) {
+    if (!/^(?:plus|pro|prolite|proheavy|max(?:\s?(?:5x|20x))?|team|business|enterprise|edu)$/i.test(account.plan || '')) {
       return { ...admission, reason: 'subscription-plan-unverified', pairs: [] };
     }
     return { ...admission, reason: pairs.length ? null : 'no-exact-models', pairs };

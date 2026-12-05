@@ -1,3 +1,7 @@
+## Verify routing and release closeout
+
+Exercise plan-first routing, reject another OpenRouter harness or DSH model, and verify full-gate ordering and recovery from a publication failure. Read back Git and registry state for the sanctioned release.
+
 ## Verify AH-18 read-only host admission
 
 Exercise a new contained read-only dispatch, an already-held read-only dispatch, and a writing dispatch while the host reports saturation. Check that the first two start and the writing dispatch still returns a durable hold. Verify mesh candidate ordering and that an ambiguous peer launch never starts a local duplicate.
@@ -5,6 +9,10 @@ Exercise a new contained read-only dispatch, an already-held read-only dispatch,
 Cover both a new and previously held dispatch with the legacy tools-off setting at high load. Verify shared CLI access at native dispatch. Use a fresh release version to distinguish the corrected package from the intermediate version previously installed directly from Git.
 
 ## Verify saved-work quota failover
+
+Verify that a quota-held read-only replay retains its schema, timeout, token limits and original job ID on a different admitted subscription. Test the authorized paid fallback, explicit included-only behavior, and worker-side admission refusal without executing a job.
+
+Concurrent queue retries exhausted the Mac mini's headroom and competed to write the same durable queue. Keep fresh read-only admission independent of host load. During automatic drain, use the node's existing worker count to pace already-queued read-only retries and keep their recorded reasons. Verify that a failed preflight preserves the replay and concurrent state conflicts are retried from the latest ledger.
 
 1. Cover a saved Claude session hitting quota and an authenticated Codex route selecting its own exact model. Assert the original parent and Git base and checkpoint survive.
 2. Cover a fresh review route after a quota refusal, Fable exclusion for Lesson Review, and a set of held siblings taking turns under the workspace claim.

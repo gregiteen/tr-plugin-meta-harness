@@ -174,6 +174,7 @@ export async function placeFleetJob(task, { node, entries, discover }, { jobId, 
       peerJob = await transport('create', { prompt, ...(candidate.brain ? { brain: candidate.brain } : { cwd }),
         agent: route.selected, model: route.model,
         ...(request.resultSchema ? { resultSchema: request.resultSchema } : {}), ...(request.role ? { role: request.role } : {}),
+        ...request.controls,
         ...(request.offloaded ? { offloaded: true } : {}) }, peer);
     } catch (error) {
       // An explicit refusal proves nothing started there, so the next destination may take the job.

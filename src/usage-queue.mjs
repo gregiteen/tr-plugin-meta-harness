@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
+import { setTimeout as delay } from 'node:timers/promises';
 import { configDir } from './paths.mjs';
 import { destinationDispatchRequest, PRIORITIES, readOnlyDispatch } from './dispatch-request.mjs';
 import { readIncludedPolicy } from './included-usage.mjs';
@@ -27,13 +28,17 @@ function readRows(store) {
 }
 
 async function mutateQueue(change, file, shouldWrite = () => true) {
-  for (let attempt = 0; attempt < 8; attempt += 1) {
+  for (let attempt = 0; attempt < 12; attempt += 1) {
     const store = await queueStore(file);
     const jobs = readRows(store);
     const result = change(jobs);
     if (!shouldWrite(result)) return result;
     try { store.write(jobs); return result; }
-    catch (error) { if (!error.message.includes('version conflict') || attempt === 7) throw error; }
+    catch (error) {
+      if (!error.message.includes('version conflict') || attempt === 11) throw error;
+      // Stagger competing retry owners before reading the next committed version.
+      await delay(40 * (attempt + 1) + Math.floor(Math.random() * 80));
+    }
   }
 }
 
@@ -406,6 +411,12 @@ export async function readOnlyRetries(eligible) {
     (job.replay?.kind === 'dispatch' && readOnlyDispatch(job.replay.request)))).map(job => job.id));
 }
 
+/** The drain paces saved retries without introducing a new capacity hold. */
+export async function runningReadOnlyRetries() {
+  return readRows(await queueStore()).filter(job => retryInProgress(job) && ['host-dispatch', 'dispatch'].includes(job.replay?.kind) &&
+    readOnlyDispatch(job.replay.request)).length;
+}
+
 /** Preserve legacy, non-replayable attempts before removing them from the waiting count. */
 export async function archiveUnreplayableReasoning({ apply = false, now = Date.now() } = {}) {
   const eligible = job => job.status === 'waiting' && job.role === 'Reasoning' && job.reason === 'included-usage-exhausted'
@@ -473,7 +484,7 @@ export async function addQueuedFollowUp(id, { type, text }) {
 
 /** Claim atomically before retry, so two callers cannot start the same job. */
 export async function retryIncludedJob(id, { dispatch, route, coordinate, orchestrate, resume,
-  replayHostCommand, replayHostDispatch, retryJobId, now = Date.now() } = {}) {
+  replayHostCommand, replayHostDispatch, recoverDispatch, retryJobId, now = Date.now() } = {}) {
   const included = (await readIncludedPolicy()).enabled;
   const claimed = await mutateQueue(jobs => updateJob(jobs, id, job => {
     if (job.status !== 'waiting') throw new Error('Only a waiting job can be retried.');
@@ -526,12 +537,21 @@ export async function retryIncludedJob(id, { dispatch, route, coordinate, orches
       coordinate ??= (await import('./coordinator.mjs')).coordinateTask;
       result = await coordinate(claimed.task, { ...claimed.replay.controls, cwd: claimed.workspace, retryId: id });
     } else throw new Error('Unknown included usage job operation.');
+    if (result.failureKind === 'quota' && result.launchPrevented === true &&
+        ['host-dispatch', 'dispatch'].includes(claimed.replay.kind) && readOnlyDispatch(claimed.replay.request)) {
+      recoverDispatch ??= (await import('./orchestrator.mjs')).recoverReadOnlyDispatch;
+      const { request, includedUsageOnly, contextCwd, contextLayer } = claimed.replay;
+      result = await recoverDispatch(includedUsageOnly ? { ...request, contextCwd, contextLayer } : request,
+        result, { includedUsageOnly, retryId: id, jobId: retryJobId });
+    }
   } catch (error) {
     result = { ok: false, failureKind: 'execution', error: error.message };
   }
   // A held dispatch that no mesh node took stays waiting for capacity under its original ID.
   const held = claimed.replay.kind === 'coordinate' ? result.queued === true
-    : ['quota', 'billing-policy', 'auth', 'host-capacity'].includes(result.failureKind);
+    : ['quota', 'billing-policy', 'auth', 'host-capacity'].includes(result.failureKind) ||
+      (result.failureKind === 'not-ready' && result.launchPrevented === true &&
+        ['host-dispatch', 'dispatch'].includes(claimed.replay.kind) && readOnlyDispatch(claimed.replay.request));
   const updated = await mutateQueue(jobs => updateJob(jobs, id, job => {
     if (job.status !== 'running') throw new Error('Included usage job lost its claim.');
     return { ...job, ownerPid: null, status: result.cancelled ? 'cancelled' : result.ok ? 'completed' : held ? 'waiting' : 'failed',
@@ -541,6 +561,10 @@ export async function retryIncludedJob(id, { dispatch, route, coordinate, orches
         (held && !result.launchPrevented && (job.replay.kind === 'route' || job.replay.operation === 'route' ||
           job.replay.request?.permissions?.write === true)),
       lastError: result.ok ? null : result.error,
+      ...(result.recoveryDecisions?.length ? { lastRecovery: result.recoveryDecisions.map(decision => ({
+        selected: decision.selected ?? null, model: decision.model ?? null, billing: decision.billing ?? null,
+        reason: decision.result?.reason || decision.error || decision.reason || null, excluded: decision.excluded ?? [],
+      })) } : {}),
       ...(job.replay.kind === 'legacy-quota' ? { successorJobId: retryJobId || result.job || null } : {}),
       replay: held ? job.replay : null, finishedAt: new Date().toISOString(),
       // No mesh node took the held dispatch and nothing launched: it stays exactly as a plain capacity hold.

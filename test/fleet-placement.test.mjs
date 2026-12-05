@@ -141,7 +141,7 @@ test('Cloudroom confirms closure before retrying the brief with another included
       getCapabilities: async () => ({ direct_workspaces: true, command_guard: true, codex_auth: true, claude_auth: true,
         harnesses: [{ id: 'codex', models: [{ model: 'codex-plan-model' }] },
           { id: 'claude-code', models: [{ model: 'claude-plan-model' }] }] }),
-      getAccountStatus: async () => ({ state: 'connected', plan: 'pro' }),
+      getAccountStatus: async harness => ({ state: 'connected', plan: harness === 'codex' ? 'prolite' : 'max' }),
       createSession: async options => {
         active = options.harness;
         calls.push(active);
@@ -253,7 +253,7 @@ test('a busy dispatch offloads only read-only work and preserves ambiguous failu
   } });
   assert.equal(reader.ok, true);
   assert.deepEqual(placed, { task: 'Review.', options: { node: 'auto', discover: true },
-    context: { jobId: 'job-2', cwd: '/repo', request: { resultSchema: { type: 'object' }, role: 'Reviewer', offloaded: true } } });
+    context: { jobId: 'job-2', cwd: '/repo', request: { controls: { resultSchema: { type: 'object' } }, role: 'Reviewer', offloaded: true } } });
   const broken = await offloadHeldDispatch({ prompt: 'Review.', cwd: '/repo' }, 'job-3',
     { place: async () => { throw new Error('peer launch was not confirmed'); } });
   assert.deepEqual([broken.ok, broken.failureKind, broken.fallbackSafe], [false, 'transport', undefined]);

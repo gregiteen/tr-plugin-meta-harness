@@ -5,6 +5,57 @@ import { configDir } from '../src/paths.mjs';
 import { PluginStateStore } from '../src/ssss-store.mjs';
 import { eligibleRetries, retryPriority, isolatedReplay, setIncludedJobPriority, offloadableRetries, readOnlyRetries, retryIncludedJob, listIncludedJobs } from '../src/usage-queue.mjs';
 import { readManagedJobCount, registerExternalLoad } from '../src/capacity.mjs';
+import { recoverReadOnlyDispatch } from '../src/orchestrator.mjs';
+
+test('quota recovery keeps the same claim, schema and bounds across included and approved metered routes', async () => {
+  const request = { agent: 'codex', cwd: process.cwd(), prompt: 'Read the project', permissions: { read: true },
+    internalReasoning: true, maxTurns: 1, maxTokens: 500, timeoutMs: 2100, resultSchema: { type: 'object' } };
+  const quota = { ok: false, failureKind: 'quota', launchPrevented: true, resetsAt: '2026-12-11T08:16:24Z' };
+  const attempts = [];
+  const dependencies = {
+    retryId: 'original-job', jobId: 'retry-attempt',
+    route: async (_task, options) => {
+      assert.equal(options.includedUsageOnly, true);
+      assert.equal(options.stageContext.previousAttempt.resetsAt, quota.resetsAt);
+      return options.excludeHarnesses.includes('claude') ? { ok: false, failureKind: 'not-ready' }
+        : { ok: true, selected: 'claude', harness: 'claude', model: 'claude-sonnet-5' };
+    },
+    metered: async (_request, excluded) => {
+      assert.deepEqual([...excluded], ['codex', 'claude']);
+      return { ok: true, selected: 'dsh', harness: 'dsh', model: 'deepseek/deepseek-v4.1-flash', billing: { mode: 'openrouter' } };
+    },
+    launch: async (replay, options) => {
+      assert.equal(options.retryId, 'original-job');
+      assert.equal(replay.jobId, 'retry-attempt');
+      assert.equal(replay.resultSchema, request.resultSchema);
+      assert.equal(replay.timeoutMs, 2100);
+      assert.equal(replay.maxTokens, 500);
+      assert.equal(replay.maxTurns, 1);
+      attempts.push(replay.agent);
+      if (options.includedUsageOnly) return quota;
+      return { ok: true, structured: {} };
+    },
+  };
+  const result = await recoverReadOnlyDispatch(request, quota, dependencies);
+  assert.equal(result.ok, true);
+  assert.deepEqual(attempts, ['claude', 'dsh']);
+  assert.equal(result.recoveryDecisions.at(-1).billing.mode, 'openrouter');
+  const includedOnly = await recoverReadOnlyDispatch({ ...request, includedPlanOnly: true }, quota, {
+    ...dependencies, metered: () => assert.fail('An included-only job cannot use metered fallback'),
+  });
+  assert.equal(includedOnly.failureKind, 'quota');
+  const declined = await recoverReadOnlyDispatch(request, quota, {
+    ...dependencies, route: async () => ({ ok: false, failureKind: 'not-ready', candidates: [{ harness: 'claude' }] }),
+    metered: () => assert.fail('A live subscription candidate keeps DSH out of this decision'),
+  });
+  assert.equal(declined.failureKind, 'quota');
+  const wrongHarness = await recoverReadOnlyDispatch(request, quota, {
+    ...dependencies, route: async () => ({ ok: false, failureKind: 'not-ready' }),
+    metered: async () => ({ ok: true, selected: 'pi', model: 'deepseek/deepseek-v4.1-flash' }),
+    launch: () => assert.fail('Only DSH can launch an OpenRouter model'),
+  });
+  assert.equal(wrongHarness.failureKind, 'quota');
+});
 
 const workspace = process.cwd();
 const queue = () => new PluginStateStore(path.join(configDir(), 'usage-queue.json'), 'meta-harness');
@@ -28,6 +79,18 @@ test('a running orchestration does not block other isolated orchestrations in th
     orchestration('lesson-b'),
   ]);
   assert.deepEqual(await eligibleRetries(), ['lesson-a', 'lesson-b']);
+});
+
+test('a preflight failure keeps the complete read-only replay under its original job ID', async () => {
+  const original = readOnly('held-preflight');
+  writeQueue([original]);
+  const error = { ok: false, failureKind: 'not-ready', launchPrevented: true, bootstrapFailed: true,
+    error: 'Total Recall context timed out' };
+  const result = await retryIncludedJob(original.id, { replayHostDispatch: async () => error });
+  assert.equal(result.job.id, original.id);
+  assert.equal(result.job.status, 'waiting');
+  assert.equal(result.job.needsReview, false);
+  assert.deepEqual(queue().read([])[0].replay, original.replay);
 });
 
 test('in-place jobs stay one per workspace and are not blocked by an isolated orchestration', async () => {

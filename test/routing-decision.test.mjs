@@ -13,6 +13,17 @@ import { readReceipts } from '../src/learner.mjs';
 import { choosePair, decisionFixture, readyAgent } from './decision-fixture.mjs';
 import { configuredRoutingDecision, requestRoutingSelection } from '../src/routing-decision.mjs';
 
+test('the default selector prefers a verified plan ahead of a metered harness and ranks eligible evidence locally', async () => {
+  const result = await requestRoutingSelection({ harnesses: [
+    { harness: 'dsh', billing: { mode: 'openrouter' }, eligibleModels: [
+      { id: 'deepseek/deepseek-v4.1-flash', performance: { total: 10, passRatePercent: 100 } },
+    ] },
+    { harness: 'codex', billing: { mode: 'subscription' }, usage: { usedPercent: 80 }, eligibleModels: [{ id: 'codex-exact' }] },
+    { harness: 'claude', billing: { mode: 'subscription' }, usage: { usedPercent: 30 }, eligibleModels: [{ id: 'claude-exact' }] },
+  ] });
+  assert.deepEqual([result.ok, result.harness, result.model, result.decisionModel], [true, 'claude', 'claude-exact', null]);
+});
+
 test('automatic routing uses the configured Decision fallback and still selects an admitted exact pair', async () => {
   const primary = 'https://routing.test/typed-decisions';
   const fallback = 'https://fallback.test/typed-decisions';

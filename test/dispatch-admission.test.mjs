@@ -1,5 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { validateDispatchRequest } from '../src/dispatch-request.mjs';
 import { executeOnNode } from '../src/executor.mjs';
 import { dispatchWithReceipt } from '../src/dispatch.mjs';
@@ -31,6 +34,57 @@ test('a saved dispatch with tools disabled receives the shared read baseline at 
     record: async () => undefined,
   });
   assert.equal(result.ok, true);
+});
+
+test('a global read-only request runs a fully tooled harness in a disposable workspace', async t => {
+  const origin = fs.mkdtempSync(path.join(os.tmpdir(), 'read-only-origin-'));
+  t.after(() => fs.rmSync(origin, { recursive: true, force: true }));
+  let workspace;
+  const result = await dispatchWithReceipt({ ...request, agent: 'hermes', node: 'local', cwd: origin,
+    permissions: { read: true, write: false } }, {
+    usagePolicy: async () => ({ enabled: false }), record: async () => {},
+    dispatchFn: async job => {
+      workspace = job.cwd;
+      assert.notEqual(workspace, origin);
+      assert.equal(job.contextCwd, origin);
+      assert.equal(job.isolated, true);
+      return { ok: true };
+    },
+  });
+  assert.equal(result.readOnly, 'disposable-workspace');
+  assert.equal(fs.existsSync(workspace), false);
+});
+
+test('an orchestrator-selected OpenRouter model must match the operator binding', async () => {
+  const model = 'deepseek/deepseek-v4.1-flash';
+  const job = { ...request, agent: 'dsh', model, node: 'local' };
+  const policy = { enabled: true, openRouter: { dsh: { model, keyName: 'OPENROUTER_API_KEY' } } };
+  const selection = { stateHash: 'recorded-route', harness: 'dsh', model, billing: { mode: 'openrouter' } };
+  const dependencies = {
+    selection, usagePolicy: async () => policy,
+    validateModel: () => assert.fail('The subscription catalog cannot verify an OpenRouter binding'),
+    admitOpenRouter: async () => ({ ok: true, openRouter: policy.openRouter.dsh }),
+    dispatchFn: async launch => {
+      assert.equal(launch.model, model);
+      return { ok: true, model, response: 'done' };
+    },
+    record: async () => {},
+  };
+  const result = await dispatchWithReceipt(job, dependencies);
+  assert.equal(result.ok, true);
+  assert.equal(result.billingMode, 'openrouter');
+  const revoked = await dispatchWithReceipt(job, {
+    ...dependencies, usagePolicy: async () => ({ ...policy, openRouter: {} }),
+    dispatchFn: () => assert.fail('A revoked binding cannot launch'),
+  });
+  assert.equal(revoked.failureKind, 'billing-policy');
+  assert.equal(revoked.launchPrevented, true);
+  const pi = await dispatchWithReceipt({ ...job, agent: 'pi' }, {
+    ...dependencies, selection: { ...selection, harness: 'pi' },
+    usagePolicy: async () => ({ ...policy, openRouter: { pi: policy.openRouter.dsh } }),
+    dispatchFn: () => assert.fail('A legacy Pi binding cannot launch'),
+  });
+  assert.equal(pi.failureKind, 'billing-policy');
 });
 
 test('remote dispatch uses the installed owner and retains its receipt without recording a duplicate', async () => {

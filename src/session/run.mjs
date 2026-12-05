@@ -85,7 +85,7 @@ export async function runSession({ request, adapter, binary, args, env, prompt, 
   options.trackTurns = true;
   // Internal reasoning is one bounded, unsaved generation: no native goal and no goal-check turn.
   const internal = options.internalReasoning === true;
-  if (internal && request.includedPlanOnly === true) {
+  if (internal) {
     // Reported input includes the mandatory capsule. Reserve room for that
     // startup text separately from the configured reasoning allowance.
     const bootstrapBytes = Math.max(0, Buffer.byteLength(prompt) - Buffer.byteLength(request.prompt));

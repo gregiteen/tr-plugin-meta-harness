@@ -12,6 +12,7 @@ import { activeQuotaWalls, includedBillingReceipts, quotaWallCanRecheck, readRec
 import { retryStoreBusyAsync, storeBusy } from './store-busy.mjs';
 
 export const INCLUDED_AGENTS = ['claude', 'codex', 'agy'];
+export const DSH_OPENROUTER_MODEL = 'deepseek/deepseek-v4.1-flash';
 const AGY_PLAN = 'google-personal';
 const VERSION = 1;
 const DEFAULT = { version: VERSION, enabled: false, claude: null };
@@ -20,6 +21,10 @@ const validKeyName = name => typeof name === 'string' && /^[A-Z][A-Z0-9_]{1,100}
 const validModel = model => typeof model === 'string' && /^[\w.-]+\/[\w./:-]+$/.test(model) && model.length <= 180;
 const validOpenRouterBinding = (agent, binding) => OPENROUTER_AGENTS.includes(agent) &&
   validKeyName(binding?.keyName) && validModel(binding?.model);
+
+export function allowedOpenRouterBinding(agent, binding) {
+  return agent === 'dsh' && validOpenRouterBinding(agent, binding) && binding.model === DSH_OPENROUTER_MODEL;
+}
 
 async function policyStore() {
   const { PluginStateStore } = await import('./ssss-store.mjs');
@@ -125,7 +130,7 @@ async function verifyOpenRouterKey(keyName) {
 export async function bindOpenRouter(agent, keyName, model, { verify = verifyOpenRouterKey } = {}) {
   requireOperator();
   const binding = { keyName, model };
-  if (!validOpenRouterBinding(agent, binding)) throw new Error('Select a supported OpenRouter harness, an Auth key name and a catalog model ID.');
+  if (!allowedOpenRouterBinding(agent, binding)) throw new Error('Metaharness OpenRouter access requires DSH, DeepSeek V4.1 Flash and a Total Recall Auth key.');
   if (!(await verify(keyName))) throw new Error('Total Recall Auth could not verify this OpenRouter key.');
   const store = await policyStore();
   const state = await readIncludedPolicy(store);
@@ -135,7 +140,7 @@ export async function bindOpenRouter(agent, keyName, model, { verify = verifyOpe
 
 export async function openRouterAdmission(agent, policy, { readKey = authValue } = {}) {
   const binding = policy.openRouter?.[agent];
-  if (!validOpenRouterBinding(agent, binding)) return { ok: false, failureKind: 'billing-policy', error: 'No approved OpenRouter binding for this harness.' };
+  if (!allowedOpenRouterBinding(agent, binding)) return { ok: false, failureKind: 'billing-policy', error: 'Metaharness OpenRouter access requires a DSH binding for DeepSeek V4.1 Flash.' };
   const key = await readKey(binding.keyName);
   if (!/^sk-or-v1-[\w-]+$/.test(key)) return { ok: false, failureKind: 'auth', error: 'The approved OpenRouter key is unavailable in Total Recall Auth.' };
   return { ok: true, openRouter: { key, keyName: binding.keyName, model: binding.model } };
@@ -246,7 +251,7 @@ export async function includedUsageStatus({ probe = false } = {}) {
   const claudeToken = policy.claudeToken ? { keyName: policy.claudeToken.keyName, organization: policy.claudeToken.organization,
     verifiedAt: policy.claudeToken.verifiedAt } : null;
   return { ok: true, policyVersion: VERSION, enabled: policy.enabled, claude, claudePlan: policy.claudePlan ?? null, claudeToken,
-    openRouter: policy.openRouter ?? {}, agy: policy.agy ?? null,
+    openRouter: allowedOpenRouterBinding('dsh', policy.openRouter?.dsh) ? { dsh: policy.openRouter.dsh } : {}, agy: policy.agy ?? null,
     ...(probe ? { codex: await readCodexAllowance(process.cwd()) } : {}) };
 }
 
