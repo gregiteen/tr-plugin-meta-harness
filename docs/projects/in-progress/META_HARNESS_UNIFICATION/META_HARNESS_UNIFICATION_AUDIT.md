@@ -2,6 +2,8 @@
 
 The Mac mini returned a host-capacity hold at 1.61 load per core and four managed jobs. The current launcher attempts mesh placement for a saturated read-only dispatch, then creates a durable host hold if no peer takes it. The same fallback runs during a retry. Auto placement also excludes saturated destinations before checking their workspace and allowable harness.
 
+Live replay records on December 4 at 5:14 PM Mountain showed 14 capacity holds with every tool permission disabled and 50 write-capable orchestration holds. The initial read-only predicate required read access, so it left those requests held. The operator directed that every managed job use the shared Total Recall brain and CLI tools. Fix the baseline in common dispatch so saved jobs do not inherit the old disabled setting.
+
 ## Saved-work quota fallback, December 4, 2026
 
 The installed Lesson Review profile stopped Codex at 80 percent, while the live provider showed the weekly window at exactly 80 percent and still admitted Codex. Clearing the stale global Lesson Review hold left 252 pending and zero active. The cloud queue is separate and reported zero pending. AI Models copied the percentages from Metaharness but dropped the provider reset timestamps and window data. The operator reported one OpenAI discretionary reset remaining. The Codex account probe does not report discretionary reset count.

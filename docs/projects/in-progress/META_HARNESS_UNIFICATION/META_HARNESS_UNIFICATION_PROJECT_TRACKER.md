@@ -5,6 +5,7 @@
 - [x] Record the live admission conditions and existing fallback paths before changes.
 - [ ] Start contained read-only work through normal dispatch when no available peer accepts it. Preserve admission for work with side effects.
 - [ ] Verify initial launch, retry, remote placement and gates on the Mac mini.
+- [ ] Verify the 14 legacy holds are eligible and receive shared brain context and CLI access.
 
 - 2026-12-04T23:50Z — Codex. Added the local read-only fallback after a confirmed safe mesh refusal and kept verified busy destinations eligible for explicitly placed read-only work. At fixture load 2.0, a new read-only request and a saved read-only request both executed, with the saved request completing under the original queue ID. A dispatch requested with send permission still held until load recovered. The 29 focused host, fleet, HTTP and drain tests passed. The separate orchestration suite passed its Lesson follow-up and retained-branch recovery cases.
 

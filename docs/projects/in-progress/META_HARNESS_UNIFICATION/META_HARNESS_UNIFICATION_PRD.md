@@ -2,6 +2,8 @@
 
 Read-only dispatches and explicit read-only placement may use any eligible execution node even when the measured host is full. Continue to verify workspace, enforce read-only permissions, and apply the existing included-usage and authentication requirements. Keep host capacity holds for jobs authorized to write, send or perform destructive operations.
 
+Every managed dispatch has the shared Total Recall context and CLI as its baseline. Older requests with read access disabled inherit that baseline on retry. Permissions for side effects remain tied to the work the job is authorized to perform.
+
 ## Continue work across usage limits
 
 Show provider reset timestamps and timestamped operator-reported discretionary reset counts in Metaharness and AI Models. Keep the report informational. It never spends a reset or affects admission.

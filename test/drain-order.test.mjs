@@ -116,7 +116,8 @@ test('legacy host holds can retry read-only dispatches under their original IDs'
     inPlace('writer'),
     readOnly('remote', { replay: { kind: 'host-dispatch', request: { agent: 'codex', cwd: workspace, prompt: 'x', node: 'macbook',
       permissions: { read: true, write: false } } } }),
-    readOnly('provider', { replay: { kind: 'dispatch', request: { agent: 'codex', cwd: workspace, prompt: 'x' } } }),
+    readOnly('provider', { replay: { kind: 'dispatch', request: { agent: 'codex', cwd: workspace, prompt: 'x',
+      permissions: { read: false, write: false, send: false, destructive: false } } } }),
     orchestration('orchestration'),
   ]);
   const ids = ['reader', 'writer', 'remote', 'provider', 'orchestration'];

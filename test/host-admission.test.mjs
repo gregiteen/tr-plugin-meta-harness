@@ -160,7 +160,8 @@ test('the real runner holds at high load and drains the same request after load 
 
   const { holdHostJob } = await import('../src/usage-queue.mjs');
   const savedId = 'fixture-read-capacity';
-  const savedRequest = { cwd, agent: 'codex', prompt: 'Verify a previously held read-only request.', allowUnknownAuth: true };
+  const savedRequest = { cwd, agent: 'codex', prompt: 'Verify a previously held read-only request.', allowUnknownAuth: true,
+    permissions: { read: false, write: false, send: false, destructive: false } };
   await holdHostJob({ id: savedId, task: savedRequest.prompt, workspace: cwd,
     replay: { kind: 'host-dispatch', request: savedRequest } }, high.body);
   const recoveredRead = await run('usage-retry', [savedId]);

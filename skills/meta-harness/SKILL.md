@@ -1,7 +1,7 @@
 ---
 name: meta-harness
 description: Discover, route, coordinate, review and run coding agent harnesses through Total Recall across mesh nodes.
-version: 0.5.44
+version: 0.5.45
 repo_scoped: false
 ---
 
@@ -12,6 +12,8 @@ Fleet maintenance limits each harness to two minutes and verifies its version be
 Coordinates coding agent harnesses across mesh nodes. `cli-agents` is an alias of `meta-harness`. Google's coding harness is Antigravity (`agy`); Gemini CLI is deprecated, so never add, keep or route to a Gemini adapter. Run `total-recall meta-harness --help` for flags.
 
 Host load guides the placement of read-only work. A read-only dispatch can run in its authorized local workspace when no peer accepts it. A permission to write, send or make destructive changes requires host admission.
+
+Every managed dispatch uses the shared Total Recall brain and CLI. A saved request with the old tools-off setting receives this baseline on retry.
 
 ## Submit and own jobs through the orchestrator
 

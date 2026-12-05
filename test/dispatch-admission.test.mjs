@@ -14,7 +14,23 @@ test('public dispatch rejects caller-supplied containment and alternate task con
   }
   assert.throws(() => validateDispatchRequest({ ...request, permissions: { write: 'true' } }), /Invalid permission/);
   assert.equal(validateDispatchRequest(request).permissions.write, false);
+  assert.deepEqual(validateDispatchRequest({ ...request, permissions: { read: false } }).permissions,
+    { read: true, write: false, send: false, destructive: false });
   assert.throws(() => validateDispatchRequest({ ...request, cwd: 'relative' }), /absolute workspace/);
+});
+
+test('a saved dispatch with tools disabled receives the shared read baseline at launch', async () => {
+  const result = await dispatchWithReceipt({
+    ...request, node: 'local', permissions: { read: false, write: false, send: false, destructive: false },
+  }, {
+    usagePolicy: async () => ({ enabled: false }),
+    dispatchFn: async job => {
+      assert.deepEqual(job.permissions, { read: true, write: false, send: false, destructive: false });
+      return { ok: true, response: 'done' };
+    },
+    record: async () => undefined,
+  });
+  assert.equal(result.ok, true);
 });
 
 test('remote dispatch uses the installed owner and retains its receipt without recording a duplicate', async () => {

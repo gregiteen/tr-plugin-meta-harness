@@ -2,6 +2,8 @@
 
 Exercise a new contained read-only dispatch, an already-held read-only dispatch, and a writing dispatch while the host reports saturation. Check that the first two start and the writing dispatch still returns a durable hold. Verify mesh candidate ordering and that an ambiguous peer launch never starts a local duplicate.
 
+Cover both a new and previously held dispatch with the legacy tools-off setting at high load. Verify shared CLI access at native dispatch. Use a fresh release version to distinguish the corrected package from the intermediate version previously installed directly from Git.
+
 ## Verify saved-work quota failover
 
 1. Cover a saved Claude session hitting quota and an authenticated Codex route selecting its own exact model. Assert the original parent and Git base and checkpoint survive.

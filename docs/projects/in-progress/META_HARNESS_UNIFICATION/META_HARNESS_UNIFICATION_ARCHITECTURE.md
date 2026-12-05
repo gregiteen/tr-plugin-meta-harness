@@ -2,6 +2,8 @@
 
 For a contained read-only dispatch, prefer an admitting peer after local capacity is exhausted. If placement confirms it owns no running peer job, reserve and run on the origin through the same dispatch path. Read-only placement prefers admitting destinations and can use a verified busy destination. Already-held read-only dispatches use this path under their original queue IDs.
 
+Classify dispatches by side-effect permissions. Normalize new requests and stored retries to the same baseline CLI access at shared dispatch, before launching the native harness.
+
 ## Saved-work handoff
 
 The Metaharness quota operation reads a local plan reset report from its existing SSSS plugin-state storage and exposes the provider windows separately. AI Models carries the same fields from the quota response.

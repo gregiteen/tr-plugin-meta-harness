@@ -13,6 +13,7 @@ import { createModelValidator } from './model-selection.mjs';
 import { ensureAgyCatalog } from './model-catalog.mjs';
 import { enforceVelocityCircuitBreaker } from './alerts.mjs';
 import { roleModelRefusal } from './model-policy.mjs';
+import { commandPermissions } from './dispatch-request.mjs';
 
 export function allowsIncludedDispatch(agent, policy) {
   return policy.enabled && INCLUDED_AGENTS.includes(agent) && !Object.hasOwn(policy.openRouter ?? {}, agent);
@@ -22,6 +23,9 @@ export async function dispatchWithReceipt(request, { dispatchFn, reviewFn, node 
   record = recordRunReceipt, replay, retryId, manageWrites = false, validateModel, usagePolicy = readIncludedPolicy, admit = includedAdmission, admitOpenRouter = openRouterAdmission, enforceBreaker = enforceVelocityCircuitBreaker, selection } = {}) {
   const started = Date.now();
   if (cancellationResult()) return cancellationResult();
+  if (request.permissions?.read === false) {
+    request = { ...request, permissions: commandPermissions(request.permissions) };
+  }
   const reviewRefusal = roleModelRefusal(request.agent, request.model, role) ||
     (request.fallbackModel !== undefined && roleModelRefusal(request.agent, request.fallbackModel, role));
   if (reviewRefusal) {

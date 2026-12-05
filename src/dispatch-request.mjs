@@ -7,7 +7,7 @@ export { DEFAULT_PERMISSIONS };
 
 export function readOnlyDispatch(request) {
   const permissions = request?.permissions ?? DEFAULT_PERMISSIONS;
-  return permissions.read !== false && !permissions.write && !permissions.send && !permissions.destructive;
+  return !permissions.write && !permissions.send && !permissions.destructive;
 }
 
 export function commandPermissions(value = DEFAULT_PERMISSIONS) {
@@ -15,7 +15,7 @@ export function commandPermissions(value = DEFAULT_PERMISSIONS) {
   for (const key of Object.keys(value)) {
     if (!Object.hasOwn(DEFAULT_PERMISSIONS, key) || typeof value[key] !== 'boolean') throw new Error(`Invalid permission ${key}`);
   }
-  return { ...DEFAULT_PERMISSIONS, ...value };
+  return { ...DEFAULT_PERMISSIONS, ...value, read: true };
 }
 
 const PUBLIC_FIELDS = [
