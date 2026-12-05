@@ -26,8 +26,12 @@ const coordinateTask = (task, options) => runCoordinate(task, {
 });
 
 test('coordinateTask pipeline plans and executes Explorer -> Architect -> Implementer -> Verifier across distinct families', async (t) => {
+  const configuration = { routingProfiles: JSON.stringify({
+    default: [{ harness: 'agy', model: 'agy-fixture-model' }],
+    review: [{ harness: 'codex', model: 'codex-fixture-model' }],
+  }) };
   const planned = await coordinateTask('Build distributed rate limiter', {
-    mode: 'pipeline',
+    mode: 'pipeline', configuration,
     availableHarnesses: ['claude', 'agy', 'codex']
   });
   assert.equal(planned.ok, true);
@@ -38,9 +42,13 @@ test('coordinateTask pipeline plans and executes Explorer -> Architect -> Implem
   assert.equal(planned.stages[1].role, 'Architect');
   assert.equal(planned.stages[2].role, 'Implementer');
   assert.equal(planned.stages[3].role, 'Verifier');
+  assert.equal(planned.stages[2].model, 'agy-fixture-model');
+  assert.equal(planned.stages[3].model, 'codex-fixture-model');
   assert.notEqual(planned.stages[2].modelFamily, planned.stages[3].modelFamily);
   assert.equal(planned.heterogeneousFamiliesVerified, true);
-
+  const blank = await coordinateTask('Build distributed rate limiter', { mode: 'pipeline', configuration: {} });
+  assert.equal(blank.ok, false);
+  assert.deepEqual(blank.stages, []);
 });
 
 function gitFixture(t) {

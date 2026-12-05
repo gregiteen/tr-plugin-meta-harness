@@ -43,31 +43,33 @@ export function failOpenThreads(summary = 'The run was stopped before it finishe
   OPEN_THREADS.clear();
 }
 
-export function assignPipelineRoles(pool = [], options = {}) {
-  const sorted = [...pool].sort((a, b) => b.qualityScore - a.qualityScore);
+export function assignPipelineRoles(pool = [], options = {}, profiles = {}) {
   const findById = id => {
-    const harness = sorted.find(h => h.id === id);
+    const harness = pool.find(h => h.id === id);
     if (!harness) throw new Error(`Selected harness ${id} is not ready for this task`);
     return harness;
   };
-  // The session's own harness leads only when it can take work; TR_ACTIVE_HARNESS is advisory.
-  const active = process.env.TR_ACTIVE_HARNESS;
-  const orchestrator = options.orchestrator ? findById(options.orchestrator) : sorted.find(h => h.id === active) || sorted[0] || null;
-  if (!orchestrator) return { orchestrator: null, explorer: null, architect: null, implementer: null, verifier: null, heterogeneousFamilies: false };
-
-  const byCost = [...pool].sort((a, b) => a.costScore - b.costScore);
-  const explorer = options.explorer ? findById(options.explorer) : byCost.find(h => h.id !== orchestrator.id) || orchestrator;
+  const configured = pairs => (pairs || []).flatMap(pair => {
+    const harness = pool.find(row => row.id === pair.harness);
+    return harness ? [{ ...harness, model: pair.model }] : [];
+  });
+  const regular = configured(profiles.default);
+  const orchestrator = options.orchestrator ? findById(options.orchestrator) : regular[0] || null;
+  const explorer = options.explorer ? findById(options.explorer) : regular[0] || null;
   const architect = options.architect ? findById(options.architect) : orchestrator;
-  // A requested model is the Implementer's: only a harness that can run it writes the code.
   const compatible = options.modelCompatible;
-  const writers = compatible ? sorted.filter(h => compatible.includes(h.id)) : sorted;
-  const implementer = options.implementer ? findById(options.implementer) : writers.find(h => h.id !== explorer.id && h.id !== architect.id) || writers.find(h => h.id !== architect.id) || (compatible ? writers[0] || null : architect);
-  if (compatible && implementer && !compatible.includes(implementer.id)) throw new Error(`Selected implementer ${implementer.id} cannot run model ${options.model}`);
-  if (!implementer) return { orchestrator, explorer, architect, implementer: null, verifier: null, heterogeneousFamilies: false };
+  const reviewers = configured(profiles.review);
   const finalReviewer = options.verifier || options.reviewer;
-  const verifier = finalReviewer ? findById(finalReviewer)
-    : orchestrator.family !== implementer.family ? orchestrator : sorted.find(h => h.family !== implementer.family) || null;
-  return { orchestrator, explorer, architect, implementer, verifier, heterogeneousFamilies: Boolean(verifier) && verifier.family !== implementer.family };
+  const pinnedReviewer = finalReviewer ? findById(finalReviewer) : null;
+  const reviewerChoices = pinnedReviewer ? [pinnedReviewer] : reviewers;
+  const writers = regular.filter(writer => (!compatible || compatible.includes(writer.id)) &&
+    (options.model === undefined || writer.model === options.model));
+  const implementer = options.implementer ? findById(options.implementer) :
+    writers.find(writer => reviewerChoices.some(reviewer => reviewer.family !== writer.family)) || writers[0] || null;
+  if (compatible && implementer && !compatible.includes(implementer.id)) throw new Error(`Selected implementer ${implementer.id} cannot run model ${options.model}`);
+  const verifier = pinnedReviewer || reviewers.find(reviewer => reviewer.family !== implementer?.family) || null;
+  return { orchestrator, explorer, architect, implementer, verifier,
+    heterogeneousFamilies: Boolean(verifier && implementer) && verifier.family !== implementer.family };
 }
 
 /** The agent must state a verdict. Silence or an unreadable answer is not a pass. */
@@ -83,7 +85,8 @@ export function parseVote(response) {
   return ['APPROVE', 'REJECT'].includes(vote) ? { vote, reason: parsed.reason || null } : { vote: 'ABSTAIN', reason: null };
 }
 
-const stageOf = (role, harness, permissions, action, extra = {}) => ({ role, harness: harness?.id || null, harnessName: harness?.name || null, modelFamily: harness?.family || null, permissions, action, status: 'planned', output: null, ...extra });
+const stageOf = (role, harness, permissions, action, extra = {}) => ({ role, harness: harness?.id || null, harnessName: harness?.name || null,
+  modelFamily: harness?.family || null, ...(harness?.model ? { model: harness.model } : {}), permissions, action, status: 'planned', output: null, ...extra });
 const READ = { read: true, write: false };
 const WRITE = { read: true, write: true };
 
@@ -121,7 +124,8 @@ async function runPipeline(task, poolInfo, options) {
   const pool = poolInfo.ready;
   const cwd = options.cwd || process.cwd();
   const execute = options.execute === true;
-  const roles = execute ? {} : assignPipelineRoles(pool, options);
+  const roles = execute ? {} : assignPipelineRoles(pool, options,
+    routingProfiles((options.configuration ?? await readMetaharnessConfiguration()).routingProfiles));
   const withSubagents = options.subagents !== false;
   const stages = execute || roles.orchestrator ? buildStages(roles, withSubagents) : [];
   if (options.model !== undefined) for (const item of stages) if (item.role === 'Implementer') item.model = options.model;
@@ -130,9 +134,9 @@ async function runPipeline(task, poolInfo, options) {
 
   if (!execute) {
     const blockers = [];
-    if (!roles.orchestrator) blockers.push('No harness can take work right now.');
-    else if (!roles.implementer) blockers.push(`No harness that can take work can run model ${options.model}.`);
-    else if (!roles.heterogeneousFamilies) blockers.push('Only one model family is available, so no independent Verifier exists.');
+    if (!roles.orchestrator) blockers.push('No configured default route can take work right now.');
+    else if (!roles.implementer) blockers.push('No configured Implementer route can take this work.');
+    else if (!roles.heterogeneousFamilies) blockers.push('No configured independent Verifier can take this work.');
     return { ...base, ok: blockers.length === 0, threadId: null, blockers };
   }
   if (options.allowSameFamily !== true && new Set(pool.map(harness => harness.family)).size === 1) {

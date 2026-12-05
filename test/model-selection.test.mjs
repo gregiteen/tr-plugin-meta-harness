@@ -167,13 +167,17 @@ test('dispatch refuses excluded models before launch and writes no receipt', asy
 
 test('coordinate gives the model to an Implementer that can run it, and narrows council seats', async () => {
   const validator = createModelValidator({ aiModels: (h) => ({ ok: h !== 'agy', reason: 'not listed on agy' }), catalog: noCatalog });
-  const plan = await coordinateTask('Plan with Opus', { availableHarnesses: ['agy', 'claude', 'codex'], implementer: undefined, model: 'claude-opus-5-5', modelValidator: validator });
+  const configuration = { routingProfiles: JSON.stringify({
+    default: [{ harness: 'codex', model: 'codex-fixture-model' }, { harness: 'claude', model: 'claude-opus-5-5' }],
+    review: [{ harness: 'codex', model: 'codex-fixture-model' }],
+  }) };
+  const plan = await coordinateTask('Plan with Opus', { availableHarnesses: ['agy', 'claude', 'codex'], implementer: undefined, model: 'claude-opus-5-5', modelValidator: validator, configuration });
   const implementer = plan.stages.find(stage => stage.role === 'Implementer');
   assert.notEqual(implementer.harness, 'agy');
   assert.equal(implementer.model, 'claude-opus-5-5');
   assert.equal(plan.model, 'claude-opus-5-5');
   assert.ok(!plan.modelSelection.compatible.includes('agy'));
-  await assert.rejects(coordinateTask('Opus on agy', { availableHarnesses: ['agy', 'claude', 'codex'], implementer: 'agy', model: 'claude-opus-5-5', modelValidator: validator }), /cannot run model/);
+  await assert.rejects(coordinateTask('Opus on agy', { availableHarnesses: ['agy', 'claude', 'codex'], implementer: 'agy', model: 'claude-opus-5-5', modelValidator: validator, configuration }), /cannot run model/);
 
   const councilOptions = { mode: 'council', availableHarnesses: ['agy', 'claude'], model: 'claude-opus-5-5',
     modelValidator: validator, policy: { enabled: false },
