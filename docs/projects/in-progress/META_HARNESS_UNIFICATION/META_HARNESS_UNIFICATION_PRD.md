@@ -661,3 +661,7 @@ Managed jobs proceed with automatic tool approval. Legacy queued settings cannot
 An unconfigured installation has no automatic routing selections. The operator arranges exact model pairs in each plugin routing profile. Metaharness can only choose an admitted pair from that profile. Account identity stays in Auth. The Lesson queue age is editable in plugin configuration.
 
 Unattended Lesson follow-ups must receive their project instructions, find Total Recall in their execution environment, and be able to check and refresh preflight and use the approved discovery commands. Preserve applicable hook and operator authorization for other operations. Continue an unfinished Lesson goal on the original job, retry a transient Decision refusal that prevented launch, and check retained attempts before repeating work after a missing result. Keep verified completed stages and distinguish verified terminal failure from a hold. Recover recorded jobs without deleting the prior attempts.
+
+## Mesh admission for standard orchestration
+
+When local admission refuses a portable orchestration before launch, offer it to the least-loaded eligible peer. Keep explicit node affinity and the existing job ID. Require an exact enabled project registration and matching source revision. Continue after a confirmed prelaunch refusal and preserve the peer receipt when ownership is uncertain. Hold locally when the fleet cannot take the work.

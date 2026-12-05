@@ -172,7 +172,8 @@ export async function checkpointOrchestrationJob(id, checkpoint) {
 export async function finishOrchestrationJob(id, result) {
   return mutateQueue(jobs => publicJob(updateJob(jobs, id, job => {
     if (job.status !== 'running' || job.ownerPid !== process.pid) throw new Error('Orchestration lost its claim.');
-    const settled = result.ok || result.cancelled || (job.lesson && result.recoverable !== true);
+    const refusedPeer = job.replay?.controls?.placementWorkspace && ['peer-admission', 'placement-workspace'].includes(result.failureKind);
+    const settled = result.ok || result.cancelled || refusedPeer || (job.lesson && result.recoverable !== true);
     return { ...job, ownerPid: null,
       status: result.cancelled ? 'cancelled' : result.ok ? 'completed' : settled ? 'failed' : 'waiting',
       reason: result.failureKind || null, lastError: result.error || null, resetsAt: result.resetsAt || null,
@@ -194,6 +195,7 @@ export function orchestrationResult(job) {
   return { ok: job.status === 'completed', job: job.id, mode: 'orchestrate',
     ...(job.status === 'waiting' ? { queued: true, queueId: job.id, needsReview: job.needsReview, resetsAt: job.resetsAt } : {}),
     ...(job.status === 'cancelled' ? { cancelled: true } : {}),
+    ...(job.reason === 'peer-admission' ? { launchPrevented: true } : {}),
     error: job.lastError || null, failureKind: job.reason || null, subtasks: job.subtasks || [],
     ...(job.lesson && job.status === 'completed' && job.subtasks?.[0]?.lessonOutcome ? { lessonOutcome: job.subtasks[0].lessonOutcome } : {}),
     ...(job.decisionAuth ? { decisionAuth: job.decisionAuth } : {}) };
@@ -418,6 +420,13 @@ export async function offloadedRetries(eligible, savedOffload) {
     (externalPlacement({ replay }) ||
      replay?.kind === 'host-command' && replay.operation === 'orchestrate' && savedOffload(replay.argv)))
     .map(job => job.id));
+}
+
+export async function meshOrchestrationRetries(eligible, portable) {
+  const ids = new Set(eligible);
+  return new Set(readRows(await queueStore()).filter(({ id, replay }) => ids.has(id) &&
+    replay?.kind === 'host-command' && replay.operation === 'orchestrate' &&
+    Array.isArray(replay.argv) && portable(replay.argv)).map(job => job.id));
 }
 
 /**

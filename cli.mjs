@@ -27,10 +27,10 @@ import { executeCodeReview } from './src/review.mjs';
 import { stopOnTermination, finishCancellation } from './src/termination.mjs';
 import { cancellationResult, readProgressStatus } from './src/worker.mjs';
 import { startJob, recordHeldJob, newJobId, cancelJob, exactJob, resolveJob, jobForBranch, jobSuccessors, jobSummary } from './src/jobs.mjs';
-import { readCapacityStatus, readFleetCapacity, readManagedJobCount, reserveCapacity } from './src/capacity.mjs';
+import { heldForCapacity, readCapacityStatus, readFleetCapacity, readManagedJobCount, reserveCapacity } from './src/capacity.mjs';
 import { appendCommand, waitingRequests } from './src/control.mjs';
 import { sessionOptions } from './src/session/run.mjs';
-import { placementOptions } from './src/fleet-placement.mjs';
+import { placementOptions, workspaceProjectId } from './src/fleet-placement.mjs';
 import { continueJob } from './src/session-jobs.mjs';
 
 import { chatTarget, setChatDefault } from './src/chat.mjs';
@@ -92,7 +92,7 @@ function taskMode(args) {
   return { executes, detached: executes && flagOn(args, '--background') };
 }
 
-function replayArguments(args, workspace) {
+export function replayArguments(args, workspace) {
   const saved = [...args];
   const cwdIndex = saved.indexOf('--cwd');
   if (cwdIndex >= 0) saved[cwdIndex + 1] = workspace;
@@ -100,7 +100,15 @@ function replayArguments(args, workspace) {
   return saved;
 }
 
-export async function run(argv = [], { backgroundJobId } = {}) {
+export function portableOrchestration(args) {
+  if (args[0] !== 'orchestrate') return false;
+  const { has, value } = parseArguments(args);
+  return has('--execute') && !has('--background') && value('--node') === undefined &&
+    !['--read-only', '--peer-workspaces', '--sandbox-workspace', '--planner-model', '--planner-effort', '--gate', '--help', '-h']
+      .some(flag => args.includes(flag));
+}
+
+export async function run(argv = [], { backgroundJobId, placementAdmission } = {}) {
   // MCP owns stdin/stdout for its whole lifetime. The CLI result wrapper must stay out of that stream.
   if (argv[3] === 'mcp' && !argv.includes('--help') && !argv.includes('-h')) {
     try { await runOperation(argv); }
@@ -145,7 +153,7 @@ export async function run(argv = [], { backgroundJobId } = {}) {
     return;
   }
   stopOnTermination();
-  let job, result, reservation, preparedDispatch, details;
+  let job, result, reservation, preparedDispatch, details, fleetCapacity;
   placeReadOnlyRetry = false;
   const previousJob = process.env.TR_METAHARNESS_JOB;
   try {
@@ -169,6 +177,7 @@ export async function run(argv = [], { backgroundJobId } = {}) {
           local && (PLAN_OPERATIONS.includes(operation) || operation === 'dispatch'))) {
         const retryQueue = operation === 'usage-retry' ? await import('./src/usage-queue.mjs') : null;
         const offloadRetry = retryQueue && (await retryQueue.offloadableRetries([parentJob])).has(parentJob);
+        const meshRetry = retryQueue && (await retryQueue.meshOrchestrationRetries([parentJob], portableOrchestration)).has(parentJob);
         const readOnly = preparedDispatch ? readOnlyDispatch(preparedDispatch)
           : Boolean(retryQueue && !offloadRetry && (await retryQueue.readOnlyRetries([parentJob])).has(parentJob));
         reservation = await reserveCapacity(details.id, { readOnly });
@@ -176,6 +185,12 @@ export async function run(argv = [], { backgroundJobId } = {}) {
         // A held read-only dispatch retries by offering itself to an admitting mesh node (AH-08).
         if (queue && offloadRetry) {
           placeReadOnlyRetry = true;
+        } else if (queue && placementAdmission) {
+          result = { ok: false, failureKind: 'host-capacity', launchPrevented: true, capacity: reservation.capacity,
+            error: `The destination capacity is held (${reservation.capacity.reasons.join(', ')}).` };
+          job = startJob(operation, { ...details, observerOnly: true });
+        } else if (queue && (meshRetry || portableOrchestration(args) && await registeredPlacementWorkspace(cwd))) {
+          fleetCapacity = true;
         } else if (queue) {
           const replay = preparedDispatch ? { kind: 'host-dispatch', request: preparedDispatch }
             : { kind: 'host-command', operation, argv: replayArguments(args, cwd) };
@@ -186,12 +201,31 @@ export async function run(argv = [], { backgroundJobId } = {}) {
           process.exitCode = result.held ? 75 : result.cancelled ? 130 : 1;
         }
       }
+      if (!result && placementAdmission) {
+        try {
+          const workspace = await (await import('./src/jobs-service.mjs')).verifyPlacementWorkspace(placementAdmission);
+          if (workspace.cwd !== cwd) throw new Error('The destination checkout moved before launch.');
+        } catch (error) {
+          result = { ok: false, failureKind: 'peer-admission', launchPrevented: true, error: error.message };
+          job = startJob(operation, { ...details, observerOnly: true });
+        }
+      }
       if (!result) {
-        job = startJob(operation, { ...details, observerOnly: Boolean(offloaded || placeReadOnlyRetry) });
+        job = startJob(operation, { ...details, observerOnly: Boolean(offloaded || placeReadOnlyRetry || fleetCapacity) });
         process.env.TR_METAHARNESS_JOB = job.job;
       }
     }
-    if (!result) result = await runOperation(argv, { background: Boolean(backgroundJobId), preparedDispatch });
+    if (!result && fleetCapacity && operation === 'orchestrate') {
+      result = await tryOrchestrationPlacement(args, details.cwd, details.id, {
+        hold: capacity => import('./src/usage-queue.mjs').then(queue => queue.holdHostJob({
+          ...details, workspace: details.cwd, replay: { kind: 'host-command', operation, argv: replayArguments(args, details.cwd) },
+        }, capacity)),
+        runLocal: () => runOperation(argv),
+      });
+    }
+    if (!result) result = await runOperation(argv, {
+      background: Boolean(backgroundJobId), preparedDispatch, fleetCapacity, placementWorkspace: placementAdmission ? details.cwd : undefined,
+    });
   }
   catch (error) {
     const message = String(error?.message || error);
@@ -299,6 +333,24 @@ async function offloadRetry(request, options) {
   finally { await reservation.release(); }
 }
 
+async function registeredPlacementWorkspace(cwd) {
+  try { return Boolean(await workspaceProjectId(cwd)); }
+  catch { return false; }
+}
+
+async function tryOrchestrationPlacement(args, cwd, id, { hold, runLocal }) {
+  const { placeMeshOrchestration } = await import('./src/mesh-orchestration.mjs');
+  const placed = await placeMeshOrchestration(args, cwd);
+  if (!placed.fallbackSafe) return placed;
+  const reservation = await reserveCapacity(process.env.TR_METAHARNESS_JOB);
+  if (!reservation.release) {
+    const outcome = hold ? await hold(reservation.capacity) : heldForCapacity(id, reservation.capacity);
+    return { ...outcome, placementReports: placed.reports };
+  }
+  try { return await runLocal(); }
+  finally { await reservation.release(); }
+}
+
 function timeoutOption(value) {
   const raw = value('--timeout-ms');
   if (raw === undefined) return {};
@@ -322,7 +374,7 @@ function readDispatchBody(args) {
   return JSON.parse(input);
 }
 
-async function runOperation(argv, { background = false, preparedDispatch, originalJobId } = {}) {
+async function runOperation(argv, { background = false, preparedDispatch, originalJobId, fleetCapacity, placementWorkspace } = {}) {
   const args = argv.slice(3); const operation = args[0] || 'status';
   const { positional, value, has } = parseArguments(args);
   const remoteTimeout = () => timeoutOption(value);
@@ -518,14 +570,15 @@ async function runOperation(argv, { background = false, preparedDispatch, origin
         const localHold = capacity.verdict !== 'admit';
         const breaker = !localHold && evaluateRunawayBreakers().tripped;
         const offloaded = await queue.offloadedRetries(eligible, savedOffload);
+        const mesh = await queue.meshOrchestrationRetries(eligible, portableOrchestration);
         const readOnly = await queue.readOnlyRetries(eligible);
         let readOnlySlots = Math.max(0, (capacity.limits?.maxManagedJobs ?? 1) - await queue.runningReadOnlyRetries());
-        if (localHold) await queue.holdHostDrain(eligible.filter(id => !offloaded.has(id) && !readOnly.has(id)), capacity);
+        if (localHold) await queue.holdHostDrain(eligible.filter(id => !offloaded.has(id) && !mesh.has(id) && !readOnly.has(id)), capacity);
         const started = [];
         const failures = [];
         let blocked;
         for (const next of eligible) {
-          if (!offloaded.has(next) && !readOnly.has(next) && (localHold || breaker || blocked)) continue;
+          if (!offloaded.has(next) && !readOnly.has(next) && (breaker || !mesh.has(next) && (localHold || blocked))) continue;
           if (readOnly.has(next) && readOnlySlots <= 0) continue;
           try {
             const attempt = await detachRun([...argv.slice(0, 3), 'usage-retry', next, '--background', '--json']);
@@ -562,7 +615,12 @@ async function runOperation(argv, { background = false, preparedDispatch, origin
     }
     else result = await queue.retryIncludedJob(positional[0], {
       retryJobId: process.env.TR_METAHARNESS_JOB,
-      replayHostCommand: (saved, options) => runOperation([...argv.slice(0, 3), ...saved], options),
+      replayHostCommand: (saved, options) => {
+        const runLocal = () => runOperation([...argv.slice(0, 3), ...saved], options);
+        if (!fleetCapacity || !portableOrchestration(saved)) return runLocal();
+        const cwd = path.resolve(parseArguments(saved).value('--cwd') || process.cwd());
+        return tryOrchestrationPlacement(saved, cwd, options.originalJobId, { runLocal });
+      },
       replayHostDispatch: (request, options) => placeReadOnlyRetry ? offloadRetry(request, options) : runDispatch(request, { ...options, jobId: process.env.TR_METAHARNESS_JOB }),
     });
     if (!result.ok) process.exitCode = 1;
@@ -602,6 +660,7 @@ async function runOperation(argv, { background = false, preparedDispatch, origin
     const options = {
       ...orchestrationOptions(value, has),
       orchestrationId: originalJobId || process.env.TR_METAHARNESS_JOB,
+      ...(placementWorkspace ? { placementWorkspace } : {}),
     };
     const placement = placementOptions({ value, has, controls: options });
     const { orchestrateGoal } = await import('./src/orchestrator.mjs');

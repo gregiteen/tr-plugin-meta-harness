@@ -384,6 +384,7 @@ export async function orchestrateGoal(goal, options = {}) {
     await startOrchestrationJob(id, goal, path.resolve(cwd || process.cwd()), {
       ...sessionOptions(options), node, timeoutMs, gate, gateOptions, allowUnknownAuth, allowSameFamily, autoReview, model, orchestrator,
       ...(placement ? { placement } : {}),
+      ...(options.placementWorkspace ? { placementWorkspace: options.placementWorkspace } : {}),
       ...(options.lesson ? { lesson: options.lesson, includedPlanOnly: true, autoLand: false } : {}),
     });
   }
@@ -392,6 +393,11 @@ export async function orchestrateGoal(goal, options = {}) {
     result = await runOrchestration(goal, options, checkpoint => checkpointOrchestrationJob(id, checkpoint));
   } catch (error) {
     result = { ok: false, mode: 'orchestrate', failureKind: 'execution', error: error.message };
+  }
+  if (options.placementWorkspace && result.launchPrevented && !result.plannerLaunched &&
+      ['auth', 'quota', 'decision', 'not-ready', 'billing-policy', 'model'].includes(result.failureKind) &&
+      !result.subtasks?.length && !options.checkpoint?.plan) {
+    result = { ...result, failureKind: 'peer-admission', admissionFailure: result.failureKind, recoverable: false };
   }
   result = { ...result, ...cancellationResult(), job: id };
   // Explicit caps survive planner failover only when the checkpoint proves their remaining amount.
@@ -589,6 +595,14 @@ async function runOrchestration(goal, options, save = async () => {}) {
       waves: waves.map(w => w.map(s => s.id)),
       durationMs: Date.now() - started,
     };
+  }
+
+  if (options.placementWorkspace && plan.subtasks.some(subtask => {
+    const root = runWorktreeGit(subtask.cwd, ['rev-parse', '--show-toplevel']);
+    return root.status !== 0 || root.stdout.trim() !== options.placementWorkspace;
+  })) {
+    return { ok: false, failureKind: 'placement-workspace', launchPrevented: true, recoverable: false,
+      error: 'The plan requires a checkout outside the admitted peer workspace.' };
   }
 
   if (!threadId) {

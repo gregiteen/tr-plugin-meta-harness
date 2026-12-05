@@ -51,12 +51,22 @@ export const offloadBrief = task => [
   '', task,
 ].join('\n');
 
-async function workspaceProjectId(cwd) {
+export async function workspaceProjectId(cwd) {
   const { readRegisteredProjects } = await hostModule('brain-registry');
   const real = fs.realpathSync(cwd);
   const match = readRegisteredProjects().filter(row => row.path === real || row.path === cwd);
   return match.length === 1 ? match[0].project_id : null;
 }
+
+export function currentCapacity(capacity, now = Date.now()) {
+  const age = now - Date.parse(capacity?.loadObservedAt);
+  return capacity?.ok === true && Number.isFinite(age) && age >= -30_000 && age <= 120_000 &&
+    Number.isFinite(capacity.loadPerCore) && capacity.loadPerCore >= 0 &&
+    Number.isSafeInteger(capacity.runningManagedJobs) && capacity.runningManagedJobs >= 0;
+}
+
+export const admitsCapacity = capacity => currentCapacity(capacity) && capacity.verdict === 'admit' && capacity.saturated === false;
+export const compareCapacity = (a, b) => a.loadPerCore - b.loadPerCore || a.runningManagedJobs - b.runningManagedJobs;
 
 async function destinationCapacity(target, mesh) {
   return target.self ? (await import('./capacity.mjs')).readCapacityStatus()
@@ -122,10 +132,7 @@ export async function placeFleetJob(task, { node, entries, discover }, { jobId, 
       let capacity;
       try { capacity = await readCapacity(target, mesh); }
       catch (error) { if (!request.allowBusy) throw error; }
-      const age = Date.now() - Date.parse(capacity?.loadObservedAt);
-      const measured = capacity?.ok === true && Number.isFinite(age) && age >= -30_000 && age <= 120_000 &&
-        Number.isFinite(capacity.loadPerCore) && capacity.loadPerCore >= 0 &&
-        Number.isSafeInteger(capacity.runningManagedJobs) && capacity.runningManagedJobs >= 0;
+      const measured = currentCapacity(capacity);
       const admitted = measured && capacity.verdict === 'admit' && capacity.saturated === false;
       if (!admitted && !request.allowBusy) {
         reports.push({ node: target.hostname, ...(measured

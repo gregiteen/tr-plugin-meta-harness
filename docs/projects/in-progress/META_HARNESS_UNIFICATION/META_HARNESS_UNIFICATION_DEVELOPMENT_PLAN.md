@@ -734,3 +734,7 @@ AH-14: extend `test/documentation-collapse.test.mjs` with a catalog source whose
 4. Expire stale internal Lesson follow-ups during the existing drain and reject claims past expiry. Verify the age boundary, manual retry, active and unrelated jobs. Run the full Mac mini gate before publishing and verify fleet installs.
 5. Remove the interactive and Decision approval paths from managed sessions and test the legacy options over the native and MCP entry points before running the release gate.
 6. Add plugin configuration for routing and Lesson queue age. Prove an empty install has no selected model, ordered failover respects current admission, and dispatch honors the same role profiles. Configure the existing fleet separately from publication.
+
+## Verify mesh admission for standard orchestration
+
+Exercise fresh load ordering, stale readings, missing or mismatched workspaces, a destination that fills before reservation, and interrupted observation. Verify both initial admission and replay without duplicate starts. Verify local affinity and the existing explicit read-only fleet path.

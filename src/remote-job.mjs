@@ -11,7 +11,7 @@ export function remoteJobKey({ node, workspace, operation, identity, owner = pro
 }
 
 /** The destination owns execution. The caller owns only short start and read exchanges. */
-export async function observeRemoteJob({ node, workspace, operation, key, launch, read, pause = delay }) {
+export async function observeRemoteJob({ node, workspace, operation, key, launch, read, cancel, pause = delay }) {
   const job = `request-${key}`;
   const execution = { node, workspace, remote: true, remoteJob: job };
   const follow = `total-recall meta-harness watch ${job} --node ${node} --result --json`;
@@ -26,7 +26,13 @@ export async function observeRemoteJob({ node, workspace, operation, key, launch
     if (receipt.background !== true || receipt.job !== job) throw new Error('The destination returned no matching background receipt.');
     for (;;) {
       const cancelled = cancellationResult();
-      if (cancelled) return { ...cancelled, job, execution, recoverable: true, follow };
+      if (cancelled) {
+        if (cancel) {
+          const receipt = await cancel(job);
+          if (receipt?.state !== 'cancelled') throw new Error('The destination did not confirm cancellation.');
+        }
+        return { ...cancelled, job, execution, recoverable: !cancel, follow };
+      }
       const status = await read(job);
       if (status.job?.id !== job) throw new Error('The destination returned no matching job record.');
       if (status.outcome) return { ...status.outcome, job, execution, follow };
