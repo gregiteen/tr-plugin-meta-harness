@@ -738,3 +738,7 @@ AH-14: extend `test/documentation-collapse.test.mjs` with a catalog source whose
 ## Verify mesh admission for standard orchestration
 
 Exercise fresh load ordering, stale readings, missing or mismatched workspaces, a destination that fills before reservation, and interrupted observation. Verify both initial admission and replay without duplicate starts. Verify local affinity and the existing explicit read-only fleet path.
+
+## Provision missing mesh checkouts from Git
+
+Exercise a fresh checkout, an older requested commit, a refused URL, an unavailable revision, and cleanup after completion. Verify a live checkout on a mesh node and verify each installed release by commit and package version.

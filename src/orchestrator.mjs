@@ -403,7 +403,10 @@ export async function orchestrateGoal(goal, options = {}) {
   // Explicit caps survive planner failover only when the checkpoint proves their remaining amount.
   if (LIMIT_FIELDS.some(key => options[key] !== undefined) && !result.launchPrevented && result.limitStateVerified !== true) result.recoverable = false;
   const recovery = await finishOrchestrationJob(id, result);
-  if (recovery.status !== 'waiting') return result;
+  if (recovery.status !== 'waiting') {
+    if (options.placementWorkspace) (await import('./mesh-checkout.mjs')).discardUnusedMeshCheckout(id, options.placementWorkspace);
+    return result;
+  }
   // A hold is not a failure: the same job resumes from the usage queue after the reset.
   const held = !recovery.needsReview;
   return { ...result, queued: true, queueId: id, needsReview: recovery.needsReview,

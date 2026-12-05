@@ -201,18 +201,19 @@ export async function run(argv = [], { backgroundJobId, placementAdmission } = {
           process.exitCode = result.held ? 75 : result.cancelled ? 130 : 1;
         }
       }
-      if (!result && placementAdmission) {
-        try {
-          const workspace = await (await import('./src/jobs-service.mjs')).verifyPlacementWorkspace(placementAdmission);
-          if (workspace.cwd !== cwd) throw new Error('The destination checkout moved before launch.');
-        } catch (error) {
-          result = { ok: false, failureKind: 'peer-admission', launchPrevented: true, error: error.message };
-          job = startJob(operation, { ...details, observerOnly: true });
-        }
-      }
       if (!result) {
         job = startJob(operation, { ...details, observerOnly: Boolean(offloaded || placeReadOnlyRetry || fleetCapacity) });
         process.env.TR_METAHARNESS_JOB = job.job;
+        if (placementAdmission) {
+          try {
+            const workspace = placementAdmission.repository
+              ? await (await import('./src/mesh-checkout.mjs')).provisionMeshCheckout(details.id, placementAdmission)
+              : (await (await import('./src/jobs-service.mjs')).verifyPlacementWorkspace(placementAdmission)).cwd;
+            if (workspace !== cwd) throw new Error('The destination checkout moved before launch.');
+          } catch (error) {
+            result = { ok: false, failureKind: 'peer-admission', launchPrevented: true, error: error.message };
+          }
+        }
       }
     }
     if (!result && fleetCapacity && operation === 'orchestrate') {
@@ -246,6 +247,9 @@ export async function run(argv = [], { backgroundJobId, placementAdmission } = {
           result.execution = { ...result.execution, remoteJob: result.job };
         }
         result = { ...result, job: job.job };
+        if (placementAdmission?.repository && result.launchPrevented && !result.queued) {
+          (await import('./src/mesh-checkout.mjs')).discardUnusedMeshCheckout(job.job, details.cwd);
+        }
       }
       job?.finish(result);
       if (result.held && !backgroundJobId) process.exitCode = 75;

@@ -665,3 +665,7 @@ Unattended Lesson follow-ups must receive their project instructions, find Total
 ## Mesh admission for standard orchestration
 
 When local admission refuses a portable orchestration before launch, offer it to the least-loaded eligible peer. Keep explicit node affinity and the existing job ID. Require an exact enabled project registration and matching source revision. Continue after a confirmed prelaunch refusal and preserve the peer receipt when ownership is uncertain. Hold locally when the fleet cannot take the work.
+
+## Provision missing mesh checkouts from Git
+
+When a peer lacks the checkout for a portable orchestration, provision an isolated copy from the source checkout’s Git origin at the exact requested commit. Keep explicit node affinity, disabled destinations, admission checks and recovery evidence.

@@ -780,3 +780,7 @@ The Total Recall producer retains ownership of Lesson evidence and disposition. 
 ## Mesh admission for standard orchestration
 
 Reuse fleet capacity ranking, the authenticated Mesh jobs transport and detached owner receipts. A peer resolves the registered workspace, verifies the revision and obtains its own atomic reservation before execution. A peer refused at admission creates no queue entry. The origin owns replay and terminal reporting.
+
+## Provision missing mesh checkouts from Git
+
+Probe the eligible peers without cloning. The selected peer reserves capacity and fetches the exact commit into a job-owned checkout using its Git credentials. The scheduler never transfers the origin’s private workspace, uncommitted files or authentication material.

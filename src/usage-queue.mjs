@@ -486,10 +486,12 @@ function updateJob(jobs, id, change) {
 }
 
 export async function cancelIncludedJob(id) {
-  return mutateQueue(jobs => publicJob(updateJob(jobs, id, job => {
+  const cancelled = await mutateQueue(jobs => publicJob(updateJob(jobs, id, job => {
     if (job.status !== 'waiting') throw new Error('Only a waiting job can be cancelled.');
     return cancelWaitingJob(job, Date.now());
   })));
+  (await import('./mesh-checkout.mjs')).discardUnusedMeshCheckout(id, cancelled.workspace);
+  return cancelled;
 }
 
 /** Reorder a waiting job. The drain reads priority on every pass, so the change takes effect at the next drain. */

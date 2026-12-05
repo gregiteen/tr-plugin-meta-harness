@@ -52,10 +52,10 @@ export const offloadBrief = task => [
 ].join('\n');
 
 export async function workspaceProjectId(cwd) {
-  const { readRegisteredProjects } = await hostModule('brain-registry');
+  const { readRegisteredProjects, isBrainEnabled } = await hostModule('brain-registry');
   const real = fs.realpathSync(cwd);
   const match = readRegisteredProjects().filter(row => row.path === real || row.path === cwd);
-  return match.length === 1 ? match[0].project_id : null;
+  return match.length === 1 && match[0].brainDir && isBrainEnabled(match[0].brainDir) ? match[0].project_id : null;
 }
 
 export function currentCapacity(capacity, now = Date.now()) {

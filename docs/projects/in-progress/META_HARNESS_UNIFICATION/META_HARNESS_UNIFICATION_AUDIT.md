@@ -1103,3 +1103,7 @@ The published package contains executable model preferences for repair, review, 
 ## Mesh admission for standard orchestration
 
 The mission job `mxb011dr-0f7a8f97` stopped at the Mini’s local reservation, although fleet capacity reported an admitting MacBook. The standard CLI and host retry path reach the queue without checking peers. An idle node alone cannot run this particular job. Neither the MacBook nor the cloud node has the registered portfolio workspace.
+
+## Provision missing mesh checkouts from Git
+
+The 0.5.51 placement probe rejected the MacBook and cloud node because neither had a registered checkout. It never looked at the source repository’s Git origin or tried to fetch the requested commit.

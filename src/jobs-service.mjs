@@ -15,6 +15,7 @@ import { readProgressStatus } from './worker.mjs';
 import { cancelIncludedJob, hostAdmissionJob, hostAdmissionResult, orchestrationJob, orchestrationResult } from './usage-queue.mjs';
 import { headCommit, isDirty, isGitRepo } from './worktree.mjs';
 import { heldForCapacity } from './capacity.mjs';
+import { meshCheckoutPath, validPlacementRepository } from './mesh-checkout.mjs';
 
 export function jobError(status, message) {
   return Object.assign(new Error(message), { status });
@@ -55,11 +56,12 @@ async function resolveSelection(brain, cwd, { exactProject = false } = {}) {
   }
   const projectId = brain.replace(/^project:/, '');
   const matches = registry.readRegisteredProjects().filter(row => row.project_id === projectId || !exactProject && row.name === projectId);
+  if (exactProject && matches.length > 1) throw jobError(409, 'The selected project registration is ambiguous.');
   const project = matches.length === 1 ? matches[0] : null;
+  if (project?.brainDir && !registry.isBrainEnabled(project.brainDir)) throw jobError(409, 'The selected brain is switched off.');
   if (!project?.path || !project.brainDir || !fs.existsSync(path.join(project.brainDir, 'memory-vault'))) {
     throw jobError(404, 'The selected brain has no registered dispatch workspace.');
   }
-  if (!registry.isBrainEnabled(project.brainDir)) throw jobError(409, 'The selected brain is switched off.');
   return { cwd: workspace(project.path) };
 }
 
@@ -70,22 +72,36 @@ export async function verifyPlacementWorkspace({ projectId, revision }) {
   }
   const { cwd } = await resolveSelection(`project:${projectId}`, undefined, { exactProject: true });
   if (!isGitRepo(cwd) || headCommit(cwd) !== revision || isDirty(cwd)) {
-    throw jobError(409, 'The registered peer checkout is dirty or differs from the source revision.');
+    throw Object.assign(jobError(409, 'The registered peer checkout is dirty or differs from the source revision.'),
+      { canProvision: true });
   }
   return { cwd, revision };
 }
 
+async function planPlacementWorkspace({ projectId, revision, repository, key }) {
+  if (repository !== undefined && (!validPlacementRepository(repository) || !/^[a-f0-9]{32}$/.test(key || ''))) {
+    throw jobError(400, 'A supported credential-free Git origin and job key are required.');
+  }
+  try { return await verifyPlacementWorkspace({ projectId, revision }); }
+  catch (error) {
+    if (repository === undefined || error.status !== 404 && !error.canProvision) throw error;
+    return { cwd: meshCheckoutPath(`request-${key}`), revision, provision: true };
+  }
+}
+
 async function createPlacedOrchestration(body) {
   if (process.env.TR_META_HARNESS_RUN) throw jobError(403, 'A managed worker cannot submit Metaharness jobs.');
-  const { args, key, projectId, revision } = jobBody(body, ['args', 'key', 'projectId', 'revision']);
+  const { args, key, projectId, revision, repository, workspace: expected } =
+    jobBody(body, ['args', 'key', 'projectId', 'revision', 'repository', 'workspace']);
   if (!/^[a-f0-9]{32}$/.test(jobText(key, 'job key', 32)) || !Array.isArray(args) ||
       args.some(arg => typeof arg !== 'string' || arg.includes('\0')) || Buffer.byteLength(JSON.stringify(args)) > 65536) {
     throw jobError(400, 'Invalid orchestration request.');
   }
   const { portableOrchestration, replayArguments } = await import('../cli.mjs');
   if (!portableOrchestration(args)) throw jobError(403, 'This orchestration requires its origin node.');
-  const identity = { projectId, revision };
-  const { cwd } = await verifyPlacementWorkspace(identity);
+  const { cwd, provision } = await planPlacementWorkspace({ projectId, revision, repository, key });
+  if (expected !== undefined && expected !== cwd) throw jobError(409, 'The destination checkout changed after placement.');
+  const identity = { projectId, revision, ...(provision ? { repository } : {}) };
   const argv = ['node', 'total-recall', 'meta-harness', ...replayArguments(args, cwd), '--node', 'local'];
   const entry = new URL('../cli.mjs', import.meta.url).href;
   return launchDetachedJob(id => ['--input-type=module', '-e',
@@ -284,8 +300,9 @@ export async function runJobAction(action, args) {
   if (action === 'workspace') {
     // Read-only work from a workspace with no registered project runs in the destination's global brain workspace.
     if (args?.brain === 'global' && Object.keys(args).length === 1) return resolveSelection('global');
-    const { projectId, revision } = jobBody(args, ['projectId', 'revision']);
-    if (revision !== undefined) return verifyPlacementWorkspace({ projectId, revision });
+    const { projectId, revision, repository, key } = jobBody(args, ['projectId', 'revision', 'repository', 'key']);
+    if (revision !== undefined) return planPlacementWorkspace({ projectId, revision, repository, key });
+    if (repository !== undefined || key !== undefined) throw jobError(400, 'Git placement requires an exact commit.');
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(jobText(projectId, 'project ID', 36))) {
       throw jobError(400, 'An exact registered project ID is required.');
     }

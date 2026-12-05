@@ -1286,3 +1286,5 @@ R55 coordination boundary: the continuation owner retains native quota classific
 
 - 2026-12-05T22:55Z — Codex traced standard orchestration admission and checked both available peers. The local capacity gate did not consider available peers. Neither peer had the publishing demo’s registered project. Evidence came from the CLI admission and retry source, fleet capacity response and peer brain registries.
 - 2026-12-05T23:08Z — Codex verified the focused host, fleet and jobs regressions and six placement checks. Tests covered fresh measurements, matching source, ambiguous ownership, and admission refusals. The first release gate failed only on the skill version marker, which was corrected for the release candidate.
+
+- 2026-12-05T23:27Z — Codex confirmed the available peers refused the portfolio workspace before trying Git. Recorded the provisioning requirements and checks before implementation.

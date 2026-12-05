@@ -6,6 +6,7 @@ import { observeRemoteJob, remoteJobKey } from './remote-job.mjs';
 import { jobPaths } from './control.mjs';
 import { cancellationResult, createProgress } from './worker.mjs';
 import { headCommit } from './worktree.mjs';
+import { placementRepository } from './mesh-checkout.mjs';
 
 const refused = new Set([400, 403, 404, 409]);
 
@@ -13,6 +14,7 @@ const refused = new Set([400, 403, 404, 409]);
 export async function placeMeshOrchestration(args, cwd, {
   transport = createJobTransport(), fleet = readFleetCapacity,
   projectIdFor = workspaceProjectId, revisionFor = headCommit, observe = observeRemoteJob,
+  repositoryFor = placementRepository,
   jobId = process.env.TR_METAHARNESS_JOB,
 } = {}) {
   const reports = [];
@@ -27,6 +29,8 @@ export async function placeMeshOrchestration(args, cwd, {
     return { fallbackSafe: true, reports: [...reports, { node: 'local', reason: 'No exact registered source checkout.' }] };
   }
   const identity = { projectId, revision };
+  let repository;
+  try { repository = repositoryFor(cwd); } catch { /* A registered peer checkout can still run the job. */ }
   const { nodes, error } = await fleet();
   if (error) reports.push({ node: 'local', reason: error });
   const peers = nodes.filter(peer => !peer.self);
@@ -36,11 +40,13 @@ export async function placeMeshOrchestration(args, cwd, {
       return null;
     }
     try {
-      const { cwd: workspace, revision: matched } = await transport('workspace', identity, node);
+      const key = remoteJobKey({ node, workspace: cwd, operation: 'orchestrate', identity: [args, revision, repository], owner: jobId });
+      const source = repository ? { repository, key } : {};
+      const { cwd: workspace, revision: matched } = await transport('workspace', { ...identity, ...source }, node);
       if (matched !== revision || typeof workspace !== 'string' || !path.isAbsolute(workspace)) {
         throw new Error('The peer did not verify a matching source checkout.');
       }
-      return { node, workspace, capacity };
+      return { node, workspace, capacity, key };
     } catch (error) {
       reports.push({ node, reason: error.message });
       return null;
@@ -50,17 +56,18 @@ export async function placeMeshOrchestration(args, cwd, {
   const progress = jobId && candidates.length ? createProgress({
     file: jobPaths(jobId).events, harness: 'orchestrate', watchdog: false, startFields: { mirror: true },
   }) : null;
-  for (const { node, workspace, capacity } of candidates) {
+  for (const { node, workspace, capacity, key } of candidates) {
     const cancelled = cancellationResult();
     if (cancelled) return cancelled;
     const operation = 'orchestrate';
-    const key = remoteJobKey({ node, workspace, operation, identity: args });
     let cursor = 0, knownState, knownHoldReason;
     const result = await observe({
       node, workspace, operation, key,
       launch: async () => {
         try {
-          const receipt = await transport('orchestrate-placement', { ...identity, args, key }, node);
+          const receipt = await transport('orchestrate-placement', {
+            ...identity, args, key, workspace, ...(repository ? { repository } : {}),
+          }, node);
           if (receipt.ok) progress?.event({ kind: 'placement', text: 'Destination recorded the job',
             node, workspace, remoteJob: receipt.job, capacity });
           return receipt;
