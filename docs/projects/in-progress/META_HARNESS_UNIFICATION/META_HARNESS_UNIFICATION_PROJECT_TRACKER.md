@@ -1,10 +1,16 @@
 # META_HARNESS_UNIFICATION — Project Tracker
 
+> **Project status**: On hold for Project Manager dispatch. Development and verification continue directly under the Total Recall rule `metaharness-work-direct-only`.
+
 ## Routing and release closeout
 
-- [ ] Restrict OpenRouter use to the DSH DeepSeek V4.1 Flash route after subscription admission.
-- [ ] Make the full gate, push, and applicable release part of automatic write-job closeout.
-- [ ] Verify the exact candidate on the Mac mini before publishing.
+- [x] Published and verified 0.5.46 at `5199371` after the full Mac mini gate, run `37321e77-14d1-4582-9ce8-524ec246c037`. All three online nodes reported 0.5.46.
+- [ ] Correct the reused-PID admission count and integrate relevant retained work before removing its side checkouts.
+
+- [x] Restrict OpenRouter use to the DSH DeepSeek V4.1 Flash route after subscription admission.
+- [x] Make the full gate, push, and applicable release part of automatic write-job closeout.
+- [x] Verify the exact 0.5.46 candidate on the Mac mini before publishing.
+- [ ] Preserve confirmed Claude quota reset times and let the Code Quality owner monitor full gates through completion.
 
 ## AH-18 — Read-only host admission
 

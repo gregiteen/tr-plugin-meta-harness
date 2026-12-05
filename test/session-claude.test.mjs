@@ -77,6 +77,7 @@ if (process.env.MODE === 'early-exit') {
     if (text === 'typed rate limit') {
       out({ type: 'rate_limit_event', session_id, rate_limit_info: { status: 'rejected', resetsAt: Date.parse('2026-12-04T05:00:00Z') / 1000 } });
       out({ type: 'assistant', session_id, error: 'rate_limit', message: { model: '<synthetic>', content: [{ type: 'text', text: 'The request failed.' }] } });
+      out({ type: 'system', subtype: 'api_retry', session_id, attempt: 2, max_retries: 3, error_status: 529, error: 'overloaded' });
       result({ subtype: 'error_during_execution', is_error: true, result: 'Provider request failed' });
       return;
     }

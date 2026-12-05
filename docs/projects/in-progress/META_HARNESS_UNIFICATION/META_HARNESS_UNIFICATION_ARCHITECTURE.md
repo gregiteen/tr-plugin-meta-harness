@@ -1,5 +1,7 @@
 ## Routing and release closeout
 
+Verify process start time at the jobs owner boundary before counting, resolving a live attempt or cancelling it. A persisted route result identifies its exact recorded attempt even after the process exits.
+
 Use typed Decision for exact harness and model selection. Admission and launch independently verify the DSH binding. The existing closeout owns the gate, Git verification, and release receipt, retaining the job branch if release needs recovery.
 
 ## AH-18 — Read-only host admission

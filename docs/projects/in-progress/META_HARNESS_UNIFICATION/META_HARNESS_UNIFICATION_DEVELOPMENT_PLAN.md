@@ -1,5 +1,7 @@
 ## Verify routing and release closeout
 
+Verify that a reused PID does not consume an admission slot, receive a cancellation, or select an unrelated saved session. Exercise the retained attempt and mirrored owner receipt through the normal job APIs.
+
 Exercise plan-first routing, reject another OpenRouter harness or DSH model, and verify full-gate ordering and recovery from a publication failure. Read back Git and registry state for the sanctioned release.
 
 ## Verify AH-18 read-only host admission

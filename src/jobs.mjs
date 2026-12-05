@@ -1,6 +1,7 @@
 /** Local job identity and cancellation. A terminal log result is the completion record. */
 import fs from 'node:fs';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { configDir } from './paths.mjs';
 import { createProgress } from './worker.mjs';
@@ -261,9 +262,24 @@ export function resolveJob(target) {
     // An attempt ID from watch resolves to its owning job, never directly to a PID.
     const events = files.filter(name => name.endsWith('.events.jsonl') && name.startsWith(prefix))
       .sort((a, b) => fs.statSync(path.join(directory, b)).mtimeMs - fs.statSync(path.join(directory, a)).mtimeMs);
-    let pid;
-    try { pid = JSON.parse(fs.readFileSync(path.join(directory, events[0].replace('.events.jsonl', '.status.json')), 'utf8')).pid; } catch { /* no matching status */ }
-    if (pid) names = files.filter(name => name.endsWith('.log') && readJob(path.join(directory, name)).record?.pid === pid);
+    if (events.length) {
+      const ids = new Set(events);
+      const logs = files.filter(name => name.endsWith('.log'));
+      names = logs.filter(name => {
+        const { result } = readJob(path.join(directory, name));
+        return Array.isArray(result?.attempts) && result.attempts.some(
+          attempt => typeof attempt.progressFile === 'string' && ids.has(path.basename(attempt.progressFile)));
+      });
+      if (!names.length) {
+        let progress;
+        try { progress = JSON.parse(fs.readFileSync(path.join(directory, events[0].replace('.events.jsonl', '.status.json')), 'utf8')); }
+        catch (error) { if (error.code !== 'ENOENT' && !(error instanceof SyntaxError)) throw error; }
+        if (progress?.pid) names = logs.filter(name => {
+          const { record, result } = readJob(path.join(directory, name));
+          return !result && record?.pid === progress.pid && processOwnsReceipt(progress.pid, record.startedAt, { exact: true });
+        });
+      }
+    }
   }
   const exact = names.find(name => name === `${prefix}.log`);
   if (!names.length) throw new Error(`No job log matches ${target}.`);
@@ -277,6 +293,18 @@ export const JOB_RETENTION_DAYS = 30;
 
 function pidAlive(pid) {
   try { process.kill(pid, 0); return true; } catch (error) { return error.code === 'EPERM'; }
+}
+
+export function processOwnsReceipt(pid, recordedAt, { exact = false } = {}) {
+  const recorded = typeof recordedAt === 'number' ? recordedAt : Date.parse(recordedAt);
+  if (!Number.isSafeInteger(pid) || pid <= 1 || !pidAlive(pid)) return false;
+  if (!Number.isFinite(recorded)) return !exact;
+  const report = spawnSync('ps', ['-p', String(pid), '-o', 'lstart='], {
+    encoding: 'utf8', timeout: 1_000, env: { ...process.env, LC_ALL: 'C' },
+  });
+  const started = report.status === 0 ? Date.parse(report.stdout.trim()) : NaN;
+  if (!Number.isFinite(started)) return !exact && pidAlive(pid);
+  return started <= recorded;
 }
 
 /** Redacted recent finished/failed/cancelled local jobs so completed work never vanishes silently. */
@@ -350,7 +378,9 @@ function* liveManagedJobs(directory, isAlive) {
       const pid = Number(fs.readFileSync(path.join(directory, file), 'utf8').trim());
       if (!Number.isSafeInteger(pid) || pid <= 1 || !isAlive(pid)) continue;
       const info = JSON.parse(fs.readFileSync(path.join(directory, job + '.status.json'), 'utf8'));
-      if (info.pid === pid && ['running', 'stalled'].includes(info.state)) yield { job, info };
+      if (info.pid !== pid || !['running', 'stalled'].includes(info.state)) continue;
+      if (isAlive === pidAlive && !processOwnsReceipt(pid, info.started_at)) continue;
+      yield { job, info };
     } catch (error) {
       if (error.code !== 'ENOENT' && !(error instanceof SyntaxError)) throw error;
     }
@@ -467,6 +497,9 @@ export async function cancelJob(target, { timeoutMs = 60_000, pollMs = 100, exac
   try { pid = Number(fs.readFileSync(pidFile, 'utf8').trim()); } catch { /* stale or old job */ }
   if (!Number.isSafeInteger(pid) || pid <= 1 || pid === process.pid || job.record?.pid !== pid || job.record?.job !== job.id) {
     throw new Error(`Job ${job.id} has no active PID record.`);
+  }
+  if (!processOwnsReceipt(pid, job.record.startedAt, { exact: true })) {
+    throw new Error(`Job ${job.id} no longer owns the recorded PID.`);
   }
   try { process.kill(pid, 'SIGTERM'); }
   catch (error) { throw new Error(`Cannot cancel job ${job.id}: ${error.code === 'ESRCH' ? 'the process has stopped' : error.message}.`); }

@@ -438,7 +438,7 @@ export function runProcess(binary, args, { cwd, input = '', timeoutMs = 300000, 
     try { child = spawn(binary, args, { cwd, env, shell: false, detached: process.platform !== 'win32', stdio: ['pipe', 'pipe', 'pipe'] }); }
     catch { finish(null); return; }
     if (child.pid) ACTIVE_GROUPS.set(child.pid, stop);
-    timer = setTimeout(() => stop('timeout'), timeoutMs);
+    if (timeoutMs > 0) timer = setTimeout(() => stop('timeout'), timeoutMs);
     child.on('error', () => { reason = 'spawn-error'; finish(null); });
     child.stdin.on('error', () => {});
     const collect = (chunk, output) => {

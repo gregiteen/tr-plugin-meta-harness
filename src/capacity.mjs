@@ -1,13 +1,10 @@
 /** Local admission owned by Metaharness and measured by System Monitor. */
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { activeManagedJobIds } from './jobs.mjs';
+import { activeManagedJobIds, processOwnsReceipt } from './jobs.mjs';
 import { configDir } from './paths.mjs';
 
-function ownerAlive({ pid }) {
-  try { process.kill(pid, 0); return true; }
-  catch (error) { return error.code !== 'ESRCH'; }
-}
+const ownerAlive = ({ pid, recordedAt }) => processOwnsReceipt(pid, recordedAt);
 
 function nodeConfigDir() {
   return configDir({ ...process.env, TR_SECRETS_BRAIN: process.env.TR_GLOBAL_BRAIN_DIR });
@@ -126,7 +123,7 @@ export async function reserveCapacity(id, { readOnly = false } = {}) {
     const capacity = measure(ids.size);
     if (capacity.verdict !== 'admit' && !readOnly) return { value: { capacity } };
     if (ids.has(id)) throw new Error('The job already has a live owner.');
-    reservations.push({ id, token, pid: process.pid });
+    reservations.push({ id, token, pid: process.pid, recordedAt: Date.now() });
     return {
       write: true,
       value: { capacity, release: () => mutateReservations(rows => {
@@ -148,7 +145,7 @@ export async function registerExternalLoad(id, { pid = process.pid } = {}) {
   if (!Number.isSafeInteger(pid) || pid < 2) throw new Error('External load needs the owning process ID.');
   const token = randomUUID();
   await mutateReservations(reservations => {
-    reservations.push({ id, token, pid, external: true });
+    reservations.push({ id, token, pid, recordedAt: Date.now(), external: true });
     return { write: true };
   });
   return { token, release: () => mutateReservations(rows => {

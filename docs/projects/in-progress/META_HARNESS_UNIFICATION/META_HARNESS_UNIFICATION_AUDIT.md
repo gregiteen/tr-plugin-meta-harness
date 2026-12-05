@@ -1,5 +1,7 @@
 ## Routing and release closeout — December 4, 2026
 
+The live December 3 job `mx7mu8ag-c396d18b` was terminal in its receipt but running in the progress file. The old PID now belongs to a Claude desktop process started December 4 on the operator clock. The capacity counter checks PID existence and matching progress metadata without verifying ownership.
+
 The unreleased 0.5.46 recovery path offered several OpenRouter-bound harnesses. The operator requires admitted plans first and allows `deepseek/deepseek-v4.1-flash` solely through DSH when those routes are unavailable. Normal write closeout only runs Code Quality when requested and stops after Git push, leaving package publication outside completion.
 
 ## AH-18 — Read-only host admission

@@ -1,5 +1,7 @@
 ## Routing and release closeout
 
+Count only an active job whose process started in the recorded job's time window. Keep read-only admission independent of host load. Resolve old route attempts through exact owner receipts before acting on them.
+
 Prefer admitted subscription harnesses. For permitted metered recovery, use DSH with its configured OpenRouter DeepSeek V4.1 Flash model. Successful coding runs with changes automatically run full Code Quality on the landing candidate, push the approved result, and verify the applicable release.
 
 ## AH-18 — Read-only host admission

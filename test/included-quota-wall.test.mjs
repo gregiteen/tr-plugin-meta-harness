@@ -186,6 +186,22 @@ test('stale quota evidence permits new admission without claiming the provider r
   assert.equal(await includedAdmission('codex', cwd, policy, { receipts, codex: async () => newRefusal }), newRefusal);
 });
 
+test('a reported Claude reset stays in force after the allowance recheck window', async () => {
+  const policy = await enabledPolicy();
+  const resetsAt = reset();
+  const receipts = async () => [quotaRefusal({
+    harness: 'claude', timestamp: new Date(Date.now() - 31 * 60_000).toISOString(), resetsAt,
+  })];
+  const { quotas } = await inspectQuotas({ policy, inspect, fleet, receipts });
+  assert.equal(quotas.claude.status, 'exhausted');
+  assert.equal(quotas.claude.resetsAt, resetsAt);
+  const pool = await resolvePool({ policy, inspect, receipts });
+  assert.equal(pool.ready.some(row => row.id === 'claude'), false);
+  const refused = await includedAdmission('claude', cwd, policy, { receipts });
+  assert.equal(refused.fromWall, true);
+  assert.equal(refused.resetsAt, resetsAt);
+});
+
 test('a later successful included run clears a legacy wall', async () => {
   const policy = await enabledPolicy();
   const receipts = async () => [quotaRefusal(), { harness: 'codex', timestamp: new Date().toISOString(), success: true, billingMode: 'included' }];

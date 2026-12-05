@@ -14,6 +14,31 @@ import { continuationTimeoutMs } from './dispatch-request.mjs';
 import { runQualityGate } from './gate.mjs';
 import { lessonWorkerTools } from './session/run.mjs';
 
+function readSavedSession(file) {
+  if (typeof file !== 'string' || !file.endsWith('.events.jsonl')) return null;
+  try {
+    return {
+      saved: JSON.parse(fs.readFileSync(file.replace('.events.jsonl', '.session.json'), 'utf8')),
+      status: JSON.parse(fs.readFileSync(file.replace('.events.jsonl', '.status.json'), 'utf8')),
+    };
+  } catch (error) {
+    if (error.code === 'ENOENT' || error instanceof SyntaxError) return null;
+    throw error;
+  }
+}
+
+function routedSession(job, attempt) {
+  const workspace = attempt.workspace || job.result.workspace || job.record?.cwd;
+  for (const file of [jobPaths(job.id).events, attempt.progressFile]) {
+    const receipt = readSavedSession(file);
+    if (receipt?.status?.session_id !== attempt.sessionId || receipt.saved?.branch !== attempt.branch ||
+        receipt.status.harness !== attempt.harness || receipt.saved.request?.agent !== attempt.harness ||
+        !path.isAbsolute(receipt.saved.workspace || '') || (workspace && receipt.saved.workspace !== workspace)) continue;
+    return receipt;
+  }
+  throw new Error('The recorded route has no matching resumable session.');
+}
+
 export async function continueJob(target, text, { fork = false, atTurn, dispatchFn, reviewFn, execFileFn = promisify(execFile), timeoutMs = 30000,
   deadlineMs, background = false, recordedAttempt, gate = false, gateOptions, includedUsageOnly = false, lesson = false } = {}) {
   const job = recordedAttempt ? { id: target, result: recordedAttempt } : resolveJob(target);
@@ -29,13 +54,13 @@ export async function continueJob(target, text, { fork = false, atTurn, dispatch
       `total-recall meta-harness ${argv.map(quote).join(' ')}`], { encoding: 'utf8', timeout: 600000 });
     return JSON.parse(report.stdout);
   }
-  const attempt = job.result?.attempts?.at(-1) || job.result;
+  const routedAttempt = Array.isArray(job.result?.attempts) ? job.result.attempts.findLast(attempt =>
+    attempt.sessionId && attempt.branch && attempt.harness && (!job.result.branch || attempt.branch === job.result.branch)) : null;
+  const attempt = routedAttempt || job.result?.attempts?.at(-1) || job.result;
   const file = attempt?.progressFile || job.result?.progressFile || path.join(configDir(), 'jobs', `${job.id}.events.jsonl`);
-  let saved, status;
-  try {
-    saved = JSON.parse(fs.readFileSync(file.replace('.events.jsonl', '.session.json'), 'utf8'));
-    status = JSON.parse(fs.readFileSync(file.replace('.events.jsonl', '.status.json'), 'utf8'));
-  } catch { throw new Error('This job has no stored session.'); }
+  const stored = routedAttempt ? routedSession(job, routedAttempt) : readSavedSession(file);
+  if (!stored) throw new Error('This job has no stored session.');
+  const { saved, status } = stored;
   if (recordedAttempt && (saved.workspace !== recordedAttempt.workspace ||
       saved.branch !== recordedAttempt.branch || status.session_id !== recordedAttempt.sessionId)) {
     throw new Error('The saved session does not match the orchestration attempt.');

@@ -13,6 +13,18 @@ import { pathToFileURL } from 'node:url';
 import { hostModule, quoteArgument } from '../src/executor.mjs';
 import { readManagedJobCount } from '../src/capacity.mjs';
 
+test('a process that reused a historical job PID consumes no capacity', async t => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'mh-stale-process-'));
+  t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+  fs.writeFileSync(path.join(directory, 'fixture-job.pid'), String(process.pid));
+  const status = path.join(directory, 'fixture-job.status.json');
+  const write = started_at => fs.writeFileSync(status, JSON.stringify({ pid: process.pid, state: 'running', started_at }));
+  write(new Date(Date.now() - 86_400_000).toISOString());
+  assert.equal((await readManagedJobCount({ directory })).runningManagedJobs, 0);
+  write(new Date().toISOString());
+  assert.equal((await readManagedJobCount({ directory })).runningManagedJobs, 1);
+});
+
 const checkout = fileURLToPath(new URL('../', import.meta.url));
 const command = promisify(execFile);
 const remotePrompt = process.env.MH_VERIFY_REMOTE_PROMPT === '1' || process.env.MH_VERIFY_SCHEDULED_PROMPT === '1';
