@@ -11,7 +11,7 @@ test('offload requires an explicit read-only job, with separate peer and sandbox
   assert.throws(() => placementOptions({ ...options, controls: { gate: true } }), /build host/);
   assert.throws(() => placementOptions({ ...options, has: () => false }), /read-only/);
   assert.deepEqual(placementOptions({ ...options, value: () => undefined }),
-    { node: 'auto', discover: true, sandbox: 'metaharness-analysis' });
+    { node: 'auto', discover: true });
   source['--sandbox-workspace'] = 'review';
   assert.equal(placementOptions(options).sandbox, 'review');
   source['--node'] = 'macbook';

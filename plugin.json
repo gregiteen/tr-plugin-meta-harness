@@ -1,12 +1,16 @@
 {
   "id": "meta-harness",
   "name": "Metaharness",
-  "version": "0.5.48",
+  "version": "0.5.49",
   "description": "Discover, configure, document, track, and run coding agent harnesses through Total Recall across mesh nodes.",
   "configuration": {
     "fields": [
-      { "name": "maxLoadPerCore", "label": "Maximum one-minute load per core", "type": "number" },
-      { "name": "maxManagedJobs", "label": "Maximum active managed jobs", "type": "number" }
+      { "name": "maxLoadPerCore", "label": "Maximum one-minute load per core", "type": "number", "default": 0.85 },
+      { "name": "maxManagedJobs", "label": "Maximum active managed jobs", "type": "number", "default": 4 },
+      { "name": "lessonQueueMaxAgeHours", "label": "Maximum Lesson queue age in hours", "type": "number", "default": 6 },
+      { "name": "routingProfiles", "label": "Ordered routing profiles (JSON)", "type": "string" },
+      { "name": "cloudroomWorkspace", "label": "Cloudroom workspace for automatic read-only placement", "type": "string" },
+      { "name": "openRouterManagementCredential", "label": "OpenRouter management credential name in Auth", "type": "string" }
     ]
   },
   "reuse": {
@@ -908,6 +912,15 @@
         "args": [
           { "name": "harness", "type": "string", "label": "Included harness", "required": true, "positional": true },
           { "name": "remaining", "type": "number", "label": "Discretionary resets remaining", "required": true, "positional": true }
+        ]
+      },
+      {
+        "name": "configuration",
+        "description": "Read or update the installed Metaharness plugin configuration",
+        "effect": "write",
+        "output": "json",
+        "args": [
+          { "name": "stdin", "flag": "--stdin", "type": "boolean", "label": "Read settings as JSON from stdin" }
         ]
       },
       {

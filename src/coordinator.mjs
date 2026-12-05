@@ -8,6 +8,7 @@ import { recordRunReceipt } from './learner.mjs';
 import { classifyTaskComplexity, synthesizeOneWayValve } from '../capability/index.mjs';
 import { notifyAlert } from './alerts.mjs';
 import { dispatchWithReceipt } from './dispatch.mjs';
+import { readMetaharnessConfiguration, routingProfiles } from './configuration.mjs';
 import { queueIncludedJob } from './usage-queue.mjs';
 import { resolvePool, localExecutionNode } from './pool.mjs';
 import { createThread, appendThreadTurn, updateThread } from './threads.mjs';
@@ -192,7 +193,7 @@ async function runPipeline(task, poolInfo, options) {
       result = await dispatchWithReceipt({ agent: harness, model: route.model, node: 'local', cwd: workdir, contextCwd: cwd, contextTask: task, prompt: prompt + context,
         ...sessionOptions({ ...options, cwd }), timeoutMs, goal,
         permissions: stage.permissions, allowUnknownAuth: options.allowUnknownAuth === true, queueIfExhausted: false },
-      { dispatchFn: options.dispatchFn, validateModel: options.modelValidator, admit: options.admit,
+      { dispatchFn: options.dispatchFn, validateModel: options.modelValidator, admit: options.admit, configuration: options.configuration,
         usagePolicy: options.policy ? async () => options.policy : undefined, selection: route,
         includedUsageOnly: route.requiresIncludedUsage === true, role: stage.role, complexityScore: complexity.score });
       executedLive ||= result.launchPrevented !== true;
@@ -327,15 +328,33 @@ async function runPipeline(task, poolInfo, options) {
   }
 }
 
+async function configuredSeats(task, mode, options, explicit) {
+  if (explicit) return explicit.map(harness => ({ harness, model: options.model }));
+  const profiles = routingProfiles((options.configuration ?? await readMetaharnessConfiguration()).routingProfiles);
+  const approvedPairs = profiles[mode] ?? [];
+  if (!approvedPairs.length) return [];
+  const route = await routeTask(task, { ...options, agent: undefined, approvedPairs });
+  const eligible = route.candidates ?? [];
+  const harnesses = new Set();
+  return approvedPairs.filter(pair => eligible.some(candidate => candidate.harness === pair.harness && candidate.model === pair.model) &&
+    !harnesses.has(pair.harness) && harnesses.add(pair.harness));
+}
+
 async function runCouncil(task, poolInfo, options) {
-  // One seat per model family, strongest first, so the seats can actually disagree.
+  const seats = await configuredSeats(task, 'council', options, options.harnesses);
+  // One seat per family for an independent vote.
+  const familyByHarness = new Map(poolInfo.ready.map(({ id, family }) => [id, family]));
   const families = new Set();
-  const seats = options.harnesses || [...poolInfo.ready].sort((a, b) => b.qualityScore - a.qualityScore).filter(h => !families.has(h.family) && families.add(h.family)).slice(0, 3).map(h => h.id);
-  if (options.execute !== true) return { ok: seats.length > 0, mode: 'council', task, ...modelFields(options), executedLive: false, consensus: 'planned', excluded: poolInfo.excluded, votes: seats.map(harness => ({ harness, status: 'planned' })) };
-  if (!seats.length) throw new Error('No harness can take work right now');
+  const admitted = seats.filter(({ harness }) => {
+    const family = familyByHarness.get(harness) || harness;
+    return !families.has(family) && families.add(family);
+  });
+  if (options.execute !== true) return { ok: admitted.length > 0, mode: 'council', task, ...modelFields(options), executedLive: false, consensus: 'planned', excluded: poolInfo.excluded,
+    votes: admitted.map(({ harness }) => ({ harness, status: 'planned' })) };
+  if (!admitted.length) throw new Error('No configured council seat can take work.');
   const cwd = options.cwd || process.cwd();
-  const votes = await Promise.all(seats.map(async harness => {
-    const result = await dispatchWithReceipt({ agent: harness, node: 'local', cwd, contextTask: task, ...sessionOptions({ ...options, cwd }), ...(options.model !== undefined ? { model: options.model } : {}), prompt: `[ROLE: COUNCIL MEMBER]\nDo not change any file. Assess this proposal, with its trade-offs and risks:\n${task}\n\nEnd your reply with exactly one JSON object: {"vote":"APPROVE"|"REJECT","reason":"..."}`, permissions: READ, allowUnknownAuth: options.allowUnknownAuth === true }, { dispatchFn: options.dispatchFn, role: 'Council' });
+  const votes = await Promise.all(admitted.map(async ({ harness, model }) => {
+    const result = await dispatchWithReceipt({ agent: harness, node: 'local', cwd, contextTask: task, ...sessionOptions({ ...options, cwd }), ...(model !== undefined ? { model } : {}), prompt: `[ROLE: COUNCIL MEMBER]\nDo not change any file. Assess this proposal, with its trade-offs and risks:\n${task}\n\nEnd your reply with exactly one JSON object: {"vote":"APPROVE"|"REJECT","reason":"..."}`, permissions: READ, allowUnknownAuth: options.allowUnknownAuth === true }, { dispatchFn: options.dispatchFn, role: 'Council' });
     return { harness, ok: result.ok === true, failureKind: result.failureKind, ...(result.ok ? parseVote(result.response) : { vote: 'ABSTAIN', reason: null, error: result.error }),
       ...(result.queueId ? { queueId: result.queueId } : {}), feedback: result.response || null };
   }));
@@ -347,22 +366,22 @@ async function runCouncil(task, poolInfo, options) {
 }
 
 async function runRace(task, poolInfo, options) {
-  const seats = options.candidates || [...poolInfo.ready].sort((a, b) => b.qualityScore - a.qualityScore).slice(0, 2).map(h => h.id);
-  if (options.execute !== true) return { ok: seats.length > 1, mode: 'race', task, ...modelFields(options), executedLive: false, excluded: poolInfo.excluded, candidates: seats.map(harness => ({ harness, status: 'planned' })) };
+  const seats = await configuredSeats(task, 'race', options, options.candidates);
+  if (options.execute !== true) return { ok: seats.length > 1, mode: 'race', task, ...modelFields(options), executedLive: false, excluded: poolInfo.excluded, candidates: seats.map(({ harness }) => ({ harness, status: 'planned' })) };
   if (seats.length < 2) throw new Error('A race needs at least two harnesses that can take work');
   if (!options.gate) return { ok: false, mode: 'race', task, executedLive: false, verification: 'unverified', gateApplied: false, error: 'A race requires a deterministic quality gate before any candidate can win.' };
   const cwd = options.cwd || process.cwd();
   if (!isGitRepo(cwd)) throw new Error('A race writes on separate branches, so it must run inside a git repository');
   const baseCommit = headCommit(cwd);
   const id = `race-${Date.now().toString(36)}`;
-  const entries = await Promise.all(seats.map(async harness => {
+  const entries = await Promise.all(seats.map(async ({ harness, model }) => {
     const branch = `meta-harness/${id}-${harness}`;
     let directory;
     let keep = false;
     try {
       const started = Date.now();
       directory = createWorktree(cwd, { branch, ref: baseCommit });
-      const result = await dispatchWithReceipt({ agent: harness, node: 'local', cwd: directory, contextCwd: cwd, contextTask: task, ...sessionOptions({ ...options, cwd }), goal: options.goal || task.slice(0, 4000), ...(options.model !== undefined ? { model: options.model } : {}), prompt: `[ROLE: IMPLEMENTER]\nWork only in this checkout. Implement the task and its tests. Do not commit.\nTask:\n${task}`, permissions: WRITE, allowUnknownAuth: options.allowUnknownAuth === true }, { dispatchFn: options.dispatchFn, role: 'Race' });
+      const result = await dispatchWithReceipt({ agent: harness, node: 'local', cwd: directory, contextCwd: cwd, contextTask: task, ...sessionOptions({ ...options, cwd }), goal: options.goal || task.slice(0, 4000), ...(model !== undefined ? { model } : {}), prompt: `[ROLE: IMPLEMENTER]\nWork only in this checkout. Implement the task and its tests. Do not commit.\nTask:\n${task}`, permissions: WRITE, allowUnknownAuth: options.allowUnknownAuth === true }, { dispatchFn: options.dispatchFn, role: 'Race' });
       const commit = result.ok || result.cancelled ? commitAll(directory, `meta-harness race: ${task.slice(0, 60)}\n\nAgent: ${harness}`) || headCommit(directory) : null;
       if (result.cancelled) {
         keep = Boolean(commit);

@@ -3,6 +3,7 @@ import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { activeManagedJobIds, processOwnsReceipt } from './jobs.mjs';
 import { configDir } from './paths.mjs';
+import { readMetaharnessConfiguration } from './configuration.mjs';
 
 const ownerAlive = ({ pid, recordedAt }) => processOwnsReceipt(pid, recordedAt);
 
@@ -39,17 +40,7 @@ export async function readManagedJobCount(options) {
 
 async function admissionSource() {
   const { hostModule } = await import('./executor.mjs');
-  let configuration = {};
-  if (process.env.TR_PLUGIN_CONFIG && (process.env.TR_PLUGIN_ID === 'meta-harness' || !process.env.TR_PLUGIN_ID)) {
-    configuration = JSON.parse(process.env.TR_PLUGIN_CONFIG);
-  } else {
-    try {
-      const [{ getPlugin }, { readPluginRecord }] = await Promise.all([hostModule('plugin-loader'), hostModule('plugin-store')]);
-      const self = getPlugin('meta-harness');
-      if (self) configuration = readPluginRecord(self)?.configuration ?? {};
-    } catch { /* Uninstalled source tests use the declared defaults. */ }
-  }
-  const { maxLoadPerCore = 0.85, maxManagedJobs = 4 } = configuration;
+  const { maxLoadPerCore, maxManagedJobs } = await readMetaharnessConfiguration();
   const limits = { maxLoadPerCore, maxManagedJobs };
   if (!Number.isFinite(maxLoadPerCore) || maxLoadPerCore <= 0 || !Number.isSafeInteger(maxManagedJobs) || maxManagedJobs <= 0) {
     throw new Error('Host admission requires a positive load threshold and a positive managed-job limit.');

@@ -1,6 +1,5 @@
 import path from 'node:path';
 import { sessionOptions } from './session/run.mjs';
-import { repairModelRefusal } from './model-policy.mjs';
 
 const DEFAULT_PERMISSIONS = Object.freeze({ read: true, write: false, send: false, destructive: false });
 export { DEFAULT_PERMISSIONS };
@@ -72,9 +71,6 @@ export function validateDispatchRequest(request, { background = false } = {}) {
   if (request.offloaded !== undefined && typeof request.offloaded !== 'boolean') throw new Error('offloaded must be a boolean');
   if (request.priority !== undefined && !PRIORITIES.includes(request.priority)) throw new Error(`priority must be ${PRIORITIES.join(', ')}`);
   if (request.role !== undefined && (typeof request.role !== 'string' || !/^[A-Za-z][A-Za-z ]{0,39}$/.test(request.role))) throw new Error('role must be a short name');
-  const roleRefusal = repairModelRefusal(request.agent, request.model, request.role)
-    || (request.fallbackModel !== undefined && repairModelRefusal(request.agent, request.fallbackModel, request.role));
-  if (roleRefusal) throw new Error(roleRefusal);
   if (request.includedPlanOnly && (!local || request.allowUnknownAuth)) throw new Error('Included-plan dispatch requires a verified local harness');
   if (request.backgroundKey !== undefined && (!background || !local || typeof request.backgroundKey !== 'string' || !/^[a-f0-9]{32}$/.test(request.backgroundKey))) {
     throw new Error('backgroundKey must be 32 lowercase hexadecimal characters on a local background dispatch');

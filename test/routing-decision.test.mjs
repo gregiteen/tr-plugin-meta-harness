@@ -11,45 +11,27 @@ import { dispatchAgent } from '../src/worker.mjs';
 import { dispatchWithReceipt } from '../src/dispatch.mjs';
 import { readReceipts } from '../src/learner.mjs';
 import { choosePair, decisionFixture, readyAgent } from './decision-fixture.mjs';
-import { configuredRoutingDecision, requestRoutingSelection } from '../src/routing-decision.mjs';
+import { requestRoutingSelection } from '../src/routing-decision.mjs';
 
-test('the default selector prefers a verified plan ahead of a metered harness and ranks eligible evidence locally', async () => {
-  const result = await requestRoutingSelection({ harnesses: [
+test('selection requires a configured admitted pair regardless of inventory order', async () => {
+  const state = { harnesses: [
     { harness: 'dsh', billing: { mode: 'openrouter' }, eligibleModels: [
       { id: 'deepseek/deepseek-v4.1-flash', performance: { total: 10, passRatePercent: 100 } },
     ] },
     { harness: 'codex', billing: { mode: 'subscription' }, usage: { usedPercent: 80 }, eligibleModels: [{ id: 'codex-exact' }] },
     { harness: 'claude', billing: { mode: 'subscription' }, usage: { usedPercent: 30 }, eligibleModels: [{ id: 'claude-exact' }] },
-  ] });
+  ] };
+  assert.equal((await requestRoutingSelection(state)).ok, false);
+  const result = await requestRoutingSelection(state, { policySelection: { harness: 'claude', model: 'claude-exact' } });
   assert.deepEqual([result.ok, result.harness, result.model, result.decisionModel], [true, 'claude', 'claude-exact', null]);
 });
 
-test('automatic routing uses the configured Decision fallback and still selects an admitted exact pair', async () => {
-  const primary = 'https://routing.test/typed-decisions';
-  const fallback = 'https://fallback.test/typed-decisions';
+test('an injected selection must still identify an admitted exact pair', async () => {
   const state = { harnesses: [{ harness: 'codex', eligibleModels: [{ id: 'codex-exact' }] },
     { harness: 'claude', eligibleModels: [{ id: 'claude-exact' }] }] };
-  const calls = [];
-  const requestDecision = request => configuredRoutingDecision(request, {
-    loadClient: async () => ({
-      DEFAULT_ENDPOINT: primary, OPENAI_DECISIONS_ENDPOINT: fallback,
-      async requestConfiguredDecision(opts) {
-        assert.equal(opts.provider, undefined);
-        assert.equal(opts.fallbackEndpoint, undefined);
-        const first = await opts.fetchFn(primary, { body: JSON.stringify({ model: 'typesafe/jev-fixture' }) });
-        assert.equal(first.status, 503);
-        const second = await opts.fetchFn(fallback, { body: JSON.stringify({ model: 'configured-fallback' }) });
-        assert.equal(second.status, 200);
-        return choosePair(opts.questions, 'claude', 'claude-exact');
-      },
-    }),
-    fetchTarget: async url => {
-      calls.push(url);
-      return new Response(null, { status: url === primary ? 503 : 200 });
-    },
+  const selected = await requestRoutingSelection(state, {
+    requestDecision: ({ questions }) => choosePair(questions, 'claude', 'claude-exact'),
   });
-  const selected = await requestRoutingSelection(state, { requestDecision });
-  assert.deepEqual(calls, [primary, fallback]);
   assert.equal(selected.ok, true);
   assert.equal(selected.harness, 'claude');
   assert.equal(selected.model, 'claude-exact');
@@ -60,23 +42,28 @@ const brief = 'Implement the approved cache migration. Preserve existing grants,
 const fetchedAt = '2026-11-15T03:00:00.000Z';
 const reset = '2026-12-04T03:00:00.000Z';
 
-test('automatic Fable is a fallback and remains available as an explicit non-review choice', async () => {
+const pairs = (harness, ...models) => models.map(model => ({ harness, model }));
+const configuration = profiles => ({ routingProfiles: JSON.stringify(profiles) });
+
+test('automatic routing follows the configured order and fails before probing without a profile', async () => {
   const fable = 'claude-fable-5-2', sonnet = 'claude-sonnet-5-5';
   const fixture = decisionFixture(['claude']);
   const withModels = (...ids) => ({
     ...fixture, policy: { enabled: false },
+    configuration: configuration({ default: pairs('claude', sonnet, fable) }),
+    requestDecision: undefined,
     claudeModels: async () => ({ ids, source: 'account test inventory' }),
   });
 
   const first = await routeTask(brief, withModels(fable, sonnet));
   assert.equal(first.model, sonnet);
-  assert.deepEqual(first.candidates, [{ harness: 'claude', model: sonnet }]);
+  assert.equal(first.candidates.length, 2);
 
   const fableOnly = withModels(fable);
   const refused = await routeTask(brief, {
-    ...fableOnly, requestDecision: () => assert.fail('a first choice cannot be Fable'),
+    ...fableOnly, configuration: {}, inspect: () => assert.fail('Unconfigured routing must not probe a harness'),
   });
-  assert.equal(refused.ok, false);
+  assert.equal(refused.failureKind, 'configuration');
   assert.deepEqual(refused.candidates, []);
 
   const alternate = await routeTask(brief, { ...fableOnly, stageContext: { previousAttempt: { model: sonnet } } });
@@ -88,6 +75,7 @@ test('review routing admits Opus when Haiku is absent and refuses Fable before d
   const fable = 'claude-fable-5-2', opus = 'claude-opus-5-5', haiku = 'claude-haiku-5-5';
   const options = {
     ...decisionFixture(['claude']), policy: { enabled: false }, role: 'Verifier',
+    configuration: configuration({ review: pairs('claude', haiku, opus) }),
     claudeModels: async () => ({ ids: [fable, opus], source: 'account test inventory' }),
   };
   const route = await routeTask(brief, options);
@@ -104,19 +92,19 @@ test('review routing admits Opus when Haiku is absent and refuses Fable before d
   assert.deepEqual(forbidden.candidates, []);
 
   const lesson = await routeTask(brief, { ...options, role: 'Lesson Review',
-    approvedPairs: [{ harness: 'claude', model: fable }, { harness: 'claude', model: opus }, { harness: 'claude', model: haiku }],
+    approvedPairs: pairs('claude', haiku, opus),
     claudeModels: async () => ({ ids: [fable, opus, haiku], source: 'account test inventory' }),
     requestDecision: () => assert.fail('the approved lesson profile already orders the admitted choice'),
   });
-  assert.deepEqual(lesson.candidates, [{ harness: 'claude', model: haiku }]);
+  assert.equal(lesson.candidates.length, 2);
   assert.equal(lesson.model, haiku);
 
   for (const request of [{ model: fable }, { model: opus, fallbackModel: fable }]) {
     const result = await dispatchWithReceipt({ agent: 'claude', cwd: process.cwd(), ...request }, {
-      role: 'Reviewer', dispatchFn: () => assert.fail('Fable cannot reach the worker for a review'),
+      configuration: options.configuration, role: 'Reviewer', dispatchFn: () => assert.fail('An unconfigured review model cannot reach the worker'),
     });
     assert.equal(result.launchPrevented, true);
-    assert.match(result.error, /Fable is disabled/);
+    assert.match(result.error, /outside the configured review routing profile/);
   }
 });
 
@@ -124,6 +112,7 @@ test('System Monitor repair routing offers only Claude Opus and Codex gpt-6.2-so
   const opus = 'claude-opus-5-5';
   const options = {
     ...decisionFixture(['claude', 'codex']), policy: { enabled: false }, role: 'repair',
+    configuration: configuration({ repair: [...pairs('claude', opus), ...pairs('codex', 'gpt-6.2-sol')] }),
     claudeModels: async () => ({ ids: ['claude-fable-5-2', 'claude-sonnet-5-5', 'claude-haiku-5-5', opus], source: 'account test inventory' }),
     codexModels: () => ['gpt-6-luna', 'gpt-6.2-sol', 'gpt-5.6-luna'],
   };
@@ -138,17 +127,18 @@ test('System Monitor repair routing offers only Claude Opus and Codex gpt-6.2-so
   assert.equal(pinned.failureKind, 'model');
 
   const result = await dispatchWithReceipt({ agent: 'codex', model: 'gpt-6-luna', cwd: process.cwd() }, {
-    role: 'repair', dispatchFn: () => assert.fail('a non-repair model cannot reach the worker'),
+    configuration: options.configuration, role: 'repair', dispatchFn: () => assert.fail('a non-repair model cannot reach the worker'),
   });
   assert.equal(result.launchPrevented, true);
-  assert.match(result.error, /Repair jobs run only on Claude Opus or Codex gpt-6\.2-sol/);
+  assert.match(result.error, /outside the configured repair routing profile/);
 });
 
-test('a quota fallback uses the exact affordable Codex model before the configured default', async () => {
+test('a quota fallback follows the configured order of admitted models', async () => {
   let inventoryReady = false;
   const fixture = {
     ...decisionFixture(['codex']),
     policy: { enabled: true },
+    configuration: configuration({ default: pairs('codex', 'gpt-6-luna', 'gpt-6.2-sol', 'gpt-5.6-luna') }),
     admit: async () => {
       inventoryReady = true;
       return { ok: true };

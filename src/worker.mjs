@@ -903,7 +903,7 @@ async function dispatchAgentInWorkspace(request, adapter, { probe = runProcess, 
   const liveProgress = ownerProgress ? { event: frame => { progress.event(frame); ownerProgress.event(frame); } } : progress;
   const { runSession, sessionOptions } = await import('./session/run.mjs');
   const savedRequest = Object.fromEntries(['agent', 'model', 'allowedTools', 'permissions', 'allowUnknownAuth',
-    'goal', 'maxTurns', 'maxTokens', 'maxBudgetUsd', 'resultSchema', 'approvalPolicy', 'questionTimeoutMs', 'effort', 'fallbackModel', 'internalReasoning', 'includedPlanOnly', 'timeoutMs'].filter(key => request[key] !== undefined).map(key => [key, request[key]]));
+    'goal', 'maxTurns', 'maxTokens', 'maxBudgetUsd', 'resultSchema', 'questionTimeoutMs', 'effort', 'fallbackModel', 'internalReasoning', 'includedPlanOnly', 'timeoutMs'].filter(key => request[key] !== undefined).map(key => [key, request[key]]));
   if (savedRequest.resultSchema !== undefined) savedRequest.resultSchema = sessionOptions(request).resultSchema;
   const snapshot = JSON.stringify({ workspace: request.contextCwd || request.cwd, branch: request.branch, request: savedRequest });
   fs.writeFileSync(progressFile.replace('.events.jsonl', '.session.json'), snapshot, { mode: 0o600 });

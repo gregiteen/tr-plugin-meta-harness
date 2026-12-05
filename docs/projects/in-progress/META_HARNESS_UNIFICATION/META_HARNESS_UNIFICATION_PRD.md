@@ -654,4 +654,6 @@ An internal Lesson follow-up still waiting six hours after submission expires. T
 
 Managed jobs proceed with automatic tool approval. Legacy queued settings cannot introduce an interactive approval or delegate it to a model. Tool hooks and the worker submission guard still apply.
 
+An unconfigured installation has no automatic routing selections. The operator arranges exact model pairs in each plugin routing profile. Metaharness can only choose an admitted pair from that profile. Account identity stays in Auth. The Lesson queue age is editable in plugin configuration.
+
 Unattended Lesson follow-ups must receive their project instructions, find Total Recall in their execution environment, and be able to check and refresh preflight and use the approved discovery commands. Preserve applicable hook and operator authorization for other operations. Continue an unfinished Lesson goal on the original job, retry a transient Decision refusal that prevented launch, and check retained attempts before repeating work after a missing result. Keep verified completed stages and distinguish verified terminal failure from a hold. Recover recorded jobs without deleting the prior attempts.

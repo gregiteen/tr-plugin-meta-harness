@@ -142,10 +142,11 @@ test('with no included harness ready, a route selects none and defers to the quo
     { id: 'pi', installed: true, authenticated: true, version: '1', versionVerified: true },
   ] });
   const resetsAt = reset();
-  const probed = await routeTask(CODEX_TASK, { inspect: codexOnly, fleet, receipts: async () => [],
+  const configuration = { routingProfiles: JSON.stringify({ default: [{ harness: 'codex', model: 'codex-fixture-model' }] }) };
+  const probed = await routeTask(CODEX_TASK, { configuration, inspect: codexOnly, fleet, receipts: async () => [],
     codexAllowance: async () => ({ ok: false, failureKind: 'quota', error: 'Codex has reached an included usage limit.', resetsAt }),
     recordReceipt: async row => row });
-  const walled = await routeTask(TASK, { inspect: codexOnly, fleet, receipts: async () => [quotaRefusal({ billingMode: 'included', resetsAt })],
+  const walled = await routeTask(TASK, { configuration, inspect: codexOnly, fleet, receipts: async () => [quotaRefusal({ billingMode: 'included', resetsAt })],
     codexAllowance: () => assert.fail('a walled harness was asked again') });
   for (const route of [probed, walled]) {
     assert.equal(route.ok, false);

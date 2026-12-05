@@ -175,10 +175,19 @@ test('coordinate gives the model to an Implementer that can run it, and narrows 
   assert.ok(!plan.modelSelection.compatible.includes('agy'));
   await assert.rejects(coordinateTask('Opus on agy', { availableHarnesses: ['agy', 'claude', 'codex'], implementer: 'agy', model: 'claude-opus-5-5', modelValidator: validator }), /cannot run model/);
 
-  const council = await coordinateTask('Opus council', { mode: 'council', availableHarnesses: ['agy', 'claude'], model: 'claude-opus-5-5', modelValidator: validator });
+  const councilOptions = { mode: 'council', availableHarnesses: ['agy', 'claude'], model: 'claude-opus-5-5',
+    modelValidator: validator, policy: { enabled: false },
+    inspect: async () => ({ agents: ['agy', 'claude'].map(readyAgent) }),
+    claudeModels: async () => ({ ids: ['claude-opus-5-5'], source: 'Claude Code account model list' }),
+    modelCatalog: noCatalog,
+    configuration: { routingProfiles: JSON.stringify({ council: [
+      { harness: 'agy', model: 'other-model' }, { harness: 'claude', model: 'claude-opus-5-5' },
+    ] }) },
+  };
+  const council = await coordinateTask('Opus council', councilOptions);
   assert.deepEqual(council.votes.map(vote => vote.harness), ['claude']);
   const seen = [];
-  const executed = await coordinateTask('Opus council', { mode: 'council', execute: true, cwd: process.cwd(), availableHarnesses: ['agy', 'claude'], model: 'claude-opus-5-5', modelValidator: validator,
+  const executed = await coordinateTask('Opus council', { ...councilOptions, execute: true, cwd: process.cwd(),
     dispatchFn: async req => { seen.push([req.agent, req.model]); return { ok: true, response: '{"vote":"APPROVE","reason":"ok"}' }; } });
   assert.equal(executed.ok, true);
   assert.deepEqual(seen, [['claude', 'claude-opus-5-5']]);

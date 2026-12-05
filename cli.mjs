@@ -458,6 +458,13 @@ async function runOperation(argv, { background = false, preparedDispatch, origin
     const { operatorUsageResets } = await import('./src/included-usage.mjs');
     result = await inspectQuotas({ node, ...(node === 'local' ? { operatorResets: await operatorUsageResets() } : {}) });
   }
+  else if (operation === 'configuration') {
+    const { readMetaharnessConfiguration, saveMetaharnessConfiguration } = await import('./src/configuration.mjs');
+    const values = has('--stdin')
+      ? await saveMetaharnessConfiguration(JSON.parse(fs.readFileSync(0, 'utf8')))
+      : await readMetaharnessConfiguration();
+    result = { ok: true, values };
+  }
   else if (operation === 'usage-reset-report') {
     if (positional.length !== 2 || !/^\d+$/.test(positional[1]) || args.slice(1).some(arg => arg.startsWith('-') && arg !== '--json')) {
       throw new Error('Usage: total-recall meta-harness usage-reset-report <harness> <remaining> --json');

@@ -1,6 +1,5 @@
 /** The sole automatic choice of an exact runnable harness/model pair. */
 import { createHash } from 'node:crypto';
-import { hostModule } from './executor.mjs';
 import { normalizeModelName } from './model-catalog.mjs';
 import { computeEmpiricalScorecard } from '../capability/index.mjs';
 
@@ -29,40 +28,6 @@ export function decisionAuthDiagnostic(value) {
     return { code, stage, providerAttempted };
   }
   return null;
-}
-
-async function loadDecisionClient() {
-  const { loadPluginModule } = await hostModule('plugin-runtime');
-  return loadPluginModule('decision', 'client', { activeRequired: true });
-}
-
-export async function configuredRoutingDecision({ state, questions, timeout }, { loadClient = loadDecisionClient, fetchTarget = fetch } = {}) {
-  const { requestConfiguredDecision, DEFAULT_ENDPOINT, FALLBACK_ENDPOINT, OPENAI_DECISIONS_ENDPOINT } = await loadClient();
-  // Decision resolves the operator's ordered profile and credentials for each target.
-  let failureCode, transportSignal;
-  const decision = await requestConfiguredDecision({ state, questions, timeout,
-    fetchFn: async (url, init) => {
-      const { model } = JSON.parse(init.body);
-      const approved = url === OPENAI_DECISIONS_ENDPOINT || ((url === DEFAULT_ENDPOINT || url === FALLBACK_ENDPOINT)
-        && typeof model === 'string' && /^typesafe\/jev(?:-|$)/i.test(model));
-      if (!approved) {
-        failureCode = 'decision_target_not_authorized';
-        throw new Error('Routing Decision requires a configured target at its official endpoint.');
-      }
-      try {
-        transportSignal = init.signal;
-        const response = await fetchTarget(url, init);
-        failureCode = response.ok ? 'provider_unusable_reply' : `provider_http_${response.status}`;
-        return response;
-      } catch (error) {
-        failureCode = init.signal?.aborted ? 'provider_timeout' : 'provider_transport';
-        throw error;
-      }
-    },
-  });
-  if (!decision && transportSignal?.aborted) failureCode = 'provider_timeout';
-  if (!decision && failureCode) throw Object.assign(new Error('The routing Decision did not complete.'), { code: failureCode });
-  return decision;
 }
 
 function sourceEvidence(source) {
@@ -129,17 +94,8 @@ export async function requestRoutingSelection(state, { requestDecision, decision
     pair.harness === policySelection.harness && pair.model === policySelection.model);
   if (preferred) return { ok: true, ...preferred, stateHash, decisionId: null, decisionModel: null, reason: policySelection.reason };
   if (!requestDecision) {
-    const metered = new Set(['metered', 'openrouter']);
-    const admitted = state.harnesses.flatMap(row => row.eligibleModels.map(model => ({
-      harness: row.harness, model: model.id,
-      metered: Number(metered.has(row.billing?.mode)),
-      outcomes: model.performance?.total >= 3 ? model.performance.passRatePercent : 0,
-      usage: Number.isFinite(row.usage?.usedPercent) ? row.usage.usedPercent : 0,
-    })));
-    admitted.sort((a, b) => a.metered - b.metered || b.outcomes - a.outcomes || a.usage - b.usage);
-    const { harness, model } = admitted[0];
-    return { ok: true, harness, model, stateHash, decisionId: null, decisionModel: null,
-      reason: 'Selected from the admitted harness inventory using plan, outcome and usage evidence.' };
+    return { ok: false, failureKind: 'not-ready', launchPrevented: true, stateHash,
+      error: 'No pair in the configured routing profile passed current admission.' };
   }
   let answer;
   try {

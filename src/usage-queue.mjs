@@ -12,8 +12,7 @@ import { decisionAuthRecoveryPreview, inspectDecisionAuthParent, safeDecisionPla
 import { classifyFailure } from './failure-classification.mjs';
 import { exactJob, jobSuccessors } from './jobs.mjs';
 import { readProgress } from './worker.mjs';
-
-const LESSON_QUEUE_MAX_AGE_MS = 6 * 60 * 60_000;
+import { lessonQueueMaxAgeMs, readMetaharnessConfiguration } from './configuration.mjs';
 
 async function queueStore(file = 'usage-queue.json') {
   const { PluginStateStore } = await import('./ssss-store.mjs');
@@ -74,8 +73,8 @@ function mayRetry(job) {
     (!job.needsReview || hasOwnedRecovery(job) || safeDecisionPlanningReplay(job));
 }
 
-function waitingLessonExpired(job, now) {
-  return job.status === 'waiting' && Boolean(job.lesson) && now - Date.parse(job.queuedAt) >= LESSON_QUEUE_MAX_AGE_MS;
+function waitingLessonExpired(job, now, maxAgeMs) {
+  return job.status === 'waiting' && Boolean(job.lesson) && now - Date.parse(job.queuedAt) >= maxAgeMs;
 }
 
 function cancelWaitingJob(job, now) {
@@ -85,7 +84,7 @@ function cancelWaitingJob(job, now) {
 
 function expireWaitingLesson(job, now) {
   return { ...cancelWaitingJob(job, now), reason: 'lesson-expired',
-    lastError: 'Lesson follow-up expired six hours after submission.' };
+    lastError: 'Lesson follow-up exceeded its configured queue age.' };
 }
 
 function expiredLessonResult(job) {
@@ -125,9 +124,10 @@ export async function holdHostJob({ id, task, workspace, replay, lesson, priorit
 }
 
 export async function holdHostRetry(id, capacity, now = Date.now()) {
+  const maxAgeMs = lessonQueueMaxAgeMs(await readMetaharnessConfiguration());
   return mutateQueue(jobs => {
     const updated = updateJob(jobs, id, job => {
-      if (waitingLessonExpired(job, now)) return expireWaitingLesson(job, now);
+      if (waitingLessonExpired(job, now, maxAgeMs)) return expireWaitingLesson(job, now);
       if (!mayRetry(job)) throw new Error('Only a replayable waiting job can be held.');
       return { ...job, hostCapacity: capacity, hostCapacityPending: true };
     });
@@ -206,9 +206,11 @@ function processIsAlive(pid) {
 }
 
 async function reconcileRetryJobs(jobs, now) {
+  const maxAgeMs = lessonQueueMaxAgeMs(await readMetaharnessConfiguration());
+  const expired = job => waitingLessonExpired(job, now, maxAgeMs);
   const abandoned = job => job.status === 'running' && job.ownerPid != null && !processIsAlive(job.ownerPid);
   const recoverableHold = job => job.status === 'waiting' && job.needsReview && hasOwnedRecovery(job);
-  if (!jobs.some(job => abandoned(job) || recoverableHold(job) || waitingLessonExpired(job, now))) return jobs;
+  if (!jobs.some(job => abandoned(job) || recoverableHold(job) || expired(job))) return jobs;
   return mutateQueue(rows => {
     for (const job of rows.filter(recoverableHold)) job.needsReview = false;
     for (const job of rows.filter(abandoned)) {
@@ -224,7 +226,7 @@ async function reconcileRetryJobs(jobs, now) {
         lastError: executionUncertain ? 'Worker execution was interrupted. Verify the saved attempt before replay.'
           : 'The orchestration process stopped before completion.' }));
     }
-    for (const job of rows.filter(job => waitingLessonExpired(job, now))) {
+    for (const job of rows.filter(expired)) {
       updateJob(rows, job.id, current => expireWaitingLesson(current, now));
     }
     return rows;
@@ -510,9 +512,10 @@ export async function addQueuedFollowUp(id, { type, text }) {
 export async function retryIncludedJob(id, { dispatch, route, coordinate, orchestrate, resume,
   replayHostCommand, replayHostDispatch, recoverDispatch, retryJobId, now = Date.now() } = {}) {
   const included = (await readIncludedPolicy()).enabled;
+  const maxAgeMs = lessonQueueMaxAgeMs(await readMetaharnessConfiguration());
   const claimed = await mutateQueue(jobs => updateJob(jobs, id, job => {
     if (job.status !== 'waiting') throw new Error('Only a waiting job can be retried.');
-    if (waitingLessonExpired(job, now)) return expireWaitingLesson(job, now);
+    if (waitingLessonExpired(job, now, maxAgeMs)) return expireWaitingLesson(job, now);
     if (!mayRetry(job)) {
       throw new Error('Review the prior attempt and resubmit this task from its original workspace.');
     }

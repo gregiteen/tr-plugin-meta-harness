@@ -193,18 +193,13 @@ test('generic included-plan reasoning without the Lesson Review opt-in keeps the
   assert.equal(answer, 'generic done');
 });
 
-test('Lesson Fix selection honors the remaining approved pairs and returns quota or Decision results', async () => {
+test('Lesson Fix selection honors the remaining approved pairs and returns quota evidence', async () => {
   const { selectLessonFixTarget } = await import('../src/reasoning.mjs');
   const fixture = decisionFixture(['claude', 'codex']);
   const options = { ...fixture, cwd: process.cwd(), approvedPairs: [{ harness: 'codex', model: 'codex-fixture-model' }],
     policy: { enabled: true }, agent: 'claude', admit: async () => ({ ok: true }) };
   const selected = await selectLessonFixTarget('Apply the accepted rule correction.', {
-    ...options, requestDecision: ({ state, questions }) => {
-      assert.equal(state.stage.role, 'Lesson Fix');
-      assert.deepEqual(state.constraints.permissions, { read: true, write: true });
-      assert.deepEqual(Object.values(questions.selection.criteria), ['codex with exact model codex-fixture-model']);
-      return choosePair(questions, 'codex', 'codex-fixture-model');
-    },
+    ...options, requestDecision: () => assert.fail('an explicit approved pair does not use a separate decision provider'),
   });
   assert.equal(selected.selected, 'codex');
   assert.equal(selected.model, 'codex-fixture-model');
@@ -216,7 +211,4 @@ test('Lesson Fix selection honors the remaining approved pairs and returns quota
   });
   assert.equal(held.selected, null);
   assert.equal(held.deferred.resetsAt, resetsAt);
-  const failed = await selectLessonFixTarget('Apply the accepted rule correction.', { ...options, requestDecision: async () => null });
-  assert.equal(failed.selected, null);
-  assert.equal(failed.failureKind, 'decision');
 });

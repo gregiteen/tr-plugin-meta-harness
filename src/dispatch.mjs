@@ -10,12 +10,13 @@ import { isGitRepo, createWorktree, removeWorktree, commitAll, deleteBranch, git
 import { closeOutJob } from './closeout.mjs';
 import { sweepAfterJob } from './job-branches.mjs';
 import { randomUUID } from 'node:crypto';
-import { allowedOpenRouterBinding, DSH_OPENROUTER_MODEL, INCLUDED_AGENTS, includedAdmission, openRouterAdmission, readIncludedPolicy } from './included-usage.mjs';
+import { allowedOpenRouterBinding, INCLUDED_AGENTS, includedAdmission, openRouterAdmission, readIncludedPolicy } from './included-usage.mjs';
 import { queueIncludedJob } from './usage-queue.mjs';
 import { createModelValidator } from './model-selection.mjs';
 import { ensureAgyCatalog } from './model-catalog.mjs';
 import { enforceVelocityCircuitBreaker } from './alerts.mjs';
-import { roleModelRefusal } from './model-policy.mjs';
+import { roleModelRefusal, routingProfileName } from './model-policy.mjs';
+import { readMetaharnessConfiguration, routingProfiles } from './configuration.mjs';
 import { commandPermissions } from './dispatch-request.mjs';
 
 export function allowsIncludedDispatch(agent, policy) {
@@ -29,16 +30,19 @@ async function findIncludedRoute(request) {
 
 export async function dispatchWithReceipt(request, { dispatchFn, reviewFn, node = request.node || 'local', role, complexityScore, escalatedFrom, includedUsageOnly = false,
   record = recordRunReceipt, replay, retryId, manageWrites = false, validateModel, usagePolicy = readIncludedPolicy, admit = includedAdmission,
-  admitOpenRouter = openRouterAdmission, enforceBreaker = enforceVelocityCircuitBreaker, includedRoute = findIncludedRoute, selection } = {}) {
+  admitOpenRouter = openRouterAdmission, enforceBreaker = enforceVelocityCircuitBreaker, includedRoute = findIncludedRoute,
+  configuration, selection } = {}) {
   const started = Date.now();
   if (cancellationResult()) return cancellationResult();
   if (request.permissions?.read === false) {
     request = { ...request, permissions: commandPermissions(request.permissions) };
   }
-  const reviewRefusal = roleModelRefusal(request.agent, request.model, role) ||
-    (request.fallbackModel !== undefined && roleModelRefusal(request.agent, request.fallbackModel, role));
-  if (reviewRefusal) {
-    return { ok: false, failureKind: 'model', error: reviewRefusal, launchPrevented: true };
+  const stageRole = request.role || role;
+  if (routingProfileName(stageRole) !== 'default') {
+    const profiles = routingProfiles((configuration ?? await readMetaharnessConfiguration()).routingProfiles);
+    const refusal = roleModelRefusal(request.agent, request.model, stageRole, profiles) ||
+      (request.fallbackModel !== undefined && roleModelRefusal(request.agent, request.fallbackModel, stageRole, profiles));
+    if (refusal) return { ok: false, failureKind: 'model', error: refusal, launchPrevented: true };
   }
   const selected = selection?.stateHash ? {
     stateHash: selection.stateHash, decisionId: selection.decisionId ?? null,
@@ -65,7 +69,7 @@ export async function dispatchWithReceipt(request, { dispatchFn, reviewFn, node 
   // A model this harness must not or cannot run is refused before launch; it says nothing about the harness, so no receipt.
   const checkClaudeAccount = selected && request.agent === 'claude' && node === 'local' && !validateModel;
   if (request.model !== undefined && !checkClaudeAccount && !selectedOpenRouter &&
-      !(request.agent === 'dsh' && request.model === DSH_OPENROUTER_MODEL)) {
+      request.agent !== 'dsh') {
     const agy = request.agent === 'agy' && node === 'local';
     const catalog = !validateModel && agy ? await ensureAgyCatalog() : null;
     const check = (validateModel || createModelValidator({
@@ -94,7 +98,7 @@ export async function dispatchWithReceipt(request, { dispatchFn, reviewFn, node 
     if ((selectedOpenRouter || openRouter || (policy.enabled && ['dsh', 'pi'].includes(request.agent))) &&
         (!policy.enabled || node !== 'local' || !allowedOpenRouterBinding(request.agent, binding) ||
           (request.model !== undefined && request.model !== binding.model) || request.fallbackModel !== undefined)) {
-      result = { ok: false, failureKind: 'billing-policy', error: 'Metaharness OpenRouter access requires DSH and its bound DeepSeek V4.1 Flash model.' };
+      result = { ok: false, failureKind: 'billing-policy', error: 'OpenRouter requires DSH and the exact model configured in the Auth binding.' };
       launchPrevented = true;
     } else if (includedUsageOnly && (node !== 'local' || !allowsIncludedDispatch(request.agent, policy))) {
       result = { ok: false, failureKind: 'billing-policy', error: 'This job requires included usage on its execution node.' };

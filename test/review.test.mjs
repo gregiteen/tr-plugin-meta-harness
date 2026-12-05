@@ -313,7 +313,7 @@ test('automatic and explicit Claude reviews dispatch Haiku even if Fable and Opu
   assert.deepEqual(selected, [haiku, haiku]);
 });
 
-test('a named non-Claude reviewer cannot launch a Fable model', async t => {
+test('a named reviewer cannot launch a model outside the configured profile', async t => {
   const { cwd } = repo(t);
   fs.writeFileSync(path.join(cwd, 'a.txt'), 'review the candidate\n');
   const result = await executeCodeReview({
@@ -323,5 +323,5 @@ test('a named non-Claude reviewer cannot launch a Fable model', async t => {
     dispatchFn: () => assert.fail('the forbidden model must not reach a reviewer'),
   });
   assert.equal(result.failureKind, 'model');
-  assert.match(result.error, /Fable is disabled/);
+  assert.match(result.error, /outside the configured review routing profile/);
 });

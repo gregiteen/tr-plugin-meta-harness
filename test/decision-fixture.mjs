@@ -9,7 +9,11 @@ export function choosePair(questions, harness, model) {
 
 export function decisionFixture(ids = ['codex', 'claude']) {
   const fetchedAt = new Date().toISOString();
+  const review = ids.flatMap(harness => (harness === 'claude'
+    ? ['claude-haiku-5-5', 'claude-fixture-model'] : [`${harness}-fixture-model`]).map(model => ({ harness, model })));
+  const seats = ids.map(harness => ({ harness, model: `${harness}-fixture-model` }));
   return {
+    configuration: { routingProfiles: JSON.stringify({ review, race: seats, council: seats }) },
     inspect: async () => ({ agents: ids.map(readyAgent) }),
     receipts: async () => [],
     codexModels: () => ['codex-fixture-model'],

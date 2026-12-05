@@ -25,7 +25,8 @@ import { cancellationResult, inspectAgents, readProgressStatus, runProcess } fro
 import { configDir } from './paths.mjs';
 import { sessionOptions } from './session/run.mjs';
 import { readOnlyDispatch } from './dispatch-request.mjs';
-import { allowedOpenRouterBinding, DSH_OPENROUTER_MODEL, readIncludedPolicy } from './included-usage.mjs';
+import { allowedOpenRouterBinding, authValue, readIncludedPolicy } from './included-usage.mjs';
+import { readMetaharnessConfiguration } from './configuration.mjs';
 import { requestRoutingSelection } from './routing-decision.mjs';
 import { startOrchestrationJob, checkpointOrchestrationJob, finishOrchestrationJob,
   canInspectContinuation, retryableDecisionOutcome } from './usage-queue.mjs';
@@ -40,11 +41,16 @@ const MAX_LANDING_REVIEWS = 5;
 async function selectMeteredRecovery(request, excluded) {
   const policy = await readIncludedPolicy();
   const binding = policy.openRouter?.dsh;
-  if (!policy.enabled || excluded.has('dsh') || !allowedOpenRouterBinding('dsh', binding) || binding.keyName !== 'OPENROUTER_API_KEY') {
-    return { ok: false, reason: 'No eligible DSH OpenRouter binding for DeepSeek V4.1 Flash.' };
+  const { openRouterManagementCredential } = await readMetaharnessConfiguration();
+  if (!policy.enabled || excluded.has('dsh') || !allowedOpenRouterBinding('dsh', binding) || !openRouterManagementCredential) {
+    return { ok: false, reason: 'No eligible DSH model and management credential are configured for OpenRouter.' };
   }
+  const [openRouterKey, openRouterManagementKey] = await Promise.all([
+    authValue(binding.keyName), authValue(openRouterManagementCredential),
+  ]);
   const [quota, inventory, profile] = await Promise.all([
-    readMeteredQuota(), inspectAgents({ cwd: request.cwd, ids: ['dsh'], openRouterAgents: ['dsh'] }),
+    readMeteredQuota({ openRouterKey, openRouterManagementKey }),
+    inspectAgents({ cwd: request.cwd, ids: ['dsh'], openRouterAgents: ['dsh'] }),
     runProcess(process.env.TOTAL_RECALL_BIN || 'total-recall', ['dsh', 'model', '--json'], { cwd: request.cwd, timeoutMs: 15_000 }),
   ]);
   const billing = { mode: 'openrouter', accountBalanceUSD: quota.accountBalanceUSD ?? null, keyRemainingUSD: quota.keyRemainingUSD ?? null };
@@ -63,7 +69,7 @@ async function selectMeteredRecovery(request, excluded) {
     constraints: { node: 'local', maxTokens: request.maxTokens ?? null, maxTurns: request.maxTurns ?? null,
       timeoutMs: request.timeoutMs ?? null, permissions: request.permissions ?? null },
     harnesses: [{ harness: 'dsh', billing, eligibleModels: [{ id: binding.model, support: 'Verified DSH headless profile and Auth binding' }] }],
-  });
+  }, { policySelection: { harness: 'dsh', model: binding.model, reason: 'Selected the exact configured DSH fallback.' } });
   return { ...selection, selected: selection.harness, billing };
 }
 
@@ -90,9 +96,10 @@ export async function recoverReadOnlyDispatch(request, original, { includedUsage
       decision = { ok: false, failureKind: 'decision', error: error.message };
     }
     decisions.push({ ...decision, task: undefined, billing: decision.billing ?? { mode: useMetered ? 'openrouter' : 'included' } });
-    if (useMetered && (decision.selected !== 'dsh' || decision.model !== DSH_OPENROUTER_MODEL)) break;
+    if (useMetered && (decision.selected !== 'dsh' || decision.billing?.mode !== 'openrouter')) break;
     if (!decision.ok || !decision.selected || !decision.model || excluded.has(decision.selected)) {
-      if (useMetered || !mayUseMetered || decision.failureKind === 'decision' || decision.decisionUnavailable || decision.candidates?.length) break;
+      if (useMetered || !mayUseMetered || ['configuration', 'decision'].includes(decision.failureKind) ||
+          decision.decisionUnavailable || decision.candidates?.length) break;
       useMetered = true;
       continue;
     }
@@ -428,10 +435,14 @@ async function runOrchestration(goal, options, save = async () => {}) {
     const run = options.placeJob || (placement.node === 'cloudroom' ? (await import('./sandbox-placement.mjs')).placeSandboxJob
       : (await import('./fleet-placement.mjs')).placeFleetJob);
     let result = await run(goal, placement, placementContext);
-    if (placement.node !== 'cloudroom' && placement.sandbox && result.fallbackSafe && !result.cancelled) {
-      const sandbox = options.placeSandbox || (await import('./sandbox-placement.mjs')).placeSandboxJob;
-      const fleetReports = result.reports;
-      result = { ...await sandbox(goal, placement, placementContext), fleetReports };
+    if (placement.node !== 'cloudroom' && result.fallbackSafe && !result.cancelled) {
+      const workspace = placement.sandbox || (placement.discover &&
+        (options.configuration || await readMetaharnessConfiguration()).cloudroomWorkspace);
+      if (workspace) {
+        const sandbox = options.placeSandbox || (await import('./sandbox-placement.mjs')).placeSandboxJob;
+        const fleetReports = result.reports;
+        result = { ...await sandbox(goal, { ...placement, sandbox: workspace }, placementContext), fleetReports };
+      }
     }
     for (const attempt of result.attempts || []) {
       if (attempt.failureKind === 'quota' && ['codex', 'claude'].includes(attempt.harness) &&

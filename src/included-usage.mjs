@@ -12,7 +12,6 @@ import { activeQuotaWalls, includedBillingReceipts, quotaWallCanRecheck, readRec
 import { retryStoreBusyAsync, storeBusy } from './store-busy.mjs';
 
 export const INCLUDED_AGENTS = ['claude', 'codex', 'agy'];
-export const DSH_OPENROUTER_MODEL = 'deepseek/deepseek-v4.1-flash';
 const AGY_PLAN = 'google-personal';
 const VERSION = 1;
 const DEFAULT = { version: VERSION, enabled: false, claude: null };
@@ -23,7 +22,7 @@ const validOpenRouterBinding = (agent, binding) => OPENROUTER_AGENTS.includes(ag
   validKeyName(binding?.keyName) && validModel(binding?.model);
 
 export function allowedOpenRouterBinding(agent, binding) {
-  return agent === 'dsh' && validOpenRouterBinding(agent, binding) && binding.model === DSH_OPENROUTER_MODEL;
+  return agent === 'dsh' && validOpenRouterBinding(agent, binding);
 }
 
 async function policyStore() {
@@ -95,7 +94,7 @@ async function authRuntime() {
   return { brain: hostSecretsBrainDir(), load: module => loadPluginModule('auth', module, { activeRequired: true }) };
 }
 
-async function authValue(keyName) {
+export async function authValue(keyName) {
   const { brain, load } = await authRuntime();
   const { getSecret } = await load('secrets-store');
   const result = await getSecret(brain, keyName, { action: 'use', actor: 'meta-harness' });
@@ -130,7 +129,7 @@ async function verifyOpenRouterKey(keyName) {
 export async function bindOpenRouter(agent, keyName, model, { verify = verifyOpenRouterKey } = {}) {
   requireOperator();
   const binding = { keyName, model };
-  if (!allowedOpenRouterBinding(agent, binding)) throw new Error('Metaharness OpenRouter access requires DSH, DeepSeek V4.1 Flash and a Total Recall Auth key.');
+  if (!allowedOpenRouterBinding(agent, binding)) throw new Error('OpenRouter requires DSH, an operator-selected model and a Total Recall Auth key.');
   if (!(await verify(keyName))) throw new Error('Total Recall Auth could not verify this OpenRouter key.');
   const store = await policyStore();
   const state = await readIncludedPolicy(store);
@@ -140,7 +139,7 @@ export async function bindOpenRouter(agent, keyName, model, { verify = verifyOpe
 
 export async function openRouterAdmission(agent, policy, { readKey = authValue } = {}) {
   const binding = policy.openRouter?.[agent];
-  if (!allowedOpenRouterBinding(agent, binding)) return { ok: false, failureKind: 'billing-policy', error: 'Metaharness OpenRouter access requires a DSH binding for DeepSeek V4.1 Flash.' };
+  if (!allowedOpenRouterBinding(agent, binding)) return { ok: false, failureKind: 'billing-policy', error: 'OpenRouter requires an operator-configured DSH model binding.' };
   const key = await readKey(binding.keyName);
   if (!/^sk-or-v1-[\w-]+$/.test(key)) return { ok: false, failureKind: 'auth', error: 'The approved OpenRouter key is unavailable in Total Recall Auth.' };
   return { ok: true, openRouter: { key, keyName: binding.keyName, model: binding.model } };
@@ -171,7 +170,7 @@ export const claudeTokenCurrent = policy => Boolean(policy?.claudeToken?.fingerp
 export const readClaudeToken = keyName => authClaudeToken(keyName).catch(() => null);
 
 /**
- * Bind Claude to the subscription token in Total Recall Auth (Greg, 2026-11-15: everything uses the auth
+ * Bind Claude to the subscription token in Total Recall Auth (use the auth
  * plugin). Claude must accept it as a first-party login, never an API key. Only its fingerprint is kept,
  * so a replaced token must be bound again before it is used.
  */

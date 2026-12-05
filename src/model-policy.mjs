@@ -1,35 +1,16 @@
-/** Model-family rules apply to exact catalog IDs and to operator-facing aliases. */
-const modelWords = model => String(model ?? '').toLowerCase().split(/[^a-z0-9]+/);
-export const isFable = model => modelWords(model).includes('fable');
-export const isHaiku = model => modelWords(model).includes('haiku');
-const isOpus = model => modelWords(model).includes('opus');
-
-export function isReviewRole(role) {
-  return ['review', 'reviewer', 'verifier', 'lesson review'].includes(String(role).toLowerCase());
+/** Choose the configuration profile for a managed stage. */
+export function routingProfileName(role) {
+  const name = String(role ?? '').toLowerCase();
+  if (name === 'repair') return 'repair';
+  if (['review', 'reviewer', 'verifier'].includes(name)) return 'review';
+  return 'default';
 }
 
-/** System Monitor alert repairs run only on Claude Opus or Codex gpt-6.2-sol. */
-export const REPAIR_ROLE = 'repair';
-export const isRepairRole = role => String(role ?? '').toLowerCase() === REPAIR_ROLE;
-export const isRepairModel = (harness, model) =>
-  (harness === 'claude' && isOpus(model)) || (harness === 'codex' && String(model ?? '').toLowerCase() === 'gpt-6.2-sol');
-
-export function repairModelRefusal(harness, model, role) {
-  if (!isRepairRole(role) || harness === undefined) return null;
-  // A harness default could be any model, so a repair names its exact model.
-  return isRepairModel(harness, model) ? null : 'Repair jobs run only on Claude Opus or Codex gpt-6.2-sol.';
-}
-
-/** Every role-based model refusal, in one check for routing and dispatch. */
-export function roleModelRefusal(harness, model, role) {
-  return reviewModelRefusal(harness, model, role) || repairModelRefusal(harness, model, role);
-}
-
-export function reviewModelRefusal(harness, model, role) {
-  if (!isReviewRole(role)) return null;
-  if (isFable(model)) return 'Fable is disabled for review.';
-  if (harness === 'claude' && !isHaiku(model) && !isOpus(model)) {
-    return 'Claude reviews require a Haiku or Opus model.';
-  }
-  return null;
+export function roleModelRefusal(harness, model, role, profiles) {
+  const profile = routingProfileName(role);
+  if (profile === 'default' || harness === undefined) return null;
+  const pairs = profiles[profile];
+  if (!pairs?.length) return `Configure the ${profile} routing profile before running this role.`;
+  return pairs.some(pair => pair.harness === harness && pair.model === model)
+    ? null : `The exact harness and model are outside the configured ${profile} routing profile.`;
 }

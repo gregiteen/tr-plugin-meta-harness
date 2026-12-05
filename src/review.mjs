@@ -240,7 +240,7 @@ async function executeLocalReview(options, selection) {
     for (;;) {
       const available = route.ok ? { id: route.selected, name: route.selectedName, family: route.selectedFamily } : null;
       const excluded = route.excluded ?? [];
-      if (!available && ['decision', 'model'].includes(route.failureKind)) return { ok: false, target: diffResult.target, ...route };
+      if (!available && ['configuration', 'decision', 'model'].includes(route.failureKind)) return { ok: false, target: diffResult.target, ...route };
       if (!available && result?.failureKind === 'quota') break;
       // A reviewer held only by its usage allowance reviews after the reset; the finished work waits.
       if (!available && route.deferred) return { ok: false, target: diffResult.target, failureKind: 'quota',
@@ -261,7 +261,8 @@ async function executeLocalReview(options, selection) {
         ...(reviewer.id === 'codex' ? { reviewTarget: { type: 'custom', instructions: buildReviewPrompt(diffResult.diff, { task: options.task, evidence: options.evidence, branch: options.branch || diffResult.target }) } } : {}),
       }, { dispatchFn: options.dispatchFn, validateModel: options.modelValidator, admit: options.admit,
         usagePolicy: options.policy ? async () => options.policy : undefined, selection: route, retryId: options.retryId,
-        role: 'Reviewer', includedUsageOnly: options.includedUsageOnly === true || route.requiresIncludedUsage === true });
+        configuration: options.configuration, role: 'Reviewer',
+        includedUsageOnly: options.includedUsageOnly === true || route.requiresIncludedUsage === true });
       if (result.ok || result.failureKind !== 'quota' || options.reviewer) break;
 
       exhaustedHarnesses.add(reviewer.id);

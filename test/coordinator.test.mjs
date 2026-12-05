@@ -81,8 +81,9 @@ test('pipeline writes on its own branch, and the Verifier sees that commit from 
   assert.ok(calls.every(call => call.allowUnknownAuth === false));
   assert.deepEqual(result.stages.map((stage, index) => [stage.harness, stage.model, calls[index].model]),
     [['agy', 'agy-fixture-model', 'agy-fixture-model'], ['codex', 'codex-fixture-model', 'codex-fixture-model'],
-      ['claude', 'claude-fixture-model', 'claude-fixture-model'], ['codex', 'codex-fixture-model', 'codex-fixture-model']]);
-  assert.ok(result.stages.every(stage => stage.attempts[0].receiptId && stage.attempts[0].decisionId));
+      ['claude', 'claude-fixture-model', 'claude-fixture-model'], ['agy', 'agy-fixture-model', 'agy-fixture-model']]);
+  assert.ok(result.stages.every(stage => stage.attempts[0].receiptId));
+  assert.equal(result.stages.at(-1).attempts[0].decisionId, null);
 });
 
 test('a FAIL or unreadable verdict is not a pass', async t => {

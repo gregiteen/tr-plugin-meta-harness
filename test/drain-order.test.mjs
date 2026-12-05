@@ -96,7 +96,7 @@ test('waiting Lessons expire from their first submission and cannot be claimed f
   let stored = queue().read([]);
   assert.deepEqual(stored.find(row => row.id === 'active'), active);
   assert.deepEqual(stored.find(row => row.id === 'stale'), { ...stale, status: 'cancelled', ownerPid: null,
-    reason: 'lesson-expired', lastError: 'Lesson follow-up expired six hours after submission.', needsReview: false,
+    reason: 'lesson-expired', lastError: 'Lesson follow-up exceeded its configured queue age.', needsReview: false,
     replay: null, hostCapacityPending: false, resetsAt: null, finishedAt: new Date(now).toISOString() });
 
   writeQueue([stale]);
@@ -124,6 +124,23 @@ test('a preflight failure keeps the complete read-only replay under its original
   assert.equal(result.job.status, 'waiting');
   assert.equal(result.job.needsReview, false);
   assert.deepEqual(queue().read([])[0].replay, original.replay);
+});
+
+test('Lesson expiry uses the installed plugin queue age', async t => {
+  const original = process.env.TR_PLUGIN_CONFIG;
+  t.after(() => {
+    if (original === undefined) delete process.env.TR_PLUGIN_CONFIG;
+    else process.env.TR_PLUGIN_CONFIG = original;
+  });
+  process.env.TR_PLUGIN_CONFIG = JSON.stringify({ lessonQueueMaxAgeHours: 1 });
+  const now = Date.parse('2026-12-05T02:00:00Z');
+  const lesson = { fingerprint: 'a'.repeat(64) };
+  writeQueue([
+    orchestration('expired', { lesson, queuedAt: '2026-12-05T01:00:00.000Z' }),
+    orchestration('recent', { lesson, queuedAt: '2026-12-05T01:00:00.001Z' }),
+  ]);
+  assert.deepEqual(await eligibleRetries(now), ['recent']);
+  assert.equal(queue().read([])[0].reason, 'lesson-expired');
 });
 
 test('in-place jobs stay one per workspace and are not blocked by an isolated orchestration', async () => {

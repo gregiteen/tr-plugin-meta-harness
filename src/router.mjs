@@ -21,14 +21,15 @@ import { agyModelEvidence, ensureAgyCatalog, getModelCatalog, joinHarnessModels 
 import { readReceipts, activeQuotaWalls, activeCredentialBlocks, includedBillingReceipts, quotaWallCanRecheck, recordRunReceipt } from './learner.mjs';
 import { resolvePool, exclusionReason, isLocalExecutionNode } from './pool.mjs';
 import { readCodexRateLimits, measuredWalls, codexWindowsByLength } from './telemetry.mjs';
-import { claudeProofCurrent, claudeTokenCurrent, INCLUDED_AGENTS, readIncludedPolicy, includedAdmission } from './included-usage.mjs';
+import { authValue, claudeProofCurrent, claudeTokenCurrent, INCLUDED_AGENTS, readIncludedPolicy, includedAdmission } from './included-usage.mjs';
 import { derivedDir } from './paths.mjs';
 import { createModelValidator } from './model-selection.mjs';
-import { codexAccountInventory, codexDefaultModel } from './codex-models.mjs';
+import { codexAccountInventory } from './codex-models.mjs';
 import { getActiveAdapters, modelRefusal, readClaudeAccountModels } from './worker.mjs';
 import { forwardRemoteOperation } from './remote-operation.mjs';
 import { modelEvidence, observedPerformance, requestRoutingSelection } from './routing-decision.mjs';
-import { isFable, isHaiku, isRepairRole, isReviewRole, roleModelRefusal } from './model-policy.mjs';
+import { roleModelRefusal, routingProfileName } from './model-policy.mjs';
+import { readMetaharnessConfiguration, routingProfiles } from './configuration.mjs';
 
 /**
  * Helper to safely query host Total Recall CLI without assumptions
@@ -80,9 +81,15 @@ async function cachedMeteredQuota(options) {
 
 /** Metered balance, from the provider. */
 export async function readMeteredQuota(options = {}) {
+  let keyName, management;
+  if (options.openRouterKey === undefined || options.openRouterManagementKey === undefined) {
+    const [policy, configuration] = await Promise.all([readIncludedPolicy(), readMetaharnessConfiguration()]);
+    keyName = policy.openRouter?.dsh?.keyName;
+    management = configuration.openRouterManagementCredential;
+  }
   let meteredQuota = { billingModel: 'metered', creditRemainingUSD: null, usageUSD: null, usageDailyUSD: null, usageWeeklyUSD: null, usagePercent: null, quotaNote: 'No OpenRouter key in the auth store', status: 'unconfigured' };
   try {
-    const key = options.openRouterKey !== undefined ? options.openRouterKey : runHostCli(['auth', 'secret', 'get', 'OPENROUTER_API_KEY']);
+    const key = options.openRouterKey ?? (keyName ? await authValue(keyName) : '');
     if (key) {
       const response = await (options.fetchImpl || fetch)('https://openrouter.ai/api/v1/key', { headers: { Authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(6000) });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
@@ -103,9 +110,9 @@ export async function readMeteredQuota(options = {}) {
   }
   // Per-key usage says nothing about whether the account can pay. Only the account balance does.
   try {
-    const management = options.openRouterManagementKey !== undefined ? options.openRouterManagementKey : runHostCli(['auth', 'secret', 'get', 'OPENROUTER_MANAGEMENT_KEY']);
-    if (management) {
-      const response = await (options.fetchImpl || fetch)('https://openrouter.ai/api/v1/credits', { headers: { Authorization: `Bearer ${management}` }, signal: AbortSignal.timeout(6000) });
+    const key = options.openRouterManagementKey ?? (management ? await authValue(management) : '');
+    if (key) {
+      const response = await (options.fetchImpl || fetch)('https://openrouter.ai/api/v1/credits', { headers: { Authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(6000) });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const { total_credits: credits, total_usage: used } = (await response.json()).data || {};
       if (typeof credits === 'number' && typeof used === 'number') {
@@ -269,11 +276,25 @@ export async function routeTask(taskDescription, options = {}) {
   if (forwarded) return forwarded;
   const complexity = classifyTaskComplexity(taskDescription, options);
   const base = { task: taskDescription, classifier: { source: 'heuristic' }, complexity, tier: complexity.tier, placement: null };
-  const modelError = roleModelRefusal(options.agent, options.model, options.role);
+  const profiles = routingProfiles((options.configuration ?? await readMetaharnessConfiguration()).routingProfiles);
+  const roleProfile = routingProfileName(options.role);
+  const profile = roleProfile === 'default' && options.stageContext?.previousAttempt?.failureKind === 'quota' && profiles.quota?.length
+    ? 'quota' : roleProfile;
+  const approvedPairs = options.approvedPairs ?? profiles[profile];
+  const modelError = roleModelRefusal(options.agent, options.model, options.role, profiles);
   if (modelError) return { ...base, ok: false, selected: null, model: null, failureKind: 'model', error: modelError, candidates: [], excluded: [] };
   if (options.agent !== undefined) {
     if (!getActiveAdapters().some(adapter => adapter.id === options.agent)) throw new Error(`Unknown harness ${options.agent}`);
     return { ...base, ok: true, selected: options.agent, model: options.model ?? null, reason: 'Chosen by the operator', excluded: [], candidates: [] };
+  }
+  if (!approvedPairs?.length && !options.requestDecision) {
+    return { ...base, ok: false, selected: null, model: null, failureKind: 'configuration', launchPrevented: true,
+      error: `Configure the ${profile} Metaharness routing profile before automatic selection.`, candidates: [], excluded: [] };
+  }
+  if (options.model !== undefined && approvedPairs?.length && !approvedPairs.some(pair =>
+    pair.model === options.model && (!options.requiredHarness || options.requiredHarness === pair.harness))) {
+    return { ...base, ok: false, selected: null, model: null, failureKind: 'model', launchPrevented: true,
+      error: `The requested model is outside the configured ${profile} routing profile.`, candidates: [], excluded: [] };
   }
 
   const policy = options.policy ?? await readIncludedPolicy();
@@ -349,14 +370,13 @@ export async function routeTask(taskDescription, options = {}) {
     const inventory = harness === 'agy' ? agy.source
       : native ? { ...nativeSource, count: nativeIds.length } : catalog.harnessSources?.[harness] ?? null;
     // A requested or previously observed ID is a lead, not proof that the harness can run it today.
-    const approved = options.approvedPairs?.filter(pair => pair.harness === harness).map(pair => pair.model);
+    const approved = approvedPairs?.filter(pair => pair.harness === harness).map(pair => pair.model);
     const requested = approved ?? (options.model !== undefined ? [options.model] : []);
     const eligibleModels = [], ineligibleModels = [];
     for (const id of new Set([...models.keys(), ...observedModels, ...requested])) {
       const row = models.get(id);
       let support = row?.source ?? null;
       let reason = excluded?.reason || modelRefusal(harness, id);
-      reason ||= roleModelRefusal(harness, id, options.role);
       if (!reason && approved && !approved.includes(id)) reason = 'outside the approved model scope';
       if (!reason && ['codex', 'claude'].includes(harness) && !nativeIds?.includes(id)) {
         reason = nativeIds?.length ? 'exact model is absent from the current account list'
@@ -423,38 +443,6 @@ export async function routeTask(taskDescription, options = {}) {
       row.eligibleModels = [];
     }
   }
-  // Decision can choose any offered pair, so ordering alone cannot enforce model preference.
-  const excludeModels = (row, exclude, reason) => {
-    const kept = [];
-    for (const model of row.eligibleModels) {
-      if (exclude(model.id)) row.ineligibleModels.push({ ...model, reason });
-      else kept.push(model);
-    }
-    row.eligibleModels = kept;
-    if (!kept.length && !row.exclusion) {
-      row.exclusion = { harness: row.harness, reason, failureKind: 'model' };
-    }
-  };
-  // Repair (System Monitor) models are refused per candidate above, by roleModelRefusal.
-  if (options.model === undefined && !isRepairRole(options.role)) {
-    if (isReviewRole(options.role)) {
-      const claude = harnesses.find(row => row.harness === 'claude');
-      if (claude?.eligibleModels.some(model => isHaiku(model.id))) {
-        excludeModels(claude, id => !isHaiku(id), 'Haiku is eligible and preferred for Claude review.');
-      }
-    } else {
-      const alternatives = harnesses.some(row => row.eligibleModels.some(model => !isFable(model.id)));
-      const previous = options.stageContext?.previousAttempt ?? options.stageContext?.priorAttempt;
-      const fallback = previous?.model && !isFable(previous.model);
-      if (alternatives || !fallback) {
-        for (const row of harnesses) {
-          if (row.eligibleModels.some(model => isFable(model.id))) {
-            excludeModels(row, isFable, 'Fable is available only as a fallback after a different model is tried.');
-          }
-        }
-      }
-    }
-  }
   const inputBytes = Buffer.byteLength(taskDescription, 'utf8');
   const state = {
     task: options.reviewContext || { brief: taskDescription, goal: options.goal ?? null,
@@ -473,20 +461,9 @@ export async function routeTask(taskDescription, options = {}) {
     catalogSources: catalog.sources ?? {},
     harnesses,
   };
-  const quotaFallback = options.stageContext?.previousAttempt?.failureKind === 'quota';
-  let policySelection;
-  if (String(options.role).toLowerCase() === 'lesson review' && options.approvedPairs) {
-    const first = options.approvedPairs.find(pair => harnesses.some(row =>
-      row.harness === pair.harness && row.eligibleModels.some(model => model.id === pair.model)));
-    if (first) policySelection = { ...first, reason: 'Selected the first currently admitted pair in the Lesson Review profile.' };
-  } else if (quotaFallback && policy.enabled) {
-    const codexModels = harnesses.find(row => row.harness === 'codex')?.eligibleModels ?? [];
-    const eligible = id => codexModels.some(model => model.id === id);
-    const light = codexModels.find(model => /^gpt-[\d.]+-luna$/.test(model.id))?.id;
-    const preferred = light || codexDefaultModel();
-    if (eligible(preferred)) policySelection = { harness: 'codex', model: preferred,
-      reason: 'Selected a verified included Codex model after a quota refusal.' };
-  }
+  const first = approvedPairs?.find(pair => harnesses.some(row =>
+    row.harness === pair.harness && row.eligibleModels.some(model => model.id === pair.model)));
+  const policySelection = first ? { ...first, reason: 'Selected the first admitted pair in the configured routing profile.' } : undefined;
   const selection = await requestRoutingSelection(state, { ...options, policySelection });
   const excluded = harnesses.flatMap(row => row.exclusion ? [row.exclusion] : []);
   const selectedHarness = harnesses.find(row => row.harness === selection.harness);

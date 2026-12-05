@@ -48,14 +48,11 @@ never changed. Git trusts only this checkout through the child process's runtime
 `safe.directory` setting. HOME, USER and LOGNAME select the account; Claude still
 receives its subscription token from Total Recall Auth.
 
-Claude's MCP server gets access only to this job's inbox/events under the root
-brain, plus plugin source and Node. `ask`, replies and `operator` approvals use
-those files. `rules` approvals call `total-recall decision run`, which cannot read
-root's brain or Auth store as the agent user, so they deny on failure. MCP alert
-delivery also requires root's Auth access and may fail; questions and approvals
-remain visible through `watch`. No brain or secret-store ACL is granted to work
-around these limits. Other platforms and non-root launches retain their existing
-identity and configuration.
+Claude's MCP server gets access to the job's inbox and events under the root
+brain, plus plugin source and Node. Operator questions and replies use those
+files and are visible through `watch`. Tool permission responses are automatic.
+MCP alert delivery requires root's Auth access. Other platforms and non-root
+launches retain their existing identity and configuration.
 
 `total-recall meta-harness router-benchmark --json` evaluates the real host
 `shortlistActions -> queryCliSemanticIndex` and owner `routeTask` separately.
@@ -195,7 +192,9 @@ A native login probe reads account metadata. A headless request can still fail i
 
 Run `total-recall meta-harness included-enforce` to limit this node's managed dispatches to included usage. Use `included-status --probe --json` to see the Claude billing bindings and read current Codex allowance without an agent turn. Codex uses the built-in ChatGPT route and requires the signed-in plan to report no paid credit.
 
-To approve OpenRouter on this node, run `total-recall meta-harness openrouter-bind <harness> <auth-key-name> --model <openrouter-model-id> --json`. Then select that harness by name when dispatching. Automatic routing continues to choose from the included subscription pool.
+To configure OpenRouter on this node, run `total-recall meta-harness openrouter-bind dsh <auth-key-name> --model <openrouter-model-id> --json`. Set `openRouterManagementCredential` to its Auth credential name when enabling automatic metered recovery. Metaharness verifies the actual DSH headless model and available headroom before using that binding. Automatic routing checks included plans first.
+
+Use the Metaharness Config panel or `total-recall meta-harness configuration --stdin --json` to set operator-owned routing. The `routingProfiles` field is a JSON string. Each profile contains an ordered list of exact harness and model pairs. Supported profiles are `default`, `review`, `repair`, `quota` and `cloudroom`. A fresh install has no profiles. Runtime admission still checks the selected account, model and node.
 
 Run `total-recall harness dispatch codex "Run pwd and report the output" --json` to see the final reply and `toolResults`. Codex, Claude, DSH, Pi, Hermes and OpenClaw report native tool outcomes, available exit codes and bounded output. OpenClaw reports `toolEvidenceError` if its gateway cannot return the run's tool results. For background jobs, run `total-recall meta-harness process logs <job-id> --json` and read `toolResults` in the completion record. Adoption receipts retain the outcomes without the output text.
 
@@ -205,7 +204,7 @@ Before using `included-bind-claude --stdin`, verify the Max credit grant, key hi
 
 `usage-queue --json` lists deferred jobs. Use `usage-retry <id>` after the reported reset to run a replayable job through the same policy, or `usage-cancel <id>` to cancel it. Review a job marked `needsReview` in the original workspace before resubmitting it. A queued result has `queued: true` and a `queueId` and has not succeeded.
 
-Waiting Lesson Review follow-ups expire six hours after submission. Their job records show `lesson-expired`. Active attempts may finish. Managed worker tool approvals are automatic alongside the installed harness hooks.
+The `lessonQueueMaxAgeHours` setting defaults to six hours from submission. Expired waiting jobs record `lesson-expired`. Active attempts may finish. Managed worker tool approvals are automatic alongside the installed harness hooks.
 
 A completed model turn is distinct from a completed plugin operation. `commandExecutionVerified` requires a successful native shell result. Direct CLI execution returns the CLI process's exit receipt. Muse preserves its actual headless JSONL log and documented process exit status. Verify accounts, provider delivery and mutations through the real runtime.
 

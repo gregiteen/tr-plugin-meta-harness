@@ -60,6 +60,10 @@ test('a Codex quota fallback receives the saved Git work and its own exact model
     quotaCheckpoint, excludeHarnesses: ['claude'],
     stageContext: { previousAttempt: { harness: 'claude', model: quotaCheckpoint.model, failureKind: 'quota' } },
     codexModels: () => ['gpt-6.2-sol', 'gpt-6-luna'],
+    configuration: { routingProfiles: JSON.stringify({ quota: [
+      { harness: 'codex', model: 'gpt-6-luna' },
+      { harness: 'codex', model: 'gpt-6.2-sol' },
+    ] }) },
     policy: { enabled: true }, admit: async () => ({ ok: true, plan: 'pro' }),
     modelValidator: () => ({ ok: true, source: 'catalog' }),
     dispatchFn: async request => {

@@ -73,7 +73,7 @@ test('explicit OpenRouter binding is scoped and its quota cannot enter the subsc
   const model = 'deepseek/deepseek-v4.1-flash';
   const key = 'sk-or-v1-test';
   await assert.rejects(bindOpenRouter('pi', keyName, model, { verify: () => assert.fail('unexpected key read') }), /requires DSH/);
-  await assert.rejects(bindOpenRouter('dsh', keyName, 'provider/other', { verify: () => assert.fail('unexpected key read') }), /requires DSH/);
+  await assert.rejects(bindOpenRouter('dsh', keyName, 'missing-provider', { verify: () => assert.fail('unexpected key read') }), /requires DSH/);
   await bindOpenRouter('dsh', keyName, model, { verify: async name => name === keyName });
   const policy = await readIncludedPolicy();
   assert.deepEqual(policy.openRouter.dsh, { keyName, model });

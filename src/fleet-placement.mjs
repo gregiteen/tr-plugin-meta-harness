@@ -7,11 +7,11 @@ import { createJobTransport } from './jobs-mesh.mjs';
 import { forwardRemoteOperation } from './remote-operation.mjs';
 import { cancellationResult, createProgress } from './worker.mjs';
 import { jobPaths } from './control.mjs';
+import { validCloudroomWorkspace } from './configuration.mjs';
 
 const unsupported = ['autoReview', 'gate', 'orchestrator', 'agent', 'model', 'allowUnknownAuth',
   'resultSchema', 'goal', 'maxTurns', 'maxTokens', 'maxBudgetUsd', 'questionTimeoutMs', 'timeoutMs'];
 const retryableAdmission = new Set(['quota', 'auth', 'model', 'not-ready', 'billing-policy']);
-const validSandbox = name => /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/.test(name ?? '') && !['root', 'legacy'].includes(name);
 
 export function placementOptions({ value, has, controls }) {
   const node = value('--node');
@@ -23,16 +23,16 @@ export function placementOptions({ value, has, controls }) {
     throw new Error('Offloaded jobs support read-only analysis. Run jobs with custom controls, reviews or gates on the build host.');
   }
   if (node === 'cloudroom') {
-    if (workspaces || !validSandbox(sandbox)) {
+    if (workspaces || !validCloudroomWorkspace(sandbox)) {
       throw new Error('Cloudroom requires a dedicated --sandbox-workspace ID.');
     }
     return { node, sandbox };
   }
-  if (sandbox && (node && node !== 'auto' || !validSandbox(sandbox))) {
+  if (sandbox && (node && node !== 'auto' || !validCloudroomWorkspace(sandbox))) {
     throw new Error('Use --node auto and a dedicated --sandbox-workspace ID for Cloudroom fallback.');
   }
   if (!workspaces) {
-    if (!node || node === 'auto') return { node: 'auto', discover: true, sandbox: sandbox || 'metaharness-analysis' };
+    if (!node || node === 'auto') return { node: 'auto', discover: true, ...(sandbox ? { sandbox } : {}) };
     throw new Error('Set --peer-workspaces to a JSON object mapping Mesh node IDs to absolute workspace paths.');
   }
   let mapping;

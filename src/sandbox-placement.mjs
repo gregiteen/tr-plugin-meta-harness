@@ -5,6 +5,7 @@ import { offloadBrief } from './fleet-placement.mjs';
 import { requestRoutingSelection } from './routing-decision.mjs';
 import { cancellationResult, classifyFailure, createProgress } from './worker.mjs';
 import { jobPaths } from './control.mjs';
+import { readMetaharnessConfiguration, routingProfiles } from './configuration.mjs';
 
 const harnesses = { codex: 'codex', claude: 'claude-code' };
 const terminal = new Set(['completed', 'failed', 'cancelled', 'interrupted']);
@@ -17,6 +18,9 @@ async function configuredClient() {
 }
 
 async function selectSandboxRoute(task, { approvedPairs }) {
+  const profiles = routingProfiles((await readMetaharnessConfiguration()).routingProfiles);
+  const policySelection = profiles.cloudroom?.find(pair => approvedPairs.some(approved =>
+    approved.harness === pair.harness && approved.model === pair.model));
   const state = {
     task: { brief: task },
     stage: { role: 'Read-only sandbox analysis' },
@@ -28,7 +32,8 @@ async function selectSandboxRoute(task, { approvedPairs }) {
       })),
     })),
   };
-  const result = await requestRoutingSelection(state);
+  const result = await requestRoutingSelection(state, { policySelection: policySelection &&
+    { ...policySelection, reason: 'Selected the first admitted pair in the configured Cloudroom profile.' } });
   return { ...result, selected: result.harness, requiresIncludedUsage: result.ok === true };
 }
 
