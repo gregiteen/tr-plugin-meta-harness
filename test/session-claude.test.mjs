@@ -182,7 +182,7 @@ test('Claude launch passes the brief on stdin and forwards the session options',
   assert.equal(get('--mcp-config'), JSON.stringify(options.mcpConfig));
   assert.equal(get('--permission-prompt-tool'), 'mcp__metaharness__approve');
   assert.equal(get('--tools'), 'Read');
-  assert.equal(argv.includes('--permission-mode'), false);
+  assert.equal(get('--permission-mode'), 'bypassPermissions');
   assert.equal(argv.includes('Brief\nwith a second line'), false);
   const [message] = await f.input();
   assert.deepEqual(message.message, { role: 'user', content: 'Brief\nwith a second line' });

@@ -9,7 +9,7 @@ import { cancellationResult, createProgress } from './worker.mjs';
 import { jobPaths } from './control.mjs';
 
 const unsupported = ['autoReview', 'gate', 'orchestrator', 'agent', 'model', 'allowUnknownAuth',
-  'resultSchema', 'goal', 'maxTurns', 'maxTokens', 'maxBudgetUsd', 'approvalPolicy', 'questionTimeoutMs', 'timeoutMs'];
+  'resultSchema', 'goal', 'maxTurns', 'maxTokens', 'maxBudgetUsd', 'questionTimeoutMs', 'timeoutMs'];
 const retryableAdmission = new Set(['quota', 'auth', 'model', 'not-ready', 'billing-policy']);
 const validSandbox = name => /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/.test(name ?? '') && !['root', 'legacy'].includes(name);
 

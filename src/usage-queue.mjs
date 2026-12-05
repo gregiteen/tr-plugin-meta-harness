@@ -13,6 +13,8 @@ import { classifyFailure } from './failure-classification.mjs';
 import { exactJob, jobSuccessors } from './jobs.mjs';
 import { readProgress } from './worker.mjs';
 
+const LESSON_QUEUE_MAX_AGE_MS = 6 * 60 * 60_000;
+
 async function queueStore(file = 'usage-queue.json') {
   const { PluginStateStore } = await import('./ssss-store.mjs');
   return new PluginStateStore(path.join(configDir(), file), 'meta-harness');
@@ -43,7 +45,8 @@ async function mutateQueue(change, file, shouldWrite = () => true) {
 }
 
 function publicJob({ replay, task, ...job }) {
-  return { ...job, task: task.slice(0, 160), canRetry: mayRetry({ ...job, replay }) };
+  return { ...job, ...(job.status === 'cancelled' ? { needsReview: false } : {}),
+    task: task.slice(0, 160), canRetry: mayRetry({ ...job, replay }) };
 }
 
 export function retryableDecisionOutcome(outcome) {
@@ -69,6 +72,24 @@ function hasOwnedRecovery(job) {
 function mayRetry(job) {
   return job.status === 'waiting' && Boolean(job.replay) &&
     (!job.needsReview || hasOwnedRecovery(job) || safeDecisionPlanningReplay(job));
+}
+
+function waitingLessonExpired(job, now) {
+  return job.status === 'waiting' && Boolean(job.lesson) && now - Date.parse(job.queuedAt) >= LESSON_QUEUE_MAX_AGE_MS;
+}
+
+function cancelWaitingJob(job, now) {
+  return { ...job, status: 'cancelled', ownerPid: null, replay: null, needsReview: false,
+    hostCapacityPending: false, resetsAt: null, finishedAt: new Date(now).toISOString() };
+}
+
+function expireWaitingLesson(job, now) {
+  return { ...cancelWaitingJob(job, now), reason: 'lesson-expired',
+    lastError: 'Lesson follow-up expired six hours after submission.' };
+}
+
+function expiredLessonResult(job) {
+  return { ok: false, cancelled: true, failureKind: job.reason, error: job.lastError, job: publicJob(job) };
 }
 
 export async function startOrchestrationJob(id, task, workspace, controls) {
@@ -103,14 +124,14 @@ export async function holdHostJob({ id, task, workspace, replay, lesson, priorit
   });
 }
 
-export async function holdHostRetry(id, capacity) {
-  const outcome = heldForCapacity(id, capacity);
+export async function holdHostRetry(id, capacity, now = Date.now()) {
   return mutateQueue(jobs => {
-    updateJob(jobs, id, job => {
+    const updated = updateJob(jobs, id, job => {
+      if (waitingLessonExpired(job, now)) return expireWaitingLesson(job, now);
       if (!mayRetry(job)) throw new Error('Only a replayable waiting job can be held.');
       return { ...job, hostCapacity: capacity, hostCapacityPending: true };
     });
-    return outcome;
+    return updated.status === 'cancelled' ? expiredLessonResult(updated) : heldForCapacity(id, capacity);
   });
 }
 
@@ -187,7 +208,7 @@ function processIsAlive(pid) {
 async function reconcileRetryJobs(jobs, now) {
   const abandoned = job => job.status === 'running' && job.ownerPid != null && !processIsAlive(job.ownerPid);
   const recoverableHold = job => job.status === 'waiting' && job.needsReview && hasOwnedRecovery(job);
-  if (!jobs.some(job => abandoned(job) || recoverableHold(job))) return jobs;
+  if (!jobs.some(job => abandoned(job) || recoverableHold(job) || waitingLessonExpired(job, now))) return jobs;
   return mutateQueue(rows => {
     for (const job of rows.filter(recoverableHold)) job.needsReview = false;
     for (const job of rows.filter(abandoned)) {
@@ -202,6 +223,9 @@ async function reconcileRetryJobs(jobs, now) {
         ...(unsafeLessonReplay ? { replay: null } : {}),
         lastError: executionUncertain ? 'Worker execution was interrupted. Verify the saved attempt before replay.'
           : 'The orchestration process stopped before completion.' }));
+    }
+    for (const job of rows.filter(job => waitingLessonExpired(job, now))) {
+      updateJob(rows, job.id, current => expireWaitingLesson(current, now));
     }
     return rows;
   });
@@ -453,7 +477,7 @@ function updateJob(jobs, id, change) {
 export async function cancelIncludedJob(id) {
   return mutateQueue(jobs => publicJob(updateJob(jobs, id, job => {
     if (job.status !== 'waiting') throw new Error('Only a waiting job can be cancelled.');
-    return { ...job, status: 'cancelled', replay: null };
+    return cancelWaitingJob(job, Date.now());
   })));
 }
 
@@ -488,6 +512,7 @@ export async function retryIncludedJob(id, { dispatch, route, coordinate, orches
   const included = (await readIncludedPolicy()).enabled;
   const claimed = await mutateQueue(jobs => updateJob(jobs, id, job => {
     if (job.status !== 'waiting') throw new Error('Only a waiting job can be retried.');
+    if (waitingLessonExpired(job, now)) return expireWaitingLesson(job, now);
     if (!mayRetry(job)) {
       throw new Error('Review the prior attempt and resubmit this task from its original workspace.');
     }
@@ -506,6 +531,7 @@ export async function retryIncludedJob(id, { dispatch, route, coordinate, orches
       ...(retryJobId ? { attemptJobId: retryJobId } : {}),
       startedAt: new Date(now).toISOString() };
   }));
+  if (claimed.status === 'cancelled') return expiredLessonResult(claimed);
   if (claimed.replay.kind === 'orchestrate') {
     orchestrate ??= (await import('./orchestrator.mjs')).orchestrateGoal;
     return orchestrate(claimed.task, { ...claimed.replay.controls, cwd: claimed.workspace, execute: true,

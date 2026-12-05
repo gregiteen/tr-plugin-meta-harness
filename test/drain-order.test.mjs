@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { configDir } from '../src/paths.mjs';
 import { PluginStateStore } from '../src/ssss-store.mjs';
-import { eligibleRetries, retryPriority, isolatedReplay, setIncludedJobPriority, offloadableRetries, readOnlyRetries, retryIncludedJob, listIncludedJobs } from '../src/usage-queue.mjs';
+import { eligibleRetries, retryPriority, isolatedReplay, setIncludedJobPriority, offloadableRetries, readOnlyRetries, retryIncludedJob, listIncludedJobs, holdHostRetry } from '../src/usage-queue.mjs';
 import { readManagedJobCount, registerExternalLoad } from '../src/capacity.mjs';
 import { recoverReadOnlyDispatch } from '../src/orchestrator.mjs';
 
@@ -60,7 +60,7 @@ test('quota recovery keeps the same claim, schema and bounds across included and
 const workspace = process.cwd();
 const queue = () => new PluginStateStore(path.join(configDir(), 'usage-queue.json'), 'meta-harness');
 const orchestration = (id, extra = {}) => ({ id, task: `task ${id}`, workspace, role: 'Orchestrator', status: 'waiting',
-  attempts: 0, needsReview: false, reason: 'host-capacity', queuedAt: '2026-12-04T13:00:00.000Z',
+  attempts: 0, needsReview: false, reason: 'host-capacity', queuedAt: new Date().toISOString(),
   replay: { kind: 'host-command', operation: 'orchestrate', argv: ['orchestrate', `task ${id}`] }, ...extra });
 const inPlace = (id, extra = {}) => ({ ...orchestration(id), role: 'Capacity',
   replay: { kind: 'host-dispatch', request: { agent: 'codex', cwd: workspace, prompt: id, permissions: { read: true, write: true } } }, ...extra });
@@ -79,6 +79,39 @@ test('a running orchestration does not block other isolated orchestrations in th
     orchestration('lesson-b'),
   ]);
   assert.deepEqual(await eligibleRetries(), ['lesson-a', 'lesson-b']);
+});
+
+test('waiting Lessons expire from their first submission and cannot be claimed for retry', async () => {
+  const now = Date.parse('2026-12-05T02:00:00Z');
+  const queuedAt = '2026-12-04T20:00:00.000Z';
+  const lesson = { fingerprint: 'a'.repeat(64) };
+  const stale = orchestration('stale', { queuedAt, lesson, needsReview: true, attempts: 1, attemptJobId: 'old-attempt' });
+  const active = orchestration('active', { queuedAt, lesson, status: 'running', ownerPid: process.pid });
+  writeQueue([
+    stale, active,
+    orchestration('fresh', { lesson, queuedAt: '2026-12-04T20:00:00.001Z' }),
+    orchestration('unrelated', { queuedAt }),
+  ]);
+  assert.deepEqual(await eligibleRetries(now), ['fresh', 'unrelated']);
+  let stored = queue().read([]);
+  assert.deepEqual(stored.find(row => row.id === 'active'), active);
+  assert.deepEqual(stored.find(row => row.id === 'stale'), { ...stale, status: 'cancelled', ownerPid: null,
+    reason: 'lesson-expired', lastError: 'Lesson follow-up expired six hours after submission.', needsReview: false,
+    replay: null, hostCapacityPending: false, resetsAt: null, finishedAt: new Date(now).toISOString() });
+
+  writeQueue([stale]);
+  const result = await retryIncludedJob(stale.id, { now, replayHostCommand: () => assert.fail('Expired Lesson launched') });
+  assert.equal(result.cancelled, true);
+  assert.equal(result.failureKind, 'lesson-expired');
+  assert.equal(result.job.canRetry, false);
+  stored = queue().read([]);
+  assert.equal(stored[0].attempts, stale.attempts);
+  assert.equal(stored[0].replay, null);
+
+  writeQueue([stale]);
+  const blocked = await holdHostRetry(stale.id, { verdict: 'hold', reasons: ['managed-job-limit'] }, now);
+  assert.equal(blocked.cancelled, true);
+  assert.equal(blocked.job.reason, 'lesson-expired');
 });
 
 test('a preflight failure keeps the complete read-only replay under its original job ID', async () => {

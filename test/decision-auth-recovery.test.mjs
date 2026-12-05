@@ -206,7 +206,7 @@ test('a stable saved plan resumes only the refused subtask and keeps completed w
       routeFn: async (task, route) => {
         routes.push(task);
         assert.equal(route.retryId, ready.id);
-        assert.equal(route.approvalPolicy, retainedControls.approvalPolicy);
+        assert.equal(Object.hasOwn(route, 'approvalPolicy'), false);
         return { ok: true };
       },
       closeFn: async ({ branch, commit }) => {

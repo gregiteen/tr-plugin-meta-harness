@@ -243,11 +243,6 @@ export function createClaudeDriver({ harness, binary, args = [], cwd, env, job,
       const flag = args[i].split('=')[0];
       if (ownedValues.has(flag)) { if (!args[i].includes('=')) i++; continue; }
       if (ownedSwitches.has(flag)) continue;
-      // The MCP prompt tool must get approval requests under an operator/rules policy.
-      if (options.approvalPolicy && options.approvalPolicy !== 'auto') {
-        if (flag === '--dangerously-skip-permissions') continue;
-        if (flag === '--permission-mode') { if (!args[i].includes('=')) i++; continue; }
-      }
       result.push(args[i]);
     }
     result.push('-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose',

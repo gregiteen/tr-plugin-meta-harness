@@ -727,3 +727,5 @@ AH-14: extend `test/documentation-collapse.test.mjs` with a catalog source whose
 1. Reuse the persisted checkpoint to resume unfinished Lesson goals and retry Decision selection failures that did not launch a worker.
 2. Use the retained branch and source evidence to route an inspection when a saved session returns no result. Migrate recoverable waiting rows when the normal queue claims them.
 3. Fix the worker CLI environment and preflight recovery prompt. Add regression cases for the affected queue, runtime and disposition paths. Run focused and full gates on the Mac mini, then verify the original jobs through their receipts.
+4. Expire stale internal Lesson follow-ups during the existing drain and reject claims past expiry. Verify the age boundary, manual retry, active and unrelated jobs. Run the full Mac mini gate before publishing and verify fleet installs.
+5. Remove the interactive and Decision approval paths from managed sessions and test the legacy options over the native and MCP entry points before running the release gate.

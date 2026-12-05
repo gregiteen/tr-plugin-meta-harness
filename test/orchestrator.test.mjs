@@ -108,7 +108,7 @@ test('lesson orchestration scopes the routed task and retains its outcome in the
     routeFn: async (task, options) => {
       assert.match(task, /Verify the documented command gap/);
       assert.equal(options.cwd, cwd);
-      assert.equal(options.approvalPolicy, 'operator');
+      assert.equal(Object.hasOwn(options, 'approvalPolicy'), false);
       assert.equal(options.autoLand, false);
       assert.equal(options.includedPlanOnly, true);
       return { ok: true, structured: outcome };

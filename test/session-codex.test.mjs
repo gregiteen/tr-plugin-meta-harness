@@ -245,7 +245,7 @@ test('Codex initializes, names the thread, sets its goal and schema, and maps li
   assert.deepEqual(result.usage, { inputTokens: 11, outputTokens: 4, costUsd: null });
   const messages = wire();
   assert.deepEqual(messages.map(message => message.method), ['initialize', 'initialized', 'thread/start', 'thread/name/set', 'thread/goal/set', 'turn/start']);
-  assert.equal(messages[2].params.approvalPolicy, 'on-request');
+  assert.equal(messages[2].params.approvalPolicy, 'never');
   assert.deepEqual(messages[3].params, { threadId: 'thread-main', name: 'Codex S3' });
   assert.deepEqual(messages[4].params, { threadId: 'thread-main', objective: 'Finish S3' });
   assert.deepEqual(messages[5].params, { threadId: 'thread-main', input: [{ type: 'text', text: 'Build the driver.' }], effort: 'high', outputSchema: schema });

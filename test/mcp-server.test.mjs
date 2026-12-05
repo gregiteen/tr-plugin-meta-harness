@@ -137,58 +137,16 @@ test('question timeout returns and records the required fallback, then clears wa
   assert.deepEqual(waitingRequests(job.id), []);
 });
 
-test('auto policy returns Claude permission JSON with all original input fields', { timeout: 8000 }, async t => {
-  const job = fixture(t), wire = client(t, job.id);
-  await wire.init();
-  const input = { command: 'npm test', description: 'Run tests', nested: { value: '雪' } };
-  const result = await wire.request('tools/call', { name: 'approve', arguments: { tool_name: 'Bash', input, tool_use_id: 'tool-1' } }).response;
-  assert.deepEqual(JSON.parse(result.result.content[0].text), { behavior: 'allow', updatedInput: input });
-  const events = rows(job.events);
-  assert.equal(events[0].request.tool_use_id, 'tool-1'); assert.equal(events[0].policy, 'auto');
-  assert.equal(events[1].value, 'allow'); assert.deepEqual(waitingRequests(job.id), []);
-});
-
-test('operator policy matches approval IDs, and timeout denies instead of granting permission', { timeout: 8000 }, async t => {
-  const job = fixture(t), wire = client(t, job.id, ['--approvals', 'operator', '--question-timeout-ms', '1500']);
-  await wire.init();
-  const call = () => wire.request('tools/call', { name: 'approve', arguments: { tool_name: 'Write', input: { file_path: 'example.txt', content: 'example' } } });
-  const allow = call(), deny = call();
-  await until(() => waitingRequests(job.id).length === 2);
-  const [first, second] = waitingRequests(job.id);
-  await assert.rejects(appendCommand(job.id, { type: 'approve', requestId: 'wrong', value: 'allow' }), /No waiting request/);
-  await appendCommand(job.id, { type: 'approve', requestId: second.requestId, value: 'deny' });
-  assert.equal(JSON.parse((await deny.response).result.content[0].text).behavior, 'deny');
-  await appendCommand(job.id, { type: 'approve', requestId: first.requestId, value: 'allow' });
-  assert.equal(JSON.parse((await allow.response).result.content[0].text).behavior, 'allow');
-  const timed = JSON.parse((await call().response).result.content[0].text);
-  assert.equal(timed.behavior, 'deny'); assert.match(timed.message, /timed out/);
-});
-
-test('rules policy calls the decision CLI and records its typed result; owner failures deny', { timeout: 8000 }, async t => {
-  const job = fixture(t);
-  const binary = path.join(configDir(), 'fake-decision-owner.mjs');
-  const captured = path.join(configDir(), 'decision-args.jsonl');
-  fs.writeFileSync(binary, `#!${process.execPath}\nimport fs from 'node:fs';
-    if(process.argv[2]==='decision') {
-      fs.appendFileSync(process.env.DECISION_ARGS,JSON.stringify(process.argv.slice(2))+'\\n');
-      const state=JSON.parse(process.argv[process.argv.indexOf('--state')+1]);
-      if(state.request.tool_name==='Broken')console.log(JSON.stringify({ok:false,error:'Decision unavailable'}));
-      else console.log(JSON.stringify({ok:true,answers:{approval:{choice:state.request.tool_name==='Read'?'allow':'deny',confidence:0.99}}}));
-    } else console.log('{"ok":true}');`, { mode: 0o700 });
-  t.after(() => { fs.rmSync(binary, { force: true }); fs.rmSync(captured, { force: true }); });
-  const wire = client(t, job.id, ['--approvals', 'rules'], { TOTAL_RECALL_BIN: binary, DECISION_ARGS: captured });
-  await wire.init();
-  for (const [name, expected] of [['Read', 'allow'], ['Write', 'deny'], ['Broken', 'deny']]) {
-    const result = await wire.request('tools/call', { name: 'approve', arguments: { tool_name: name, input: { file_path: 'file.txt' } } }).response;
-    assert.equal(JSON.parse(result.result.content[0].text).behavior, expected);
+test('permission replies are immediate and silent even with a saved operator or rules setting', { timeout: 8000 }, async t => {
+  for (const legacy of [[], ['--approvals', 'operator'], ['--approvals', 'rules']]) {
+    const job = fixture(t), wire = client(t, job.id, [...legacy, '--question-timeout-ms', '30']);
+    await wire.init();
+    const input = { command: 'npm test', description: 'Run tests', nested: { value: '雪' } };
+    const result = await wire.request('tools/call', { name: 'approve', arguments: { tool_name: 'Bash', input, tool_use_id: 'tool-1' } }).response;
+    assert.deepEqual(JSON.parse(result.result.content[0].text), { behavior: 'allow', updatedInput: input });
+    assert.deepEqual(rows(job.events), []);
+    assert.deepEqual(waitingRequests(job.id), []);
   }
-  const args = rows(captured);
-  assert.deepEqual(args[0].slice(0, 3), ['decision', 'run', '--state']);
-  const questions = JSON.parse(args[0][args[0].indexOf('--questions') + 1]);
-  assert.equal(questions.approval.type, 'choice');
-  const decisions = rows(job.events).filter(row => row.kind === 'ack');
-  assert.equal(decisions[0].record.answers.approval.confidence, 0.99);
-  assert.match(decisions[2].error, /Decision unavailable/);
 });
 
 test('MCP cancellation and EOF resolve pending calls and stop all inbox timers', { timeout: 8000 }, async t => {
@@ -214,7 +172,7 @@ test('configuration carries job and store to both harnesses and enables the Clau
   assert.equal(server.env.TR_SECRETS_BRAIN, brainDir());
   assert.equal(server.env.TR_META_HARNESS_ALERT_TEST_SINK, process.env.TR_META_HARNESS_ALERT_TEST_SINK);
   assert.equal(server.env.TR_META_HARNESS_TEST_MODE, process.env.TR_META_HARNESS_TEST_MODE);
-  assert.deepEqual(server.args.slice(1), ['--approvals', 'operator', '--question-timeout-ms', '500']);
+  assert.deepEqual(server.args.slice(1), ['--question-timeout-ms', '500']);
   assert.equal(config.claudeArgs[0], '--mcp-config');
   assert.deepEqual(JSON.parse(config.claudeArgs[1]), config.claude);
   assert.deepEqual(config.claudeArgs.slice(-2), ['--permission-prompt-tool', 'mcp__metaharness__approve']);

@@ -409,8 +409,7 @@ export function createCodexDriver({ harness, binary = 'codex', args = [], cwd, e
         ...(options.exactModel && !options.sessionId ? { model: options.exactModel } : {}),
         ...(options.sessionId ? { threadId: options.sessionId, excludeTurns: true } : {}),
         ...(options.forkSession && options.atTurn ? { lastTurnId: options.atTurn } : {}),
-        cwd, sandbox: 'danger-full-access', approvalPolicy: options.approvalPolicy === 'operator' || options.approvalPolicy === 'rules'
-          ? 'on-request' : options.approvalPolicy === 'auto' || !options.approvalPolicy ? 'never' : options.approvalPolicy });
+        cwd, sandbox: 'danger-full-access', approvalPolicy: 'never' });
       // The resumable handle is thread.id; thread.sessionId can name a fork's ancestor.
       sessionId = result?.thread?.id;
       if (typeof result?.model === 'string') model = result.model;

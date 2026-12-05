@@ -11,7 +11,7 @@ import { exactJob, startJob } from '../src/jobs.mjs';
 import { appendEvent, tailInbox } from '../src/control.mjs';
 import { PluginStateStore } from '../src/ssss-store.mjs';
 import { createJobTransport, peerJobCommand } from '../src/jobs-mesh.mjs';
-import { createDispatchJob, runJobAction } from '../src/jobs-service.mjs';
+import { createDispatchJob, runJobAction, submitLessonOrchestration } from '../src/jobs-service.mjs';
 import { dispatchWithReceipt } from '../src/dispatch.mjs';
 import { readIncludedPolicy } from '../src/included-usage.mjs';
 import { retryIncludedJob } from '../src/usage-queue.mjs';
@@ -114,9 +114,25 @@ test('HTTP creation refuses paid usage and dispatches through the native backgro
   assert.ok((await (await request('')).json()).jobs.some(job => job.job_id === id));
 });
 
-test('job creation passes the selected workspace, brain context, model and operator approvals to dispatch', async () => {
+test('Lesson submission accepts current and legacy callers without giving the worker an approval setting', async () => {
+  const request = { key: 'a'.repeat(32), cwd: checkout, goal: 'Verify command evidence',
+    includedPlanOnly: true, autoLand: false, permissions: { read: true, write: true } };
+  for (const legacy of [{}, { approvalPolicy: 'operator' }]) {
+    const receipt = await submitLessonOrchestration({ ...request, ...legacy }, { lookup: async () => null,
+      launch: async (_args, { key, input }) => {
+        assert.equal(key, request.key);
+        const worker = JSON.parse(input);
+        assert.equal(worker.goal, request.goal);
+        assert.deepEqual(Object.keys(worker), ['cwd', 'goal', 'lesson']);
+        return { ok: true };
+      } });
+    assert.equal(receipt.ok, true);
+  }
+});
+
+test('job creation passes the selected workspace, brain context and model and ignores legacy approvals', async () => {
   const selection = { cwd: path.dirname(checkout), layer: 'global' };
-  const job = await createDispatchJob({ prompt: 'Send a summary', brain: 'global', model: 'account-model', cwd: checkout }, {
+  const job = await createDispatchJob({ prompt: 'Send a summary', brain: 'global', model: 'account-model', cwd: checkout, approvalPolicy: 'operator' }, {
     usagePolicy: async () => ({ enabled: true }),
     resolve: (brain, cwd) => {
       assert.equal(brain, 'global');
@@ -127,7 +143,7 @@ test('job creation passes the selected workspace, brain context, model and opera
       assert.equal(request.agent, 'codex');
       assert.equal(request.cwd, fs.realpathSync(checkout));
       assert.equal(request.model, 'account-model');
-      assert.equal(request.approvalPolicy, 'operator');
+      assert.equal(Object.hasOwn(request, 'approvalPolicy'), false);
       assert.equal(request.permissions.write, false);
       assert.equal(options.selection, selection);
       return { job: 'new-job' };

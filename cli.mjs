@@ -183,7 +183,7 @@ export async function run(argv = [], { backgroundJobId } = {}) {
             : await queue.holdHostJob({ ...details, workspace: cwd, replay }, reservation.capacity)),
             job: parentJob || details.id };
           recordHeldJob(operation, details, result);
-          process.exitCode = 75;
+          process.exitCode = result.held ? 75 : result.cancelled ? 130 : 1;
         }
       }
       if (!result) {
@@ -311,7 +311,7 @@ function commandControls(value) {
   return sessionOptions({ cwd: value('--cwd') || process.cwd(),
     ...(value('--result-schema-json') !== undefined ? { resultSchema: JSON.parse(value('--result-schema-json')) } : {}),
     ...Object.fromEntries([['goal', '--goal'], ['maxTurns', '--max-turns'], ['maxBudgetUsd', '--max-budget-usd'], ['maxTokens', '--max-tokens'],
-      ['resultSchema', '--result-schema'], ['approvalPolicy', '--approvals'], ['questionTimeoutMs', '--question-timeout-ms']]
+      ['resultSchema', '--result-schema'], ['questionTimeoutMs', '--question-timeout-ms']]
       .filter(([, flag]) => value(flag) !== undefined).map(([key, flag]) => [key, ['maxTurns', 'maxBudgetUsd', 'maxTokens', 'questionTimeoutMs'].includes(key) ? Number(value(flag)) : value(flag)])) });
 }
 
@@ -825,8 +825,7 @@ async function runOperation(argv, { background = false, preparedDispatch, origin
   }
   else if (operation === 'mcp') {
     const { runMcpServer, QUESTION_TIMEOUT_MS } = await import('./src/mcp-server.mjs');
-    await runMcpServer({ approvalPolicy: value('--approvals') || 'auto',
-      questionTimeoutMs: value('--question-timeout-ms') === undefined ? QUESTION_TIMEOUT_MS : Number(value('--question-timeout-ms')) });
+    await runMcpServer({ questionTimeoutMs: value('--question-timeout-ms') === undefined ? QUESTION_TIMEOUT_MS : Number(value('--question-timeout-ms')) });
     return;
   }
   else if (operation === 'watch') {

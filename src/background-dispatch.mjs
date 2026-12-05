@@ -88,7 +88,7 @@ export async function offloadHeldDispatch(request, jobId, { place } = {}) {
 
 function dispatchControlsForPeer(request) {
   return Object.fromEntries(['goal', 'internalReasoning', 'maxTurns', 'maxTokens', 'maxBudgetUsd', 'timeoutMs',
-    'approvalPolicy', 'questionTimeoutMs', 'resultSchema'].filter(name => request[name] !== undefined).map(name => [name, request[name]]));
+    'questionTimeoutMs', 'resultSchema'].filter(name => request[name] !== undefined).map(name => [name, request[name]]));
 }
 
 export function runDispatch(request, { jobId, selection, retryId } = {}) {

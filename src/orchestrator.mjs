@@ -449,7 +449,7 @@ async function runOrchestration(goal, options, save = async () => {}) {
   }
   const started = Date.now();
   const cwd = path.resolve(options.cwd || process.cwd());
-  const limits = Object.fromEntries([...LIMIT_FIELDS, 'approvalPolicy', 'questionTimeoutMs']
+  const limits = Object.fromEntries([...LIMIT_FIELDS, 'questionTimeoutMs']
     .filter(key => options[key] !== undefined).map(key => [key, options[key]]));
   let { plan, plannerReceipt, threadId, outcomes: savedOutcomes = [] } = options.checkpoint || {};
   if (options.lesson && !plan) {

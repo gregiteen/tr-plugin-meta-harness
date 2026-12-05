@@ -96,13 +96,13 @@ async function readReceipt(response) {
 
 async function withinDeadline(deadlineAt, run) {
   const remaining = deadlineAt - Date.now();
-  if (remaining <= 0) throw new Error('Deadline expired');
+  if (remaining <= 0) throw new DOMException('Deadline expired', 'TimeoutError');
   const controller = new AbortController();
   let timer;
   try {
     return await Promise.race([
       new Promise((_, reject) => {
-        timer = setTimeout(() => { controller.abort(); reject(new Error('Deadline expired')); }, remaining);
+        timer = setTimeout(() => { controller.abort(); reject(new DOMException('Deadline expired', 'TimeoutError')); }, remaining);
       }),
       run(controller.signal),
     ]);

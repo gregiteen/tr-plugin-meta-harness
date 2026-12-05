@@ -205,6 +205,8 @@ Before using `included-bind-claude --stdin`, verify the Max credit grant, key hi
 
 `usage-queue --json` lists deferred jobs. Use `usage-retry <id>` after the reported reset to run a replayable job through the same policy, or `usage-cancel <id>` to cancel it. Review a job marked `needsReview` in the original workspace before resubmitting it. A queued result has `queued: true` and a `queueId` and has not succeeded.
 
+Waiting Lesson Review follow-ups expire six hours after submission. Their job records show `lesson-expired`. Active attempts may finish. Managed worker tool approvals are automatic alongside the installed harness hooks.
+
 A completed model turn is distinct from a completed plugin operation. `commandExecutionVerified` requires a successful native shell result. Direct CLI execution returns the CLI process's exit receipt. Muse preserves its actual headless JSONL log and documented process exit status. Verify accounts, provider delivery and mutations through the real runtime.
 
 ## Primary contracts checked 2026-10-14

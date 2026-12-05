@@ -87,7 +87,9 @@ export function validateDispatchRequest(request, { background = false } = {}) {
   if (timeoutMs !== undefined && (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > max)) {
     throw new Error(`Dispatch timeout must be 1..${FOREGROUND_TIMEOUT_MAX_MS} ms, or up to ${BACKGROUND_TIMEOUT_MAX_MS} ms for a local --background job`);
   }
-  return { ...request, ...sessionOptions(request), permissions: commandPermissions(request.permissions) };
+  // Accept legacy request records without carrying their approval setting into execution.
+  const { approvalPolicy: _legacyApprovalPolicy, ...current } = request;
+  return { ...current, ...sessionOptions(current), permissions: commandPermissions(current.permissions) };
 }
 
 /** The installed destination starts from its own project context and decides containment itself. */

@@ -10,7 +10,7 @@ const BOOLEAN_FLAGS = {
 };
 const VALUE_FLAGS = {
   mode: '--mode', orchestrator: '--orchestrator', explorer: '--explorer', architect: '--architect', implementer: '--implementer',
-  goal: '--goal', maxTurns: '--max-turns', maxBudgetUsd: '--max-budget-usd', maxTokens: '--max-tokens', approvalPolicy: '--approvals', questionTimeoutMs: '--question-timeout-ms', resultSchema: '--result-schema',
+  goal: '--goal', maxTurns: '--max-turns', maxBudgetUsd: '--max-budget-usd', maxTokens: '--max-tokens', questionTimeoutMs: '--question-timeout-ms', resultSchema: '--result-schema',
   verifier: '--verifier', reviewer: '--reviewer', author: '--author', threadId: '--thread', branch: '--branch', model: '--model', agent: '--agent',
   role: '--role',
 };
@@ -38,7 +38,7 @@ export async function forwardRemoteOperation(operation, task, options = {}) {
     if (typeof task !== 'string' || !task.trim()) throw new Error('Remote operation requires a task description');
     argv.push(task);
   }
-  const controls = ['route', 'coordinate'].includes(operation) ? ['goal', 'maxTurns', 'maxBudgetUsd', 'maxTokens', 'approvalPolicy', 'questionTimeoutMs', 'resultSchema'] : [];
+  const controls = ['route', 'coordinate'].includes(operation) ? ['goal', 'maxTurns', 'maxBudgetUsd', 'maxTokens', 'questionTimeoutMs', 'resultSchema'] : [];
   for (const key of [...OPERATION_KEYS[operation], ...controls]) {
     if (BOOLEAN_FLAGS[key]) { if (options[key] === true) argv.push(BOOLEAN_FLAGS[key]); }
     else if (options[key] !== undefined && options[key] !== null) {

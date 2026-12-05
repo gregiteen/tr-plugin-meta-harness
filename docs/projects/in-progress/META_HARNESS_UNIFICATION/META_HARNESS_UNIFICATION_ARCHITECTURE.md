@@ -765,4 +765,8 @@ Ownership rules added after independent review (AH-08):
 - The drain offers at most one held row per admitting peer in each pass, up to four, using `readFleetCapacity`.
 ## Lesson Review recovery — AH-17
 
+The existing queue reconciliation expires waiting rows carrying Lesson metadata using their original `queuedAt`. Retry claims enforce the cutoff in the state transaction. Expiry cancels the row with an explicit reason and clears replay and review state while retaining the job ID and attempt history.
+
+Codex uses its existing `never` prompt mode. Claude keeps its regular managed launch options and gets an immediate response from the MCP permission callback. The callback has no operator or Decision branches. Genuine information requests still use the question path.
+
 The Total Recall producer retains ownership of Lesson evidence and disposition. Metaharness owns execution and recovery through the existing orchestration checkpoint and capacity drain. Route a retained attempt from its verified branch tip, with the prior failure and a request to verify previous effects first. Use the bootstrap PATH for the native child and explicitly permit the Lesson discovery and preflight commands under Claude's operator policy. Keep writes outside that allowlist subject to the original authorization.

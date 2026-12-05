@@ -650,4 +650,8 @@ A held read-only dispatch keeps its result contract and model role on the destin
 Offload destinations include the hosted Cloudroom account and Greg's Claude and Codex cloud runs, each admitted only on included subscription usage (AH-15).
 ## Lesson Review recovery — AH-17
 
+An internal Lesson follow-up still waiting six hours after submission expires. The job history identifies expiry as the reason. Active attempts may finish. Other queue work follows its existing lifetime policy.
+
+Managed jobs proceed with automatic tool approval. Legacy queued settings cannot introduce an interactive approval or delegate it to a model. Tool hooks and the worker submission guard still apply.
+
 Unattended Lesson follow-ups must receive their project instructions, find Total Recall in their execution environment, and be able to check and refresh preflight and use the approved discovery commands. Preserve applicable hook and operator authorization for other operations. Continue an unfinished Lesson goal on the original job, retry a transient Decision refusal that prevented launch, and check retained attempts before repeating work after a missing result. Keep verified completed stages and distinguish verified terminal failure from a hold. Recover recorded jobs without deleting the prior attempts.

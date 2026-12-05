@@ -97,7 +97,7 @@ export async function createDispatchJob(body, { launch = launchBackgroundDispatc
   try {
     request = validateDispatchRequest({
       prompt, agent, ...(model === undefined ? {} : { model }), cwd: cwd === undefined ? selection.cwd : workspace(cwd),
-      approvalPolicy: 'operator', ...controls, ...(role === undefined ? {} : { role }),
+      ...controls, ...(role === undefined ? {} : { role }),
       ...(offloaded === undefined ? {} : { offloaded }),
     }, { background: true });
   } catch (error) {
@@ -115,7 +115,7 @@ export async function submitLessonOrchestration(body, {
   launch = launchDetachedJob, lookup = orchestrationJob,
 } = {}) {
   if (process.env.TR_META_HARNESS_RUN) throw jobError(403, 'A managed worker cannot submit Metaharness jobs.');
-  const { key, cwd, goal, commandName, includedPlanOnly, autoLand, permissions, approvalPolicy } =
+  const { key, cwd, goal, commandName, includedPlanOnly, autoLand, permissions } =
     jobBody(body, ['key', 'cwd', 'goal', 'commandName', 'includedPlanOnly', 'autoLand', 'permissions', 'approvalPolicy']);
   if (!/^[a-f0-9]{32}$/.test(jobText(key, 'job key', 32))) throw jobError(400, 'Invalid job key.');
   jobText(goal, 'goal');
@@ -123,9 +123,8 @@ export async function submitLessonOrchestration(body, {
     throw jobError(400, 'Invalid command name.');
   }
   jobBody(permissions, ['read', 'write']);
-  if (includedPlanOnly !== true || autoLand !== false || permissions.read !== true ||
-      permissions.write !== true || approvalPolicy !== 'operator') {
-    throw jobError(403, 'Lesson jobs require included usage, operator approvals and review without publication.');
+  if (includedPlanOnly !== true || autoLand !== false || permissions.read !== true || permissions.write !== true) {
+    throw jobError(403, 'Lesson jobs require included usage and an isolated write workspace without publication.');
   }
   const workdir = workspace(jobText(cwd, 'workspace', 4096));
   if (!isGitRepo(workdir)) throw jobError(400, 'The lesson workspace is not a Git repository.');

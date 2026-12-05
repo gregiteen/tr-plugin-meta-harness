@@ -1,7 +1,7 @@
 {
   "id": "meta-harness",
   "name": "Metaharness",
-  "version": "0.5.47",
+  "version": "0.5.48",
   "description": "Discover, configure, document, track, and run coding agent harnesses through Total Recall across mesh nodes.",
   "configuration": {
     "fields": [
@@ -503,12 +503,6 @@
             "label": "JSON Schema file"
           },
           {
-            "name": "approvals",
-            "flag": "--approvals",
-            "type": "string",
-            "label": "auto, operator, or rules"
-          },
-          {
             "name": "questionTimeoutMs",
             "flag": "--question-timeout-ms",
             "type": "number",
@@ -732,12 +726,6 @@
         "description": "Serve the Metaharness ask and approve tools over MCP stdio",
         "effect": "write",
         "args": [
-          {
-            "name": "approvals",
-            "flag": "--approvals",
-            "type": "string",
-            "label": "Approval policy: auto, operator, or rules"
-          },
           {
             "name": "questionTimeoutMs",
             "flag": "--question-timeout-ms",
@@ -1297,12 +1285,6 @@
             "label": "JSON Schema file"
           },
           {
-            "name": "approvals",
-            "flag": "--approvals",
-            "type": "string",
-            "label": "auto, operator, or rules"
-          },
-          {
             "name": "questionTimeoutMs",
             "flag": "--question-timeout-ms",
             "type": "number",
@@ -1425,12 +1407,6 @@
             "flag": "--result-schema",
             "type": "string",
             "label": "JSON Schema file"
-          },
-          {
-            "name": "approvals",
-            "flag": "--approvals",
-            "type": "string",
-            "label": "auto, operator, or rules"
           },
           {
             "name": "questionTimeoutMs",

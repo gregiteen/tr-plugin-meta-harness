@@ -190,7 +190,7 @@ test('native questions use the operator inbox and acknowledge the answer', { tim
 
 test('native approval requests use the auto policy without an operator reply', { timeout: 10000 }, async t => {
   const f = fixture(t, 'codex', { approval: true });
-  const result = await f.run({ approvalPolicy: 'auto' });
+  const result = await f.run({ approvalPolicy: 'operator' });
   assert.equal(result.ok, true, result.error);
   assert.equal(f.calls().find(c => c.id === 900 && !c.method).result.decision, 'accept');
 });
@@ -219,7 +219,7 @@ test('portable remote bundle runs after materialization and contains all session
 });
 
 test('schema and CLI controls reject invalid limits and validate nested JSON', () => {
-  for (const options of [{ maxTokens: -1 }, { maxTurns: 1.5 }, { maxBudgetUsd: -1 }, { approvalPolicy: 'yes' }]) assert.throws(() => sessionOptions(options));
+  for (const options of [{ maxTokens: -1 }, { maxTurns: 1.5 }, { maxBudgetUsd: -1 }]) assert.throws(() => sessionOptions(options));
   assert.deepEqual(parseArguments(['route', 'task', '--goal', 'goal', '--max-tokens', '10', '--result-schema', 'result.json']).positional, ['task']);
   const schema = { type: 'object', additionalProperties: false, required: ['items'], properties: { items: { type: 'array', items: { type: 'integer', minimum: 1 } } } };
   assert.deepEqual(validateSchema(schema, { items: [1, 2] }), []);
