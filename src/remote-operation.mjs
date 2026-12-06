@@ -17,7 +17,7 @@ const VALUE_FLAGS = {
 const OPERATION_KEYS = {
   route: ['execute', 'gate', 'jev', 'preferLocal', 'preferFrontier', 'allowUnknownAuth', 'model', 'agent', 'role'],
   coordinate: ['execute', 'gate', 'autoReview', 'allowSameFamily', 'allowUnknownAuth', 'mode', 'orchestrator', 'explorer', 'architect', 'implementer', 'verifier', 'reviewer', 'branch', 'model'],
-  review: ['staged', 'allowUnknownAuth', 'reviewer', 'author', 'threadId'],
+  review: ['staged', 'allowUnknownAuth', 'allowSameFamily', 'reviewer', 'author', 'threadId'],
 };
 
 export async function forwardRemoteOperation(operation, task, options = {}) {

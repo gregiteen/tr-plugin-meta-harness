@@ -1,3 +1,7 @@
+## Operator-approved same-family reviews
+
+Store explicit approval with the queued orchestration controls. Carry it through routing, continuation, and closeout to the read-only review snapshot. Record same-family review provenance separately from different-family review. A pre-dispatch admission refusal can retry after approval. An uncertain write keeps its existing review hold.
+
 ## Human-readable queued job names
 
 Project titles from the saved task and workspace in the existing queue. Retain explicit titles when supplied. Resolve retry metadata from the parent before writing the receipt. Use the same title in the CLI, job history and Jobs API.

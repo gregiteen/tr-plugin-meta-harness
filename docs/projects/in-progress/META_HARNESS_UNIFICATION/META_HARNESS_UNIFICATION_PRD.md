@@ -1,3 +1,7 @@
+## Operator-approved same-family reviews
+
+Permit a separate same-family review when the operator explicitly approves it. Keep the current review verdict, exact diff, usage, model, and release gate requirements. Give a waiting orchestration the same approval without replacing its ID or discarding saved progress.
+
 ## Human-readable queued job names
 
 Display a concise, redacted task title when a managed job enters the queue. Use that same title and project for retries. Existing jobs with saved task text need readable names as soon as the updated runtime reads them.

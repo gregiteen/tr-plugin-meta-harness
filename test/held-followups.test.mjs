@@ -2,8 +2,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { randomUUID } from 'node:crypto';
 import os from 'node:os';
-import { addQueuedFollowUp, holdHostJob, retryIncludedJob, cancelIncludedJob } from '../src/usage-queue.mjs';
+import { addQueuedFollowUp, allowSameFamilyReview, checkpointOrchestrationJob,
+  finishOrchestrationJob, holdHostJob, retryIncludedJob, cancelIncludedJob, startOrchestrationJob } from '../src/usage-queue.mjs';
 import { withFollowUps } from '../src/orchestrator.mjs';
+import { enforceIncludedUsage } from '../src/included-usage.mjs';
 
 const capacity = { ok: true, schemaVersion: 1, observedAt: new Date().toISOString(), loadPerCore: 2, saturated: true,
   runningManagedJobs: 0, verdict: 'hold', reasons: ['load-per-core-limit'], limits: { maxLoadPerCore: 0.85, maxManagedJobs: 4 } };
@@ -40,4 +42,40 @@ test('a follow-up is refused for a job that is no longer waiting, and for a non-
 test('withFollowUps leaves a task without follow-ups unchanged', () => {
   assert.equal(withFollowUps('task', []), 'task');
   assert.equal(withFollowUps('task', undefined), 'task');
+});
+
+test('operator approval re-arms a pre-dispatch hold with its original plan and ID', async () => {
+  await enforceIncludedUsage();
+  const id = `held-${randomUUID()}`;
+  const checkpoint = {
+    phase: 'between-steps', plan: { subtasks: [{ id: 'audit' }] }, inFlight: [],
+    outcomes: [{ id: 'audit', ok: false, failureKind: 'not-ready', branch: null }],
+  };
+  await startOrchestrationJob(id, 'Release the fixture plugin', os.tmpdir(), {});
+  await checkpointOrchestrationJob(id, checkpoint);
+  const held = await finishOrchestrationJob(id, { ok: false, failureKind: 'not-ready' });
+  assert.equal(held.canRetry, false);
+  const approved = await allowSameFamilyReview(id);
+  assert.equal(approved.id, id);
+  assert.equal(approved.canRetry, true);
+  await retryIncludedJob(id, { orchestrate: async (_task, options) => {
+    assert.equal(options.orchestrationId, id);
+    assert.equal(options.allowSameFamily, true);
+    assert.deepEqual(options.checkpoint, checkpoint);
+    return finishOrchestrationJob(id, { ok: true });
+  } });
+});
+
+test('a same-family approval preserves an existing review hold on uncertain work', async () => {
+  const id = `held-${randomUUID()}`;
+  await startOrchestrationJob(id, 'Inspect the fixture branch', os.tmpdir(), {});
+  await checkpointOrchestrationJob(id, {
+    plan: { subtasks: [{ id: 'write' }] }, inFlight: [],
+    outcomes: [{ id: 'write', ok: false, failureKind: 'not-ready', branch: 'meta-harness/fixture' }],
+  });
+  await finishOrchestrationJob(id, { ok: false, failureKind: 'not-ready' });
+  const approved = await allowSameFamilyReview(id);
+  assert.equal(approved.needsReview, true);
+  assert.equal(approved.canRetry, false);
+  await cancelIncludedJob(id);
 });

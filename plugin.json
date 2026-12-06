@@ -1,7 +1,7 @@
 {
   "id": "meta-harness",
   "name": "Metaharness",
-  "version": "0.5.54",
+  "version": "0.5.55",
   "description": "Discover, configure, document, track, and run coding agent harnesses through Total Recall across mesh nodes.",
   "configuration": {
     "fields": [
@@ -997,6 +997,21 @@
         "timeout_ms": 600000
       },
       {
+        "name": "usage-allow-same-family",
+        "description": "Authorize a separate same-family reviewer for one waiting orchestration",
+        "effect": "write",
+        "output": "json",
+        "args": [
+          {
+            "name": "job",
+            "type": "string",
+            "label": "Waiting orchestration ID",
+            "required": true,
+            "positional": true
+          }
+        ]
+      },
+      {
         "name": "usage-cancel",
         "description": "Cancel a waiting included usage job",
         "effect": "write",
@@ -1832,7 +1847,7 @@
       },
       {
         "name": "review",
-        "description": "Execute automated adversarial cross-model code review on Git diffs, PR branches, or staged changes",
+        "description": "Execute automated adversarial code review on Git diffs, PR branches, or staged changes",
         "effect": "write",
         "output": "json",
         "args": [
@@ -1859,6 +1874,12 @@
             "flag": "--author",
             "type": "string",
             "label": "Harness that wrote the code, excluded with its model family"
+          },
+          {
+            "name": "allowSameFamily",
+            "flag": "--allow-same-family",
+            "type": "boolean",
+            "label": "Allow an operator-approved fresh same-family review"
           },
           {
             "name": "thread",

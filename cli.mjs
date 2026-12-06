@@ -566,10 +566,16 @@ async function runOperation(argv, { background = false, preparedDispatch, origin
     result = { ok: true, original: original.id, sessionId: status?.session_id || null,
       successors: jobSuccessors(original.id, original.record.startedAt, status?.session_id) };
   }
-  else if (['usage-queue', 'usage-retry', 'usage-recover', 'usage-cancel', 'usage-priority', 'usage-reconcile', 'usage-drain',
+  else if (['usage-queue', 'usage-retry', 'usage-recover', 'usage-cancel', 'usage-priority', 'usage-allow-same-family', 'usage-reconcile', 'usage-drain',
     'usage-auth-preview', 'usage-auth-rearm'].includes(operation)) {
     const queue = await import('./src/usage-queue.mjs');
     if (operation === 'usage-queue') result = { ok: true, jobs: await queue.listIncludedJobs() };
+    else if (operation === 'usage-allow-same-family') {
+      if (positional.length !== 1 || args.slice(1).some(arg => arg.startsWith('--') && arg !== '--json')) {
+        throw new Error('Use usage-allow-same-family <job> [--json].');
+      }
+      result = { ok: true, job: await queue.allowSameFamilyReview(positional[0]) };
+    }
     else if (operation === 'usage-drain') {
       const eligible = await queue.drainableJobs(await queue.eligibleRetries());
       if (!eligible.length) result = { ok: true, status: 'idle' };
@@ -718,7 +724,9 @@ async function runOperation(argv, { background = false, preparedDispatch, origin
   }
   else if (operation === 'reviews') result = { ok: true, reviews: readReviews() };
   else if (operation === 'review') {
-    result = await executeCodeReview({ target: positional[0] || null, reviewer: value('--reviewer'), author: value('--author'), threadId: value('--thread'), staged: has('--staged'), node: value('--node') || 'local', cwd: value('--cwd'), allowUnknownAuth: has('--allow-unknown-auth'), ...remoteTimeout() });
+    result = await executeCodeReview({ target: positional[0] || null, reviewer: value('--reviewer'), author: value('--author'),
+      threadId: value('--thread'), staged: has('--staged'), node: value('--node') || 'local', cwd: value('--cwd'),
+      allowUnknownAuth: has('--allow-unknown-auth'), allowSameFamily: has('--allow-same-family'), ...remoteTimeout() });
     if (!result.ok) process.exitCode = 1;
   }
   else if (operation === 'learn') {

@@ -2,6 +2,11 @@
 
 > **Project status**: On hold for Project Manager dispatch. Development and verification continue directly under the Total Recall rule `metaharness-work-direct-only`.
 
+## Operator-approved same-family reviews
+
+- [ ] Verify and release the same-family policy across new jobs, queued replay, and closeout.
+- [ ] Verify the Decision and Core jobs retain their original IDs and launch only eligible Codex sessions.
+
 ## Human-readable queued job names
 
 - [ ] Replace retry job IDs in titles with the original task name and verify existing queue rows.

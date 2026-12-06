@@ -1,7 +1,7 @@
 ---
 name: meta-harness
 description: Discover, route, coordinate, review and run coding agent harnesses through Total Recall across mesh nodes.
-version: 0.5.54
+version: 0.5.55
 repo_scoped: false
 ---
 
@@ -116,6 +116,7 @@ capsule. The reasoning allowance, one-turn limit and usage controls still apply.
 - A read-only background dispatch that this node holds for host capacity first offers itself to the least-loaded mesh node whose fresh capacity reading admits it. The job keeps its ID, result schema and model role. A workspace with no registered project runs from the destination's global brain workspace. A destination that refuses the create passes the job to the next node. When no node takes it, the job is held here as before. Writing dispatches always stay on their owning checkout.
 - `capacity-status --json`: live load per core, CPU saturation, active managed jobs, and the admission verdict for this node. Add `--all` to include every recorded mesh node and explicit offline or missing-data statuses, `--cloudroom` for subscription admission, or `--count-only` for just the local managed-job count. The plugin settings `maxLoadPerCore` and `maxManagedJobs` default to 0.85 and 4 on every node.
 - `usage-queue`, `usage-retry <job>`, `usage-cancel <job>`: jobs waiting for host capacity or included usage. A capacity hold reports its reason and keeps the original job ID. Follow that ID with `watch`.
+- `usage-allow-same-family <job>`: record an operator's approval for a fresh same-family reviewer after an orchestration is already waiting. The job keeps its ID, checkpoints and requirements for source verification, review verdicts and validation. A hold before work can retry. Holds involving uncertain writes retain their existing review requirement.
 - `usage-priority <job> --priority <mission|critical|high|normal|background>`: move a waiting job in the drain order. The next drain uses the new priority. `mission` is only for work the owner names mission-critical; it drains ahead of operator alerts.
 - `successors <original-job>`: find newer receipts on the owning node from explicit parent links and the recorded native session. Verify each matching job's objective and result before deciding whether to continue.
 - `usage-recover <original-job> --resets-at <UTC timestamp> [--apply]`: preview or register a historical Claude dispatch that ended as an agent error despite a recorded native quota failure. The owner checks the exact saved session, reset, newer receipts, workspace, and prior tool use. Applying a verified recovery queues the original ID for the normal usage drain. A missing workspace or uncertain write needs the originating owner's continuation procedure.
@@ -133,6 +134,8 @@ capsule. The reasoning allowance, one-turn limit and usage controls still apply.
 - `docs-ensure [--agent <id>]`, `docs-sources`, `docs-read --agent <id> --url <url>`: refresh missing documentation, list approved sources, read cached pages.
 
 Other options: `watch --tail <n>`; `reply|approve|interrupt|goal --local-delivery` (set by remote delivery, not by hand); `learn --void <id> --reason <text>`; `alerts check --threshold <percent>`; `threads --title --summary --status --platform --branch`; `review --allow-unknown-auth`; `coordinate --allow-unknown-auth`; `router-benchmark --core-root <path> --allow-catalog-change`.
+
+Use `orchestrate --allow-same-family` or `review --allow-same-family` only when the operator approves this policy. The review launches in a separate read-only session using the configured review profile and records `same-family-authorized` if author and reviewer share a family. Review without this policy requires a different model family.
 
 Repair jobs from System Monitor alerts run only on Claude Opus or Codex `gpt-6.2-sol`. Operator Alerts routes them with `route --role repair` and dispatches with `"role": "repair"` and the routed exact model. Routing offers no other pair, and dispatch refuses any other model, fallback or a missing model.
 

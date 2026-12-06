@@ -1,3 +1,7 @@
+## Operator-approved same-family reviews
+
+The Decision orchestration planned successfully with Codex and stopped before worker dispatch. The configured worker and reviewer profiles both contain Codex, while orchestration admission requires another family by default. The existing same-family flag relaxes worker admission but does not reach review during closeout or native continuation. A waiting job cannot change the flag through a text follow-up.
+
 ## Human-readable queued job names
 
 The Mac mini showed retry titles `Mxabwh9x-b43fb801` and `Request-5eb13657549bec0ba8f78da7ba8f2dec` in active job receipts. The retry command used its positional parent ID as task text. Queue rows retained the original tasks and workspaces but exposed no dedicated title.

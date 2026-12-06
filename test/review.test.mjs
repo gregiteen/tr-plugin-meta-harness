@@ -158,6 +158,27 @@ test('review skips generated surfaces, lists untracked files, and refuses a same
   await assert.rejects(executeCodeReview({ cwd, author: 'codex', reviewer: 'codex', availableHarnesses: ['codex'] }), /model family/);
 });
 
+test('an authorized same-family review uses a fresh read-only snapshot and records its provenance', async t => {
+  const { cwd } = repo(t);
+  fs.writeFileSync(path.join(cwd, 'a.txt'), 'review this change\n');
+  let requests = 0;
+  const result = await executeCodeReview({
+    cwd, author: 'codex', availableHarnesses: ['codex'], allowSameFamily: true,
+    dispatchFn: async request => {
+      requests += 1;
+      assert.equal(request.agent, 'codex');
+      assert.notEqual(request.cwd, cwd);
+      assert.equal(request.permissions.write, false);
+      assert.equal(request.sessionId, undefined);
+      return { ok: true, response: JSON.stringify({ verdict: 'APPROVE' }) };
+    },
+  });
+  assert.equal(requests, 1);
+  assert.equal(result.review.author, 'codex');
+  assert.equal(result.review.reviewer, 'codex');
+  assert.equal(result.review.independence, 'same-family-authorized');
+});
+
 test('review pins staged contents and commit targets independently of current files', async t => {
   const { cwd, git } = repo(t);
   fs.writeFileSync(path.join(cwd, 'a.txt'), 'staged\n'); git('add', 'a.txt');

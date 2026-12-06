@@ -1,3 +1,7 @@
+## Verify operator-approved same-family reviews
+
+Exercise an authorized Codex reviewer in a fresh read-only snapshot and retain the default family exclusion. Replay a pre-dispatch hold with its original checkpoint and verify that uncertain work retains its hold. Confirm manifest and skill coverage, then verify the installed operation against the existing owned jobs.
+
 ## Verify queued job names
 
 Exercise legacy queue rows, a new capacity hold and its retry, redaction, and the Jobs API response. Verify the installed CLI against existing queue records after release.

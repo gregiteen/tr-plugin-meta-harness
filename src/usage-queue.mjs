@@ -521,6 +521,26 @@ export async function setIncludedJobPriority(id, priority) {
   })));
 }
 
+/** Authorize a fresh same-family review without replacing the job or its saved work. */
+export async function allowSameFamilyReview(id) {
+  if (process.env.TR_META_HARNESS_RUN) throw new Error('Only the operator may change the review policy.');
+  return mutateQueue(jobs => publicJob(updateJob(jobs, id, job => {
+    if (job.status !== 'waiting' || job.replay?.kind !== 'orchestrate') {
+      throw new Error('Choose a waiting orchestration job.');
+    }
+    const checkpoint = job.replay.checkpoint;
+    const refusedBeforeWork = job.reason === 'not-ready' && checkpoint?.plan &&
+      !checkpoint.inFlight?.length && checkpoint.outcomes?.some(outcome =>
+        outcome.failureKind === 'not-ready' && !outcome.ok && !outcome.branch && !outcome.continuation) &&
+      checkpoint.outcomes.every(outcome => !outcome.ok && !outcome.branch && !outcome.continuation && !outcome.pendingLanding);
+    return {
+      ...job,
+      needsReview: refusedBeforeWork ? false : job.needsReview,
+      replay: { ...job.replay, controls: { ...job.replay.controls, allowSameFamily: true } },
+    };
+  })));
+}
+
 /**
  * Chat sends follow-ups to the same job. A held orchestration has a result but stays open in this queue,
  * so its follow-ups are kept here and given to the resumed run (AH-14).

@@ -305,6 +305,7 @@ export async function recoverSubtask(subtask, failedResult, {
         jobId,
         `Continue from the saved session and finish "${subtask.title}". Verify all tests pass before completing.`,
         { ...(recordedAttempt ? { recordedAttempt, gate: routeOptions.gate, gateOptions: routeOptions.gateOptions } : {}),
+          ...(routeOptions.allowSameFamily ? { allowSameFamily: true } : {}),
           ...(routeOptions.timeoutMs ? { deadlineMs: routeOptions.timeoutMs } : {}) },
       );
       if (resumed?.ok) {
@@ -668,6 +669,7 @@ async function runOrchestration(goal, options, save = async () => {}) {
         allowUnknownAuth: options.allowUnknownAuth === true,
         availableHarnesses: options.availableHarnesses, role: 'Subtask Implementer',
         requireIndependentVerifier: options.allowSameFamily !== true,
+        allowSameFamily: options.allowSameFamily === true,
         stageContext: { parentGoal: goal, title: subtask.title, dependencies: subtask.dependsOn },
       };
 
@@ -688,6 +690,7 @@ async function runOrchestration(goal, options, save = async () => {}) {
             evidence: { goalCheck: saved.goalCheck ?? null, gate: saved.gate ?? null }, dispatchFn: options.dispatchFn,
             ...(waitingReview.publishedCommit ? { publishedCommit: waitingReview.publishedCommit } : {}),
             allowUnknownAuth: options.allowUnknownAuth === true, availableHarnesses: options.availableHarnesses,
+            allowSameFamily: options.allowSameFamily === true,
             retryId: options.orchestrationId });
           runResult = { ...closeout, branch: waitingReview.branch, commit: waitingReview.commit,
             baseCommit: waitingReview.baseCommit, harness: waitingReview.author, gate: closeout.gate ?? saved.gate, goalCheck: saved.goalCheck };
@@ -714,6 +717,7 @@ async function runOrchestration(goal, options, save = async () => {}) {
             runResult = await resumeFn(options.orchestrationId, withFollowUps(message, options.followUps), {
               recordedAttempt: savedAttempt, gate: routeOpts.gate, gateOptions: routeOpts.gateOptions,
               dispatchFn: options.dispatchFn, ...(options.lesson ? { lesson: true } : {}),
+              allowSameFamily: routeOpts.allowSameFamily,
               ...(routeOpts.timeoutMs ? { deadlineMs: routeOpts.timeoutMs } : {}),
             });
           } catch (error) {

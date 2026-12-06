@@ -4,8 +4,8 @@
  * Runs automated code reviews across integrated agent platforms (claude, codex, agy,
  * grok, dsh, hermes, etc.).
  *
- * Golden Rule: The Reviewer MUST belong to a distinct model family from the Author / Implementer
- * to eliminate self-confirmation bias.
+ * Reviews use a fresh read-only session. A different model family is required
+ * unless the operator explicitly authorized a same-family review.
  */
 
 import { spawnSync } from 'node:child_process';
@@ -223,7 +223,7 @@ async function executeLocalReview(options, selection) {
   const reviewRouteOptions = {
     ...options, cwd, agent: undefined, availableHarnesses, role: 'Reviewer', permissions: { read: true, write: false },
     ...(options.reviewer ? { requiredHarness: options.reviewer } : {}),
-    includedUsageOnly: options.includedUsageOnly === true, independentFrom: author,
+    includedUsageOnly: options.includedUsageOnly === true, independentFrom: options.allowSameFamily === true ? null : author,
   };
   let route = await routeTask(task, {
     ...reviewRouteOptions,
@@ -250,8 +250,12 @@ async function executeLocalReview(options, selection) {
       reviewer = available;
       const authorFamily = ADAPTER_CATALOG[author]?.family || null;
       const reviewerFamily = ADAPTER_CATALOG[reviewer.id]?.family || reviewer.family || null;
-      if (author && (reviewer.id === author || (authorFamily && authorFamily === reviewerFamily))) throw new Error(`${reviewer.id} shares a model family with the author ${author}, so it cannot review this independently`);
-      independence = author ? 'verified' : 'unverified: the author was not named';
+      const sameFamily = author && (reviewer.id === author || (authorFamily && authorFamily === reviewerFamily));
+      if (sameFamily && options.allowSameFamily !== true) {
+        throw new Error(`${reviewer.id} shares a model family with the author ${author}, so it cannot review this independently`);
+      }
+      independence = sameFamily ? 'same-family-authorized'
+        : author ? 'verified' : 'unverified: the author was not named';
       selection.reviewer = reviewer.id;
       result = await dispatchWithReceipt({
         agent: reviewer.id, node: 'local', cwd: snapshot.directory, contextCwd: cwd, contextTask: task,

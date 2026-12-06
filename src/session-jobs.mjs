@@ -40,7 +40,8 @@ function routedSession(job, attempt) {
 }
 
 export async function continueJob(target, text, { fork = false, atTurn, dispatchFn, reviewFn, execFileFn = promisify(execFile), timeoutMs = 30000,
-  deadlineMs, background = false, recordedAttempt, gate = false, gateOptions, includedUsageOnly = false, lesson = false } = {}) {
+  deadlineMs, background = false, recordedAttempt, gate = false, gateOptions, includedUsageOnly = false, lesson = false,
+  allowSameFamily = false } = {}) {
   const job = recordedAttempt ? { id: target, result: recordedAttempt } : resolveJob(target);
   const retryId = recordedAttempt || includedUsageOnly ? target : undefined;
   if (!fork && !job.result) throw new Error('Resume requires a finished job; use reply for a running job.');
@@ -140,7 +141,7 @@ export async function continueJob(target, text, { fork = false, atTurn, dispatch
   } finally { if (!keep) removeWorktree(cwd, directory); }
   if (!result.ok) return result;
   const closeout = await closeOutJob({ cwd, branch, baseCommit, commit: result.commit, author: saved.request.agent, task: text,
-    evidence: { goalCheck: result.goalCheck, gate: result.gate }, dispatchFn, reviewFn, retryId,
+    evidence: { goalCheck: result.goalCheck, gate: result.gate }, dispatchFn, reviewFn, retryId, allowSameFamily,
     ...(lesson ? { autoLand: false } : {}),
     includedUsageOnly: lesson || saved.request.includedPlanOnly === true, allowUnknownAuth: saved.request.allowUnknownAuth === true });
   return { ...result, ...closeout };

@@ -219,6 +219,7 @@ export async function executeRoutedTask(task, options = {}) {
         evidence: reviewEvidence(options.jobId || process.env.TR_METAHARNESS_JOB, attempt), superseded,
         dispatchFn: options.dispatchFn, reviewFn: options.reviewFn, reviewer: options.reviewer,
         allowUnknownAuth: options.allowUnknownAuth === true, availableHarnesses: options.availableHarnesses,
+        allowSameFamily: options.allowSameFamily === true,
         autoLand: options.autoLand, includedUsageOnly: options.includedPlanOnly === true || selection.requiresIncludedUsage === true, retryId: options.retryId });
       Object.assign(attempt, { ok: closeout.ok, review: closeout.review, failureKind: closeout.failureKind, error: closeout.error,
         ...(closeout.needsLanding ? { needsLanding: true } : {}) });

@@ -123,7 +123,7 @@ export async function npmRelease(directory, { name, version }, commit, { publish
 }
 
 export async function closeOutJob({ cwd, branch, baseCommit, commit = baseCommit, author, task, evidence, threadId, verifyCandidate,
-  dispatchFn, reviewer, availableHarnesses, allowUnknownAuth, includedUsageOnly, retryId, reviewFn, superseded = [], autoLand = true,
+  dispatchFn, reviewer, availableHarnesses, allowUnknownAuth, allowSameFamily, includedUsageOnly, retryId, reviewFn, superseded = [], autoLand = true,
   publishedCommit, releaseFn = npmRelease }) {
   let directory, review, landing, gate, release;
   let phase = 'landing';
@@ -131,7 +131,7 @@ export async function closeOutJob({ cwd, branch, baseCommit, commit = baseCommit
     phase = 'review-unavailable';
     const { executeCodeReview, reviewUnavailable, reviewBlocksPush } = await import('./review.mjs');
     review = await (reviewFn || executeCodeReview)({ cwd, author, task, evidence, threadId,
-      target, dispatchFn, reviewer, availableHarnesses, allowUnknownAuth, includedUsageOnly, retryId });
+      target, dispatchFn, reviewer, availableHarnesses, allowUnknownAuth, allowSameFamily, includedUsageOnly, retryId });
     if (review?.ok !== true || reviewUnavailable(review)) {
       throw new Error(review?.error || review?.reviewStoreError || review?.review?.summary || 'The reviewer gave no verdict.');
     }
