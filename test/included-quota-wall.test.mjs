@@ -133,6 +133,35 @@ test('a route admits Codex only when its probe verifies allowance', async () => 
   }
 });
 
+test('a route never probes or defers to a harness outside the current profile or stage', async () => {
+  const resetsAt = reset();
+  const configuration = { routingProfiles: JSON.stringify({ default: [
+    { harness: 'codex', model: 'codex-fixture-model' },
+  ] }) };
+  const policy = { enabled: true, claudePlan: { organization: 'fixture-max-organization' } };
+  const base = { ...fixture, configuration, policy, inspect, fleet };
+  const admit = async harness => {
+    assert.equal(harness, 'codex');
+    return { ok: true };
+  };
+
+  const initial = await routeTask(CODEX_TASK, { ...base, admit });
+  assert.equal(initial.selected, 'codex');
+  assert.deepEqual(initial.candidates, [{ harness: 'codex', model: 'codex-fixture-model' }]);
+
+  const stage = { ...base, excludeHarnesses: ['codex'], admit: () => assert.fail('a harness outside the stage was probed') };
+  const quotaReceipts = [
+    quotaRefusal({ harness: 'claude', billingMode: 'included', resetsAt }),
+    quotaRefusal({ billingMode: 'included', resetsAt }),
+  ];
+  for (const receipts of [async () => [], async () => quotaReceipts]) {
+    const route = await routeTask(CODEX_TASK, { ...stage, receipts });
+    assert.equal(route.selected, null);
+    assert.equal(route.failureKind, 'not-ready');
+    assert.equal(route.deferred, null);
+  }
+});
+
 test('with no included harness ready, a route selects none and defers to the quota reset, never the catalog', async () => {
   await enabledPolicy();
   // Claude is not signed in; Codex is the only ready harness, and it is out of quota.

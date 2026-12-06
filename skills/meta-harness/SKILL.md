@@ -1,13 +1,15 @@
 ---
 name: meta-harness
 description: Discover, route, coordinate, review and run coding agent harnesses through Total Recall across mesh nodes.
-version: 0.5.53
+version: 0.5.54
 repo_scoped: false
 ---
 
 # Metaharness
 
 Managed jobs use their harness's normal tools and hooks. Workers perform their own assignments and may inspect Metaharness. Job submission belongs to the operator and orchestrator. A read-only retry that hits quota before launch keeps its job ID and limits. The orchestrator checks included plans first. Eligible metered recovery uses the exact model in the configured DSH binding.
+
+Automatic routing checks the current profile and stage exclusions before probing provider allowance. Decisions can select only currently admitted harness and model pairs. A quota refusal from an unused route cannot replace the actual failure of a worker that ran.
 
 Fleet maintenance limits each harness to two minutes and verifies its version before reporting it current. A single-harness run with `--agent` can use the full maintenance budget.
 

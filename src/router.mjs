@@ -308,6 +308,9 @@ export async function routeTask(taskDescription, options = {}) {
   const exclusions = new Map(pool.excluded.map(row => [row.harness, row]));
   const ready = new Set(pool.ready.map(row => row.id));
   const familyOf = id => pool.ready.find(row => row.id === id)?.family || ADAPTER_CATALOG[id]?.family || null;
+  const inScope = harness => !options.excludeHarnesses?.includes(harness) &&
+    (!approvedPairs || approvedPairs.some(pair => pair.harness === harness &&
+      (options.model === undefined || pair.model === options.model)));
   const quotaReport = await inspectQuotas({
     ...options, node: 'local', policy,
     inspect: async () => ({ agents: pool.agents }),
@@ -326,9 +329,11 @@ export async function routeTask(taskDescription, options = {}) {
     const reject = (reason, failureKind, resetsAt = null) => {
       excluded = { harness, reason, failureKind, resetsAt };
     };
-    if (ready.has(harness)) {
-      if (options.excludeHarnesses?.includes(harness)) reject('already attempted or excluded by stage scope', 'scope');
-      else if ((options.includedPlanOnly || options.includedUsageOnly) && (!policy.enabled || policy.openRouter?.[harness])) {
+    if (!inScope(harness)) {
+      reject(options.excludeHarnesses?.includes(harness) ? 'already attempted or excluded by stage scope'
+        : 'outside the approved model scope', 'scope');
+    } else if (ready.has(harness)) {
+      if ((options.includedPlanOnly || options.includedUsageOnly) && (!policy.enabled || policy.openRouter?.[harness])) {
         reject('requires verified included usage', 'billing-policy');
       } else if (policy.enabled && policy.openRouter?.[harness]) {
         reject('metered binding requires an explicit harness override', 'billing-policy');
@@ -357,7 +362,7 @@ export async function routeTask(taskDescription, options = {}) {
     }
     // The account admission probe can refresh the native model cache.
     let native;
-    if (harness === 'codex' && agent.installed) {
+    if (harness === 'codex' && agent.installed && inScope(harness)) {
       native = options.codexModels
         ? { ids: options.codexModels() ?? [], source: 'Codex account model list' } : codexAccountInventory();
     } else if (harness === 'claude' && !excluded) {
@@ -476,13 +481,16 @@ export async function routeTask(taskDescription, options = {}) {
   const warnings = [];
   if (usage?.usedPercent > 85) warnings.push(`${selection.harness} is at ${usage.usedPercent}% measured usage.`);
   if (METERED_HARNESSES.has(selection.harness)) warnings.push(`${selection.harness} bills per token.`);
+  const deferred = excluded.find(row => row.failureKind === 'quota' &&
+    (!options.requiredHarness || row.harness === options.requiredHarness) &&
+    (!independentFrom || (row.harness !== independentFrom && familyOf(row.harness) !== familyOf(independentFrom))));
   return {
     ...base, ...selection, selected: selection.harness ?? null, model: selection.model ?? null,
     selectedFamily: selectedHarness?.family ?? null, selectedName: selectedHarness?.name ?? null, candidates, excluded, warnings,
     decisionReceipt: selection.stateHash ? { id: selection.decisionId ?? null, model: selection.decisionModel ?? null,
       stateHash: selection.stateHash, candidates: candidateEvidence, catalogSources: state.catalogSources } : null,
     ...(selection.ok && policy.enabled ? { requiresIncludedUsage: true } : {}),
-    ...(!selection.ok && !candidates.length && policy.enabled ? { deferred: excluded.find(row => row.failureKind === 'quota') || null } : {}),
+    ...(!selection.ok && !candidates.length && policy.enabled ? { deferred: deferred || null } : {}),
     quotaSnapshot: { selectedHarnessStatus: usage?.status ?? null, selectedHarnessUsage: usage?.usedPercent ?? null, freeMemGB: quotaReport.quotas.system.freeMemGB ?? null },
   };
 }

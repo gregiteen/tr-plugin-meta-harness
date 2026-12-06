@@ -43,6 +43,24 @@ test('a route awaiting capacity on replay retains its existing quota hold withou
   assert.deepEqual(await listIncludedJobs(), before);
 });
 
+test('an unused quota-blocked route does not replace a launched worker failure', async t => {
+  const { cwd } = repo(t);
+  const diagnostic = 'Project documents are missing from the checkout.';
+  const result = await executeRoutedTask('Consolidate project documents', {
+    cwd, retryId: 'existing-job', route: { selected: 'codex', model: 'codex-fixture-model' },
+    routeFn: () => ({
+      selected: null, failureKind: 'not-ready', error: 'No admitted harness has an exact runnable model.',
+      deferred: { harness: 'claude', resetsAt: new Date(Date.now() + 3600_000).toISOString() },
+    }),
+    modelValidator: () => ({ ok: true, source: 'catalog' }),
+    dispatchFn: async () => ({ ok: false, error: diagnostic, failureKind: 'agent' }),
+  });
+  assert.equal(result.queued, undefined);
+  assert.equal(result.failureKind, 'agent');
+  assert.equal(result.error, diagnostic);
+  assert.equal(result.attempts[0].launchPrevented, false);
+});
+
 test('a Codex quota fallback receives the saved Git work and its own exact model', async t => {
   const { cwd, git } = repo(t);
   const baseCommit = git('rev-parse', 'HEAD').trim();
