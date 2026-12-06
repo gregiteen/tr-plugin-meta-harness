@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { DOC_SOURCES, refreshDocumentation, documentationStatus } from '../src/documentation.mjs';
+import { DOC_SOURCES, refreshDocumentation, documentationStatus, readDocumentation } from '../src/documentation.mjs';
 
 const body = text => ({ status: 200, ok: true, headers: new Headers(), body: (async function* () { yield Buffer.from(text); })() });
 const page = name => `# ${name}\n\nThis page documents ${name} in enough words to pass the minimum length.`;
@@ -96,4 +96,51 @@ test('HTML pages of a catalog source still add no links', async () => {
     assert.equal(result.ok, true);
     assert.equal(result.agents[0].pages, 2);
   } finally { fs.rmSync(directory, { recursive: true, force: true }); }
+});
+
+test('Grok Build caches the official Markdown export when its HTML page exceeds the byte limit', async t => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'mh-docs-markdown-export-'));
+  t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+  const source = DOC_SOURCES.find(row => row.id === 'grok');
+  const html = `${source.prefix}agents-window/api/origin`;
+  const markdown = `${html}.md`;
+  const requested = [];
+  const result = await refreshDocumentation({
+    directory, agent: source.id,
+    fetchImpl: async target => {
+      const url = String(target);
+      requested.push(url);
+      if (url === source.index) return body(`# Official index\n\n- [Origin API](${html})\n`);
+      if (url === html) return body(Buffer.alloc(8 * 1024 * 1024 + 1, 'x'));
+      assert.equal(url, markdown);
+      return body(page('Origin API'));
+    },
+  });
+  assert.equal(result.ok, true, JSON.stringify(result.agents));
+  assert.deepEqual(requested, [source.index, html, markdown]);
+  assert.equal(readDocumentation({ agent: source.id, url: html, directory }).content, page('Origin API'));
+});
+
+test('the OpenClaw budget counts each official page once across HTML and Markdown aliases', async t => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'mh-docs-page-alias-'));
+  t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+  const source = DOC_SOURCES.find(row => row.id === 'openclaw');
+  const guide = `${source.prefix}start/getting-started.md`;
+  const cli = `${source.prefix}cli`;
+  const requested = [];
+  const result = await refreshDocumentation({
+    directory, agent: source.id, maxPages: 3,
+    fetchImpl: async (target, options) => {
+      const url = String(target);
+      requested.push(url);
+      if (url === source.index) return body(`# Official index\n\n- [Guide](${guide})\n- [CLI](${cli})\n`);
+      assert.equal(options.headers.Accept, 'text/markdown');
+      if (url === guide) return body(`${page('Guide')}\n\nSee [CLI](${cli}).`);
+      return body(page('CLI'));
+    },
+  });
+  assert.equal(result.ok, true, JSON.stringify(result.agents));
+  assert.equal(result.agents[0].pages, 3);
+  assert.deepEqual(requested, [source.index, guide, cli]);
+  assert.equal(readDocumentation({ agent: source.id, url: `${cli}.md`, directory }).content, page('CLI'));
 });

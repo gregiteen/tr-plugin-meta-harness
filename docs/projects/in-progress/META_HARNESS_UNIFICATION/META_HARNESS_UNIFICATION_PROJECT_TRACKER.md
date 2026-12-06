@@ -1324,6 +1324,7 @@ R55 coordination boundary: the continuation owner retains native quota classific
 - [x] A-158 Preserve the exact clean origin source across mesh placement.
 - [x] A-159 Recover peer observation after a transient read failure without launching another job.
 - [x] A-160 Preserve task titles through HTTP and queue display.
+- [x] A-161 Repair downloads for oversized HTML and duplicate OpenClaw page representations. Live daemon readback remains in the verification phase.
 
 ### Final phase — Verification
 
@@ -1336,3 +1337,5 @@ R55 coordination boundary: the continuation owner retains native quota classific
 | 2026-12-06T09:00Z | Codex | Started direct owner-repository work and kept the concurrent author checkouts isolated. | Clean upstream `54895df35dbb5051e0fa619fb2814ce5d6f2f2a5`. The configured worktree root refused the desktop path, so the audit uses a disposable clean clone. No job was submitted. | Remote main readback and Git status. |
 | 2026-12-06T09:00Z | Codex | Completed the baseline and inspected current fleet admission. | 761 tests passed, one title assertion failed, three skipped. 15 focused tests and explicit-host SSSS validation passed. Both installed peers reported inactive. | Clean Mac mini `npm test`, focused Node suite, SSSS validation, `capacity-status --all`, and peer activation readbacks. |
 | 2026-12-06T09:02Z | Codex | Reproduced all three findings, implemented the source fixes and ran the focused Mac mini suite. | Red run had five expected failures across 29 cases. The corrected HTTP, mesh, remote, Git and agent-user suite passed 61 of 61. | `test/{jobs-http,mesh-orchestration,remote-operation,worktree,agent-user}.test.mjs`. |
+| 2026-12-06T09:08Z | Codex | Inspected the last Metaharness daemon task receipts and the current official catalog and exports. | Queue drain and alerts succeeded. Public documentation maintenance failed on the Grok/Cursor download limit and OpenClaw crawl limit. The separate harness update reported two local updater failures and two inactive peers. | Automation receipts and public Grok/OpenClaw response measurements in A-161. |
+| 2026-12-06T09:10Z | Codex | Ran the first clean full gate and verified the maintenance regressions. | Both configured gates passed for `4c63f77`. Both added documentation tests failed before the maintenance fix. The corrected focused suite passed all seven tests. | Gate receipt `81d5055a-9875-4cdf-b3a9-710fc5a1e499` and `test/documentation-collapse.test.mjs`. |

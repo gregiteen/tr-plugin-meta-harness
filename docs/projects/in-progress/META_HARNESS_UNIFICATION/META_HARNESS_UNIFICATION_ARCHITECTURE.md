@@ -797,6 +797,8 @@ Probe the eligible peers without cloning. The selected peer reserves capacity an
 
 Mesh placement verifies the origin when it pins the revision and again before requesting a peer launch. The remote observation loop retries transient read errors on the existing job using the same cursor. Launch ambiguity and invalid receipt identity use the existing fail-closed path. Jobs retain their existing storage schema and normalize an existing project-prefixed display title without parsing its prefix as task content.
 
+Record the Grok Build hosts' Markdown export support in their declared sources. Retry a size-classified page error against the documented Markdown URL in that same origin and retain the original catalog identity. Request the negotiated Markdown representation for OpenClaw pages and key the queue and alternate cache lookup by the same URL without the Markdown extension. Keep the existing hash and last-good checks.
+
 ## Project Manager job titles
 
 The Metaharness job display projection resolves a Project Manager tracking title from the thread or project assignment. The underlying job receipt keeps its original tracking key for submission recovery.

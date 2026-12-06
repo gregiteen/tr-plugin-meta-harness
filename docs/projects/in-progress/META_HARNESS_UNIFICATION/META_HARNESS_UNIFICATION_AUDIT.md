@@ -12,6 +12,14 @@ The clean baseline ran 765 tests, with 761 passed, one failed and three skipped.
 
 Live checks found Mac mini capacity held at about 1.01 load per core against the configured 0.85 threshold, then admitting at about 0.80. The original queued Portfolio Site receipt retained zero attempts while held. The cloud and MacBook have valid 0.5.57 installs with inactive home-scope activation. Both refused the live capacity command. The Chromebook was offline and the iPhone had no configured shell access. These fleet observations do not certify live provider execution, scheduled maintenance, or rollover on a new binary.
 
+## Scheduled documentation maintenance
+
+| ID | Severity | Evidence and impact | Disposition |
+| --- | --- | --- | --- |
+| A-161 | P1 | The Mac mini 02:00 MST daemon receipt failed after 181 seconds. Grok and Cursor fetch the Origin API page as 8,747,515 bytes of HTML, above the downloader's 8 MiB limit. The vendor's Markdown export returned 789,700 bytes. OpenClaw stopped at the 1,500-page limit while its official catalog contained 1,482 distinct URLs, including HTML and Markdown aliases. Linked Markdown pages can enqueue an already-listed HTML page again as a Markdown export. | Use the vendor-supported Markdown representation after an oversized HTML response. Deduplicate OpenClaw representations at enqueue while keeping old URLs readable. Keep the download and crawl limits. |
+
+The same Mac mini automation inventory reported successful queue drain and alert checks. The separate harness update receipt `5d5de7b3-dc79-4c3e-8c9d-69978defe5a0` recorded a credential-related OpenClaw diagnostic, an OpenHands version probe exit 1, and 503s from both inactive peers. The receipt redacts credential details. Read-only verification and a release of the documentation fix do not establish successful upgrades for those binaries. [Grok Markdown export](https://docs.grok.com/build/agents-window/api/origin.md) · [OpenClaw official index](https://docs.openclaw.ai/llms.txt)
+
 ## Operator-approved same-family reviews
 
 The Decision orchestration planned successfully with Codex and stopped before worker dispatch. The configured worker and reviewer profiles both contain Codex, while orchestration admission requires another family by default. The existing same-family flag relaxes worker admission but does not reach review during closeout or native continuation. A waiting job cannot change the flag through a text follow-up.

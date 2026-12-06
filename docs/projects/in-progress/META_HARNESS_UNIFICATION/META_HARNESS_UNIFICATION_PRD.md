@@ -682,6 +682,8 @@ When a peer lacks the checkout for a portable orchestration, provision an isolat
 
 A portable orchestration may use a peer only when the origin still matches its clean committed input. A temporary read failure after peer admission should recover automatically under the exact destination job ID. Persistent disconnection exposes the owning node and receipt for recovery. Status and job listings retain the action in project-prefixed task titles.
 
+Scheduled documentation maintenance must keep serving verified last-good pages when a provider fails. If the documented Grok Build Markdown export fits the existing response limit, cache it under the listed page URL. OpenClaw HTML and Markdown representations of the same page consume one catalog slot.
+
 ## Project Manager job titles
 
 Show a descriptive thread or assignment title for Project Manager jobs in active, queued, recent and detail views. Preserve lookup by the original tracking key, including for jobs already in progress.

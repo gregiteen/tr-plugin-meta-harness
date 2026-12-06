@@ -757,6 +757,8 @@ Exercise a fresh checkout, an older requested commit, a refused URL, an unavaila
 2. Implement the changes at the existing source, observation and job-title boundaries. Re-run the same fixtures and the Mac mini configured gates on the release candidate.
 3. Verify npm and Git source identity and the live fleet admission readback. Record unavailable or inactive nodes by their observed state and preserve existing job IDs.
 
+Reproduce the oversized response and the duplicate catalog entries with controlled public-doc fixtures. Verify the recovered page, full distinct-page coverage, alias readback, and unchanged last-good behavior. Compare against the vendor's actual response representations and record the next daemon result for the deployed runtime.
+
 ## Project Manager job titles
 
 Reproduce the UUID title with a saved parent and retry. Verify the queue, live and recent listings, watch and HTTP views. Check that a newly recorded job remains recoverable by its original receipt.
