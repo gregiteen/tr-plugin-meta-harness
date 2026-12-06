@@ -536,7 +536,15 @@ export async function allowSameFamilyReview(id) {
     return {
       ...job,
       needsReview: refusedBeforeWork ? false : job.needsReview,
-      replay: { ...job.replay, controls: { ...job.replay.controls, allowSameFamily: true } },
+      replay: {
+        ...job.replay,
+        controls: { ...job.replay.controls, allowSameFamily: true },
+        ...(refusedBeforeWork ? { checkpoint: {
+          ...checkpoint,
+          outcomes: checkpoint.outcomes.map(outcome => outcome.failureKind === 'not-ready'
+            ? { ...outcome, recoverable: true } : outcome),
+        } } : {}),
+      },
     };
   })));
 }

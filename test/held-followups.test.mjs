@@ -61,7 +61,9 @@ test('operator approval re-arms a pre-dispatch hold with its original plan and I
   await retryIncludedJob(id, { orchestrate: async (_task, options) => {
     assert.equal(options.orchestrationId, id);
     assert.equal(options.allowSameFamily, true);
-    assert.deepEqual(options.checkpoint, checkpoint);
+    assert.deepEqual(options.checkpoint, {
+      ...checkpoint, outcomes: [{ ...checkpoint.outcomes[0], recoverable: true }],
+    });
     return finishOrchestrationJob(id, { ok: true });
   } });
 });
