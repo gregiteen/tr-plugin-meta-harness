@@ -191,3 +191,21 @@ test('normal coding dispatches are never blocked by the background token breaker
   assert.equal(internal.launchPrevented, true);
   assert.equal(breakerCalls, 1);
 });
+
+test('an admitted peer model reaches native dispatch as exact and cannot be substituted', async () => {
+  const exactModel = 'account-exact';
+  const result = await dispatchWithReceipt({ ...request, node: 'local', model: exactModel }, {
+    exactModel, includedUsageOnly: true,
+    usagePolicy: async () => ({ enabled: true }),
+    admit: async () => ({ ok: true }),
+    validateModel: () => ({ ok: true, source: 'live account' }),
+    record: async () => {},
+    dispatchFn: async job => {
+      assert.equal(job.exactModel, exactModel);
+      return { ok: true, model: 'account-default' };
+    },
+  });
+  assert.equal(result.ok, false);
+  assert.equal(result.failureKind, 'model');
+  assert.match(result.error, /account-default.*account-exact/);
+});

@@ -770,3 +770,5 @@ Reproduce the UUID title with a saved parent and retry. Verify the queue, live a
 1. Verify the installed peer activation and read back the same approved fleet profiles on all three nodes.
 2. Mark empty model selection as prelaunch and prove the original queue can replay the limited legacy checkpoint without changing reviewer policy. Keep uncertain attempts under review.
 3. Run the focused tests and Mac mini release gates. Verify a native subtask start on `mxblp3re-2c29916f` and a separate live read-only failover with destination evidence.
+
+4. Use the admitted model as an exact native request on included-use peer dispatches. Verify that a mismatched model on a peer receipt triggers the existing read-only recovery path. Repeat the cloud terminal smoke against the corrected installed package.

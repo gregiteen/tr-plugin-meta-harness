@@ -208,7 +208,11 @@ export async function placeFleetJob(task, { node, entries, discover }, { jobId, 
         for (const frame of batch.frames) {
           cursor = frame.data.seq;
           if (frame.type === 'result') {
-            const result = { ...frame.data.result, route, execution, capacity: candidate.capacity };
+            let result = { ...frame.data.result, route, execution, capacity: candidate.capacity };
+            if (result.ok && result.model && result.model !== route.model && ['codex', 'claude'].includes(route.selected)) {
+              result = { ...result, ok: false, failureKind: 'model',
+                error: `The destination reported ${result.model} for selected model ${route.model}.` };
+            }
             if (result.ok || result.queued || !retryableAdmission.has(result.failureKind)) {
               return reports.length ? { ...result, reports } : result;
             }

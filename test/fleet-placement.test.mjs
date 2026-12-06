@@ -314,3 +314,22 @@ test('peer failover records native admission refusals and reroutes past a refuse
     ['macbook', 'macbook-claude'], ['cloud', 'cloud-claude'],
   ]);
 });
+
+test('a legacy peer cannot complete a routed job on a substituted native model', async () => {
+  const result = await placeFleetJob('Return the read-only marker.', {
+    node: 'auto', entries: [['peer', '/workspace']],
+  }, {
+    loadMesh: async () => ({ findMeshNode: hostname => ({ hostname, ip: hostname, online: true, access: { ssh_user: 'reader' } }) }),
+    readCapacity: async () => ({ ok: true, verdict: 'admit', saturated: false,
+      loadObservedAt: new Date().toISOString(), loadPerCore: 0.3, runningManagedJobs: 0 }),
+    chooseRoute: async (_operation, _task, { excludeHarnesses }) => excludeHarnesses?.includes('codex')
+      ? { ok: false, failureKind: 'not-ready' }
+      : { ok: true, selected: 'codex', model: 'account-exact', requiresIncludedUsage: true },
+    transport: async action => action === 'create'
+      ? { job_id: 'legacy-peer' }
+      : { frames: [{ type: 'result', data: { seq: 1, result: { ok: true, model: 'account-default' } } }] },
+  });
+  assert.equal(result.ok, false);
+  assert.equal(result.failureKind, 'model');
+  assert.equal(result.reports[0].remoteJob, 'legacy-peer');
+});

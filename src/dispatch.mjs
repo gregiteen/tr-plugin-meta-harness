@@ -31,7 +31,7 @@ async function findIncludedRoute(request) {
 export async function dispatchWithReceipt(request, { dispatchFn, reviewFn, node = request.node || 'local', role, complexityScore, escalatedFrom, includedUsageOnly = false,
   record = recordRunReceipt, replay, retryId, manageWrites = false, validateModel, usagePolicy = readIncludedPolicy, admit = includedAdmission,
   admitOpenRouter = openRouterAdmission, enforceBreaker = enforceVelocityCircuitBreaker, includedRoute = findIncludedRoute,
-  configuration, selection } = {}) {
+  configuration, selection, exactModel } = {}) {
   const started = Date.now();
   if (cancellationResult()) return cancellationResult();
   if (request.permissions?.read === false) {
@@ -55,6 +55,8 @@ export async function dispatchWithReceipt(request, { dispatchFn, reviewFn, node 
   if (selected && request.fallbackModel !== undefined) {
     return { ok: false, failureKind: 'decision', error: 'A Decision-selected run cannot specify a fallback model.', launchPrevented: true };
   }
+  const admittedModel = selected?.model ?? exactModel;
+  const requiresExactModel = admittedModel !== undefined;
   const selectedOpenRouter = Boolean(selected && selection.billing?.mode === 'openrouter');
   // Normal operator/coding dispatches are never stopped by the background token breaker; only autonomous internal reasoning is gated here.
   if (request.internalReasoning) {
@@ -67,16 +69,16 @@ export async function dispatchWithReceipt(request, { dispatchFn, reviewFn, node 
     if (refused) return { ok: false, agent: request.agent, failureKind: 'model', error: refused, launchPrevented: true, exitCode: null, durationMs: Date.now() - started };
   }
   // A model this harness must not or cannot run is refused before launch; it says nothing about the harness, so no receipt.
-  const checkClaudeAccount = selected && request.agent === 'claude' && node === 'local' && !validateModel;
+  const checkClaudeAccount = requiresExactModel && request.agent === 'claude' && node === 'local' && !validateModel;
   if (request.model !== undefined && !checkClaudeAccount && !selectedOpenRouter &&
       request.agent !== 'dsh') {
     const agy = request.agent === 'agy' && node === 'local';
     const catalog = !validateModel && agy ? await ensureAgyCatalog() : null;
     const check = (validateModel || createModelValidator({
-      local: node === 'local', exact: Boolean(selected) || agy, ...(catalog ? { catalog: () => catalog } : {}),
+      local: node === 'local', exact: requiresExactModel || agy, ...(catalog ? { catalog: () => catalog } : {}),
     }))(request.agent, request.model);
     // Ollama rechecks its live model list in the native worker immediately before starting.
-    if (!check.ok || (selected && check.source === 'unverified' && request.agent !== 'ollama')) {
+    if (!check.ok || (requiresExactModel && check.source === 'unverified' && request.agent !== 'ollama')) {
       return { ok: false, agent: request.agent, failureKind: 'model', error: check.reason || check.note || 'Exact model support is no longer verified.',
         modelCheck: check, launchPrevented: true, exitCode: null, durationMs: Date.now() - started };
     }
@@ -90,7 +92,7 @@ export async function dispatchWithReceipt(request, { dispatchFn, reviewFn, node 
   }
   let scratch = null, branch = null, baseCommit, result, billingMode = null, launchPrevented = false;
   try {
-    let effective = selected ? { ...request, exactModel: request.model } : request;
+    let effective = requiresExactModel ? { ...request, exactModel: admittedModel } : request;
     const policy = await usagePolicy();
     const openRouter = Object.hasOwn(policy.openRouter ?? {}, request.agent);
     const planOnly = request.includedPlanOnly === true;
@@ -139,8 +141,8 @@ export async function dispatchWithReceipt(request, { dispatchFn, reviewFn, node 
         effective = { ...effective, ...(branch ? { branch } : {}), cwd: scratch, contextCwd: request.contextCwd || request.cwd, isolated: true };
       }
       result = dispatchFn ? await dispatchFn(effective) : await executeOnNode(node, { ...effective, operation: 'dispatch' });
-      if (selected && result.ok && result.model && result.model !== selected.model && ['codex', 'claude'].includes(request.agent)) {
-        result = { ...result, ok: false, failureKind: 'model', error: `The runtime reported ${result.model} for selected model ${selected.model}.` };
+      if (requiresExactModel && result.ok && result.model && result.model !== admittedModel && ['codex', 'claude'].includes(request.agent)) {
+        result = { ...result, ok: false, failureKind: 'model', error: `The runtime reported ${result.model} for selected model ${admittedModel}.` };
       }
       if (cancellationResult()) result = { ...result, ...cancellationResult() };
       if (contain) result = { ...result, readOnly: gitWorkspace ? 'disposable-checkout' : 'disposable-workspace' };
