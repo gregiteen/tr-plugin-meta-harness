@@ -94,3 +94,28 @@ test('branch maintenance previews exact changes and preserves work without a mat
   assert.equal(git(cwd, 'rev-parse', branch), tip);
   assert.equal(fs.existsSync(path.join(cwd, 'unique.txt')), false);
 });
+
+test('sweepJobBranches prunes stale unfinished-attempt branches while keeping fresh ones', () => {
+  const cwd = repository();
+  try {
+    git(cwd, 'checkout', '-q', '-B', 'meta-harness/route-stale-1-codex', 'main');
+    fs.writeFileSync(path.join(cwd, 'stale.txt'), 'abandoned\n');
+    git(cwd, 'add', '-A');
+    const oldDate = new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString();
+    const res = spawnSync('git', ['commit', '-q', '-m', 'meta-harness: unfinished attempt by codex'], {
+      cwd, encoding: 'utf8', env: { ...process.env, GIT_AUTHOR_DATE: oldDate, GIT_COMMITTER_DATE: oldDate },
+    });
+    assert.equal(res.status, 0, res.stderr);
+
+    git(cwd, 'checkout', '-q', '-B', 'meta-harness/route-fresh-1-codex', 'main');
+    fs.writeFileSync(path.join(cwd, 'fresh.txt'), 'recent\n');
+    git(cwd, 'add', '-A');
+    git(cwd, 'commit', '-q', '-m', 'meta-harness: unfinished attempt by codex');
+    git(cwd, 'checkout', '-q', 'main');
+
+    const swept = sweepJobBranches(cwd);
+    assert.deepEqual(names(swept.deleted), ['meta-harness/route-stale-1-codex']);
+    assert.equal(swept.deleted[0].reason, 'stale unfinished attempt');
+    assert.deepEqual(names(swept.kept), ['meta-harness/route-fresh-1-codex']);
+  } finally { fs.rmSync(cwd, { recursive: true, force: true }); }
+});
