@@ -4,7 +4,7 @@
 
 ## Operator-approved same-family reviews
 
-- [ ] Verify and release the same-family policy across new jobs, queued replay, and closeout.
+- [x] Verify and release the same-family policy across new jobs, queued replay, and closeout.
 - [ ] Verify the Decision and Core jobs retain their original IDs and launch only eligible Codex sessions.
 
 ## Human-readable queued job names
@@ -1304,3 +1304,5 @@ R55 coordination boundary: the continuation owner retains native quota classific
 - 2026-12-06T04:39Z — Codex traced the false quota hold on SSSS job `mxb577i7-ebdadfe2`. Its Codex worker finished and reported unavailable project inputs. The router evaluated allowance for Claude outside the configured Codex-only profile, then returned a reset for the unused route. The router now applies profile and stage exclusions before allowance checks. A worker that ran retains its actual failure when an unused route is quota-blocked. The new regressions cover both conditions, and the existing tests cover genuine quota admission and recovery.
 
 - 2026-12-06T05:43Z — Codex traced and corrected the replay of a saved pre-dispatch refusal after same-family approval. Metaharness 0.5.55 from `6100b1b3e315f6fccbcd79ee27ad997608d5bcb9` passed 761 tests, with three skips, SSSS validation, and the manifest check. Git and npm served that revision. A real retry of Decision job `mxbe5yrp-e0883023` exposed reuse of the saved refusal despite the authorized queue control. The follow-up marks that demonstrably unlaunched subtask eligible for reevaluation while preserving its plan and job ID. The focused queue and manifest suite passed 10 tests.
+
+- 2026-12-06T05:50Z — Metaharness 0.5.56 from `126648eae0d74a21f9d3632ed5ceb1d7e378f70a` passed 761 Mac mini tests with three skips, SSSS conformance, and the manifest check. npm served the matching Git revision and tarball integrity. The Mac mini, MacBook, and cloud CLI reported the same installed digest. The Decision retry started in Codex under its original parent `mxbe5yrp-e0883023`. The Core release remained in its active Codex attempt under `mxbcidus-9b5516fa`; review remains pending.
