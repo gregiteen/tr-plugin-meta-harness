@@ -76,3 +76,47 @@ test('remote job failure is retained and transport exit cannot approve an unsucc
 test('remote timeout bounds reject before any transport', async () => {
   for (const timeoutMs of [0, -1, 3600001, '45000']) await assert.rejects(forwardRemoteOperation('route', task, { node: 'remote-node', cwd: workspace, timeoutMs, executeOnNodeFn: forbidden }), /timeout/);
 });
+
+test('persistent read failures return the known job receipt after bounded reconnect attempts', async () => {
+  let launches = 0, reads = 0, job;
+  const waits = [];
+  const result = await forwardRemoteOperation('coordinate', task, {
+    node: 'remote-node', cwd: workspace, execute: true,
+    pause: async ms => { waits.push(ms); },
+    executeOnNodeFn: async (_node, { argv }) => {
+      if (argv[2] === 'watch') {
+        reads++;
+        assert.equal(argv[3], job);
+        throw Object.assign(new Error('SSH transport disconnected'), { code: 'NOT_READY' });
+      }
+      launches++;
+      job = `request-${argv[argv.indexOf('--background-key') + 1]}`;
+      return { ok: true, output: JSON.stringify({ ok: true, background: true, job }) };
+    },
+  });
+  assert.equal(launches, 1);
+  assert.equal(reads, 4);
+  assert.deepEqual(waits, [1000, 2000, 4000]);
+  assert.equal(result.failureKind, 'transport');
+  assert.equal(result.recoverable, true);
+  assert.equal(result.execution.remoteJob, job);
+  assert.ok(result.follow.includes(job));
+});
+
+test('wrong job identity ends observation immediately even if the response reports success', async () => {
+  let reads = 0;
+  const result = await forwardRemoteOperation('route', task, {
+    node: 'remote-node', cwd: workspace, execute: true, pause: forbidden,
+    executeOnNodeFn: async (_node, { argv }) => {
+      if (argv[2] === 'watch') {
+        reads++;
+        return { ok: true, output: JSON.stringify({ ok: true, job: { id: 'another' }, outcome: { ok: true } }) };
+      }
+      const job = `request-${argv[argv.indexOf('--background-key') + 1]}`;
+      return { ok: true, output: JSON.stringify({ ok: true, background: true, job }) };
+    },
+  });
+  assert.equal(reads, 1);
+  assert.equal(result.ok, false);
+  assert.match(result.error, /no matching job record/);
+});

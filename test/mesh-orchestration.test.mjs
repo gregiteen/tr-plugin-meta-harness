@@ -10,6 +10,7 @@ import { decisionFixture } from './decision-fixture.mjs';
 import { reserveCapacity } from '../src/capacity.mjs';
 import { runJobAction } from '../src/jobs-service.mjs';
 import { placeMeshOrchestration } from '../src/mesh-orchestration.mjs';
+import { observeRemoteJob } from '../src/remote-job.mjs';
 import { meshJobId } from '../src/jobs-mesh.mjs';
 import { orchestrationJob, orchestrationResult, hostAdmissionJob } from '../src/usage-queue.mjs';
 import { orchestrateGoal } from '../src/orchestrator.mjs';
@@ -167,6 +168,69 @@ test('an ambiguous peer launch preserves the receipt and prevents another placem
   assert.equal(result.failureKind, 'transport');
   assert.equal(result.fallbackSafe, undefined);
   assert.match(result.follow, /watch request-[0-9a-f]{32} --node first/);
+});
+
+test('mesh placement keeps a dirty origin on the existing local admission path', async t => {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'mh-placement-origin-'));
+  t.after(() => fs.rmSync(cwd, { recursive: true, force: true }));
+  const git = (...argv) => execFileSync('git', argv, { cwd, encoding: 'utf8' });
+  git('init', '-q');
+  git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.test', 'commit', '-qm', 'Fixture', '--allow-empty');
+  fs.writeFileSync(path.join(cwd, 'unsaved-input.md'), 'Origin-only content');
+  let fleetReads = 0;
+  const result = await placeMeshOrchestration(args, cwd, {
+    projectIdFor: async () => projectId,
+    fleet: async () => { fleetReads++; return { nodes: [] }; },
+  });
+  assert.equal(fleetReads, 0);
+  assert.equal(result.fallbackSafe, true);
+  assert.match(result.reports[0].reason, /uncommitted changes/i);
+});
+
+test('mesh placement rechecks the pinned source after peer discovery', async () => {
+  let originRevision = revision;
+  const actions = [];
+  const result = await placeMeshOrchestration(args, '/source/repo', {
+    ...fixture([{ node: 'peer', capacity: capacity(0.1) }], async (action) => {
+      actions.push(action);
+      originRevision = 'b'.repeat(40);
+      return { cwd: '/peer/repo', revision };
+    }),
+    revisionFor: () => originRevision,
+  });
+  assert.deepEqual(actions, ['workspace']);
+  assert.equal(result.fallbackSafe, true);
+  assert.match(result.reports[0].reason, /source revision changed/i);
+});
+
+test('mesh observation reconnects to the same peer job and resumes its event cursor', async () => {
+  const cursors = [];
+  const offers = [];
+  let job;
+  const result = await placeMeshOrchestration(args, '/source/repo', {
+    ...fixture([{ node: 'first', capacity: capacity(0.1) }, { node: 'second', capacity: capacity(0.2) }],
+      async (action, body, node) => {
+        if (action === 'workspace') return { cwd: `/work/${node}`, revision };
+        if (action === 'orchestrate-placement') {
+          offers.push(node);
+          job = `request-${body.key}`;
+          return { ok: true, background: true, job };
+        }
+        assert.equal(action, 'events');
+        assert.equal(body.id, meshJobId('first', job));
+        cursors.push(body.cursor);
+        if (cursors.length === 2) throw Object.assign(new Error('Peer temporarily unavailable.'), { status: 503 });
+        const frame = cursors.length === 1
+          ? { type: 'event', data: { seq: 12, kind: 'progress' } }
+          : { type: 'result', data: { seq: 14, result: { ok: true } } };
+        return { snapshot: { job_id: body.id, state: 'running' }, frames: [frame] };
+      }),
+    observe: request => observeRemoteJob({ ...request, pause: async () => {} }),
+  });
+  assert.equal(result.ok, true);
+  assert.equal(result.execution.remoteJob, job);
+  assert.deepEqual(offers, ['first']);
+  assert.deepEqual(cursors, [0, 12, 12]);
 });
 
 test('the destination verifies the registered revision and refuses a reservation without creating a second queue entry', async t => {

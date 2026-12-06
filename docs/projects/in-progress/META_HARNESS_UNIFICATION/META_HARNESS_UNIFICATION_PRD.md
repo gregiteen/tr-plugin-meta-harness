@@ -678,6 +678,10 @@ When local admission refuses a portable orchestration before launch, offer it to
 
 When a peer lacks the checkout for a portable orchestration, provision an isolated copy from the source checkout’s Git origin at the exact requested commit. Keep explicit node affinity, disabled destinations, admission checks and recovery evidence.
 
+## Orchestration reliability, December 6, 2026
+
+A portable orchestration may use a peer only when the origin still matches its clean committed input. A temporary read failure after peer admission should recover automatically under the exact destination job ID. Persistent disconnection exposes the owning node and receipt for recovery. Status and job listings retain the action in project-prefixed task titles.
+
 ## Project Manager job titles
 
 Show a descriptive thread or assignment title for Project Manager jobs in active, queued, recent and detail views. Preserve lookup by the original tracking key, including for jobs already in progress.

@@ -793,6 +793,10 @@ Reuse fleet capacity ranking, the authenticated Mesh jobs transport and detached
 
 Probe the eligible peers without cloning. The selected peer reserves capacity and fetches the exact commit into a job-owned checkout using its Git credentials. The scheduler never transfers the origin’s private workspace, uncommitted files or authentication material.
 
+## Orchestration reliability, December 6, 2026
+
+Mesh placement verifies the origin when it pins the revision and again before requesting a peer launch. The remote observation loop retries transient read errors on the existing job using the same cursor. Launch ambiguity and invalid receipt identity use the existing fail-closed path. Jobs retain their existing storage schema and normalize an existing project-prefixed display title without parsing its prefix as task content.
+
 ## Project Manager job titles
 
 The Metaharness job display projection resolves a Project Manager tracking title from the thread or project assignment. The underlying job receipt keeps its original tracking key for submission recovery.

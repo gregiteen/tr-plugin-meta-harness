@@ -1312,3 +1312,27 @@ R55 coordination boundary: the continuation owner retains native quota classific
 - 2026-12-06T05:41Z — Codex reproduced the Project Manager tracking key in the Mac mini job list and confirmed the producer uses it for ambiguous launch recovery. Recorded the display and compatibility requirements.
 - 2026-12-06T05:44Z — The new regression failed on the original title and passed after the fix. Focused Mac mini checks passed 20 tests with one opt-in case skipped. The candidate read the live Metaharness records and resolved existing Project Manager rows to their Portfolio Site, Festech, Google Accounts and SSSS work.
 - 2026-12-06T06:01Z — Metaharness 0.5.57 landed as `348d3adc485e9d3d4cc155795d0248db7e578a68`. The Mac mini full gate passed 762 tests with three skips and passed SSSS validation (run `a87074c7-5732-4073-bf73-2988f1d1e562`). The landing revision differed from the tested revision only in the tracker. Git installs on the Mac mini, MacBook and cloud node reported the same release commit and digest. The installed Mac mini queue returned 619 records with no empty titles or Project Manager UUID titles. The live feed and exact job watch showed the corrected names.
+
+## Orchestration reliability, December 6, 2026
+
+### Phase 0 — Audit
+
+- [x] Verify upstream baseline, current mesh capacity and activation, and document A-158 through A-160. The audit checker passed for both active project folders.
+
+### Phase 1 — Repairs
+
+- [x] A-158 Preserve the exact clean origin source across mesh placement.
+- [x] A-159 Recover peer observation after a transient read failure without launching another job.
+- [x] A-160 Preserve task titles through HTTP and queue display.
+
+### Final phase — Verification
+
+- [ ] Record failing-before and passing-after results, full Mac mini gates, the release source and package identity, and live fleet readbacks.
+
+## Action Log
+
+| UTC | Actor | Action | Outcome | Evidence |
+| --- | --- | --- | --- | --- |
+| 2026-12-06T09:00Z | Codex | Started direct owner-repository work and kept the concurrent author checkouts isolated. | Clean upstream `54895df35dbb5051e0fa619fb2814ce5d6f2f2a5`. The configured worktree root refused the desktop path, so the audit uses a disposable clean clone. No job was submitted. | Remote main readback and Git status. |
+| 2026-12-06T09:00Z | Codex | Completed the baseline and inspected current fleet admission. | 761 tests passed, one title assertion failed, three skipped. 15 focused tests and explicit-host SSSS validation passed. Both installed peers reported inactive. | Clean Mac mini `npm test`, focused Node suite, SSSS validation, `capacity-status --all`, and peer activation readbacks. |
+| 2026-12-06T09:02Z | Codex | Reproduced all three findings, implemented the source fixes and ran the focused Mac mini suite. | Red run had five expected failures across 29 cases. The corrected HTTP, mesh, remote, Git and agent-user suite passed 61 of 61. | `test/{jobs-http,mesh-orchestration,remote-operation,worktree,agent-user}.test.mjs`. |

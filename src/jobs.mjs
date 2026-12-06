@@ -125,7 +125,9 @@ export function jobDisplay(record, { queued, task, threadTitle } = {}) {
       return { title: 'Retry queued job', repo: null };
     }
   }
-  return { title: summarizeTaskTitle(title, { repo, operation, explicit: record?.explicitTitle }), repo };
+  const project = humanizeRepo(repo);
+  const formatted = project && typeof record?.title === 'string' && record.title.startsWith(`${project}: `);
+  return { title: summarizeTaskTitle(title, { repo, operation, explicit: record?.explicitTitle || formatted }), repo };
 }
 
 function jobRecord(operation, { id = newJobId(), title, task, cwd, repo = repoLabel(cwd), parentJob, observerOnly } = {}) {

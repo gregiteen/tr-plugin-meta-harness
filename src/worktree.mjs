@@ -20,7 +20,7 @@ function must(cwd, args, what, options) {
 }
 export const isGitRepo = cwd => git(cwd, ['rev-parse', '--is-inside-work-tree']).status === 0;
 export const headCommit = cwd => must(cwd, ['rev-parse', 'HEAD'], 'Reading HEAD');
-export const isDirty = cwd => git(cwd, ['status', '--porcelain']).stdout.trim().length > 0;
+export const isDirty = cwd => must(cwd, ['status', '--porcelain'], 'Checking the working tree').length > 0;
 export const diffBetween = (cwd, base, head) => must(cwd, ['diff', `${base}...${head}`], 'Reading the diff');
 
 /** Checkouts this process created and has not removed, so termination can clean them up. */

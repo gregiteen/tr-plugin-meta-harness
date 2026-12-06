@@ -751,6 +751,12 @@ Exercise fresh load ordering, stale readings, missing or mismatched workspaces, 
 
 Exercise a fresh checkout, an older requested commit, a refused URL, an unavailable revision, and cleanup after completion. Verify a live checkout on a mesh node and verify each installed release by commit and package version.
 
+## Orchestration reliability, December 6, 2026
+
+1. Reproduce the baseline title loss in an isolated HTTP workspace with a stable long name. Add placement tests for a dirty origin and an origin revision changed during peer discovery. Add observation tests for a transient read failure, persistent failure, and wrong job identity.
+2. Implement the changes at the existing source, observation and job-title boundaries. Re-run the same fixtures and the Mac mini configured gates on the release candidate.
+3. Verify npm and Git source identity and the live fleet admission readback. Record unavailable or inactive nodes by their observed state and preserve existing job IDs.
+
 ## Project Manager job titles
 
 Reproduce the UUID title with a saved parent and retry. Verify the queue, live and recent listings, watch and HTTP views. Check that a newly recorded job remains recoverable by its original receipt.

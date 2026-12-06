@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -100,7 +101,9 @@ test('HTTP creation refuses paid usage and dispatches through the native backgro
   assert.equal((await post('', { prompt: 'x', brain: 'project:no-such-project' })).status, 404);
 
   // Admission fails before launch on the isolated node, where Claude has no included grant.
-  const response = await post('', { prompt: 'Read the project', agent: 'claude', cwd: checkout, node: 'local' });
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'metaharness-jobs-api-project-'));
+  t.after(() => fs.rmSync(cwd, { recursive: true, force: true }));
+  const response = await post('', { prompt: 'Read the project', agent: 'claude', cwd, node: 'local' });
   assert.equal(response.status, 202, await response.clone().text());
   const { job_id: id } = await response.json();
   assert.equal(response.headers.get('location'), `${base}/${id}`);

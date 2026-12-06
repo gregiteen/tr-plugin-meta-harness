@@ -1,3 +1,17 @@
+## Orchestration reliability audit, December 6, 2026
+
+Reviewed clean upstream `54895df35dbb5051e0fa619fb2814ce5d6f2f2a5` on the Mac mini. The scope covers standard mesh placement, observation of a destination-owned job, and the job title shown by the authenticated HTTP jobs API. The existing queue, source verification, receipt and event transports are the relevant entry points. This work is performed directly in the owner repository.
+
+| ID | Severity | Evidence and impact | Disposition |
+| --- | --- | --- | --- |
+| A-158 | P1 | `src/mesh-orchestration.mjs` pins the origin HEAD but only checks the destination for uncommitted changes. It can place work while the origin contains edits absent from that commit, or after the origin changes during the capacity and workspace probes. | Require a clean, matching origin immediately before offering the job. Before any launch, leave the existing local admission path available. |
+| A-159 | P1 | `src/remote-job.mjs` exits observation on the first failed read after a matching start receipt. A transient Mesh 503 or failed SSH read can leave the destination running while the origin returns a transport failure. | Retry only transient observation errors against the known job and preserve the remote owner and cursor. Report persistent failure with the existing reconnect details. |
+| A-160 | P2 | On the clean baseline, `test/jobs-http.test.mjs` expected “Read the project” in the job title and got only the checkout name. `src/jobs.mjs` summarizes a stored project-prefixed title again and treats a long project prefix as the end of the action clause. | Make summary of a stored project-prefixed title idempotent. Reproduce with a fixed long project name in the HTTP fixture. |
+
+The clean baseline ran 765 tests, with 761 passed, one failed and three skipped. The focused placement and remote operation suite passed all 15 existing tests. SSSS validation passed against the pinned host after the standalone checker required an explicit `TR_PACKAGE_ROOT`.
+
+Live checks found Mac mini capacity held at about 1.01 load per core against the configured 0.85 threshold, then admitting at about 0.80. The original queued Portfolio Site receipt retained zero attempts while held. The cloud and MacBook have valid 0.5.57 installs with inactive home-scope activation. Both refused the live capacity command. The Chromebook was offline and the iPhone had no configured shell access. These fleet observations do not certify live provider execution, scheduled maintenance, or rollover on a new binary.
+
 ## Operator-approved same-family reviews
 
 The Decision orchestration planned successfully with Codex and stopped before worker dispatch. The configured worker and reviewer profiles both contain Codex, while orchestration admission requires another family by default. The existing same-family flag relaxes worker admission but does not reach review during closeout or native continuation. A waiting job cannot change the flag through a text follow-up.

@@ -5,15 +5,21 @@ import { createJobTransport, meshJobId } from './jobs-mesh.mjs';
 import { observeRemoteJob, remoteJobKey } from './remote-job.mjs';
 import { jobPaths } from './control.mjs';
 import { cancellationResult, createProgress } from './worker.mjs';
-import { headCommit } from './worktree.mjs';
+import { headCommit, isDirty } from './worktree.mjs';
 import { placementRepository } from './mesh-checkout.mjs';
 
 const refused = new Set([400, 403, 404, 409]);
 
+function cleanSourceRevision(cwd) {
+  const revision = headCommit(cwd);
+  if (isDirty(cwd)) throw new Error('The origin checkout has uncommitted changes.');
+  return revision;
+}
+
 /** Offer a prelaunch orchestration to a verified checkout. A live or uncertain peer owns the attempt. */
 export async function placeMeshOrchestration(args, cwd, {
   transport = createJobTransport(), fleet = readFleetCapacity,
-  projectIdFor = workspaceProjectId, revisionFor = headCommit, observe = observeRemoteJob,
+  projectIdFor = workspaceProjectId, revisionFor = cleanSourceRevision, observe = observeRemoteJob,
   repositoryFor = placementRepository,
   jobId = process.env.TR_METAHARNESS_JOB,
 } = {}) {
@@ -23,7 +29,7 @@ export async function placeMeshOrchestration(args, cwd, {
     projectId = await projectIdFor(cwd);
     if (projectId) revision = revisionFor(cwd);
   } catch (error) {
-    reports.push({ node: 'local', reason: error.message });
+    return { fallbackSafe: true, reports: [{ node: 'local', reason: error.message }] };
   }
   if (!projectId || !revision) {
     return { fallbackSafe: true, reports: [...reports, { node: 'local', reason: 'No exact registered source checkout.' }] };
@@ -53,12 +59,18 @@ export async function placeMeshOrchestration(args, cwd, {
     }
   }))).filter(Boolean).sort((a, b) => compareCapacity(a.capacity, b.capacity) || a.node.localeCompare(b.node));
 
-  const progress = jobId && candidates.length ? createProgress({
-    file: jobPaths(jobId).events, harness: 'orchestrate', watchdog: false, startFields: { mirror: true },
-  }) : null;
+  let progress;
   for (const { node, workspace, capacity, key } of candidates) {
     const cancelled = cancellationResult();
     if (cancelled) return cancelled;
+    try {
+      if (revisionFor(cwd) !== revision) throw new Error('The origin source revision changed during peer discovery.');
+    } catch (error) {
+      return { fallbackSafe: true, reports: [...reports, { node: 'local', reason: error.message }] };
+    }
+    if (jobId && !progress) progress = createProgress({
+      file: jobPaths(jobId).events, harness: 'orchestrate', watchdog: false, startFields: { mirror: true },
+    });
     const operation = 'orchestrate';
     let cursor = 0, knownState, knownHoldReason;
     const result = await observe({
