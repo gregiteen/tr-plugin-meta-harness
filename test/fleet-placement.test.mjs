@@ -280,3 +280,37 @@ test('explicit read-only placement can use a busy peer with a verified workspace
   assert.equal(result.ok, true);
   assert.equal(result.execution.node, 'busy');
 });
+
+test('peer failover records native admission refusals and reroutes past a refused harness', async () => {
+  const routes = [];
+  const launches = [];
+  const result = await placeFleetJob('Read the diagnostic marker.', {
+    node: 'auto', entries: [['macbook', '/workspace/mac'], ['cloud', '/workspace/cloud']],
+  }, {
+    loadMesh: async () => ({ findMeshNode: hostname => ({ hostname, ip: hostname, online: true, access: { ssh_user: 'reader' } }) }),
+    readCapacity: async ({ hostname }) => ({ ok: true, verdict: 'admit', saturated: false,
+      loadObservedAt: new Date().toISOString(), loadPerCore: hostname === 'macbook' ? 0.3 : 0.5, runningManagedJobs: 0 }),
+    chooseRoute: async (_operation, _task, { node, excludeHarnesses }) => {
+      routes.push([node, excludeHarnesses]);
+      return { ok: true, selected: excludeHarnesses?.includes('claude') ? 'codex' : 'claude',
+        model: 'account-exact', requiresIncludedUsage: true };
+    },
+    transport: async (action, data, node) => {
+      if (action === 'create') {
+        launches.push([node, data.agent]);
+        return { job_id: `${node}-${data.agent}` };
+      }
+      const success = data.id.endsWith('-codex');
+      return { frames: [{ type: 'result', data: { seq: 1, result: success
+        ? { ok: true, response: 'marker' }
+        : { ok: false, failureKind: 'auth', error: 'Subscription organization refused' } } }] };
+    },
+  });
+  assert.deepEqual(routes, [['macbook', undefined], ['cloud', undefined], ['macbook', ['claude']]]);
+  assert.deepEqual(launches, [['macbook', 'claude'], ['cloud', 'claude'], ['macbook', 'codex']]);
+  assert.equal(result.ok, true);
+  assert.equal(result.execution.remoteJob, 'macbook-codex');
+  assert.deepEqual(result.reports.map(({ node, remoteJob }) => [node, remoteJob]), [
+    ['macbook', 'macbook-claude'], ['cloud', 'cloud-claude'],
+  ]);
+});

@@ -7,7 +7,7 @@ import { configDir } from './paths.mjs';
 import { destinationDispatchRequest, PRIORITIES, readOnlyDispatch } from './dispatch-request.mjs';
 import { readIncludedPolicy } from './included-usage.mjs';
 import { heldForCapacity } from './capacity.mjs';
-import { decisionAuthDiagnostic, isDecisionUnavailable } from './routing-decision.mjs';
+import { decisionAuthDiagnostic, isDecisionUnavailable, NO_ADMITTED_MODEL } from './routing-decision.mjs';
 import { decisionAuthRecoveryPreview, inspectDecisionAuthParent, safeDecisionPlanningReplay } from './decision-auth-recovery.mjs';
 import { classifyFailure } from './failure-classification.mjs';
 import { exactJob, isProjectManagerTrackingTitle, jobDisplay, jobSuccessors, repoLabel, summarizeTaskTitle, validJobId } from './jobs.mjs';
@@ -77,11 +77,24 @@ export function canInspectContinuation(outcome) {
     attempt.branch?.startsWith('meta-harness/') && attempt.workspace === outcome.cwd);
 }
 
+function legacyModelAdmissionOutcome(outcome) {
+  return outcome.ok === false && outcome.failureKind === 'not-ready' && outcome.error === NO_ADMITTED_MODEL &&
+    !outcome.branch && !outcome.commit && !outcome.continuation && !outcome.pendingLanding;
+}
+
+function hasLegacyModelAdmissionHold(job) {
+  const checkpoint = job.replay?.checkpoint;
+  return job.reason === 'not-ready' && job.replay?.kind === 'orchestrate' && checkpoint?.plan &&
+    Array.isArray(checkpoint.inFlight) && !checkpoint.inFlight.length &&
+    checkpoint.outcomes?.some(legacyModelAdmissionOutcome) &&
+    checkpoint.outcomes.every(outcome => outcome.skipped || legacyModelAdmissionOutcome(outcome));
+}
+
 function hasOwnedRecovery(job) {
   if (job.replay?.kind !== 'orchestrate' || job.replay.checkpoint?.inFlight?.length) return false;
   // The retained checkpoint must prove what was affected before an existing job may be replayed.
   if (['maxBudgetUsd', 'maxTokens', 'maxTurns'].some(key => job.replay.controls?.[key] !== undefined)) return false;
-  return job.replay.checkpoint?.outcomes?.some(outcome => canInspectContinuation(outcome) ||
+  return hasLegacyModelAdmissionHold(job) || job.replay.checkpoint?.outcomes?.some(outcome => canInspectContinuation(outcome) ||
     (job.lesson && (retryableDecisionOutcome(outcome) || (outcome.failureKind === 'goal' && outcome.branch))));
 }
 
@@ -593,7 +606,13 @@ export async function retryIncludedJob(id, { dispatch, route, coordinate, orches
         throw new Error('The armed Decision Auth parent changed. Review its current checkpoint before retrying.');
       }
     }
-    return { ...job, status: 'running', needsReview: false, ownerPid: process.pid, attempts: job.attempts + 1, hostCapacityPending: false,
+    const checkpoint = job.replay.checkpoint;
+    const replay = hasLegacyModelAdmissionHold(job) ? {
+      ...job.replay,
+      checkpoint: { ...checkpoint, outcomes: checkpoint.outcomes.map(outcome => legacyModelAdmissionOutcome(outcome)
+        ? { ...outcome, launchPrevented: true, recoverable: true } : outcome) },
+    } : job.replay;
+    return { ...job, replay, status: 'running', needsReview: false, ownerPid: process.pid, attempts: job.attempts + 1, hostCapacityPending: false,
       ...(retryJobId ? { attemptJobId: retryJobId } : {}),
       startedAt: new Date(now).toISOString() };
   }));

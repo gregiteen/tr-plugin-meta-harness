@@ -22,6 +22,9 @@ test('selection requires a configured admitted pair regardless of inventory orde
     { harness: 'claude', billing: { mode: 'subscription' }, usage: { usedPercent: 30 }, eligibleModels: [{ id: 'claude-exact' }] },
   ] };
   assert.equal((await requestRoutingSelection(state)).ok, false);
+  const empty = await requestRoutingSelection({ harnesses: [] });
+  assert.equal(empty.failureKind, 'not-ready');
+  assert.equal(empty.launchPrevented, true);
   const result = await requestRoutingSelection(state, { policySelection: { harness: 'claude', model: 'claude-exact' } });
   assert.deepEqual([result.ok, result.harness, result.model, result.decisionModel], [true, 'claude', 'claude-exact', null]);
 });

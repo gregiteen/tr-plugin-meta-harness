@@ -73,10 +73,11 @@ async function destinationCapacity(target, mesh) {
     : readPeerMetaHarness(target, ['capacity-status'], { mesh });
 }
 
-async function destinationRoute(operation, task, { node, cwd, role }) {
-  if (node !== 'local') return forwardRemoteOperation(operation, task, { node, cwd, ...(role ? { role } : {}) });
+async function destinationRoute(operation, task, { node, cwd, role, excludeHarnesses }) {
+  const options = { node, cwd, role, excludeHarnesses };
+  if (node !== 'local') return forwardRemoteOperation(operation, task, options);
   const { routeTask } = await import('./router.mjs');
-  return routeTask(task, { cwd, node, permissions: { read: true, write: false }, ...(role ? { role } : {}) });
+  return routeTask(task, { ...options, permissions: { read: true, write: false } });
 }
 
 // The destination refused the request itself (invalid, forbidden, missing workspace, switched-off brain): nothing started.
@@ -144,7 +145,8 @@ export async function placeFleetJob(task, { node, entries, discover }, { jobId, 
       const brain = projectId ? `project:${projectId}` : 'global';
       const workspace = cwd || (await transport('workspace', projectId ? { projectId } : { brain }, id)).cwd;
       if (typeof workspace !== 'string' || !path.isAbsolute(workspace)) throw new Error('The destination has no verified workspace.');
-      return { node: id, cwd: workspace, admitted, capacity: measured ? capacity : null, ...(registryLookup ? { brain } : {}) };
+      return { node: id, cwd: workspace, admitted, capacity: measured ? capacity : null,
+        excludedHarnesses: new Set(), ...(registryLookup ? { brain } : {}) };
     } catch (error) {
       reports.push({ node: target.hostname, reason: error.message });
       return null;
@@ -162,7 +164,8 @@ export async function placeFleetJob(task, { node, entries, discover }, { jobId, 
     const prompt = offloadBrief(task);
     let route;
     try {
-      route = await chooseRoute('route', prompt, { node: peer, cwd, ...(request.role ? { role: request.role } : {}) });
+      route = await chooseRoute('route', prompt, { node: peer, cwd, ...(request.role ? { role: request.role } : {}),
+        ...(candidate.excludedHarnesses.size ? { excludeHarnesses: [...candidate.excludedHarnesses] } : {}) });
     } catch (error) {
       reports.push({ node: peer, reason: error.message });
       continue;
@@ -206,9 +209,12 @@ export async function placeFleetJob(task, { node, entries, discover }, { jobId, 
           cursor = frame.data.seq;
           if (frame.type === 'result') {
             const result = { ...frame.data.result, route, execution, capacity: candidate.capacity };
-            if (result.ok || result.queued || !retryableAdmission.has(result.failureKind)) return result;
+            if (result.ok || result.queued || !retryableAdmission.has(result.failureKind)) {
+              return reports.length ? { ...result, reports } : result;
+            }
             reports.push({ node: peer, reason: result.error, remoteJob: peerJob.job_id });
             lastAdmissionFailure = result;
+            candidate.excludedHarnesses.add(route.selected);
             candidates.push(candidate);
             break follow;
           }

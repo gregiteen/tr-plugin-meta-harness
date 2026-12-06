@@ -61,6 +61,13 @@ if (process.env.MODE === 'early-exit') {
         result: "You've hit your session limit · resets 10:10pm (UTC)" });
       return;
     }
+    if (text === 'native org refusal') {
+      out({ type: 'assistant', session_id, error: 'oauth_org_not_allowed',
+        message: { model: '<synthetic>', content: [{ type: 'text', text: 'Cannot use the subscription.' }] } });
+      result({ subtype: 'error_during_execution', is_error: true, result: 'Cannot use the subscription.',
+        usage: { input_tokens: 0, output_tokens: 0 }, total_cost_usd: 0 });
+      return;
+    }
     if (text === 'native quota') {
       out({ type: 'system', subtype: 'api_retry', attempt: 1, max_retries: 3, retry_delay_ms: 5,
         error_status: 429, error: 'rate_limit', reset_at: '2026-12-04T05:00:00Z' });
@@ -412,3 +419,12 @@ async function until(check) {
     await new Promise(resolve => setTimeout(resolve, 5));
   }
 }
+
+test('a typed Claude organization refusal is an authentication failure', async t => {
+  const { driver } = await fixture(t);
+  await driver.start('native org refusal');
+  const result = await driver.done;
+  assert.equal(result.ok, false);
+  assert.equal(result.failureKind, 'auth');
+  assert.equal(result.usage.outputTokens, 0);
+});

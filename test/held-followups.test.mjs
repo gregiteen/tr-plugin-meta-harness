@@ -81,3 +81,32 @@ test('a same-family approval preserves an existing review hold on uncertain work
   assert.equal(approved.canRetry, false);
   await cancelIncludedJob(id);
 });
+
+test('the exact legacy model-admission refusal retries under the same plan and controls', async () => {
+  await enforceIncludedUsage();
+  const id = `held-${randomUUID()}`;
+  const refused = { id: 'first', ok: false, failureKind: 'not-ready',
+    error: 'No admitted harness has an exact runnable model for this task.', branch: null, commit: null };
+  const skipped = { id: 'later', ok: false, skipped: true };
+  const plan = { subtasks: [{ id: 'first' }, { id: 'later', dependsOn: ['first'] }] };
+  const checkpoint = { phase: 'between-steps', plan, inFlight: [], outcomes: [refused, skipped] };
+  for (const extra of [{ branch: 'meta-harness/retained' }, { commit: 'retained' }, { error: 'Some other failure' }]) {
+    const uncertain = `held-${randomUUID()}`;
+    await startOrchestrationJob(uncertain, 'Recover retained work', os.tmpdir(), { allowSameFamily: false });
+    await checkpointOrchestrationJob(uncertain, { ...checkpoint, outcomes: [{ ...refused, ...extra }, skipped] });
+    await finishOrchestrationJob(uncertain, { ok: false, failureKind: 'not-ready' });
+    await assert.rejects(retryIncludedJob(uncertain, { orchestrate: () => assert.fail('Uncertain work relaunched') }), /Review the prior attempt/);
+    await cancelIncludedJob(uncertain);
+  }
+  await startOrchestrationJob(id, 'Recover first launch', os.tmpdir(), { allowSameFamily: false });
+  await checkpointOrchestrationJob(id, checkpoint);
+  await finishOrchestrationJob(id, { ok: false, failureKind: 'not-ready' });
+  await retryIncludedJob(id, { orchestrate: async (task, options) => {
+    assert.equal(task, 'Recover first launch');
+    assert.equal(options.orchestrationId, id);
+    assert.equal(options.allowSameFamily, false);
+    assert.deepEqual(options.checkpoint, { ...checkpoint,
+      outcomes: [{ ...refused, launchPrevented: true, recoverable: true }, skipped] });
+    return finishOrchestrationJob(id, { ok: true });
+  } });
+});

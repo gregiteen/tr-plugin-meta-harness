@@ -804,3 +804,7 @@ Set LiteLLM offline mode inside the shared OpenHands `--version` subprocess envi
 ## Project Manager job titles
 
 The Metaharness job display projection resolves a Project Manager tracking title from the thread or project assignment. The underlying job receipt keeps its original tracking key for submission recovery.
+
+## Model admission and saved queue checkpoints
+
+The routing decision records whether a managed turn was prevented. An empty exact-model candidate list occurs before dispatch. The queue can also recognize the specific legacy refusal at a settled checkpoint when no subtask work or native session was retained. Its atomic retry uses the original plan and controls. Shared routing preferences are reconciled through the installed plugin configuration on each node.

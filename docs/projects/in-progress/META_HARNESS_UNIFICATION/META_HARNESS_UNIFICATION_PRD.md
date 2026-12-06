@@ -689,3 +689,7 @@ The OpenHands inventory and maintenance probe must read a native version within 
 ## Project Manager job titles
 
 Show a descriptive thread or assignment title for Project Manager jobs in active, queued, recent and detail views. Preserve lookup by the original tracking key, including for jobs already in progress.
+
+## Peer and model-admission recovery
+
+An admitted peer must be able to run a read-only job when the other peer cannot take it. Record the placement and terminal receipt. A saved orchestration blocked before its first subtask starts must be able to recheck eligible exact models under the original parent ID and saved plan. Retain the job's independent verifier, workspace, and billing requirements.

@@ -1,7 +1,7 @@
 {
   "id": "meta-harness",
   "name": "Metaharness",
-  "version": "0.5.59",
+  "version": "0.5.60",
   "description": "Discover, configure, document, track, and run coding agent harnesses through Total Recall across mesh nodes.",
   "configuration": {
     "fields": [
@@ -1360,6 +1360,12 @@
             "flag": "--node",
             "type": "string",
             "label": "Selected mesh node"
+          },
+          {
+            "name": "excludeHarnesses",
+            "flag": "--exclude-harnesses",
+            "type": "string",
+            "label": "Comma-separated harness IDs excluded from this selection"
           },
           {
             "name": "allowUnknownAuth",

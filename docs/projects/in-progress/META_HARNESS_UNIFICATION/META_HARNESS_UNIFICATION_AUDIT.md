@@ -1149,3 +1149,11 @@ The 0.5.51 placement probe rejected the MacBook and cloud node because neither h
 ## Project Manager job titles
 
 The active Metaharness feed returned Project Manager tracking UUIDs in the title field for running and queued retries. Project Manager uses that exact raw value to recover an interrupted submission. The orchestration queue retains its assignment and may also retain its generated thread title.
+
+## Live peer failover and saved model admission — 2026-12-06
+
+The MacBook and cloud returned live Metaharness capacity after activation. Their installed routing profiles matched. The Mini had a Codex-only worker and review policy, leaving the first subtask of `mxblp3re-2c29916f` without a different model family. Restoring the existing fleet policy on the Mini admitted exact Claude and Codex models. The stored first subtask reports the exact empty-candidate refusal, with no branch, commit, saved continuation, or pending landing. The router omitted its prelaunch flag, so the queue requires review despite a completed planner and no started subtask.
+
+Live read-only probe `mxbopaai-7f49781f` reached the MacBook and opened Claude session `ee1314ea-c357-40ba-a3f8-078eefe0b8d0`. The provider sent `oauth_org_not_allowed` with zero tokens and the terminal wrapper recorded a generic agent failure. The installed failover loop already retries a settled authentication refusal. The driver now preserves the typed native rejection for that terminal result, and successful peer placement retains earlier refusals in its receipt.
+
+Cloud probe `mxbos5ul-2f754615` uncovered an invalid Git marker inside the root home directory's Hermes cache during workspace protection. Further probes use the dedicated workspace owned by the existing `metaharness` agent user. The routing and credential probes did not detect Claude's organization refusal before the first actual turn. The Portfolio Site retry's first native Codex session confirms that model selection advanced after the Claude refusal.

@@ -43,7 +43,7 @@ VALUE_FLAGS.push('--configuration');
 VALUE_FLAGS.push('--ids', '--fingerprint', '--resets-at');
 VALUE_FLAGS.push('--peer-workspaces', '--sandbox-workspace');
 VALUE_FLAGS.push('--root', '--repo', '--missing', '--land');
-VALUE_FLAGS.push('--priority', '--role');
+VALUE_FLAGS.push('--priority', '--role', '--exclude-harnesses');
 const EVALUATION_FLAGS = ['--baseline', '--candidate', '--node', '--source', '--verify-node', '--verify-source'];
 VALUE_FLAGS.push(...EVALUATION_FLAGS.filter(flag => !VALUE_FLAGS.includes(flag)));
 const BOOLEAN_VALUES = ['true', 'false'];
@@ -646,6 +646,12 @@ async function runOperation(argv, { background = false, preparedDispatch, origin
     const options = { ...controls(), jev: has('--jev'), preferLocal: has('--prefer-local'), preferFrontier: has('--prefer-frontier'), node: value('--node'), cwd: value('--cwd'), allowUnknownAuth: has('--allow-unknown-auth'), ...modelOption(), ...remoteTimeout() };
     const agent = value('--agent');
     if (agent !== undefined) options.agent = agent;
+    const exclusions = value('--exclude-harnesses');
+    if (exclusions !== undefined) {
+      const excludeHarnesses = exclusions.split(',');
+      if (excludeHarnesses.some(id => !/^[a-z][a-z0-9-]{0,63}$/.test(id))) throw new Error('Invalid excluded harness IDs.');
+      options.excludeHarnesses = excludeHarnesses;
+    }
     // --role repair limits a System Monitor repair to Claude Opus or Codex gpt-6.2-sol.
     const role = value('--role');
     if (role !== undefined) options.role = role;

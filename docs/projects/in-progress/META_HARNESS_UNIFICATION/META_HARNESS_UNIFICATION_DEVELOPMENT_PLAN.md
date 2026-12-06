@@ -764,3 +764,9 @@ Reproduce the timeout through the local-only maintenance dry run. Check that the
 ## Project Manager job titles
 
 Reproduce the UUID title with a saved parent and retry. Verify the queue, live and recent listings, watch and HTTP views. Check that a newly recorded job remains recoverable by its original receipt.
+
+## Live peer and queue recovery verification
+
+1. Verify the installed peer activation and read back the same approved fleet profiles on all three nodes.
+2. Mark empty model selection as prelaunch and prove the original queue can replay the limited legacy checkpoint without changing reviewer policy. Keep uncertain attempts under review.
+3. Run the focused tests and Mac mini release gates. Verify a native subtask start on `mxblp3re-2c29916f` and a separate live read-only failover with destination evidence.
