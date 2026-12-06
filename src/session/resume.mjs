@@ -9,7 +9,7 @@ import { StringDecoder } from 'node:string_decoder';
 // Match the one-shot adapters in worker.mjs. Callers can supply their prepared
 // args (model, permissions and provider settings), without the prompt operand.
 const COMMANDS = {
-  agy: ['--mode', 'accept-edits', '--sandbox', '--output-format', 'json', '-p'],
+  agy: ['--mode', 'auto', '--sandbox', '--output-format', 'json', '-p'],
   cursor: ['--print', '--output-format', 'json'],
   dsh: ['--profile', 'headless', '--json', '-'],
   grok: ['--output-format', 'json', '-p'],
