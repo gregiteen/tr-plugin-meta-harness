@@ -292,7 +292,11 @@ export async function probeInstalledVersion(id, binary, {
 } = {}) {
   const versionEnv = harnessEnvironment(env);
   if (id === 'muse') versionEnv.MUSE_NO_AUTO_UPDATE = '1';
-  if (id === 'openhands') versionEnv.OPENHANDS_SUPPRESS_BANNER = '1';
+  if (id === 'openhands') {
+    versionEnv.OPENHANDS_SUPPRESS_BANNER = '1';
+    // Reading the installed version does not require LiteLLM's remote catalogs.
+    versionEnv.LITELLM_OFFLINE_MODE = 'true';
+  }
   const cwd = versionEnv.HOME || versionEnv.USERPROFILE || os.homedir();
   const read = async (limit) => {
     const result = await run(binary, ['--version'], { cwd, env: versionEnv, timeoutMs: limit });

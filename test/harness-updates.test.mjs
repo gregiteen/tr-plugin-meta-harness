@@ -171,7 +171,11 @@ test('uv verifies the install owner and CLI version and leaves active tools alon
     only: 'openhands', env: { HOME: home, UV_TOOL_DIR: toolRoot }, find: id => id === 'uv' ? uv : binary,
     run: async (file, args, { env }) => {
       commands.push([file, ...args]);
-      if (file === uv) assert.strictEqual(env.UV_TOOL_DIR, toolRoot);
+      if (file === uv) {
+        assert.strictEqual(env.UV_TOOL_DIR, toolRoot);
+        assert.strictEqual(env.LITELLM_OFFLINE_MODE, undefined);
+      }
+      if (file === binary) assert.strictEqual(env.LITELLM_OFFLINE_MODE, 'true');
       if (args[1] === 'upgrade') version = '1.17.0';
       return { exitCode: 0, stdout: args[1] === 'dir' ? reportedRoot : `OpenHands SDK v9.0.0\nOpenHands CLI ${version}` };
     },

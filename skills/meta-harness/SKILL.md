@@ -1,7 +1,7 @@
 ---
 name: meta-harness
 description: Discover, route, coordinate, review and run coding agent harnesses through Total Recall across mesh nodes.
-version: 0.5.58
+version: 0.5.59
 repo_scoped: false
 ---
 
@@ -13,6 +13,8 @@ Automatic routing checks the current profile and stage exclusions before probing
 
 Fleet maintenance limits each harness to two minutes and verifies its version before reporting it current. A single-harness run with `--agent` can use the full maintenance budget.
 
+OpenHands version checks use LiteLLM's bundled catalogs. OpenHands sessions continue to use their normal runtime settings.
+
 Coordinates coding agent harnesses across mesh nodes. `cli-agents` is an alias of `meta-harness`. Google's coding harness is Antigravity (`agy`); Gemini CLI is deprecated, so never add, keep or route to a Gemini adapter. Run `total-recall meta-harness --help` for flags.
 
 Host load guides job placement. When local capacity refuses a standard orchestration before launch, Metaharness checks live mesh capacity and tries the least-loaded eligible peer. It uses a matching registered checkout when available. Otherwise the peer reserves capacity and provisions a job checkout from the registered source project's Git origin at the exact commit. The peer uses its configured Git access. The checkout stays while work needs recovery and is removed after clean completion. An explicit node, an exact local planner, or an explicit quality gate keeps the request on its designated host. A read-only dispatch can use its authorized local workspace when no peer accepts it.
@@ -23,7 +25,9 @@ Every managed dispatch uses the shared Total Recall brain and CLI. A saved reque
 
 ## Submit and own jobs through the orchestrator
 
-1. Chat submits every job through `total-recall meta-harness orchestrate "<task>" --execute --json`. Group one objective, including work across owner repositories, into one brief. Include the repositories, constraints, dependencies, and acceptance checks. Leave harness and model selection to Metaharness.
+Metaharness and orchestrator maintenance stays in the current operator session through diagnosis, edits, tests, review, and release. Use the project management skill to document this work in the owner repository.
+
+1. Chat submits managed jobs through `total-recall meta-harness orchestrate "<task>" --execute --json`. Group one objective, including work across owner repositories, into one brief. Include the repositories, constraints, dependencies, and acceptance checks. Leave harness and model selection to Metaharness.
 2. The orchestrator owns worker assignments, job tracking, retries, recovery, independent review, and authorized landing. Report follow-ups to the orchestration job. Chat uses the orchestration receipt to follow progress and verifies the terminal evidence before reporting completion. Chat must never create, route, dispatch, resume, or fork a worker job directly.
 3. A Metaharness worker executes its assignment directly and returns evidence and blockers to its orchestrator. It must never start another orchestrator, open a second worker job, or steer its own job.
 4. Admission uses current node, harness, provider, and exact model evidence. The orchestrator selects using plan, outcome, and usage evidence before starting a harness. A version or sign-in probe proves only its reported check. Use launch and recovery receipts to keep a failed pair out until recovery is demonstrated or a documented retry is due. Verify the DSH build and effective binding before admitting DSH or accepting an update.

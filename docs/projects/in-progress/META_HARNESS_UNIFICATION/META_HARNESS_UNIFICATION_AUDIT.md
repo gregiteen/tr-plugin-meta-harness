@@ -20,6 +20,14 @@ Live checks found Mac mini capacity held at about 1.01 load per core against the
 
 The same Mac mini automation inventory reported successful queue drain and alert checks. The separate harness update receipt `5d5de7b3-dc79-4c3e-8c9d-69978defe5a0` recorded a credential-related OpenClaw diagnostic, an OpenHands version probe exit 1, and 503s from both inactive peers. The receipt redacts credential details. Read-only verification and a release of the documentation fix do not establish successful upgrades for those binaries. [Grok Markdown export](https://docs.grok.com/build/agents-window/api/origin.md) · [OpenClaw official index](https://docs.openclaw.ai/llms.txt)
 
+## OpenHands version probe
+
+| ID | Severity | Evidence and impact | Disposition |
+| --- | --- | --- | --- |
+| A-162 | P2 | OpenHands 1.16.0 exited before reporting a version. The Mac mini's uv tool environment had 22 missing requirements. After reinstalling, the SDK still imported undeclared `authlib`, which was added through the uv tool owner's explicit dependency option. A native version probe then succeeded, but Metaharness's maintenance probe timed out twice. One sample with only LiteLLM's local model cost map took 28.147 s. One with LiteLLM's documented offline mode took 11.740 s on the same host and package. | Set offline mode for the OpenHands version subprocess. Keep the original timeout and native version validation. Verify that the setting does not reach other binaries or an OpenHands job. |
+
+The installed tool dependencies passed `uv pip check` after repair. OpenClaw's scoped maintenance retry returned exit 0 and reported the same installed build before and after. A separate native availability check saw a newer upstream version, so the retry proves the maintenance path returned successfully without proving a native version upgrade. [LiteLLM offline mode](https://docs.litellm.ai/docs/proxy/outbound_requests) · [uv tool dependencies](https://docs.astral.sh/uv/concepts/tools/)
+
 ## Operator-approved same-family reviews
 
 The Decision orchestration planned successfully with Codex and stopped before worker dispatch. The configured worker and reviewer profiles both contain Codex, while orchestration admission requires another family by default. The existing same-family flag relaxes worker admission but does not reach review during closeout or native continuation. A waiting job cannot change the flag through a text follow-up.

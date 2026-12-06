@@ -684,6 +684,8 @@ A portable orchestration may use a peer only when the origin still matches its c
 
 Scheduled documentation maintenance must keep serving verified last-good pages when a provider fails. If the documented Grok Build Markdown export fits the existing response limit, cache it under the listed page URL. OpenClaw HTML and Markdown representations of the same page consume one catalog slot.
 
+The OpenHands inventory and maintenance probe must read a native version within the version check budget. A metadata read must avoid LiteLLM catalog refreshes and leave normal OpenHands task execution settings separate.
+
 ## Project Manager job titles
 
 Show a descriptive thread or assignment title for Project Manager jobs in active, queued, recent and detail views. Preserve lookup by the original tracking key, including for jobs already in progress.
