@@ -26,7 +26,7 @@ import { readReviews } from './src/reviews.mjs';
 import { executeCodeReview } from './src/review.mjs';
 import { stopOnTermination, finishCancellation } from './src/termination.mjs';
 import { cancellationResult, readProgressStatus } from './src/worker.mjs';
-import { startJob, recordHeldJob, newJobId, cancelJob, exactJob, resolveJob, jobForBranch, jobSuccessors, jobSummary } from './src/jobs.mjs';
+import { startJob, recordHeldJob, newJobId, cancelJob, exactJob, isProjectManagerTrackingTitle, resolveJob, jobForBranch, jobSuccessors, jobSummary } from './src/jobs.mjs';
 import { heldForCapacity, readCapacityStatus, readFleetCapacity, readManagedJobCount, reserveCapacity } from './src/capacity.mjs';
 import { appendCommand, waitingRequests } from './src/control.mjs';
 import { sessionOptions } from './src/session/run.mjs';
@@ -950,12 +950,12 @@ async function runOperation(argv, { background = false, preparedDispatch, origin
       file = path.join(jobs, newest.name);
     }
     const { readProgress } = await import('./src/worker.mjs');
-    result = { ok: true, file, job: jobSummary(path.basename(file, '.events.jsonl')), ...readProgress(file, Number(value('--tail') || 20)), waiting: waitingRequests(file) };
+    const id = path.basename(file, '.events.jsonl');
     const { hostAdmissionJob, hostAdmissionResult, includedJobDisplay } = await import('./src/usage-queue.mjs');
-    if (result.job.operation === 'usage-retry' && result.job.title === 'Retry queued job') {
-      const queued = await includedJobDisplay(exactJob(result.job.id)?.record.parentJob);
-      if (queued) Object.assign(result.job, queued);
-    }
+    const receipt = exactJob(id)?.record;
+    const queued = isProjectManagerTrackingTitle(receipt?.title) || receipt?.operation === 'usage-retry'
+      ? await includedJobDisplay(receipt.parentJob || id) : null;
+    result = { ok: true, file, job: jobSummary(id, { queued }), ...readProgress(file, Number(value('--tail') || 20)), waiting: waitingRequests(file) };
     const hostJob = await hostAdmissionJob(result.job.id);
     if (hostJob) {
       const state = { waiting: 'queued', completed: 'finished' }[hostJob.status] || hostJob.status;

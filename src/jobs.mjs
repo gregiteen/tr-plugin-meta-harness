@@ -95,16 +95,34 @@ export function repoLabel(cwd) {
   return base;
 }
 
-export function jobDisplay(record, { queued, task } = {}) {
+// Project Manager uses this exact receipt title to recover an interrupted submission.
+export function isProjectManagerTrackingTitle(title) {
+  return typeof title === 'string' && /^Project Manager [0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(title);
+}
+
+function projectManagerTitle(task, repo) {
+  const project = /^Project Manager assignment for (.+?) in \//.exec(task ?? '')?.[1];
+  if (project) return `Advance ${humanizeRepo(project === project.toUpperCase() ? project.toLowerCase() : project)}`;
+  const name = humanizeRepo(repo);
+  if (name && task?.startsWith('Project Manager consolidation assignment for ')) return `Consolidate ${name} project plans`;
+  return name ? `${name} project work` : 'Project Manager assignment';
+}
+
+export function jobDisplay(record, { queued, task, threadTitle } = {}) {
   const repo = record?.repo ?? queued?.repo ?? null;
   const operation = record?.operation || 'task';
-  let title = record?.title || task;
+  const title = record?.title || task;
+  if (isProjectManagerTrackingTitle(title)) {
+    const display = queued?.title || threadTitle || record?.displayTitle || projectManagerTitle(task, repo);
+    return { title: summarizeTaskTitle(display, { repo, operation, explicit: true }), repo };
+  }
+  if (operation === 'usage-retry' && queued) return { title: queued.title, repo: queued.repo };
   if (operation === 'usage-retry' && !record.explicitTitle) {
     // Older retry receipts stored the parent ID as task text, sometimes with a project prefix.
     const parent = record.parentJob?.toLowerCase();
     const suffix = typeof title === 'string' ? title.split(': ').at(-1).toLowerCase() : null;
-    if (queued || !title || (parent && suffix === parent)) {
-      return { title: queued?.title ?? 'Retry queued job', repo: queued?.repo ?? null };
+    if (!title || (parent && suffix === parent)) {
+      return { title: 'Retry queued job', repo: null };
     }
   }
   return { title: summarizeTaskTitle(title, { repo, operation, explicit: record?.explicitTitle }), repo };
@@ -114,12 +132,14 @@ function jobRecord(operation, { id = newJobId(), title, task, cwd, repo = repoLa
   if (!/^[a-z0-9-]+$/.test(id)) throw new Error('Invalid job ID.');
   const explicitTitle = typeof title === 'string' && title.trim().length > 0;
   const resolvedTitle = summarizeTaskTitle(explicitTitle ? title : task, { repo, operation, explicit: explicitTitle });
+  const displayTitle = isProjectManagerTrackingTitle(resolvedTitle) && jobDisplay({ title: resolvedTitle, repo }, { task }).title;
   return {
     job: id,
     pid: process.pid,
     operation,
     startedAt: new Date().toISOString(),
     title: resolvedTitle,
+    ...(displayTitle ? { displayTitle } : {}),
     ...(explicitTitle ? { explicitTitle: true } : {}),
     ...(repo ? { repo } : {}),
     ...(validJobId(parentJob) ? { parentJob } : {}),
@@ -257,11 +277,11 @@ export function jobForBranch(target, { directory = jobsDir() } = {}) {
 }
 
 /** What a job record says about itself: its task title, branch and whether it finished. */
-export function jobSummary(id, { directory = jobsDir() } = {}) {
+export function jobSummary(id, { directory = jobsDir(), queued } = {}) {
   let record = null, result = null, branch = null, remote;
   try { ({ record = null, result, remote } = readJob(path.join(directory, `${id}.log`))); } catch { /* attempt or session without its own log */ }
   try { branch = JSON.parse(fs.readFileSync(path.join(directory, `${id}.session.json`), 'utf8')).branch || null; } catch { /* no saved session */ }
-  return { id, ...(record ? jobDisplay(record) : { title: null, repo: null }),
+  return { id, ...(record ? jobDisplay(record, { queued, threadTitle: result?.threadId && result.title }) : { title: null, repo: null }),
     operation: record?.operation ?? null, startedAt: record?.startedAt ?? null,
     branch: result?.branch || branch, finished: Boolean(result), ...(result ? { ok: result.ok } : {}), ...(remote || {}) };
 }
@@ -348,7 +368,9 @@ export function recentJobs({ directory = jobsDir(), limit = 8, activeIds = new S
       const { record, result } = readJob(path.join(directory, name));
       if (!result) continue;
       const operation = typeof record?.operation === 'string' ? record.operation : null;
-      const display = jobDisplay(record, { queued: queuedJobs?.get(record?.parentJob), task: result?.route?.task });
+      const display = jobDisplay(record, {
+        queued: queuedJobs?.get(record?.parentJob || job), task: result?.route?.task, threadTitle: result?.threadId && result.title,
+      });
       const lastAttempt = Array.isArray(result.attempts) && result.attempts.length
         ? result.attempts[result.attempts.length - 1]
         : null;
@@ -424,7 +446,7 @@ export function activeSessions({ directory = jobsDir(), isAlive = pidAlive, rece
     const operation = typeof header?.operation === 'string' ? header.operation : null;
     sessions.push({
       job,
-      ...jobDisplay(header, { queued: queuedJobs?.get(header?.parentJob) }),
+      ...jobDisplay(header, { queued: queuedJobs?.get(header?.parentJob || job) }),
       operation,
       harness: info.session_id ? info.harness : null,
       status: info.session_id ? info.state : 'starting',

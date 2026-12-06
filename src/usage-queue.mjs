@@ -10,7 +10,7 @@ import { heldForCapacity } from './capacity.mjs';
 import { decisionAuthDiagnostic, isDecisionUnavailable } from './routing-decision.mjs';
 import { decisionAuthRecoveryPreview, inspectDecisionAuthParent, safeDecisionPlanningReplay } from './decision-auth-recovery.mjs';
 import { classifyFailure } from './failure-classification.mjs';
-import { exactJob, jobDisplay, jobSuccessors, repoLabel, summarizeTaskTitle, validJobId } from './jobs.mjs';
+import { exactJob, isProjectManagerTrackingTitle, jobDisplay, jobSuccessors, repoLabel, summarizeTaskTitle, validJobId } from './jobs.mjs';
 import { readProgress } from './worker.mjs';
 import { lessonQueueMaxAgeMs, readMetaharnessConfiguration } from './configuration.mjs';
 
@@ -43,22 +43,26 @@ async function mutateQueue(change, file, shouldWrite = () => true) {
   }
 }
 
-function queuedJobDisplay({ task, title, workspace }) {
-  const repo = repoLabel(workspace);
-  return { title: summarizeTaskTitle(title || task, { repo, operation: 'Queued job', explicit: Boolean(title) }), repo };
+function queuedJobDisplay({ task, title, threadTitle, workspace, replay }) {
+  const savedThread = replay?.checkpoint;
+  return jobDisplay({ title, repo: repoLabel(workspace), operation: 'Queued job', explicitTitle: Boolean(title) }, {
+    task, threadTitle: threadTitle || (savedThread?.threadId && savedThread.plan?.title),
+  });
 }
 
 export async function includedJobDisplay(id) {
   if (!validJobId(id)) return null;
   const job = readRows(await queueStore()).find(row => row.id === id);
   if (job) return queuedJobDisplay(job);
-  const record = exactJob(id)?.record;
-  return record?.title ? jobDisplay(record) : null;
+  const receipt = exactJob(id);
+  return receipt?.record.title ? jobDisplay(receipt.record, {
+    threadTitle: receipt.result?.threadId && receipt.result.title,
+  }) : null;
 }
 
 function publicJob({ replay, task, ...job }) {
   return { ...job, ...(job.status === 'cancelled' ? { needsReview: false } : {}),
-    ...queuedJobDisplay({ ...job, task }), task: task.slice(0, 160), canRetry: mayRetry({ ...job, replay }) };
+    ...queuedJobDisplay({ ...job, task, replay }), task: task.slice(0, 160), canRetry: mayRetry({ ...job, replay }) };
 }
 
 export function retryableDecisionOutcome(outcome) {
@@ -191,7 +195,9 @@ export async function finishOrchestrationJob(id, result) {
     if (job.status !== 'running' || job.ownerPid !== process.pid) throw new Error('Orchestration lost its claim.');
     const refusedPeer = job.replay?.controls?.placementWorkspace && ['peer-admission', 'placement-workspace'].includes(result.failureKind);
     const settled = result.ok || result.cancelled || refusedPeer || (job.lesson && result.recoverable !== true);
+    const threadTitle = isProjectManagerTrackingTitle(job.title) && result.threadId && result.title;
     return { ...job, ownerPid: null,
+      ...(threadTitle ? { threadTitle: summarizeTaskTitle(threadTitle, { explicit: true }) } : {}),
       status: result.cancelled ? 'cancelled' : result.ok ? 'completed' : settled ? 'failed' : 'waiting',
       reason: result.failureKind || null, lastError: result.error || null, resetsAt: result.resetsAt || null,
       decisionAuth: decisionAuthDiagnostic(result.decisionAuth) ||

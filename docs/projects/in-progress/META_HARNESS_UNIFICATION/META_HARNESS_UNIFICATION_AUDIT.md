@@ -1115,3 +1115,7 @@ The mission job `mxb011dr-0f7a8f97` stopped at the Mini’s local reservation, a
 ## Provision missing mesh checkouts from Git
 
 The 0.5.51 placement probe rejected the MacBook and cloud node because neither had a registered checkout. It never looked at the source repository’s Git origin or tried to fetch the requested commit.
+
+## Project Manager job titles
+
+The active Metaharness feed returned Project Manager tracking UUIDs in the title field for running and queued retries. Project Manager uses that exact raw value to recover an interrupted submission. The orchestration queue retains its assignment and may also retain its generated thread title.

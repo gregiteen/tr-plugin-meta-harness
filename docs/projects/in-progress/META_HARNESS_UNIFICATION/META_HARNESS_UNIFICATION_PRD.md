@@ -677,3 +677,7 @@ When local admission refuses a portable orchestration before launch, offer it to
 ## Provision missing mesh checkouts from Git
 
 When a peer lacks the checkout for a portable orchestration, provision an isolated copy from the source checkout’s Git origin at the exact requested commit. Keep explicit node affinity, disabled destinations, admission checks and recovery evidence.
+
+## Project Manager job titles
+
+Show a descriptive thread or assignment title for Project Manager jobs in active, queued, recent and detail views. Preserve lookup by the original tracking key, including for jobs already in progress.

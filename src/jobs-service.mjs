@@ -204,7 +204,7 @@ async function loadJob(id, job = exactJob(id)) {
     const result = ['finished', 'cancelled', 'failed'].includes(state)
       ? { ...(attemptResult || {}), ...recovery } : null;
     return { job, status: attempt || status, state: state === 'running' && attempt?.state === 'stalled' ? 'stalled' : state,
-      result, recovery, attemptId: hostJob.attemptJobId };
+      result, recovery, orchestration, attemptId: hostJob.attemptJobId };
   }
   if (orchestration) {
     const state = orchestration.lesson && orchestration.needsReview ? 'failed'
@@ -215,15 +215,15 @@ async function loadJob(id, job = exactJob(id)) {
   const result = job.result || (status?.result?.failureKind === 'lost' ? status.result : null);
   const state = result ? (result.cancelled ? 'cancelled' : result.ok ? 'finished' : 'failed')
     : status?.state === 'stalled' ? 'stalled' : 'running';
-  const queued = job.record.operation === 'usage-retry' && !job.record.explicitTitle
+  const queued = job.record.operation === 'usage-retry'
     ? await includedJobDisplay(job.record.parentJob) : null;
   return { job, status, result, state, queued };
 }
 
-function summary({ job, status, state, queued }) {
+function summary({ job, status, state, queued, orchestration }) {
   return {
     job_id: job.id, state, operation: job.record.operation, started_at: job.record.startedAt,
-    title: jobDisplay(job.record, { queued }).title,
+    title: jobDisplay(job.record, { queued: queued || orchestration, threadTitle: job.result?.threadId && job.result.title }).title,
     last_event_at: status?.last_event_at ?? null,
     agent: status?.harness === job.record.operation ? null : status?.harness ?? null,
   };

@@ -792,3 +792,7 @@ Reuse fleet capacity ranking, the authenticated Mesh jobs transport and detached
 ## Provision missing mesh checkouts from Git
 
 Probe the eligible peers without cloning. The selected peer reserves capacity and fetches the exact commit into a job-owned checkout using its Git credentials. The scheduler never transfers the origin’s private workspace, uncommitted files or authentication material.
+
+## Project Manager job titles
+
+The Metaharness job display projection resolves a Project Manager tracking title from the thread or project assignment. The underlying job receipt keeps its original tracking key for submission recovery.

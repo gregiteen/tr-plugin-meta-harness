@@ -5,7 +5,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { readProgress } from '../src/worker.mjs';
-import { summarizeTaskTitle, activeSessions, humanizeRepo } from '../src/jobs.mjs';
+import { summarizeTaskTitle, activeSessions, exactJob, humanizeRepo, jobSummary, recordHeldJob, startJob } from '../src/jobs.mjs';
+import { checkpointOrchestrationJob, finishOrchestrationJob, includedJobDisplay, startOrchestrationJob } from '../src/usage-queue.mjs';
+import { runJobAction } from '../src/jobs-service.mjs';
 import { codexModelRefusal } from '../src/codex-models.mjs';
 import { createModelValidator } from '../src/model-selection.mjs';
 import { resolvePool } from '../src/pool.mjs';
@@ -135,4 +137,45 @@ test('legacy retry receipts display the saved parent task and project in job his
   assert.equal(recent[0].title, 'Portfolio Site: Verify blog publishing');
   assert.equal(recent[0].repo, 'portfolio-site');
   assert.equal(activeSessions({ directory }).recent[0].title, 'Retry queued job');
+});
+
+test('Project Manager receipts and their retries display the assignment or recorded thread title', async () => {
+  const cwd = '/work/tr-plugin-inventory';
+  const title = 'Project Manager 12709f44-9e9c-4fba-8590-86c72236098d';
+  const task = `Project Manager assignment for INVENTORY_RELIABILITY in ${cwd}.\nRead the project documents.`;
+  const parent = startJob('orchestrate', { id: 'project-manager-parent', title, task, cwd });
+  // The current Project Manager client finds a lost submission by this exact receipt field.
+  assert.equal(exactJob(parent.job).record.title, title);
+  assert.equal(jobSummary(parent.job).title, 'Advance Inventory Reliability');
+  await startOrchestrationJob(parent.job, task, cwd, {});
+
+  const cli = (...args) => {
+    const argv = ['node', 'total-recall', 'meta-harness', ...args, '--json'];
+    const run = spawnSync(process.execPath, ['--input-type=module', '-e',
+      `import(${JSON.stringify(new URL('../cli.mjs', import.meta.url).href)}).then(m=>m.run(${JSON.stringify(argv)}))`],
+    { encoding: 'utf8', timeout: 15_000 });
+    assert.equal(run.status, 0, run.stderr || run.stdout);
+    return JSON.parse(run.stdout);
+  };
+  assert.equal((await includedJobDisplay(parent.job)).title, 'Advance Inventory Reliability');
+  assert.equal(cli('watch', parent.job, '--tail', '1').job.title, 'Advance Inventory Reliability');
+  assert.equal((await runJobAction('get', { id: parent.job })).title, 'Advance Inventory Reliability');
+
+  const threadTitle = 'Verify inventory reconciliation';
+  await checkpointOrchestrationJob(parent.job, { phase: 'between-steps', threadId: 'thread-id', plan: { title: threadTitle } });
+  recordHeldJob('usage-retry', { id: 'project-manager-retry', title, cwd, parentJob: parent.job }, { ok: false, queued: true });
+  assert.equal(cli('active-sessions').recent.find(row => row.job === 'project-manager-retry').title, threadTitle);
+  assert.equal(cli('watch', 'project-manager-retry', '--tail', '1').job.title, threadTitle);
+  assert.equal((await runJobAction('get', { id: 'project-manager-retry' })).title, threadTitle);
+
+  await finishOrchestrationJob(parent.job, { ok: true, threadId: 'thread-id', title: threadTitle });
+  parent.finish({ ok: true, threadId: 'thread-id', title: threadTitle });
+  assert.equal((await includedJobDisplay(parent.job)).title, threadTitle);
+  assert.equal(exactJob(parent.job).record.title, title);
+
+  const consolidation = startJob('orchestrate', {
+    id: 'project-manager-consolidation', title, cwd, task: `Project Manager consolidation assignment for ${cwd}.`,
+  });
+  assert.equal(jobSummary(consolidation.job).title, 'Consolidate Inventory project plans');
+  consolidation.finish({ ok: true });
 });

@@ -1,7 +1,7 @@
 ---
 name: meta-harness
 description: Discover, route, coordinate, review and run coding agent harnesses through Total Recall across mesh nodes.
-version: 0.5.56
+version: 0.5.57
 repo_scoped: false
 ---
 
@@ -124,7 +124,7 @@ capsule. The reasoning allowance, one-turn limit and usage controls still apply.
 - `orchestrate "<task>" --execute --priority <mission|critical|high|normal|background>`: the queue priority used if the job is held. A dispatch sets it with the `priority` field in its stdin JSON. Only work the owner names mission-critical uses `mission`, and only operator alert responses use `critical`.
 - `usage-reset-report <harness> <remaining> --json`: record the operator-reported count of discretionary subscription resets remaining.
 - Included usage never fails a job. A usage limit on one included harness moves the work to another included harness. A finished branch waits for an independent reviewer with current admission. When no included harness has allowance, the job is held under its original ID: the result has `held: true`, `status: "held"`, `resetsAt` and a `message`, the attached `orchestrate` command exits 75, and no failure alert is sent. A held job needs no action. Capacity refusals keep the finished branch queued and do not count toward the five reviews without a verdict that require a person.
-- `active-sessions --json`: redacted managed jobs that are currently running or starting on this node, with the actual harness once a provider session is observed.
+- `active-sessions --json`: redacted managed jobs that are currently running or starting on this node, with the actual harness once a provider session is observed. Project Manager jobs show the recorded thread title or the project assignment before planning. Retries use the parent title.
 - `workspace-ownership --json`: exact workspace paths claimed by live local workers during setup or execution. System Monitor reads the same inventory before checkout cleanup.
 - `maintenance --branches [--repo <path> | --root <folder>] [--detail] [--table] [--apply]`: preview redundant job branches or sweep them with `--apply`. Use `--table` to list kept branches in columns and `--missing <branch>` to inspect an exact branch. Use `--land <branch>` to preview closeout. Adding `--apply` requires a matching finished job receipt, a passing full gate, independent approval and the guarded Git push.
 - `usage-reconcile [--apply]`: preview or archive expired internal reasoning records that have no replay request. Their originating workflows own future retries.

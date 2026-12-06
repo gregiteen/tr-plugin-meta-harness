@@ -1306,3 +1306,8 @@ R55 coordination boundary: the continuation owner retains native quota classific
 - 2026-12-06T05:43Z — Codex traced and corrected the replay of a saved pre-dispatch refusal after same-family approval. Metaharness 0.5.55 from `6100b1b3e315f6fccbcd79ee27ad997608d5bcb9` passed 761 tests, with three skips, SSSS validation, and the manifest check. Git and npm served that revision. A real retry of Decision job `mxbe5yrp-e0883023` exposed reuse of the saved refusal despite the authorized queue control. The follow-up marks that demonstrably unlaunched subtask eligible for reevaluation while preserving its plan and job ID. The focused queue and manifest suite passed 10 tests.
 
 - 2026-12-06T05:50Z — Metaharness 0.5.56 from `126648eae0d74a21f9d3632ed5ceb1d7e378f70a` passed 761 Mac mini tests with three skips, SSSS conformance, and the manifest check. npm served the matching Git revision and tarball integrity. The Mac mini, MacBook, and cloud CLI reported the same installed digest. The Decision retry started in Codex under its original parent `mxbe5yrp-e0883023`. The Core release remained in its active Codex attempt under `mxbcidus-9b5516fa`; review remains pending.
+
+## Project Manager job titles
+
+- 2026-12-06T05:41Z — Codex reproduced the Project Manager tracking key in the Mac mini job list and confirmed the producer uses it for ambiguous launch recovery. Recorded the display and compatibility requirements.
+- 2026-12-06T05:44Z — The new regression failed on the original title and passed after the fix. Focused Mac mini checks passed 20 tests with one opt-in case skipped. The candidate read the live Metaharness records and resolved existing Project Manager rows to their Portfolio Site, Festech, Google Accounts and SSSS work.
