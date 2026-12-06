@@ -1,3 +1,7 @@
+## Human-readable queued job names
+
+The Mac mini showed retry titles `Mxabwh9x-b43fb801` and `Request-5eb13657549bec0ba8f78da7ba8f2dec` in active job receipts. The retry command used its positional parent ID as task text. Queue rows retained the original tasks and workspaces but exposed no dedicated title.
+
 ## Owned follow-ups and repeated alerts
 
 On December 4, the Mac mini sent an orchestration outcome and later sent a separate responder escalation for the same run. Both orchestration and pipeline outcome senders requested an independent response. The cascade also sent a new message for each automatic harness handoff. A pipeline with a newly queued capacity hold sent a failure message before its original job could retry.

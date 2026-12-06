@@ -110,8 +110,11 @@ test('HTTP creation refuses paid usage and dispatches through the native backgro
   assert.equal(result.launchPrevented, true);
   assert.equal(exactJob(id).result.job, id);
   assert.equal((await request(`/${id.slice(0, -2)}`)).status, 404);
-  assert.equal((await (await request(`/${id}`)).json()).state, 'failed');
-  assert.ok((await (await request('')).json()).jobs.some(job => job.job_id === id));
+  const detail = await (await request(`/${id}`)).json();
+  assert.equal(detail.state, 'failed');
+  assert.match(detail.title, /Read the project/);
+  const listed = (await (await request('')).json()).jobs.find(job => job.job_id === id);
+  assert.equal(listed.title, detail.title);
 });
 
 test('Lesson submission accepts current and legacy callers without giving the worker an approval setting', async () => {

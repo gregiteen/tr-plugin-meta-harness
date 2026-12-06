@@ -181,6 +181,7 @@ test('the real runner holds at high load and drains the same request after load 
   const status = (await run('usage-queue')).body.jobs.find(row => row.id === savedId);
   assert.equal(status.status, 'completed');
   assert.equal(status.attempts, 1);
+  assert.match(status.title, /Verify a previously held read-only/);
   const [savedStart] = fs.readFileSync(marker, 'utf8').trim().split('\n').map(JSON.parse);
   assert.ok(savedStart.prompt.includes(savedRequest.prompt));
   fs.unlinkSync(marker);
@@ -228,6 +229,11 @@ test('the real runner holds at high load and drains the same request after load 
   }
   assert.equal(current.body.job.id, original);
   assert.equal(current.body.hostAdmission.attemptJobId, attempt);
+  const originalRow = (await run('usage-queue')).body.jobs.find(row => row.id === original);
+  const attemptJob = (await run('watch', [attempt])).body.job;
+  assert.match(originalRow.title, /Verify the original host-capacity/);
+  assert.equal(attemptJob.title, originalRow.title);
+  assert.equal(attemptJob.repo, originalRow.repo);
   assert.equal(current.body.hostAdmission.attempts, 1);
   assert.equal(current.body.status.state, 'finished', JSON.stringify(current));
   const starts = fs.readFileSync(marker, 'utf8').trim().split('\n').map(JSON.parse);

@@ -1,3 +1,7 @@
+## Human-readable queued job names
+
+Display a concise, redacted task title when a managed job enters the queue. Use that same title and project for retries. Existing jobs with saved task text need readable names as soon as the updated runtime reads them.
+
 ## Owned follow-ups and repeated alerts
 
 The orchestrator owns recovery of its jobs. Record automatic handoffs and capacity holds in the job history. Send one operator notification per job outcome when applicable. Give the operator the original job reference for any required decision.

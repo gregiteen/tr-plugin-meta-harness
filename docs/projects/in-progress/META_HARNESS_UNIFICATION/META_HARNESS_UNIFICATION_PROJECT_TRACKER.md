@@ -2,6 +2,12 @@
 
 > **Project status**: On hold for Project Manager dispatch. Development and verification continue directly under the Total Recall rule `metaharness-work-direct-only`.
 
+## Human-readable queued job names
+
+- [ ] Replace retry job IDs in titles with the original task name and verify existing queue rows.
+- 2026-12-05 5:46 PM Mountain — Codex confirmed ID-shaped titles in the active job list and an absent title field on the queue rows.
+- 2026-12-05 5:54 PM Mountain — The first full gate passed SSSS validation and the queue-and-retry regression. A cancellation test exited 1. Live queue preview exposed repeated OpenWiki titles after shortening, so title shortening now keeps the repository visible.
+
 ## Owned follow-ups and repeated alerts
 
 - [x] Verify one outcome notification for each orchestration or pipeline, including retry and queue behavior.

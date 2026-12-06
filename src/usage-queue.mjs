@@ -10,7 +10,7 @@ import { heldForCapacity } from './capacity.mjs';
 import { decisionAuthDiagnostic, isDecisionUnavailable } from './routing-decision.mjs';
 import { decisionAuthRecoveryPreview, inspectDecisionAuthParent, safeDecisionPlanningReplay } from './decision-auth-recovery.mjs';
 import { classifyFailure } from './failure-classification.mjs';
-import { exactJob, jobSuccessors } from './jobs.mjs';
+import { exactJob, jobDisplay, jobSuccessors, repoLabel, summarizeTaskTitle, validJobId } from './jobs.mjs';
 import { readProgress } from './worker.mjs';
 import { lessonQueueMaxAgeMs, readMetaharnessConfiguration } from './configuration.mjs';
 
@@ -43,9 +43,22 @@ async function mutateQueue(change, file, shouldWrite = () => true) {
   }
 }
 
+function queuedJobDisplay({ task, title, workspace }) {
+  const repo = repoLabel(workspace);
+  return { title: summarizeTaskTitle(title || task, { repo, operation: 'Queued job', explicit: Boolean(title) }), repo };
+}
+
+export async function includedJobDisplay(id) {
+  if (!validJobId(id)) return null;
+  const job = readRows(await queueStore()).find(row => row.id === id);
+  if (job) return queuedJobDisplay(job);
+  const record = exactJob(id)?.record;
+  return record?.title ? jobDisplay(record) : null;
+}
+
 function publicJob({ replay, task, ...job }) {
   return { ...job, ...(job.status === 'cancelled' ? { needsReview: false } : {}),
-    task: task.slice(0, 160), canRetry: mayRetry({ ...job, replay }) };
+    ...queuedJobDisplay({ ...job, task }), task: task.slice(0, 160), canRetry: mayRetry({ ...job, replay }) };
 }
 
 export function retryableDecisionOutcome(outcome) {
@@ -92,6 +105,8 @@ function expiredLessonResult(job) {
 }
 
 export async function startOrchestrationJob(id, task, workspace, controls) {
+  const receipt = exactJob(id)?.record;
+  const title = receipt?.explicitTitle ? receipt.title : undefined;
   return mutateQueue(jobs => {
     const prior = jobs.find(job => job.id === id);
     const replay = { kind: 'orchestrate', controls, checkpoint: { phase: 'planning' } };
@@ -100,10 +115,11 @@ export async function startOrchestrationJob(id, task, workspace, controls) {
           prior.replay?.kind !== 'host-command' || prior.replay.operation !== 'orchestrate') {
         throw new Error('Orchestration job already exists.');
       }
-      Object.assign(prior, { role: 'Orchestrator', replay });
+      Object.assign(prior, { role: 'Orchestrator', replay, ...(title ? { title } : {}) });
       return;
     }
     jobs.push({ id, task, workspace, role: 'Orchestrator', status: 'running', attempts: 0,
+      ...(title ? { title } : {}),
       ...(controls.lesson ? { lesson: controls.lesson } : {}),
       ...(PRIORITIES.includes(controls.priority) ? { priority: controls.priority } : {}),
       ownerPid: process.pid, queuedAt: new Date().toISOString(),
@@ -111,11 +127,12 @@ export async function startOrchestrationJob(id, task, workspace, controls) {
   });
 }
 
-export async function holdHostJob({ id, task, workspace, replay, lesson, priority }, capacity) {
+export async function holdHostJob({ id, task, title, workspace, replay, lesson, priority }, capacity) {
   const outcome = heldForCapacity(id, capacity);
   return mutateQueue(jobs => {
     if (jobs.some(job => job.id === id)) throw new Error('The held job already exists.');
     jobs.push({ id, task, workspace, role: replay.kind === 'orchestrate' ? 'Orchestrator' : 'Capacity',
+      ...(title ? { title: summarizeTaskTitle(title, { explicit: true }) } : {}),
       status: 'waiting', attempts: 0, needsReview: false, queuedAt: new Date().toISOString(),
       reason: outcome.failureKind, lastError: outcome.message, hostCapacity: capacity, replay,
       ...(lesson ? { lesson } : {}), ...(PRIORITIES.includes(priority) ? { priority } : {}) });
@@ -273,6 +290,7 @@ export async function queueIncludedJob(request, result, { role, replay, launchPr
   const job = {
     id: randomUUID(), status: 'waiting', agent: request.agent, workspace, role: role || 'Dispatch',
     task: String(request.contextTask || request.prompt).slice(0, direct ? 160 : 65536),
+    ...(request.title ? { title: summarizeTaskTitle(request.title, { explicit: true }) } : {}),
     reason: result.failureKind === 'circuit-breaker' ? 'shared-capacity' : 'included-usage-exhausted',
     resetsAt: Number.isFinite(Date.parse(result.resetsAt)) ? result.resetsAt : null,
     queuedAt: new Date().toISOString(), attempts: 0,

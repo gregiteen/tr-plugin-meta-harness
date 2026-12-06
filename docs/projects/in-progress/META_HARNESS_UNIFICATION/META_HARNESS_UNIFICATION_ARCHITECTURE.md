@@ -1,3 +1,7 @@
+## Human-readable queued job names
+
+Project titles from the saved task and workspace in the existing queue. Retain explicit titles when supplied. Resolve retry metadata from the parent before writing the receipt. Use the same title in the CLI, job history and Jobs API.
+
 ## Owned follow-ups and repeated alerts
 
 Orchestration and pipeline outcome alerts use the producer's job identity and opt out of independent alert response. The orchestrator records attempt details and controls its subtask cascade. Operator Alerts continues to own delivery and per-channel deduplication.

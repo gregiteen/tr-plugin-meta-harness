@@ -110,6 +110,10 @@ test('summarizeTaskTitle redacts secrets, distills project-prefixed titles, and 
     summarizeTaskTitle('Fix auth with sk-1234567890abcdef12345 in headers'),
     /\[redacted\]/,
   );
+  for (const [repo, display] of [['tr-plugin-ssss', 'SSSS'], ['tr-plugin-cloudroom', 'Cloudroom']]) {
+    const task = `Update the OpenWiki documentation of the repository "${repo}" in openwiki/.`;
+    assert.ok(summarizeTaskTitle(task, { repo }).startsWith(`${display}: Update the OpenWiki`));
+  }
   const dir = tmp(t);
   fs.writeFileSync(path.join(dir, 'job-1.pid'), `${process.pid}\n`);
   fs.writeFileSync(path.join(dir, 'job-1.log'), `${JSON.stringify({ job: 'job-1', pid: process.pid, operation: 'route', startedAt: '2026-12-03T06:00:00Z', title: 'Upgrade Home console', repo: 'tr-plugin-dsh' })}\n`);
@@ -119,4 +123,16 @@ test('summarizeTaskTitle redacts secrets, distills project-prefixed titles, and 
   assert.equal(sessions[0].title, 'DSH: Upgrade Home console');
   assert.equal(sessions[0].repo, 'tr-plugin-dsh');
   assert.equal(sessions[0].operation, 'route');
+});
+
+test('legacy retry receipts display the saved parent task and project in job history', t => {
+  const directory = tmp(t);
+  const parentJob = 'mxb44i16-8be04605';
+  const record = { title: 'Total Recall: Mxb44i16-8be04605', repo: 'total-recall', operation: 'usage-retry', parentJob };
+  fs.writeFileSync(path.join(directory, 'retry-1.log'), JSON.stringify(record) + '\n{"ok":false,"queued":true}\n');
+  const queuedJobs = new Map([[parentJob, { title: 'Portfolio Site: Verify blog publishing', repo: 'portfolio-site' }]]);
+  const { recent } = activeSessions({ directory, queuedJobs });
+  assert.equal(recent[0].title, 'Portfolio Site: Verify blog publishing');
+  assert.equal(recent[0].repo, 'portfolio-site');
+  assert.equal(activeSessions({ directory }).recent[0].title, 'Retry queued job');
 });

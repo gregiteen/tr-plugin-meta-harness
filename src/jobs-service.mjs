@@ -10,9 +10,9 @@ import { allowsIncludedDispatch } from './dispatch.mjs';
 import { validateDispatchRequest } from './dispatch-request.mjs';
 import { hostModule } from './executor.mjs';
 import { readIncludedPolicy } from './included-usage.mjs';
-import { cancelJob, exactJob, jobPage } from './jobs.mjs';
+import { cancelJob, exactJob, jobDisplay, jobPage } from './jobs.mjs';
 import { readProgressStatus } from './worker.mjs';
-import { cancelIncludedJob, hostAdmissionJob, hostAdmissionResult, orchestrationJob, orchestrationResult } from './usage-queue.mjs';
+import { cancelIncludedJob, hostAdmissionJob, hostAdmissionResult, includedJobDisplay, orchestrationJob, orchestrationResult } from './usage-queue.mjs';
 import { headCommit, isDirty, isGitRepo } from './worktree.mjs';
 import { heldForCapacity } from './capacity.mjs';
 import { meshCheckoutPath, validPlacementRepository } from './mesh-checkout.mjs';
@@ -190,7 +190,8 @@ async function loadJob(id, job = exactJob(id)) {
   const orchestration = job?.record.operation === 'orchestrate' || (!job && possibleLesson)
     ? await orchestrationJob(id) : null;
   if (!job && orchestration?.lesson) {
-    job = { id, record: { operation: 'orchestrate', startedAt: orchestration.queuedAt } };
+    job = { id, record: { operation: 'orchestrate', startedAt: orchestration.queuedAt,
+      title: orchestration.title, repo: orchestration.repo, explicitTitle: true } };
   }
   if (!job) throw jobError(404, 'Job not found.');
   const status = readProgressStatus(jobPaths(id).events);
@@ -214,12 +215,15 @@ async function loadJob(id, job = exactJob(id)) {
   const result = job.result || (status?.result?.failureKind === 'lost' ? status.result : null);
   const state = result ? (result.cancelled ? 'cancelled' : result.ok ? 'finished' : 'failed')
     : status?.state === 'stalled' ? 'stalled' : 'running';
-  return { job, status, result, state };
+  const queued = job.record.operation === 'usage-retry' && !job.record.explicitTitle
+    ? await includedJobDisplay(job.record.parentJob) : null;
+  return { job, status, result, state, queued };
 }
 
-function summary({ job, status, state }) {
+function summary({ job, status, state, queued }) {
   return {
     job_id: job.id, state, operation: job.record.operation, started_at: job.record.startedAt,
+    title: jobDisplay(job.record, { queued }).title,
     last_event_at: status?.last_event_at ?? null,
     agent: status?.harness === job.record.operation ? null : status?.harness ?? null,
   };

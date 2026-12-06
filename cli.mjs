@@ -170,12 +170,16 @@ export async function run(argv = [], { backgroundJobId, placementAdmission } = {
       const parentJob = ['resume', 'fork', 'usage-retry'].includes(operation) ? positional[0] : undefined;
       details = { id: backgroundJobId || newJobId(), title: preparedDispatch?.title || value('--title'), task, cwd, parentJob,
         ...(operation === 'orchestrate' ? { priority: priorityOption(value) } : preparedDispatch?.priority ? { priority: preparedDispatch.priority } : {}) };
+      const retryQueue = operation === 'usage-retry' ? await import('./src/usage-queue.mjs') : null;
+      if (retryQueue) {
+        const display = await retryQueue.includedJobDisplay(parentJob);
+        Object.assign(details, { task: undefined, title: display?.title || 'Retry queued job', repo: display?.repo ?? null });
+      }
       const local = isLocalExecutionNode(preparedDispatch?.node || value('--node') || 'local');
       const offloaded = operation === 'orchestrate' && placementOptions({ value, has, controls: orchestrationOptions(value, has) }) ||
-        operation === 'usage-retry' && (await (await import('./src/usage-queue.mjs')).offloadedRetries([parentJob], savedOffload)).has(parentJob);
+        retryQueue && (await retryQueue.offloadedRetries([parentJob], savedOffload)).has(parentJob);
       if (task && !offloaded && (operation === 'orchestrate' || operation === 'usage-retry' ||
           local && (PLAN_OPERATIONS.includes(operation) || operation === 'dispatch'))) {
-        const retryQueue = operation === 'usage-retry' ? await import('./src/usage-queue.mjs') : null;
         const offloadRetry = retryQueue && (await retryQueue.offloadableRetries([parentJob])).has(parentJob);
         const meshRetry = retryQueue && (await retryQueue.meshOrchestrationRetries([parentJob], portableOrchestration)).has(parentJob);
         const readOnly = preparedDispatch ? readOnlyDispatch(preparedDispatch)
@@ -493,11 +497,11 @@ async function runOperation(argv, { background = false, preparedDispatch, origin
   else if (operation === 'active-sessions') {
     const { activeSessions, redactSecrets } = await import('./src/jobs.mjs');
     const { listIncludedJobs } = await import('./src/usage-queue.mjs');
-    result = activeSessions();
-    const orchestration = new Map((await listIncludedJobs()).filter(job => job.role === 'Orchestrator').map(job => [job.id, job]));
+    const queuedJobs = new Map((await listIncludedJobs()).map(job => [job.id, job]));
+    result = activeSessions({ queuedJobs });
     result.recent = result.recent.map(row => {
-      const job = orchestration.get(row.job);
-      return job ? { ...row, status: job.status === 'waiting' ? 'queued' : job.status,
+      const job = queuedJobs.get(row.job);
+      return job?.role === 'Orchestrator' ? { ...row, status: job.status === 'waiting' ? 'queued' : job.status,
         canResume: job.status === 'waiting' && job.canRetry,
         error: job.lastError ? redactSecrets(job.lastError).replace(/\s+/g, ' ').slice(0, 140) : null } : row;
     });
@@ -939,7 +943,11 @@ async function runOperation(argv, { background = false, preparedDispatch, origin
     }
     const { readProgress } = await import('./src/worker.mjs');
     result = { ok: true, file, job: jobSummary(path.basename(file, '.events.jsonl')), ...readProgress(file, Number(value('--tail') || 20)), waiting: waitingRequests(file) };
-    const { hostAdmissionJob, hostAdmissionResult } = await import('./src/usage-queue.mjs');
+    const { hostAdmissionJob, hostAdmissionResult, includedJobDisplay } = await import('./src/usage-queue.mjs');
+    if (result.job.operation === 'usage-retry' && result.job.title === 'Retry queued job') {
+      const queued = await includedJobDisplay(exactJob(result.job.id)?.record.parentJob);
+      if (queued) Object.assign(result.job, queued);
+    }
     const hostJob = await hostAdmissionJob(result.job.id);
     if (hostJob) {
       const state = { waiting: 'queued', completed: 'finished' }[hostJob.status] || hostJob.status;

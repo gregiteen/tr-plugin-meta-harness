@@ -1,3 +1,7 @@
+## Verify queued job names
+
+Exercise legacy queue rows, a new capacity hold and its retry, redaction, and the Jobs API response. Verify the installed CLI against existing queue records after release.
+
 ## Owned follow-ups and repeated alerts
 
 Verify that automatic subtask handoffs and queued pipeline holds skip delivery. Verify that terminal outcomes opt out of responder dispatch and retain their IDs across retries. Run the notification, coordinator, cascade, and orchestration tests through the sanctioned Mac mini workflow.

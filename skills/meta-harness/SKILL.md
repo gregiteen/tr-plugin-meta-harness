@@ -1,7 +1,7 @@
 ---
 name: meta-harness
 description: Discover, route, coordinate, review and run coding agent harnesses through Total Recall across mesh nodes.
-version: 0.5.52
+version: 0.5.53
 repo_scoped: false
 ---
 
@@ -67,6 +67,7 @@ Use `jobs:read` to list, read by exact ID, or subscribe to `/:id/events`. The li
 - `cancel <job>`: stop a running local job by ID prefix or log path. Wait up to 60 seconds for its cancelled result. Finished and unknown jobs return an error. Use `watch <job>` to read progress.
 - `reply <job> "<text>"`: steer the running turn or answer its oldest question. `approve <job> <request> allow|deny` can settle a legacy permission request from an older release.
 - `watch <job> [--node <owner>] [--result] --json`: query the active attempt or terminal result locally or across the mesh. Use `--result` with the exact job ID for the saved outcome. If an observation fails, follow the recorded `execution.remoteJob` on its destination node. Use the same job ID for subsequent updates.
+- `usage-queue --json`, `active-sessions --json`, and the Jobs API list show a short, redacted job title. Retries use their queued task's title and project.
 - When a result is held for host capacity, show Chat the operator-facing `message` and the original `queueId`. Report that ID again after replay starts or finishes. The replay's attempt ID identifies the worker, while the original ID identifies the request.
 - `interrupt <job>`: stop the current turn and keep its session for `resume`. `goal <job> "<text>"` replaces the running job's goal.
 - `resume <job> "<text>" [--background]` continues a saved native session. `fork <job> [--at <turn>] [--background]` starts a separate continuation. After closeout, both start from the recorded landing commit. Selecting a turn requires harness support.
