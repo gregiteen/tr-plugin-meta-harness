@@ -1119,3 +1119,9 @@ The 0.5.51 placement probe rejected the MacBook and cloud node because neither h
 ## Project Manager job titles
 
 The active Metaharness feed returned Project Manager tracking UUIDs in the title field for running and queued retries. Project Manager uses that exact raw value to recover an interrupted submission. The orchestration queue retains its assignment and may also retain its generated thread title.
+
+## Managed job admission and failure follow-up
+
+The CLI rejects submission from managed workers, but its operator path can execute `dispatch`, `route`, `coordinate`, `review`, `fork`, and `resume` without a parent orchestration. Project Manager already submits through `orchestrate`. Its implementation job `mxbhwt3s-dabea58c` stopped before worker launch because routing found no admitted runnable model and recorded no actionable disposition on the parent.
+
+The original job recorded 493,586 planner input tokens and no worker attempt. The installed default and review profiles both contained only Codex. A route preview without independent review selected Codex, while the orchestration required a reviewer from a different harness and model family. This configuration can be rejected before spending a planner turn.

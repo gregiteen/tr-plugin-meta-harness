@@ -5,6 +5,7 @@ import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { configDir } from './paths.mjs';
 import { createProgress } from './worker.mjs';
+import { failureDisposition } from './failure-disposition.mjs';
 
 const jobsDir = () => path.join(configDir(), 'jobs');
 export const newJobId = () => `${Date.now().toString(36)}-${randomUUID().slice(0, 8)}`;
@@ -169,8 +170,13 @@ export function startJob(operation, details) {
   const progress = createProgress({ file: path.join(directory, `${id}.events.jsonl`), harness: operation, watchdog: false, startFields: { record: 'job' } });
   fs.appendFileSync(log, `${JSON.stringify(record)}\n`, { mode: 0o600 });
   return { ...record, log, finish(result) {
-    progress.close(result);
-    fs.appendFileSync(log, `${JSON.stringify(result)}\n`, { mode: 0o600 });
+    const parent = record.parentJob || record.job;
+    const disposition = result.failureDisposition || failureDisposition(parent, result, {
+      canRetry: result.queueId === parent && result.held === true,
+    });
+    const outcome = disposition ? { ...result, failureDisposition: disposition } : result;
+    progress.close(outcome);
+    fs.appendFileSync(log, `${JSON.stringify(outcome)}\n`, { mode: 0o600 });
     fs.rmSync(pidFile, { force: true });
   } };
 }

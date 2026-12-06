@@ -754,3 +754,24 @@ Exercise a fresh checkout, an older requested commit, a refused URL, an unavaila
 ## Project Manager job titles
 
 Reproduce the UUID title with a saved parent and retry. Verify the queue, live and recent listings, watch and HTTP views. Check that a newly recorded job remains recoverable by its original receipt.
+
+## Managed job admission and failure follow-up
+
+1. Exercise worker and operator CLI submission paths before introducing the admission check.
+2. Verify that plan-only commands, inspection, and original-parent continuation keep their existing behavior.
+3. Exercise a safe retry, a routing blocker, and an ownership assignment under the same parent ID.
+
+### Orchestration responsiveness
+
+1. Measure submission to job receipt, queue wait, planning time, worker admission, and closeout independently. Use recorded events and report median and 95th-percentile values with the sample count. Count planner turns that end before any worker starts.
+2. Run a configuration check before the first planner turn when an independent reviewer is required. Prove zero planner launches when the configured worker and reviewer pairs all share a harness or model family. Prove that the same parent becomes eligible after the profile changes.
+3. Use one routing inventory observation for worker and verifier candidates while applying the distinct configured profiles. Compare admitted pairs, provider probes, and p95 route latency against the baseline on the same corpus. Preserve fresh evidence for quotas, account model availability, permissions, and node capacity.
+4. Measure repeated recovery work. Reuse proven completed stages and compare repeated failure counts before and after changes. Keep attempts linked to the original job ID.
+
+### Job briefs and evolving context
+
+1. Make the submission language explicit about the outcome, required inputs, and verification. Check required workspace inputs before using the planner. Preserve free-form tasks and allow new output paths.
+2. Use Creative Search for explicitly supplied public queries. Keep bounded excerpts and source links as evidence on the original job. Measure search availability and missing-input refusals separately from provider failures.
+3. Let operators add Search evidence or a note to a running or waiting parent. Load the latest context before each execution wave. Give dependent stages the verified commit and landing evidence from completed stages. Retain context across retries.
+4. Use `orchestration-performance` to compare changes in queue, planning, execution, and directly timed closeout latency. Review recurring blockers before revising the CLI wording and its job inputs.
+5. Have Project Manager use original job dispositions and performance evidence to develop and execute scoped improvement plans automatically. Its existing campaign records the affected job IDs, CLI workflow, baseline, and acceptance checks. Project Manager submits the work through the orchestrator, compares new receipts against the same corpus, and reconciles the tracker after verification.

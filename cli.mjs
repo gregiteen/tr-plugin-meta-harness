@@ -44,6 +44,7 @@ VALUE_FLAGS.push('--ids', '--fingerprint', '--resets-at');
 VALUE_FLAGS.push('--peer-workspaces', '--sandbox-workspace');
 VALUE_FLAGS.push('--root', '--repo', '--missing', '--land');
 VALUE_FLAGS.push('--priority', '--role');
+VALUE_FLAGS.push('--inputs', '--verify', '--search', '--note', '--limit');
 const EVALUATION_FLAGS = ['--baseline', '--candidate', '--node', '--source', '--verify-node', '--verify-source'];
 VALUE_FLAGS.push(...EVALUATION_FLAGS.filter(flag => !VALUE_FLAGS.includes(flag)));
 const BOOLEAN_VALUES = ['true', 'false'];
@@ -83,7 +84,7 @@ export function parseArguments(args) {
 
 const TASK_OPERATIONS = ['dispatch', 'fork', 'resume', 'usage-retry', 'review'];
 const PLAN_OPERATIONS = ['route', 'coordinate', 'orchestrate'];
-const WORKER_BLOCKED_OPERATIONS = new Set(['usage-drain', 'evaluation-run', 'profile-evaluation-run', 'profile-study-round']);
+const WORKER_BLOCKED_OPERATIONS = new Set(['usage-drain', 'evaluation-run', 'profile-evaluation-run', 'profile-study-round', 'run-command', 'job-context']);
 
 function taskMode(args) {
   const [operation] = args;
@@ -108,7 +109,7 @@ export function portableOrchestration(args) {
       .some(flag => args.includes(flag));
 }
 
-export async function run(argv = [], { backgroundJobId, placementAdmission } = {}) {
+export async function run(argv = [], { backgroundJobId, placementAdmission, ownedWorker = false } = {}) {
   // MCP owns stdin/stdout for its whole lifetime. The CLI result wrapper must stay out of that stream.
   if (argv[3] === 'mcp' && !argv.includes('--help') && !argv.includes('-h')) {
     try { await runOperation(argv); }
@@ -119,11 +120,30 @@ export async function run(argv = [], { backgroundJobId, placementAdmission } = {
   const [command] = args;
   const { executes, detached } = taskMode(args);
   const help = args.includes('--help') || args.includes('-h');
-  if (process.env.TR_META_HARNESS_RUN && !help && (executes || WORKER_BLOCKED_OPERATIONS.has(command) ||
-      (command === 'process' && parseArguments(args).positional[0] === 'spawn'))) {
+  const spawnsProcess = command === 'process' && parseArguments(args).positional[0] === 'spawn';
+  if (process.env.TR_META_HARNESS_RUN && !help && (executes || command === 'orchestrate' || WORKER_BLOCKED_OPERATIONS.has(command) ||
+      spawnsProcess)) {
     process.exitCode = 1;
     console.log(JSON.stringify({ ok: false, failureKind: 'worker-submission',
       error: 'A managed worker cannot submit Metaharness jobs. Continue the current assignment.' }));
+    return;
+  }
+  if (!help && command === 'orchestrate' && !executes) {
+    process.exitCode = 1;
+    console.log(JSON.stringify({ ok: false, failureKind: 'execution-required',
+      error: 'Add --execute to submit a job. Use meta-harness decompose "<task>" for a plan preview.' }));
+    return;
+  }
+  if (!help && !ownedWorker && ((executes && command !== 'orchestrate' && command !== 'usage-retry') ||
+      spawnsProcess || command === 'run-command')) {
+    process.exitCode = 1;
+    console.log(JSON.stringify({
+      ok: false,
+      failureKind: 'orchestrator-required',
+      error: ['resume', 'fork'].includes(command)
+        ? 'Send follow-ups to the original orchestration with meta-harness reply <job> <text>.'
+        : 'Submit managed jobs with total-recall meta-harness orchestrate "<task>" --execute --json.',
+    }));
     return;
   }
   if (!backgroundJobId && executes && !detached && !['fork', 'resume'].includes(command) &&
@@ -143,7 +163,7 @@ export async function run(argv = [], { backgroundJobId, placementAdmission } = {
             edits: request.permissions.write ? 'reviewed and pushed to the default branch on success'
               : 'discarded; pass permissions {"read":true,"write":true}, or use route --execute, to preserve them' }));
         }
-      } else launch = await detachRun(argv);
+      } else launch = await detachRun(argv, { ownedWorker });
       if (launch) result = await observeManagedJob(launch, command);
     }
     catch (error) { result = { ok: false, failureKind: 'process', error: error.message }; }
@@ -229,7 +249,8 @@ export async function run(argv = [], { backgroundJobId, placementAdmission } = {
       });
     }
     if (!result) result = await runOperation(argv, {
-      background: Boolean(backgroundJobId), preparedDispatch, fleetCapacity, placementWorkspace: placementAdmission ? details.cwd : undefined,
+      background: Boolean(backgroundJobId), preparedDispatch, fleetCapacity, ownedWorker,
+      placementWorkspace: placementAdmission ? details.cwd : undefined,
     });
   }
   catch (error) {
@@ -269,7 +290,7 @@ export async function run(argv = [], { backgroundJobId, placementAdmission } = {
 }
 
 /** Explicitly detached jobs report through the job log and thread. */
-async function detachRun(argv) {
+async function detachRun(argv, { ownedWorker = false } = {}) {
   const entry = new URL('./cli.mjs', import.meta.url).href;
   const keyIndex = argv.indexOf('--background-key');
   const key = keyIndex < 0 ? undefined : argv[keyIndex + 1];
@@ -277,7 +298,7 @@ async function detachRun(argv) {
   const command = keyIndex < 0 ? argv : argv.filter((_value, index) => index !== keyIndex && index !== keyIndex + 1);
   const args = [...withoutFlag(command, '--background'), ...(command.includes('--execute') && !command.includes('--wait') ? ['--wait'] : [])];
   return launchDetachedJob(id => ['--input-type=module', '-e',
-    `import(${JSON.stringify(entry)}).then(m=>m.run(${JSON.stringify(args)}, {backgroundJobId:${JSON.stringify(id)}}))`], { key });
+    `import(${JSON.stringify(entry)}).then(m=>m.run(${JSON.stringify(args)}, ${JSON.stringify({ backgroundJobId: id, ownedWorker })}))`], { key });
 }
 
 async function observeManagedJob(launch, operation) {
@@ -309,11 +330,15 @@ async function observeManagedJob(launch, operation) {
 }
 
 function orchestrationOptions(value, has) {
+  const inputs = value('--inputs');
+  const verify = value('--verify');
+  const search = value('--search');
   return { ...commandControls(value), execute: has('--execute'), orchestrator: value('--orchestrator'),
     autoReview: has('--auto-review'), gate: has('--gate'), gateOptions: { tier: value('--tier') || 'fast' },
     allowSameFamily: has('--allow-same-family'), node: value('--node') || 'local', cwd: value('--cwd'),
     allowUnknownAuth: has('--allow-unknown-auth'), model: value('--model'),
     ...(priorityOption(value) ? { priority: priorityOption(value) } : {}),
+    ...(inputs !== undefined || verify !== undefined || search !== undefined ? { intake: { inputs, verify, search } } : {}),
     ...timeoutOption(value) };
 }
 
@@ -382,18 +407,18 @@ function readDispatchBody(args) {
   return JSON.parse(input);
 }
 
-async function runOperation(argv, { background = false, preparedDispatch, originalJobId, fleetCapacity, placementWorkspace } = {}) {
+async function runOperation(argv, { background = false, preparedDispatch, originalJobId, fleetCapacity, placementWorkspace, ownedWorker } = {}) {
   const args = argv.slice(3); const operation = args[0] || 'status';
   const { positional, value, has } = parseArguments(args);
   const remoteTimeout = () => timeoutOption(value);
   // Help anywhere in the arguments prints usage; it must never run an operation.
   if (operation === 'help' || args.some(arg => arg === '--help' || arg === '-h')) {
     const manifest=JSON.parse(fs.readFileSync(new URL('./plugin.json',import.meta.url),'utf8'));
-    console.log('Usage: total-recall meta-harness <operation> [options]  (alias: cli-agents)\nEvery agent receives Total Recall bootstrap before dispatch. Runtime syntax: runtime <agent> <maintenance-command...> [--node ID].\n');
+    console.log('Usage: total-recall meta-harness <operation> [options]  (alias: cli-agents)\nSubmit managed jobs with orchestrate "<task>" --execute --json. Use reply for an existing parent.\n');
     for(const command of manifest.cli.subcommands)console.log(`  ${command.name} ${(command.args || []).map(arg=>arg.flag?(arg.type==='boolean'?`[${arg.flag}]`:`${arg.flag} <${arg.name}>`):`<${arg.name}>`).join(' ')} — ${command.description}`);
     return;
   }
-  if (operation !== 'dispatch' && taskMode(args).detached) return detachRun(argv);
+  if (operation !== 'dispatch' && taskMode(args).detached) return detachRun(argv, { ownedWorker });
   const controls = () => commandControls(value);
   const modelOption = () => (value('--model') === undefined ? {} : { model: value('--model') });
   let result;
@@ -640,6 +665,33 @@ async function runOperation(argv, { background = false, preparedDispatch, origin
     if (!result.ok) process.exitCode = 1;
   }
   else if (operation === 'benchmarks') result = await getBenchmarks();
+  else if (operation === 'orchestration-performance') {
+    const raw = value('--limit') ?? '100';
+    if (positional.length || !/^[1-9]\d{0,3}$/.test(raw) || Number(raw) > 1000) {
+      throw new Error('Supply --limit between 1 and 1000.');
+    }
+    const { orchestrationPerformance } = await import('./src/usage-queue.mjs');
+    result = { ok: true, ...await orchestrationPerformance(Number(raw)) };
+  }
+  else if (operation === 'orchestration-improvements') {
+    if (positional.length) throw new Error('Use --cwd to scope improvement findings to one workspace.');
+    const workspace = value('--cwd');
+    const { orchestrationImprovements } = await import('./src/usage-queue.mjs');
+    result = { ok: true, improvements: await orchestrationImprovements(workspace && path.resolve(workspace)) };
+  }
+  else if (operation === 'job-context') {
+    const note = value('--note')?.trim();
+    const query = value('--search')?.trim();
+    if (positional.length !== 1 || Boolean(note) === Boolean(query) || note?.length > 2000) {
+      throw new Error('Supply the original job ID and one of --note (up to 2000 characters) or --search.');
+    }
+    const { orchestrationJob, addOrchestrationContext } = await import('./src/usage-queue.mjs');
+    const job = await orchestrationJob(positional[0]);
+    if (!job || !['running', 'waiting'].includes(job.status)) throw new Error('An active original orchestration job is required.');
+    const entry = query ? await (await import('./src/job-context.mjs')).searchContext(query, job.workspace) : { kind: 'note', note };
+    const updated = await addOrchestrationContext(job.id, entry);
+    result = { ok: true, job: job.id, contextEntries: updated.contextEvidence.length };
+  }
   else if (operation === 'route') {
     const task = positional.join(' ');
     if (!task) throw new Error('route requires a task description');
@@ -988,6 +1040,12 @@ async function runOperation(argv, { background = false, preparedDispatch, origin
           ? exactJob(hostJob.attemptJobId)?.result ?? hostAdmissionResult(hostJob) : hostAdmissionResult(hostJob);
       } else {
         result.outcome = exact.result || (result.status?.result?.failureKind === 'lost' ? result.status.result : null);
+        if (result.orchestration) {
+          const latest = result.status?.result;
+          const recorded = result.outcome;
+          const sameState = latest?.ok === recorded?.ok && Boolean(latest?.queued) === Boolean(recorded?.queued);
+          result.outcome = latest ? { ...(sameState ? recorded : null), ...latest } : null;
+        }
       }
       if (result.outcome) result.outcome = { ...result.outcome, job: exact.id };
     }

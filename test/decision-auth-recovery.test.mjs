@@ -219,6 +219,7 @@ test('a stable saved plan resumes only the refused subtask and keeps completed w
   });
   assert.equal(result.ok, true);
   assert.deepEqual(result.subtasks[0], complete);
-  assert.deepEqual(routes.sort(), ['Retry original step', 'Run dependent step', 'closeout']);
+  assert.deepEqual(routes.map(task => task.split('\n')[0]).sort(), ['Retry original step', 'Run dependent step', 'closeout']);
+  assert.match(routes.find(task => task.startsWith('Retry original step')), /"commit":"existing"/);
   assert.equal(readRows().find(job => job.id === ready.id).status, 'completed');
 });

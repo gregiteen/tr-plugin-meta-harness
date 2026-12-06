@@ -59,7 +59,7 @@ export async function forwardRemoteOperation(operation, task, options = {}) {
   const execution = { node: options.node, workspace: options.cwd, remote: true, operation };
   const exchange = (args, deadline) => (options.executeOnNodeFn || executeOnNode)(options.node, {
     operation: 'direct', cwd: options.cwd, argv: args, timeoutMs: deadline,
-    ...(managed && args === argv ? { requireRemoteJobReceipt: true } : {}),
+    ...(managed && args === argv ? { requireRemoteJobReceipt: true, ownedWorker: true } : {}),
   });
   if (managed) {
     const observed = await observeRemoteJob({

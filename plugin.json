@@ -14,7 +14,7 @@
     ]
   },
   "reuse": {
-    "commands": ["total-recall system-monitor capacity"],
+    "commands": ["total-recall system-monitor capacity", "total-recall csearch query"],
     "owned": "Managed harness admission, job state and replay."
   },
   "skills": [
@@ -435,7 +435,7 @@
       },
       {
         "name": "run-command",
-        "description": "Run an explicit plugin command through the selected agent and node using a JSON request on stdin",
+        "description": "Legacy worker entry. Submit managed jobs with orchestrate.",
         "effect": "write",
         "output": "json",
         "args": [],
@@ -443,7 +443,7 @@
       },
       {
         "name": "runtime",
-        "description": "Inspect a runtime or run supported maintenance; agent tasks use dispatch",
+        "description": "Inspect or maintain an installed runtime. Use orchestrate for managed jobs.",
         "effect": "write",
         "output": "json",
         "args": [
@@ -466,7 +466,7 @@
       },
       {
         "name": "dispatch",
-        "description": "Run a task from stdin JSON {agent, cwd, prompt, timeoutMs?} (pass --stdin) after automatic Total Recall bootstrap",
+        "description": "Legacy worker entry. Submit managed jobs with orchestrate.",
         "effect": "write",
         "output": "json",
         "args": [
@@ -524,7 +524,7 @@
       },
       {
         "name": "fork",
-        "description": "Start a new job from a saved session and branch",
+        "description": "Follow up on the original orchestration with reply.",
         "effect": "write",
         "output": "json",
         "args": [
@@ -559,7 +559,7 @@
       },
       {
         "name": "resume",
-        "description": "Continue a finished job session on its saved branch",
+        "description": "Follow up on the original orchestration with reply.",
         "effect": "write",
         "output": "json",
         "args": [
@@ -1275,8 +1275,37 @@
         "args": []
       },
       {
+        "name": "orchestration-performance",
+        "description": "Read timings and failure counts from recent orchestrator receipts.",
+        "effect": "read",
+        "output": "json",
+        "args": [
+          { "name": "limit", "flag": "--limit", "type": "number", "label": "Recent attempts (default 100)" }
+        ]
+      },
+      {
+        "name": "job-context",
+        "description": "Add a note or public Search evidence to an existing orchestration.",
+        "effect": "write",
+        "output": "json",
+        "args": [
+          { "name": "job", "type": "string", "label": "Original job ID", "required": true, "positional": true },
+          { "name": "note", "flag": "--note", "type": "string", "label": "New evidence or context" },
+          { "name": "search", "flag": "--search", "type": "string", "label": "Public search query" }
+        ]
+      },
+      {
+        "name": "orchestration-improvements",
+        "description": "Read improvement ideas and source job IDs for Project Manager.",
+        "effect": "read",
+        "output": "json",
+        "args": [
+          { "name": "cwd", "flag": "--cwd", "type": "string", "label": "Scope findings to one workspace" }
+        ]
+      },
+      {
         "name": "route",
-        "description": "Choose the harness for a task; with --execute, run it on its own branch and escalate on failure",
+        "description": "Preview routing for a task. Execute managed work with orchestrate.",
         "cli_timeout_ms": 5400000,
         "effect": "write",
         "output": "json",
@@ -1401,7 +1430,7 @@
       },
       {
         "name": "coordinate",
-        "description": "Coordinate multi-agent specialized execution pipelines (pipeline, council, race)",
+        "description": "Preview a pipeline, council, or race. Execute managed work with orchestrate.",
         "effect": "write",
         "output": "json",
         "cli_timeout_ms": 5400000,
@@ -1607,7 +1636,7 @@
       },
       {
         "name": "orchestrate",
-        "description": "Run multi-step work in the calling harness's background task and return the final outcome",
+        "description": "Submit a managed job. Plan, execute, review, and recover under one job ID.",
         "effect": "write",
         "output": "json",
         "cli_timeout_ms": 5400000,
@@ -1615,10 +1644,13 @@
           {
             "name": "task",
             "type": "string",
-            "label": "Task description",
+            "label": "Outcome and scope",
             "required": true,
             "positional": true
           },
+          { "name": "inputs", "flag": "--inputs", "type": "string", "label": "Required workspace paths as a JSON array" },
+          { "name": "verify", "flag": "--verify", "type": "string", "label": "Acceptance checks and expected evidence" },
+          { "name": "search", "flag": "--search", "type": "string", "label": "Public search query for supporting evidence" },
           {
             "name": "orchestrator",
             "flag": "--orchestrator",
@@ -1629,7 +1661,7 @@
             "name": "execute",
             "flag": "--execute",
             "type": "boolean",
-            "label": "Execute live stages and return their final outcome"
+            "label": "Submit the job"
           },
           {
             "name": "node",
@@ -1753,7 +1785,7 @@
       },
       {
         "name": "process",
-        "description": "Manage owned agent processes through isolated dispatch and SSSS lifecycle records",
+        "description": "Inspect or stop existing agent processes. Submit managed work with orchestrate.",
         "effect": "write",
         "output": "json",
         "timeout_ms": 600000,
@@ -1847,7 +1879,7 @@
       },
       {
         "name": "review",
-        "description": "Execute automated adversarial code review on Git diffs, PR branches, or staged changes",
+        "description": "Submit a review brief with orchestrate.",
         "effect": "write",
         "output": "json",
         "args": [
@@ -1927,6 +1959,7 @@
       "background-dispatch": "src/jobs.mjs",
       "capacity": "src/capacity.mjs",
       "jobs-service": "src/jobs-service.mjs",
+      "worker-cli": "cli.mjs",
       "process-manager": "src/process-manager.mjs",
       "gate-adapters": "src/gate-adapters/index.mjs"
     },

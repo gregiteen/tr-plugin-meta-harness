@@ -796,3 +796,11 @@ Probe the eligible peers without cloning. The selected peer reserves capacity an
 ## Project Manager job titles
 
 The Metaharness job display projection resolves a Project Manager tracking title from the thread or project assignment. The underlying job receipt keeps its original tracking key for submission recovery.
+
+## Managed job admission and failure follow-up
+
+Apply submission policy at CLI admission before stdin, capacity, or job allocation. Retain worker operations for in-process orchestration and queue replay. Store the current failure disposition in the existing SSSS orchestration record and expose it in watch results.
+
+Compare the configured worker and review profiles before planning. Refuse only when every configured pair conflicts with review independence. Keep mixed or unknown adapter configurations on the live routing path. Reuse the existing queue drain when the configuration changes.
+
+The orchestrator owns the brief, evidence, recovery disposition, and timings under the original job ID. Project Manager uses this evidence to develop and execute improvement plans automatically in the existing campaign. It submits managed execution to the orchestrator and verifies results against the plan before reconciling the tracker.

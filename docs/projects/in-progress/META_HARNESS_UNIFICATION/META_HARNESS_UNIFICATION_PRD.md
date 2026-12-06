@@ -681,3 +681,9 @@ When a peer lacks the checkout for a portable orchestration, provision an isolat
 ## Project Manager job titles
 
 Show a descriptive thread or assignment title for Project Manager jobs in active, queued, recent and detail views. Preserve lookup by the original tracking key, including for jobs already in progress.
+
+## Managed job admission and failure follow-up
+
+Accept new managed work through CLI orchestration. Refuse direct worker submission before creating a job. Keep status, planning, and controls for existing work available. Record a retry, a named blocker, or an assigned owner under the original parent job ID.
+
+Detect a statically impossible independent-review configuration before the first planner turn. Keep the parent available for retry after the configuration admits a different reviewer. Leave live model, authentication, quota, and workspace admission to the existing router.

@@ -80,19 +80,18 @@ test('a chosen harness runs alone on a branch and never escalates', async t => {
   await assert.rejects(run('not-a-harness', true), /Unknown harness/);
 });
 
-test('an executing route returns its result by default, and a dispatch says whether edits are kept', t => {
+test('legacy execution forms return a refusal without allocating a job', t => {
   const dir = tmp(t), env = { ...process.env, AGENT_DIR: path.join(dir, '.agent'), HOME: dir };
   const cli = (args, input) => spawnSync(process.execPath, ['--input-type=module', '-e', `import(${JSON.stringify(new URL('../cli.mjs', import.meta.url).href)}).then(m=>m.run(${JSON.stringify(['node', 'total-recall', 'meta-harness', ...args])}))`], { cwd: dir, env, input, encoding: 'utf8', timeout: 60_000 });
   for (const flags of [[], ['--wait']]) {
     const run = cli(['route', 'do it', '--execute', ...flags, '--json']);
     assert.equal(run.status, 1, run.stderr);
     const outcome = JSON.parse(run.stdout.trim());
-    assert.match(outcome.error, /inside a git repository/);
-    assert.equal(outcome.background, undefined);
+    assert.equal(outcome.failureKind, 'orchestrator-required');
+    assert.equal(outcome.job, undefined);
   }
-  const notice = permissions => cli(['dispatch', '--stdin'], JSON.stringify({ agent: 'dsh', cwd: dir, prompt: 'x', ...(permissions ? { permissions } : {}) })).stderr;
-  assert.match(notice(), /"edits":"discarded/);
-  assert.match(notice({ read: true, write: true }), /"edits":"reviewed and pushed to the default branch on success"/);
+  const dispatch = cli(['dispatch', '--stdin'], 'this is not valid JSON');
+  assert.equal(JSON.parse(dispatch.stdout).failureKind, 'orchestrator-required');
 });
 
 test('summarizeTaskTitle redacts secrets, distills project-prefixed titles, and activeSessions surfaces them', t => {

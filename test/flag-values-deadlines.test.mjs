@@ -17,7 +17,7 @@ test('managed workers can discover Metaharness and cannot submit jobs', () => {
   }
   const help = workerCli(['dispatch', '--help']);
   assert.equal(help.status, 0);
-  assert.match(help.stdout, /Every agent receives Total Recall bootstrap/);
+  assert.match(help.stdout, /Submit managed jobs with orchestrate/);
 });
 
 test('an explicit boolean value is the flag value, never a positional, in either order', () => {

@@ -10,6 +10,9 @@ import { heldForCapacity } from './capacity.mjs';
 import { decisionAuthDiagnostic, isDecisionUnavailable } from './routing-decision.mjs';
 import { decisionAuthRecoveryPreview, inspectDecisionAuthParent, safeDecisionPlanningReplay } from './decision-auth-recovery.mjs';
 import { classifyFailure } from './failure-classification.mjs';
+import { failureDisposition, recordFailure } from './failure-disposition.mjs';
+import { configuredIndependentReview } from './model-policy.mjs';
+import { collectOrchestrationImprovements, summarizeOrchestrationPerformance } from './orchestration-performance.mjs';
 import { exactJob, isProjectManagerTrackingTitle, jobDisplay, jobSuccessors, repoLabel, summarizeTaskTitle, validJobId } from './jobs.mjs';
 import { readProgress } from './worker.mjs';
 import { lessonQueueMaxAgeMs, readMetaharnessConfiguration } from './configuration.mjs';
@@ -61,8 +64,13 @@ export async function includedJobDisplay(id) {
 }
 
 function publicJob({ replay, task, ...job }) {
+  const canRetry = mayRetry({ ...job, replay });
+  const disposition = job.failureDisposition ?? (job.reason && ['waiting', 'failed'].includes(job.status)
+    ? failureDisposition(job.id, { ok: false, failureKind: job.reason, error: job.lastError, resetsAt: job.resetsAt }, { canRetry })
+    : null);
   return { ...job, ...(job.status === 'cancelled' ? { needsReview: false } : {}),
-    ...queuedJobDisplay({ ...job, task, replay }), task: task.slice(0, 160), canRetry: mayRetry({ ...job, replay }) };
+    ...(disposition ? { failureDisposition: disposition } : {}),
+    ...queuedJobDisplay({ ...job, task, replay }), task: task.slice(0, 160), canRetry };
 }
 
 export function retryableDecisionOutcome(outcome) {
@@ -135,12 +143,14 @@ export async function holdHostJob({ id, task, title, workspace, replay, lesson, 
   const outcome = heldForCapacity(id, capacity);
   return mutateQueue(jobs => {
     if (jobs.some(job => job.id === id)) throw new Error('The held job already exists.');
-    jobs.push({ id, task, workspace, role: replay.kind === 'orchestrate' ? 'Orchestrator' : 'Capacity',
+    const job = { id, task, workspace, role: replay.kind === 'orchestrate' ? 'Orchestrator' : 'Capacity',
       ...(title ? { title: summarizeTaskTitle(title, { explicit: true }) } : {}),
       status: 'waiting', attempts: 0, needsReview: false, queuedAt: new Date().toISOString(),
       reason: outcome.failureKind, lastError: outcome.message, hostCapacity: capacity, replay,
-      ...(lesson ? { lesson } : {}), ...(PRIORITIES.includes(priority) ? { priority } : {}) });
-    return outcome;
+      ...(lesson ? { lesson } : {}), ...(PRIORITIES.includes(priority) ? { priority } : {}) };
+    const recorded = recordFailure(job, outcome, { canRetry: true });
+    jobs.push(recorded);
+    return { ...outcome, failureDisposition: recorded.failureDisposition };
   });
 }
 
@@ -176,9 +186,11 @@ export async function hostAdmissionJob(id) {
 
 export function hostAdmissionResult(job) {
   if (job.status === 'waiting' && job.hostCapacity && (job.reason === 'host-capacity' || job.hostCapacityPending)) {
-    return heldForCapacity(job.id, job.hostCapacity);
+    const result = heldForCapacity(job.id, job.hostCapacity);
+    return { ...result, failureDisposition: failureDisposition(job.id, result, { canRetry: true }) };
   }
   return { ok: job.status === 'completed', job: job.id, error: job.lastError || null,
+    ...(job.failureDisposition ? { failureDisposition: job.failureDisposition } : {}),
     failureKind: job.reason || null, ...(job.status === 'cancelled' ? { cancelled: true } : {}),
     ...(job.status === 'waiting' ? { queued: true, queueId: job.id, resetsAt: job.resetsAt || null } : {}) };
 }
@@ -196,7 +208,15 @@ export async function finishOrchestrationJob(id, result) {
     const refusedPeer = job.replay?.controls?.placementWorkspace && ['peer-admission', 'placement-workspace'].includes(result.failureKind);
     const settled = result.ok || result.cancelled || refusedPeer || (job.lesson && result.recoverable !== true);
     const threadTitle = isProjectManagerTrackingTitle(job.title) && result.threadId && result.title;
-    return { ...job, ownerPid: null,
+    const finishedAt = new Date().toISOString();
+    const queuedAt = Date.parse(job.finishedAt || job.queuedAt);
+    const startedAt = Date.parse(result.performance?.startedAt);
+    const performance = result.performance && {
+      ...result.performance, jobId: id, at: finishedAt,
+      ...(Number.isFinite(queuedAt) && Number.isFinite(startedAt) ? { queueWaitMs: Math.max(0, startedAt - queuedAt) } : {}),
+      ...(result.ok || result.cancelled ? {} : { failureKind: result.failureKind || 'execution' }),
+    };
+    const next = { ...job, ownerPid: null,
       ...(threadTitle ? { threadTitle: summarizeTaskTitle(threadTitle, { explicit: true }) } : {}),
       status: result.cancelled ? 'cancelled' : result.ok ? 'completed' : settled ? 'failed' : 'waiting',
       reason: result.failureKind || null, lastError: result.error || null, resetsAt: result.resetsAt || null,
@@ -204,8 +224,31 @@ export async function finishOrchestrationJob(id, result) {
         (result.failureKind === 'decision' ? decisionAuthDiagnostic(result.subtasks?.find(task => task.failureKind === 'decision')?.decisionAuth) : null),
       decisionStateHash: /^[a-f0-9]{64}$/.test(result.stateHash) ? result.stateHash : null,
       needsReview: !settled && result.recoverable !== true,
-      finishedAt: new Date().toISOString(), subtasks: result.subtasks || [],
+      finishedAt, subtasks: result.subtasks || [],
+      ...(performance ? { performanceAttempts: [...(job.performanceAttempts || []), performance] } : {}),
       replay: settled ? null : job.replay };
+    return recordFailure(next, result, { canRetry: mayRetry(next) }, next.finishedAt);
+  })));
+}
+
+export async function orchestrationPerformance(limit) {
+  const jobs = readRows(await queueStore());
+  return summarizeOrchestrationPerformance(jobs.flatMap(job => job.performanceAttempts || []), limit);
+}
+
+export async function orchestrationImprovements(workspace) {
+  const jobs = readRows(await queueStore());
+  return collectOrchestrationImprovements(workspace ? jobs.filter(job => job.workspace === workspace) : jobs);
+}
+
+export async function addOrchestrationContext(id, entry) {
+  return mutateQueue(jobs => publicJob(updateJob(jobs, id, job => {
+    if (job.role !== 'Orchestrator' || !['running', 'waiting'].includes(job.status)) {
+      throw new Error('Add context to an active original orchestration job ID.');
+    }
+    const contextEvidence = job.contextEvidence || [];
+    if (entry.kind === 'search' && contextEvidence.some(existing => existing.kind === 'search' && existing.query === entry.query)) return job;
+    return { ...job, contextEvidence: [...contextEvidence, { ...entry, at: new Date().toISOString() }] };
   })));
 }
 
@@ -220,6 +263,7 @@ export function orchestrationResult(job) {
     ...(job.status === 'cancelled' ? { cancelled: true } : {}),
     ...(job.reason === 'peer-admission' ? { launchPrevented: true } : {}),
     error: job.lastError || null, failureKind: job.reason || null, subtasks: job.subtasks || [],
+    ...(job.failureDisposition ? { failureDisposition: job.failureDisposition } : {}),
     ...(job.lesson && job.status === 'completed' && job.subtasks?.[0]?.lessonOutcome ? { lessonOutcome: job.subtasks[0].lessonOutcome } : {}),
     ...(job.decisionAuth ? { decisionAuth: job.decisionAuth } : {}) };
 }
@@ -231,13 +275,23 @@ function processIsAlive(pid) {
 }
 
 async function reconcileRetryJobs(jobs, now) {
-  const maxAgeMs = lessonQueueMaxAgeMs(await readMetaharnessConfiguration());
+  const configuration = await readMetaharnessConfiguration();
+  const maxAgeMs = lessonQueueMaxAgeMs(configuration);
+  const configuredReview = configuredIndependentReview(configuration);
   const expired = job => waitingLessonExpired(job, now, maxAgeMs);
   const abandoned = job => job.status === 'running' && job.ownerPid != null && !processIsAlive(job.ownerPid);
-  const recoverableHold = job => job.status === 'waiting' && job.needsReview && hasOwnedRecovery(job);
+  const recoverableHold = job => job.status === 'waiting' && job.needsReview &&
+    (hasOwnedRecovery(job) || (job.reason === 'independent-review' && configuredReview === true &&
+      job.replay?.kind === 'orchestrate' && job.replay.checkpoint?.phase === 'planning'));
   if (!jobs.some(job => abandoned(job) || recoverableHold(job) || expired(job))) return jobs;
   return mutateQueue(rows => {
-    for (const job of rows.filter(recoverableHold)) job.needsReview = false;
+    for (const job of rows.filter(recoverableHold)) {
+      job.needsReview = false;
+      if (job.reason === 'independent-review') {
+        const result = { ok: false, failureKind: job.reason, error: 'The configuration now has an independent review pair.' };
+        Object.assign(job, recordFailure(job, result, { canRetry: true }, new Date(now).toISOString()));
+      }
+    }
     for (const job of rows.filter(abandoned)) {
       const checkpoint = job.replay?.checkpoint;
       const closeouts = new Set(checkpoint?.outcomes?.filter(outcome => outcome.pendingLanding).map(outcome => outcome.id));
@@ -245,11 +299,15 @@ async function reconcileRetryJobs(jobs, now) {
         (checkpoint?.phase === 'executing' && (!Array.isArray(checkpoint.inFlight) ||
           checkpoint.inFlight.some(id => !closeouts.has(id))));
       const unsafeLessonReplay = job.lesson && executionUncertain;
-      updateJob(rows, job.id, current => ({ ...current, status: unsafeLessonReplay ? 'failed' : 'waiting', ownerPid: null, reason: 'lost',
-        needsReview: !job.lesson && executionUncertain, finishedAt: new Date(now).toISOString(),
-        ...(unsafeLessonReplay ? { replay: null } : {}),
-        lastError: executionUncertain ? 'Worker execution was interrupted. Verify the saved attempt before replay.'
-          : 'The orchestration process stopped before completion.' }));
+      updateJob(rows, job.id, current => {
+        const next = { ...current, status: unsafeLessonReplay ? 'failed' : 'waiting', ownerPid: null, reason: 'lost',
+          needsReview: !job.lesson && executionUncertain, finishedAt: new Date(now).toISOString(),
+          ...(unsafeLessonReplay ? { replay: null } : {}),
+          lastError: executionUncertain ? 'Worker execution was interrupted. Verify the saved attempt before replay.'
+            : 'The orchestration process stopped before completion.' };
+        return recordFailure(next, { ok: false, failureKind: next.reason, error: next.lastError },
+          { canRetry: mayRetry(next) }, next.finishedAt);
+      });
     }
     for (const job of rows.filter(expired)) {
       updateJob(rows, job.id, current => expireWaitingLesson(current, now));

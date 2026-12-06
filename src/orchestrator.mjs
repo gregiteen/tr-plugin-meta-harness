@@ -27,8 +27,10 @@ import { sessionOptions } from './session/run.mjs';
 import { readOnlyDispatch } from './dispatch-request.mjs';
 import { allowedOpenRouterBinding, authValue, readIncludedPolicy } from './included-usage.mjs';
 import { readMetaharnessConfiguration } from './configuration.mjs';
+import { configuredIndependentReview } from './model-policy.mjs';
+import { briefWithContext, requiredInputs, searchContext } from './job-context.mjs';
 import { requestRoutingSelection } from './routing-decision.mjs';
-import { startOrchestrationJob, checkpointOrchestrationJob, finishOrchestrationJob,
+import { startOrchestrationJob, checkpointOrchestrationJob, finishOrchestrationJob, orchestrationJob, addOrchestrationContext,
   canInspectContinuation, retryableDecisionOutcome } from './usage-queue.mjs';
 
 const PLAN_GOAL = 'Return a valid task plan with titled subtasks and dependency IDs. The orchestrator will execute the plan.';
@@ -384,14 +386,18 @@ export async function orchestrateGoal(goal, options = {}) {
     const { cwd, node, timeoutMs, gate, gateOptions, allowUnknownAuth, allowSameFamily, autoReview, model, orchestrator, placement } = options;
     await startOrchestrationJob(id, goal, path.resolve(cwd || process.cwd()), {
       ...sessionOptions(options), node, timeoutMs, gate, gateOptions, allowUnknownAuth, allowSameFamily, autoReview, model, orchestrator,
+      ...(options.intake ? { intake: options.intake } : {}),
       ...(placement ? { placement } : {}),
       ...(options.placementWorkspace ? { placementWorkspace: options.placementWorkspace } : {}),
       ...(options.lesson ? { lesson: options.lesson, includedPlanOnly: true, autoLand: false } : {}),
     });
   }
   let result;
+  const started = performance.now();
+  const startedAt = new Date().toISOString();
+  const timing = { plannerLaunches: 0 };
   try {
-    result = await runOrchestration(goal, options, checkpoint => checkpointOrchestrationJob(id, checkpoint));
+    result = await runOrchestration(goal, options, checkpoint => checkpointOrchestrationJob(id, checkpoint), timing);
   } catch (error) {
     result = { ok: false, mode: 'orchestrate', failureKind: 'execution', error: error.message };
   }
@@ -401,9 +407,21 @@ export async function orchestrateGoal(goal, options = {}) {
     result = { ...result, failureKind: 'peer-admission', admissionFailure: result.failureKind, recoverable: false };
   }
   result = { ...result, ...cancellationResult(), job: id };
+  const ended = performance.now();
+  result.performance = {
+    startedAt,
+    totalMs: Math.round(ended - started),
+    plannerLaunches: timing.plannerLaunches,
+    ...(timing.planningStarted === undefined ? {} : {
+      planningMs: Math.round((timing.planningEnded ?? ended) - timing.planningStarted),
+    }),
+    ...(timing.executionStarted === undefined ? {} : { executionMs: Math.round(ended - timing.executionStarted) }),
+    ...(timing.closeoutMs === undefined ? {} : { closeoutMs: Math.round(timing.closeoutMs) }),
+  };
   // Explicit caps survive planner failover only when the checkpoint proves their remaining amount.
   if (LIMIT_FIELDS.some(key => options[key] !== undefined) && !result.launchPrevented && result.limitStateVerified !== true) result.recoverable = false;
   const recovery = await finishOrchestrationJob(id, result);
+  if (recovery.failureDisposition) result = { ...result, failureDisposition: recovery.failureDisposition };
   if (recovery.status !== 'waiting') {
     if (options.placementWorkspace) (await import('./mesh-checkout.mjs')).discardUnusedMeshCheckout(id, options.placementWorkspace);
     return result;
@@ -433,10 +451,39 @@ export function withFollowUps(text, followUps) {
     notes.map(entry => `- (${entry.type === 'goal' ? 'goal' : 'reply'}, ${entry.t || 'undated'}) ${entry.text.trim()}`).join('\n');
 }
 
-async function runOrchestration(goal, options, save = async () => {}) {
+async function runOrchestration(goal, options, save = async () => {}, timing = { plannerLaunches: 0 }) {
   if (cancellationResult()) return cancellationResult();
   goal = withFollowUps(goal, options.followUps);
+  const started = Date.now();
+  const cwd = path.resolve(options.cwd || process.cwd());
+  if (options.execute && !options.allowSameFamily && !options.placement && !options.lesson && !options.checkpoint?.plan &&
+      configuredIndependentReview(options.configuration ?? await readMetaharnessConfiguration()) === false) {
+    return { ok: false, mode: 'orchestrate', failureKind: 'independent-review', launchPrevented: true,
+      error: 'The configured default and review profiles have no independent harness and model family pair.',
+      durationMs: Date.now() - started };
+  }
+  const intake = options.intake || {};
+  try {
+    const missingPaths = requiredInputs(cwd, intake.inputs);
+    if (missingPaths.length) return { ok: false, mode: 'orchestrate', failureKind: 'missing-input', launchPrevented: true,
+      missingPaths, error: `Supply the required workspace inputs: ${missingPaths.join(', ')}.` };
+  } catch (error) {
+    return { ok: false, mode: 'orchestrate', failureKind: 'brief', launchPrevented: true, error: error.message };
+  }
+  const parentId = options.orchestrationId;
+  const context = async () => parentId ? (await orchestrationJob(parentId))?.contextEvidence || [] : [];
+  let initialContext = await context();
+  if (intake.search && !initialContext.some(entry => entry.kind === 'search' && entry.query === intake.search)) {
+    try {
+      const evidence = await searchContext(intake.search, cwd, options.searchContext);
+      initialContext = parentId ? (await addOrchestrationContext(parentId, evidence)).contextEvidence
+        : [...initialContext, evidence];
+    } catch (error) {
+      return { ok: false, mode: 'orchestrate', failureKind: 'search-unavailable', launchPrevented: true, error: error.message };
+    }
+  }
   if (options.placement) {
+    timing.executionStarted = performance.now();
     const quotaHolds = { ...options.checkpoint?.sandboxQuotas };
     await save({ phase: 'executing', inFlight: ['offload'], sandboxQuotas: quotaHolds });
     const jobId = options.orchestrationId;
@@ -444,14 +491,15 @@ async function runOrchestration(goal, options, save = async () => {}) {
     const placementContext = { jobId, cwd: options.cwd, quotaHolds, request: { allowBusy: true, offloaded: true } };
     const run = options.placeJob || (placement.node === 'cloudroom' ? (await import('./sandbox-placement.mjs')).placeSandboxJob
       : (await import('./fleet-placement.mjs')).placeFleetJob);
-    let result = await run(goal, placement, placementContext);
+    const brief = briefWithContext(goal, { verify: intake.verify, context: initialContext });
+    let result = await run(brief, placement, placementContext);
     if (placement.node !== 'cloudroom' && result.fallbackSafe && !result.cancelled) {
       const workspace = placement.sandbox || (placement.discover &&
         (options.configuration || await readMetaharnessConfiguration()).cloudroomWorkspace);
       if (workspace) {
         const sandbox = options.placeSandbox || (await import('./sandbox-placement.mjs')).placeSandboxJob;
         const fleetReports = result.reports;
-        result = { ...await sandbox(goal, { ...placement, sandbox: workspace }, placementContext), fleetReports };
+        result = { ...await sandbox(brief, { ...placement, sandbox: workspace }, placementContext), fleetReports };
       }
     }
     for (const attempt of result.attempts || []) {
@@ -468,8 +516,6 @@ async function runOrchestration(goal, options, save = async () => {}) {
     if (recoverable) await save({ phase: 'between-steps', inFlight: [], sandboxQuotas: quotaHolds });
     return { ...result, mode: 'orchestrate', recoverable };
   }
-  const started = Date.now();
-  const cwd = path.resolve(options.cwd || process.cwd());
   const limits = Object.fromEntries([...LIMIT_FIELDS, 'questionTimeoutMs']
     .filter(key => options[key] !== undefined).map(key => [key, options[key]]));
   let { plan, plannerReceipt, threadId, outcomes: savedOutcomes = [] } = options.checkpoint || {};
@@ -483,6 +529,7 @@ async function runOrchestration(goal, options, save = async () => {}) {
     plan = { title, parsed: true, subtasks: [{ id: 'lesson', title, cwd, task: `${goal}\n\n${replies}`, dependsOn: [] }] };
   }
   if (!plan) {
+    timing.planningStarted = performance.now();
     const node = localExecutionNode(options);
     const timeoutMs = options.timeoutMs;
     const permissions = { read: true, write: false };
@@ -518,7 +565,7 @@ async function runOrchestration(goal, options, save = async () => {}) {
         excludeHarnesses: [...(options.excludeHarnesses || []), prior.harness],
         stageContext: { previousFailure: prior.kind } })
       : null;
-    const prompt = buildPlannerPrompt(goal, cwd);
+    const prompt = buildPlannerPrompt(briefWithContext(goal, { verify: intake.verify, context: initialContext }), cwd);
     const walled = [];
     let planner = alternate?.ok ? alternate : await routeTask(goal, { ...plannerOptions, ...(currentLimits || {}) });
     let planResult;
@@ -546,6 +593,7 @@ async function runOrchestration(goal, options, save = async () => {}) {
         selection: planner, includedUsageOnly: planner.requiresIncludedUsage === true });
       // A planner at its usage limit hands planning to another included harness in the same pass.
       if (!planResult.launchPrevented) {
+        timing.plannerLaunches += 1;
         const measured = planResult.usage || {};
         const observed = { costUsd: measured.costUsd, tokens: measured.inputTokens + measured.outputTokens, turns: planResult.turns };
         for (const [, field] of plannerCaps) {
@@ -584,6 +632,7 @@ async function runOrchestration(goal, options, save = async () => {}) {
       stateHash: planner.stateHash ?? null, decisionModel: planner.decisionModel ?? null,
       observedModel: planResult.model ?? null, receiptId: planResult.receiptId ?? null };
     plan = parseOrchestrationPlan(planResult.response || '', cwd, goal);
+    timing.planningEnded = performance.now();
   }
   const waves = buildExecutionWaves(plan.subtasks);
 
@@ -629,11 +678,13 @@ async function runOrchestration(goal, options, save = async () => {}) {
     return writing;
   };
   await checkpoint('between-steps');
+  timing.executionStarted = performance.now();
   const results = [];
 
   for (let w = 0; w < waves.length; w += 1) {
     if (cancellationResult()) break;
     const wave = waves[w];
+    const waveContext = parentId ? await context() : initialContext;
     const waveResults = await Promise.all(wave.map(async subtask => {
       const saved = outcomes.get(subtask.id);
       const lessonRetry = options.lesson && saved &&
@@ -654,6 +705,13 @@ async function runOrchestration(goal, options, save = async () => {}) {
         outcomes.set(subtask.id, skipped);
         return skipped;
       }
+      const dependencies = (subtask.dependsOn || []).map(id => outcomes.get(id))
+        .filter(outcome => outcome.commit || outcome.landing?.verified).map(outcome => ({
+        id: outcome.id, title: outcome.title,
+        ...(outcome.commit ? { commit: outcome.commit } : {}),
+        ...(outcome.landing?.verified ? { landed: true } : {}),
+        }));
+      subtask = { ...subtask, task: briefWithContext(subtask.task, { verify: intake.verify, context: waveContext, dependencies }) };
 
       const routeOpts = {
         ...limits,
@@ -781,7 +839,9 @@ async function runOrchestration(goal, options, save = async () => {}) {
       const review = runResult?.review || lastAttempt?.review || null;
       let landing = null;
       if (runResult?.ok && !options.lesson && options.autoMerge === true && branch) {
+        const closeoutStarted = performance.now();
         landing = landFn(subtask.cwd, branch, { review });
+        timing.closeoutMs = (timing.closeoutMs || 0) + performance.now() - closeoutStarted;
       }
 
       const runFailureKind = runResult?.failureKind || lastAttempt?.failureKind || null;

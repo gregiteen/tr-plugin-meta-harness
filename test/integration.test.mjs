@@ -170,7 +170,7 @@ test('runtime cannot launch, resume or host an agent through a native subcommand
   ['openclaw', ['cron', 'run', 'job']], ['ollama', ['run', 'model']], ['custom', ['run', 'prompt']],
  ];
  const probe = () => assert.fail('Rejected runtime arguments must never reach a native process');
- for (const [agent, args] of attempts) await assert.rejects(manageRuntime(agent, args, { probe }), /Use meta-harness dispatch/);
+ for (const [agent, args] of attempts) await assert.rejects(manageRuntime(agent, args, { probe }), /Use meta-harness orchestrate/);
 });
 test('setup configures agent instruction surfaces through Total Recall connect and tolerates unsupported clients',async t=>{
  const root=fixture(t);fs.writeFileSync(path.join(root,'total-recall'),'#!/bin/sh\nexit 0\n',{mode:0o700});fs.writeFileSync(path.join(root,'package.json'),'{"name":"total-recall-brain"}');const calls=[];

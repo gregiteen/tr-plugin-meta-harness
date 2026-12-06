@@ -156,13 +156,9 @@ for (const mode of ['pipeline', 'dispatch']) test(`${mode} cancellation keeps WI
 test('a background dispatch records its PID first and saves the terminal result', async t => {
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'mh-background-no-git-'));
   t.after(() => fs.rmSync(cwd, { recursive: true, force: true }));
-  const input = JSON.stringify({ agent: 'dsh', cwd, prompt: 'Write a fixture file.',
+  const { launchBackgroundDispatch } = await import('../src/background-dispatch.mjs');
+  const job = await launchBackgroundDispatch({ agent: 'dsh', cwd, prompt: 'Write a fixture file.',
     permissions: { read: true, write: true }, backgroundKey: '7'.repeat(32) });
-  const execution = await runProcess(process.execPath, ['--input-type=module', '-e',
-    `import {run} from ${JSON.stringify(cli)}; await run(['node','total-recall','meta-harness','dispatch','--stdin','--background','--json']);`],
-  { env: process.env, input });
-  assert.equal(execution.exitCode, 0, execution.stderr);
-  const job = JSON.parse(execution.stdout);
   assert.equal(job.background, true);
   await until(() => !fs.existsSync(job.log.replace('.log', '.pid')) &&
     fs.readFileSync(job.log, 'utf8').trim().split('\n').some(line => line.startsWith('{"ok":')));

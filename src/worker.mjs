@@ -989,7 +989,26 @@ export async function runWorker(request) {
     if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 3600000) throw new Error('Direct operation timeout must be between 1 ms and one hour');
     const input = request.input ?? '';
     if (typeof input !== 'string' || Buffer.byteLength(input) > 65536) throw new Error('Direct operation input is too large or invalid');
-    const result = await runProcess(binary, request.argv.slice(1), { cwd, input, timeoutMs, maxBytes: 16 * 1024 * 1024 });
+    let executable = binary;
+    let argv = request.argv.slice(1);
+    if (request.ownedWorker === true) {
+      if (argv[0] !== 'meta-harness' || !['dispatch', 'route', 'coordinate', 'review'].includes(argv[1])) {
+        throw new Error('Invalid owning Metaharness worker operation');
+      }
+      executable = process.execPath;
+      argv = ['--input-type=module', '-e', `
+import fs from 'node:fs';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+const root = path.dirname(path.dirname(fs.realpathSync(${JSON.stringify(binary)})));
+if (JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).name !== 'total-recall-brain') throw new Error('Invalid Total Recall host');
+process.env.TR_PACKAGE_ROOT = root;
+const { loadPluginModule } = await import(pathToFileURL(path.join(root, 'src/core/plugin-runtime.mjs')).href);
+const { run } = await loadPluginModule('meta-harness', 'worker-cli', { activeRequired: true });
+await run(${JSON.stringify([process.execPath, binary, ...argv])}, { ownedWorker: true });
+`];
+    }
+    const result = await runProcess(executable, argv, { cwd, input, timeoutMs, maxBytes: 16 * 1024 * 1024 });
     return { ok: result.exitCode === 0 && !result.reason, output: result.stdout, error: result.reason || (result.exitCode ? 'CLI command failed' : undefined), exitCode: result.exitCode, commandExecutionVerified: result.exitCode === 0 && !result.reason };
   }
   throw new Error('Unknown meta-harness worker operation');
