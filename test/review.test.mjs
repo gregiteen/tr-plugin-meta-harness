@@ -99,6 +99,74 @@ test('review picks an independent reviewer, reports dispatch failure, and flags 
   await assert.rejects(executeCodeReview({ cwd, author: 'agy', allowSameFamily: false, availableHarnesses: ['agy'], dispatchFn: async () => ({ ok: true, response: '' }) }), /No independent reviewer/);
 });
 
+const agyBuckets = () => {
+  const fixture = decisionFixture(['agy']);
+  const models = ['agy-bucket-a', 'agy-bucket-b'];
+  return { ...fixture,
+    configuration: { routingProfiles: JSON.stringify({ review: models.map(model => ({ harness: 'agy', model })) }) },
+    modelCatalog: () => ({ ...fixture.modelCatalog(), harnessModels: { agy: models.map(id => ({ id })) },
+      harnessSources: { agy: { ...fixture.modelCatalog().harnessSources.agy, count: models.length } } }) };
+};
+
+test('with no distinct-family reviewer, review falls back to a distinct agy bucket in a fresh read-only session', async t => {
+  const { cwd } = repo(t);
+  fs.writeFileSync(path.join(cwd, 'a.txt'), 'review this change\n');
+  const asked = [];
+  const result = await executeCodeReview({ cwd, author: 'agy', authorModel: 'agy-bucket-a', availableHarnesses: ['agy'], ...agyBuckets(),
+    dispatchFn: async request => { asked.push(request); return { ok: true, response: '{"verdict":"APPROVE"}' }; } });
+  assert.equal(result.ok, true, JSON.stringify(result));
+  assert.equal(asked.length, 1);
+  assert.equal(asked[0].agent, 'agy');
+  assert.equal(asked[0].model, 'agy-bucket-b');
+  assert.equal(asked[0].permissions.write, false);
+  assert.notEqual(asked[0].cwd, cwd);
+  assert.equal(asked[0].sessionId, undefined);
+  assert.equal(result.review.independence, 'fallback-fresh-read-only-session');
+});
+
+test('with no distinct model either, review falls back to the same model in a fresh read-only session', async t => {
+  const { cwd } = repo(t);
+  fs.writeFileSync(path.join(cwd, 'a.txt'), 'review this change\n');
+  const asked = [];
+  const result = await executeCodeReview({ cwd, author: 'codex', authorModel: 'codex-fixture-model', availableHarnesses: ['codex'],
+    dispatchFn: async request => { asked.push(request); return { ok: true, response: '{"verdict":"APPROVE"}' }; } });
+  assert.equal(result.ok, true, JSON.stringify(result));
+  assert.equal(asked[0].agent, 'codex');
+  assert.equal(asked[0].model, 'codex-fixture-model');
+  assert.equal(asked[0].permissions.write, false);
+  assert.notEqual(asked[0].cwd, cwd);
+  assert.equal(result.review.independence, 'fallback-fresh-read-only-session');
+});
+
+test('the cross-family preference holds whenever another family is ready', async t => {
+  const { cwd } = repo(t);
+  fs.writeFileSync(path.join(cwd, 'a.txt'), 'review this change\n');
+  let asked;
+  const result = await executeCodeReview({ cwd, author: 'codex', authorModel: 'codex-fixture-model', availableHarnesses: ['codex', 'agy', 'claude'],
+    dispatchFn: async request => { asked = request; return { ok: true, response: '{"verdict":"APPROVE"}' }; } });
+  assert.notEqual(asked.agent, 'codex');
+  assert.equal(result.review.independence, 'verified');
+});
+
+test('with default allowSameFamily, a distinct reviewer held by quota falls back to a fresh read-only session', async t => {
+  const { cwd } = repo(t);
+  fs.writeFileSync(path.join(cwd, 'a.txt'), 'finished work\n');
+  const resetsAt = new Date(Date.now() + 3600_000).toISOString();
+  const result = await executeCodeReview({ cwd, author: 'codex', availableHarnesses: ['codex', 'agy'], includedUsageOnly: true,
+    ...decisionFixture(['codex', 'agy']), policy: { enabled: true, agy: { plan: 'google-personal' } },
+    admit: async agent => agent === 'agy'
+      ? { ok: false, failureKind: 'quota', error: 'This harness is waiting for included usage.', resetsAt }
+      : { ok: true, plan: 'pro' },
+    dispatchFn: async request => {
+      assert.notEqual(request.agent, 'agy', 'must not dispatch a held reviewer');
+      assert.equal(request.permissions.write, false);
+      return { ok: true, response: '{"verdict":"APPROVE"}' };
+    } });
+  assert.equal(result.ok, true, JSON.stringify(result).slice(0, 800));
+  assert.equal(result.review.reviewer, 'codex');
+  assert.equal(result.review.independence, 'fallback-fresh-read-only-session');
+});
+
 test('automatic review reselects an independent admitted harness after reviewer quota', async t => {
   const { cwd } = repo(t);
   fs.writeFileSync(path.join(cwd, 'a.txt'), 'review this change\n');

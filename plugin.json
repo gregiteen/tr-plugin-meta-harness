@@ -8,6 +8,9 @@
       { "name": "maxLoadPerCore", "label": "Maximum one-minute load per core", "type": "number", "default": 0.85 },
       { "name": "maxManagedJobs", "label": "Maximum active managed jobs", "type": "number", "default": 4 },
       { "name": "lessonQueueMaxAgeHours", "label": "Maximum Lesson queue age in hours", "type": "number", "default": 6 },
+      { "name": "retryMaxAttempts", "label": "Maximum consecutive non-quota failures before a queued job stops retrying", "type": "number", "default": 5 },
+      { "name": "retryBackoffBaseMinutes", "label": "First retry delay after a non-quota failure, in minutes (doubles each failure)", "type": "number", "default": 5 },
+      { "name": "retryBackoffMaxMinutes", "label": "Longest retry delay after a non-quota failure, in minutes", "type": "number", "default": 120 },
       { "name": "routingProfiles", "label": "Ordered routing profiles (JSON)", "type": "string" },
       { "name": "cloudroomWorkspace", "label": "Cloudroom workspace for automatic read-only placement", "type": "string" },
       { "name": "openRouterManagementCredential", "label": "OpenRouter management credential name in Auth", "type": "string" }

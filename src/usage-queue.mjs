@@ -12,7 +12,57 @@ import { decisionAuthRecoveryPreview, inspectDecisionAuthParent, safeDecisionPla
 import { classifyFailure } from './failure-classification.mjs';
 import { exactJob, isProjectManagerTrackingTitle, jobDisplay, jobSuccessors, repoLabel, summarizeTaskTitle, validJobId } from './jobs.mjs';
 import { readProgress } from './worker.mjs';
-import { lessonQueueMaxAgeMs, readMetaharnessConfiguration } from './configuration.mjs';
+import { lessonQueueMaxAgeMs, readMetaharnessConfiguration, retryPolicy } from './configuration.mjs';
+
+// Quota and capacity holds wait in the durable queue and retry automatically. Every other failure is bounded.
+const CAPACITY_KINDS = new Set(['quota', 'included-usage-exhausted', 'shared-capacity', 'circuit-breaker', 'host-capacity', 'billing-policy']);
+export const isQuotaOrCapacityFailure = kind => CAPACITY_KINDS.has(kind);
+
+/** Delay before the next retry after the given number of consecutive non-quota failures. */
+export function retryBackoffMs(failures, { baseMs, maxMs }) {
+  return Math.min(maxMs, baseMs * 2 ** Math.min(30, Math.max(0, failures - 1)));
+}
+
+function hasSavedWork(job, result) {
+  return Boolean(result.branch || result.pendingLanding || job.replay?.checkpoint?.outcomes?.some(outcome =>
+    outcome.branch || outcome.pendingLanding || outcome.continuation));
+}
+
+/**
+ * Apply the retry cap to the next state of a job. A non-quota failure that would wait again is delayed by an
+ * exponential backoff, and one that reaches the cap, or would already fail, is terminal with its exact cause.
+ * Terminal jobs with saved work keep their replay and need review; others fail cleanly.
+ */
+export function applyRetryCap(next, prior, result, policy, now) {
+  const kind = result.failureKind || 'unknown';
+  if (result.ok || result.cancelled || isQuotaOrCapacityFailure(kind)) {
+    return { ...next, failureCount: 0, nextRetryAt: null };
+  }
+  const failureCount = (prior.failureCount || 0) + 1;
+  if (next.status === 'waiting' && failureCount < policy.maxAttempts) {
+    return { ...next, failureCount, nextRetryAt: new Date(now + retryBackoffMs(failureCount, policy)).toISOString() };
+  }
+  if (next.status !== 'waiting' && next.status !== 'failed') return next;
+  const error = result.error || prior.lastError || 'no error was reported';
+  const saved = hasSavedWork(prior, result);
+  const capped = next.status === 'waiting';
+  const cause = capped ? `${error} (stopped after ${failureCount} consecutive non-quota failures)` : error;
+  return { ...next, status: 'failed', ownerPid: null, failureCount, nextRetryAt: null, needsReview: saved,
+    hostCapacityPending: false, lastError: cause, replay: saved ? prior.replay : null,
+    terminalFailure: { kind, error: cause, capped, at: new Date(now).toISOString() } };
+}
+
+/** Tell the owning agent through operator-alerts, whose responder investigates a failure alert. */
+export async function notifyTerminalFailure(job, notify) {
+  const { kind, error } = job.terminalFailure;
+  try {
+    notify ??= (await import('./alerts.mjs')).notifyAlert;
+    await notify({ title: `Metaharness job stopped: ${kind}`, severity: 'high', failure: true,
+      eventId: `meta-harness-retry-terminal-${job.id}`,
+      message: `Job ${job.id} (${job.task.slice(0, 80)}) in ${job.workspace} stopped with ${kind}: ${error}` +
+        `${job.needsReview ? ' Its saved work needs review.' : ''}` });
+  } catch { /* the recorded terminalFailure remains the durable evidence */ }
+}
 
 async function queueStore(file = 'usage-queue.json') {
   const { PluginStateStore } = await import('./ssss-store.mjs');
@@ -203,13 +253,14 @@ export async function checkpointOrchestrationJob(id, checkpoint) {
   }));
 }
 
-export async function finishOrchestrationJob(id, result) {
-  return mutateQueue(jobs => publicJob(updateJob(jobs, id, job => {
+export async function finishOrchestrationJob(id, result, { notify, now = Date.now() } = {}) {
+  const policy = retryPolicy(await readMetaharnessConfiguration());
+  const updated = await mutateQueue(jobs => publicJob(updateJob(jobs, id, job => {
     if (job.status !== 'running' || job.ownerPid !== process.pid) throw new Error('Orchestration lost its claim.');
     const refusedPeer = job.replay?.controls?.placementWorkspace && ['peer-admission', 'placement-workspace'].includes(result.failureKind);
     const settled = result.ok || result.cancelled || refusedPeer || (job.lesson && result.recoverable !== true);
     const threadTitle = isProjectManagerTrackingTitle(job.title) && result.threadId && result.title;
-    return { ...job, ownerPid: null,
+    return applyRetryCap({ ...job, ownerPid: null,
       ...(threadTitle ? { threadTitle: summarizeTaskTitle(threadTitle, { explicit: true }) } : {}),
       status: result.cancelled ? 'cancelled' : result.ok ? 'completed' : settled ? 'failed' : 'waiting',
       reason: result.failureKind || null, lastError: result.error || null, resetsAt: result.resetsAt || null,
@@ -218,8 +269,10 @@ export async function finishOrchestrationJob(id, result) {
       decisionStateHash: /^[a-f0-9]{64}$/.test(result.stateHash) ? result.stateHash : null,
       needsReview: !settled && result.recoverable !== true,
       finishedAt: new Date().toISOString(), subtasks: result.subtasks || [],
-      replay: settled ? null : job.replay };
+      replay: settled ? null : job.replay }, job, result, policy, now);
   })));
+  if (updated.terminalFailure?.at === new Date(now).toISOString()) await notifyTerminalFailure(updated, notify);
+  return updated;
 }
 
 export async function orchestrationJob(id) {
@@ -243,13 +296,16 @@ function processIsAlive(pid) {
   catch (error) { return error.code !== 'ESRCH'; }
 }
 
-async function reconcileRetryJobs(jobs, now) {
-  const maxAgeMs = lessonQueueMaxAgeMs(await readMetaharnessConfiguration());
+async function reconcileRetryJobs(jobs, now, notify) {
+  const configuration = await readMetaharnessConfiguration();
+  const maxAgeMs = lessonQueueMaxAgeMs(configuration);
+  const policy = retryPolicy(configuration);
   const expired = job => waitingLessonExpired(job, now, maxAgeMs);
   const abandoned = job => job.status === 'running' && job.ownerPid != null && !processIsAlive(job.ownerPid);
   const recoverableHold = job => job.status === 'waiting' && job.needsReview && hasOwnedRecovery(job);
   if (!jobs.some(job => abandoned(job) || recoverableHold(job) || expired(job))) return jobs;
-  return mutateQueue(rows => {
+  const stopped = await mutateQueue(rows => {
+    const terminal = [];
     for (const job of rows.filter(recoverableHold)) job.needsReview = false;
     for (const job of rows.filter(abandoned)) {
       const checkpoint = job.replay?.checkpoint;
@@ -258,17 +314,21 @@ async function reconcileRetryJobs(jobs, now) {
         (checkpoint?.phase === 'executing' && (!Array.isArray(checkpoint.inFlight) ||
           checkpoint.inFlight.some(id => !closeouts.has(id))));
       const unsafeLessonReplay = job.lesson && executionUncertain;
-      updateJob(rows, job.id, current => ({ ...current, status: unsafeLessonReplay ? 'failed' : 'waiting', ownerPid: null, reason: 'lost',
+      const lastError = executionUncertain ? 'Worker execution was interrupted. Verify the saved attempt before replay.'
+        : 'The orchestration process stopped before completion.';
+      const lost = updateJob(rows, job.id, current => applyRetryCap({ ...current, status: unsafeLessonReplay ? 'failed' : 'waiting', ownerPid: null, reason: 'lost',
         needsReview: !job.lesson && executionUncertain, finishedAt: new Date(now).toISOString(),
-        ...(unsafeLessonReplay ? { replay: null } : {}),
-        lastError: executionUncertain ? 'Worker execution was interrupted. Verify the saved attempt before replay.'
-          : 'The orchestration process stopped before completion.' }));
+        ...(unsafeLessonReplay ? { replay: null } : {}), lastError },
+      current, { ok: false, failureKind: 'lost', error: lastError }, policy, now));
+      if (lost.terminalFailure?.at === new Date(now).toISOString()) terminal.push(lost);
     }
     for (const job of rows.filter(expired)) {
       updateJob(rows, job.id, current => expireWaitingLesson(current, now));
     }
-    return rows;
+    return { rows, terminal };
   });
+  for (const job of stopped.terminal) await notifyTerminalFailure(job, notify);
+  return stopped.rows;
 }
 
 function retryInProgress(job) {
@@ -413,8 +473,8 @@ export async function recoverLegacyQuota(id, { resetsAt, apply = false } = {}) {
 }
 
 /** Recheck every settled replay against live admission; reset times never substitute for route admission. */
-export async function eligibleRetries(now = Date.now()) {
-  const jobs = await reconcileRetryJobs(readRows(await queueStore()), now);
+export async function eligibleRetries(now = Date.now(), { notify } = {}) {
+  const jobs = await reconcileRetryJobs(readRows(await queueStore()), now, notify);
   const busy = new Set(jobs.filter(job => retryInProgress(job) && !isolatedReplay(job)).map(retryWorkspace));
   const eligible = [];
   const failedRetryRank = job => (job.attempts > 0 || job.finishedAt) ? 0 : 1;
@@ -423,6 +483,7 @@ export async function eligibleRetries(now = Date.now()) {
   for (const job of jobs.toSorted(order)) {
     const backoffMs = job.attempts > 1 ? Math.min((job.attempts - 1) * 15_000, 60_000) : 0;
     if (!mayRetry(job) || (backoffMs > 0 && Date.parse(job.finishedAt) > now - backoffMs)) continue;
+    if (Date.parse(job.nextRetryAt) > now) continue; // backing off after a non-quota failure
     if (!isolatedReplay(job)) {
       const workspace = retryWorkspace(job);
       if (busy.has(workspace)) continue;
@@ -588,9 +649,11 @@ export async function addQueuedFollowUp(id, { type, text }) {
 
 /** Claim atomically before retry, so two callers cannot start the same job. */
 export async function retryIncludedJob(id, { dispatch, route, coordinate, orchestrate, resume,
-  replayHostCommand, replayHostDispatch, recoverDispatch, retryJobId, now = Date.now() } = {}) {
+  replayHostCommand, replayHostDispatch, recoverDispatch, retryJobId, notify, now = Date.now() } = {}) {
   const included = (await readIncludedPolicy()).enabled;
-  const maxAgeMs = lessonQueueMaxAgeMs(await readMetaharnessConfiguration());
+  const configuration = await readMetaharnessConfiguration();
+  const maxAgeMs = lessonQueueMaxAgeMs(configuration);
+  const policy = retryPolicy(configuration);
   const claimed = await mutateQueue(jobs => updateJob(jobs, id, job => {
     if (job.status !== 'waiting') throw new Error('Only a waiting job can be retried.');
     if (waitingLessonExpired(job, now, maxAgeMs)) return expireWaitingLesson(job, now);
@@ -667,7 +730,7 @@ export async function retryIncludedJob(id, { dispatch, route, coordinate, orches
         ['host-dispatch', 'dispatch'].includes(claimed.replay.kind) && readOnlyDispatch(claimed.replay.request));
   const updated = await mutateQueue(jobs => updateJob(jobs, id, job => {
     if (job.status !== 'running') throw new Error('Included usage job lost its claim.');
-    return { ...job, ownerPid: null, status: result.cancelled ? 'cancelled' : result.ok ? 'completed' : held ? 'waiting' : 'failed',
+    return applyRetryCap({ ...job, ownerPid: null, status: result.cancelled ? 'cancelled' : result.ok ? 'completed' : held ? 'waiting' : 'failed',
       reason: result.failureKind === 'circuit-breaker' ? 'shared-capacity' : result.failureKind || null,
       resetsAt: held && Number.isFinite(Date.parse(result.resetsAt)) ? result.resetsAt : null,
       needsReview: job.needsReview || result.needsReview === true ||
@@ -682,7 +745,9 @@ export async function retryIncludedJob(id, { dispatch, route, coordinate, orches
       replay: held ? job.replay : null, finishedAt: new Date().toISOString(),
       // No mesh node took the held dispatch and nothing launched: it stays exactly as a plain capacity hold.
       ...(result.failureKind === 'host-capacity' && result.launchPrevented
-        ? { attempts: job.attempts - 1, finishedAt: job.finishedAt, hostCapacity: result.capacity, hostCapacityPending: true } : {}) };
+        ? { attempts: job.attempts - 1, finishedAt: job.finishedAt, hostCapacity: result.capacity, hostCapacityPending: true } : {}) },
+    job, result, policy, now);
   }));
+  if (updated.terminalFailure?.at === new Date(now).toISOString()) await notifyTerminalFailure(updated, notify);
   return { ...result, job: publicJob(updated), ...(claimed.replay.kind === 'coordinate' ? { usageJob: publicJob(updated) } : {}) };
 }

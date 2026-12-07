@@ -237,25 +237,31 @@ async function executeLocalReview(options, selection) {
     stageContext: { target: diffResult.target, stat: diffResult.stat ?? null, changedBytes: Buffer.byteLength(diffResult.diff),
       evidence: options.evidence ?? null },
   });
-  if (!route.ok && allowSameFamily && options.allowSameFamily !== true && author && !options.reviewer &&
-      !['configuration', 'decision', 'model'].includes(route.failureKind)) {
-    reviewRouteOptions.independentFrom = null;
-    route = await routeTask(task, {
-      ...reviewRouteOptions,
-      stageContext: { target: diffResult.target, stat: diffResult.stat ?? null, changedBytes: Buffer.byteLength(diffResult.diff),
-        evidence: options.evidence ?? null },
-    });
-  }
   const truncated = diffResult.diff.length > MAX_DIFF;
   const snapshot = reviewSnapshot(cwd, diffResult);
   selection.commit = snapshot.commit;
   let result, reviewer, independence;
   const exhaustedHarnesses = new Set();
+  let fallback = false;
   const resets = new Set();
   try {
     for (;;) {
       const available = route.ok ? { id: route.selected, name: route.selectedName, family: route.selectedFamily } : null;
       const excluded = route.excluded ?? [];
+      if (!available && !fallback && allowSameFamily && !options.reviewer && !['configuration', 'decision', 'model'].includes(route.failureKind) && result?.failureKind !== 'quota') {
+        // No distinct-family reviewer can run: review in a fresh read-only session instead of deadlocking.
+        // Prefer a model other than the author's (another agy bucket); otherwise reuse the same model.
+        fallback = true;
+        const fallbackOptions = { ...reviewRouteOptions, independentFrom: null,
+          excludeHarnesses: [...new Set([...(options.excludeHarnesses || []), ...exhaustedHarnesses])] };
+        const stageContext = { target: diffResult.target, stat: diffResult.stat ?? null, changedBytes: Buffer.byteLength(diffResult.diff),
+          evidence: options.evidence ?? null, fallback: 'fresh read-only session; no distinct-family reviewer is available' };
+        let next = options.authorModel && author
+          ? await routeTask(task, { ...fallbackOptions, excludeModels: [{ harness: author, model: options.authorModel }], stageContext })
+          : { ok: false };
+        if (!next.ok) next = await routeTask(task, { ...fallbackOptions, stageContext });
+        if (next.ok) { route = next; continue; }
+      }
       if (!available && ['configuration', 'decision', 'model'].includes(route.failureKind)) return { ok: false, target: diffResult.target, ...route };
       if (!available && result?.failureKind === 'quota') break;
       // A reviewer held only by its usage allowance reviews after the reset; the finished work waits.
@@ -270,7 +276,8 @@ async function executeLocalReview(options, selection) {
       if (sameFamily && !allowSameFamily) {
         throw new Error(`${reviewer.id} shares a model family with the author ${author}, so it cannot review this independently`);
       }
-      independence = sameFamily ? 'same-family-authorized'
+      independence = fallback && (sameFamily || !author) ? 'fallback-fresh-read-only-session'
+        : sameFamily ? 'same-family-authorized'
         : author ? 'verified' : 'unverified: the author was not named';
       selection.reviewer = reviewer.id;
       result = await dispatchWithReceipt({
