@@ -1,7 +1,7 @@
 {
   "id": "meta-harness",
   "name": "Metaharness",
-  "version": "0.5.62",
+  "version": "0.5.63",
   "description": "Discover, configure, document, track, and run coding agent harnesses through Total Recall across mesh nodes.",
   "configuration": {
     "fields": [
@@ -1048,6 +1048,51 @@
             "type": "string",
             "label": "critical, high, normal or background",
             "required": true
+          }
+        ]
+      },
+      {
+        "name": "usage-reorder",
+        "description": "Reorder a waiting job in the queue and optionally update its priority tier with optimistic concurrency",
+        "effect": "write",
+        "output": "json",
+        "args": [
+          {
+            "name": "job",
+            "type": "string",
+            "label": "Queued job ID",
+            "required": true,
+            "positional": true
+          },
+          {
+            "name": "before",
+            "flag": "--before",
+            "type": "string",
+            "label": "Place before waiting job ID"
+          },
+          {
+            "name": "after",
+            "flag": "--after",
+            "type": "string",
+            "label": "Place after waiting job ID"
+          },
+          {
+            "name": "index",
+            "flag": "--index",
+            "type": "number",
+            "label": "Zero-based target waiting index"
+          },
+          {
+            "name": "priority",
+            "flag": "--priority",
+            "type": "string",
+            "label": "mission, critical, high, normal or background"
+          },
+          {
+            "name": "expectedRevision",
+            "flag": "--expected-revision",
+            "type": "string",
+            "label": "Expected queue revision for optimistic concurrency"
           }
         ]
       },

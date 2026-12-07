@@ -1,7 +1,7 @@
 /** SSSS-backed queue for capacity holds and orchestration recovery. */
 import fs from 'node:fs';
 import path from 'node:path';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import { configDir } from './paths.mjs';
 import { destinationDispatchRequest, PRIORITIES, readOnlyDispatch } from './dispatch-request.mjs';
@@ -472,14 +472,164 @@ export async function recoverLegacyQuota(id, { resetsAt, apply = false } = {}) {
   });
 }
 
+const lastAttempt = job => Math.max(Date.parse(job.startedAt) || 0, Date.parse(job.drainLaunchFailedAt) || 0);
+
+/** Deterministic drain comparator: priority tier first, then explicit operator queueRank, then attempt/queued age. */
+export function queueDrainOrder(a, b) {
+  const priDiff = retryPriority(a) - retryPriority(b);
+  if (priDiff !== 0) return priDiff;
+  const aRank = Number.isFinite(a.queueRank) ? a.queueRank : Infinity;
+  const bRank = Number.isFinite(b.queueRank) ? b.queueRank : Infinity;
+  if (aRank !== bRank) return aRank - bRank;
+  const attemptDiff = lastAttempt(a) - lastAttempt(b);
+  if (attemptDiff !== 0) return attemptDiff;
+  return (Date.parse(a.queuedAt) || 0) - (Date.parse(b.queuedAt) || 0);
+}
+
+/** Stable optimistic-concurrency revision over the queue's live waiting/running state. */
+export function queueRevision(jobs) {
+  const digest = jobs
+    .filter(job => job.status === 'waiting' || job.status === 'running')
+    .toSorted(queueDrainOrder)
+    .map(job => [job.id, job.status, PRIORITIES[retryPriority(job)], job.queueRank ?? null, job.attempts || 0, job.finishedAt || null]);
+  return createHash('sha256').update(JSON.stringify(digest)).digest('hex').slice(0, 16);
+}
+
+function queueError(status, message, extra = {}) {
+  return Object.assign(new Error(message), { status, ...extra });
+}
+
+function effectivePriorityName(job) {
+  return PRIORITIES[retryPriority(job)] || 'normal';
+}
+
+export function buildQueueSnapshot(jobs, { recentLimit = 20, active = [], observedAt = new Date().toISOString() } = {}) {
+  const runningFromQueue = jobs.filter(job => job.status === 'running').map(job => ({
+    ...publicJob(job),
+    priority: effectivePriorityName(job),
+  }));
+  const seenRunning = new Set(runningFromQueue.map(j => j.id));
+  const running = [
+    ...runningFromQueue,
+    ...(Array.isArray(active) ? active.filter(s => s?.job && !seenRunning.has(s.job)).map(s => ({
+      id: s.job,
+      title: s.title || s.job,
+      repo: s.repo || null,
+      harness: s.harness || null,
+      status: 'running',
+      startedAt: s.startedAt || null,
+      observedAt: s.observedAt || observedAt,
+      priority: 'normal',
+    })) : []),
+  ];
+  const waiting = jobs
+    .filter(job => job.status === 'waiting')
+    .toSorted(queueDrainOrder)
+    .map((job, index) => ({
+      ...publicJob(job),
+      priority: effectivePriorityName(job),
+      queueRank: Number.isFinite(job.queueRank) ? job.queueRank : index + 1,
+      position: index,
+      holdReason: job.reason || null,
+    }));
+  const recent = jobs
+    .filter(job => ['completed', 'failed', 'cancelled'].includes(job.status))
+    .toSorted((a, b) => (Date.parse(b.finishedAt || b.queuedAt) || 0) - (Date.parse(a.finishedAt || a.queuedAt) || 0))
+    .slice(0, recentLimit)
+    .map(job => ({ ...publicJob(job), priority: effectivePriorityName(job) }));
+  return {
+    ok: true,
+    observedAt,
+    revision: queueRevision(jobs),
+    priorities: [...PRIORITIES],
+    running,
+    waiting,
+    recent,
+  };
+}
+
+export async function readQueueSnapshot({ recentLimit = 20, active = [] } = {}) {
+  const jobs = readRows(await queueStore());
+  return buildQueueSnapshot(jobs, { recentLimit, active });
+}
+
+/**
+ * Atomically reorder a waiting job and/or update its priority tier with optional optimistic concurrency.
+ * Persists dense queueRank values so drain order honors the exact operator arrangement.
+ */
+export async function reorderIncludedJob(id, { targetIndex, beforeJobId, afterJobId, priority, expectedRevision } = {}) {
+  if (typeof id !== 'string' || !id.trim()) throw queueError(400, 'Choose a queued job ID.');
+  if (priority !== undefined && !PRIORITIES.includes(priority)) {
+    throw queueError(400, `Priority must be ${PRIORITIES.join(', ')}.`);
+  }
+  const hasPosition = targetIndex !== undefined || beforeJobId !== undefined || afterJobId !== undefined;
+  if (!hasPosition && priority === undefined) {
+    throw queueError(400, 'Supply target_index, before_job_id, after_job_id, or priority.');
+  }
+  if ([targetIndex !== undefined, beforeJobId !== undefined, afterJobId !== undefined].filter(Boolean).length > 1) {
+    throw queueError(400, 'Supply only one position target (target_index, before_job_id, or after_job_id).');
+  }
+  if (targetIndex !== undefined && (!Number.isInteger(targetIndex) || targetIndex < 0)) {
+    throw queueError(400, 'target_index must be a non-negative integer.');
+  }
+  if (beforeJobId === id || afterJobId === id) {
+    throw queueError(400, 'Cannot position a job relative to itself.');
+  }
+  return mutateQueue(jobs => {
+    const currentRev = queueRevision(jobs);
+    if (expectedRevision !== undefined && expectedRevision !== currentRev) {
+      throw queueError(409, 'Queue changed since last read; refresh and retry.', {
+        code: 'revision-conflict',
+        snapshot: buildQueueSnapshot(jobs),
+      });
+    }
+    const target = jobs.find(row => row.id === id);
+    if (!target) throw queueError(404, 'Included usage job was not found.');
+    if (target.status !== 'waiting') {
+      throw queueError(409, 'Only a waiting job can be reordered.', {
+        code: 'not-waiting',
+        snapshot: buildQueueSnapshot(jobs),
+      });
+    }
+    const waiting = jobs.filter(row => row.status === 'waiting').toSorted(queueDrainOrder);
+    const remaining = waiting.filter(row => row.id !== id);
+    if (priority !== undefined) target.priority = priority;
+    let insertAt;
+    if (beforeJobId !== undefined) {
+      const idx = remaining.findIndex(row => row.id === beforeJobId);
+      if (idx < 0) throw queueError(404, `Target job ${beforeJobId} is not waiting in the queue.`);
+      insertAt = idx;
+      if (priority === undefined) target.priority = effectivePriorityName(remaining[idx]);
+    } else if (afterJobId !== undefined) {
+      const idx = remaining.findIndex(row => row.id === afterJobId);
+      if (idx < 0) throw queueError(404, `Target job ${afterJobId} is not waiting in the queue.`);
+      insertAt = idx + 1;
+      if (priority === undefined) target.priority = effectivePriorityName(remaining[idx]);
+    } else if (targetIndex !== undefined) {
+      insertAt = Math.max(0, Math.min(targetIndex, remaining.length));
+      if (priority === undefined && remaining.length > 0) {
+        const neighbor = remaining[Math.min(insertAt, remaining.length - 1)];
+        target.priority = effectivePriorityName(neighbor);
+      }
+    } else {
+      // Priority-only change: place at the end of the target priority tier
+      const priRank = retryPriority(target);
+      const afterTier = remaining.findIndex(row => retryPriority(row) > priRank);
+      insertAt = afterTier < 0 ? remaining.length : afterTier;
+    }
+    remaining.splice(insertAt, 0, target);
+    const ordered = remaining.toSorted((a, b) => retryPriority(a) - retryPriority(b));
+    ordered.forEach((row, idx) => { row.queueRank = idx + 1; });
+    return { ok: true, job: publicJob(target), snapshot: buildQueueSnapshot(jobs) };
+  });
+}
+
 /** Recheck every settled replay against live admission; reset times never substitute for route admission. */
 export async function eligibleRetries(now = Date.now(), { notify } = {}) {
   const jobs = await reconcileRetryJobs(readRows(await queueStore()), now, notify);
   const busy = new Set(jobs.filter(job => retryInProgress(job) && !isolatedReplay(job)).map(retryWorkspace));
   const eligible = [];
-  const lastAttempt = job => Math.max(Date.parse(job.startedAt) || 0, Date.parse(job.drainLaunchFailedAt) || 0);
-  const order = (a, b) => retryPriority(a) - retryPriority(b) || lastAttempt(a) - lastAttempt(b);
-  for (const job of jobs.toSorted(order)) {
+  for (const job of jobs.toSorted(queueDrainOrder)) {
     if (!mayRetry(job) || Date.parse(job.finishedAt) > now - 5 * 60_000) continue;
     if (Date.parse(job.nextRetryAt) > now) continue; // backing off after a non-quota failure
     if (!isolatedReplay(job)) {

@@ -566,7 +566,7 @@ async function runOperation(argv, { background = false, preparedDispatch, origin
     result = { ok: true, original: original.id, sessionId: status?.session_id || null,
       successors: jobSuccessors(original.id, original.record.startedAt, status?.session_id) };
   }
-  else if (['usage-queue', 'usage-retry', 'usage-recover', 'usage-cancel', 'usage-priority', 'usage-allow-same-family', 'usage-reconcile', 'usage-drain',
+  else if (['usage-queue', 'usage-retry', 'usage-recover', 'usage-cancel', 'usage-priority', 'usage-reorder', 'usage-allow-same-family', 'usage-reconcile', 'usage-drain',
     'usage-auth-preview', 'usage-auth-rearm'].includes(operation)) {
     const queue = await import('./src/usage-queue.mjs');
     if (operation === 'usage-queue') result = { ok: true, jobs: await queue.listIncludedJobs() };
@@ -636,6 +636,17 @@ async function runOperation(argv, { background = false, preparedDispatch, origin
       const priority = priorityOption(value);
       if (!priority) throw new Error('usage-priority requires --priority');
       result = { ok: true, job: await queue.setIncludedJobPriority(positional[0], priority) };
+    }
+    else if (operation === 'usage-reorder') {
+      const rawIndex = value('--index');
+      const targetIndex = rawIndex !== undefined ? Number(rawIndex) : undefined;
+      result = await queue.reorderIncludedJob(positional[0], {
+        targetIndex,
+        beforeJobId: value('--before'),
+        afterJobId: value('--after'),
+        priority: value('--priority'),
+        expectedRevision: value('--expected-revision'),
+      });
     }
     else result = await queue.retryIncludedJob(positional[0], {
       retryJobId: process.env.TR_METAHARNESS_JOB,
