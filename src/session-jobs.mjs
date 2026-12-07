@@ -40,8 +40,7 @@ function routedSession(job, attempt) {
 }
 
 export async function continueJob(target, text, { fork = false, atTurn, dispatchFn, reviewFn, execFileFn = promisify(execFile), timeoutMs = 30000,
-  deadlineMs, background = false, recordedAttempt, gate = false, gateOptions, includedUsageOnly = false, lesson = false,
-  allowSameFamily = false } = {}) {
+  deadlineMs, background = false, recordedAttempt, gate = false, gateOptions, includedUsageOnly = false, lesson = false } = {}) {
   const job = recordedAttempt ? { id: target, result: recordedAttempt } : resolveJob(target);
   const retryId = recordedAttempt || includedUsageOnly ? target : undefined;
   if (!fork && !job.result) throw new Error('Resume requires a finished job; use reply for a running job.');
@@ -117,9 +116,16 @@ export async function continueJob(target, text, { fork = false, atTurn, dispatch
   try {
     provideDependencies(cwd, directory);
     const progressFile = recordedAttempt ? path.join(path.dirname(file), `resume-${randomUUID()}.events.jsonl`) : undefined;
+    // Antigravity binds each saved --conversation to its original Command Working Directory.
+    // Continuing in a newly created temp worktree must start a fresh agy session on the same
+    // saved branch so shell commands run inside `directory` instead of the deleted prior checkout.
+    const reuseSessionId = saved.request.agent === 'agy' ? undefined : sessionId;
+    const continuationPrompt = saved.request.agent === 'agy'
+      ? `Continuing saved branch ${branch} in a fresh isolated checkout (${directory}). Prior commits from the previous attempt are already on this branch.\n\n${text}`
+      : text;
     result = await dispatchWithReceipt({ ...saved.request, ...(lesson ? lessonWorkerTools(saved.request.agent) : {}),
-      sessionId, forkSession: fork && Boolean(job.result), atTurn, branch,
-      cwd: directory, contextCwd: cwd, contextTask: text, prompt: text, isolated: true,
+      ...(reuseSessionId ? { sessionId: reuseSessionId } : {}), forkSession: fork && Boolean(job.result), atTurn, branch,
+      cwd: directory, contextCwd: cwd, contextTask: text, prompt: continuationPrompt, isolated: true,
       ...(progressFile ? { progressFile } : {}),
       permissions: { read: true, write: true } }, { dispatchFn, role: fork ? 'Fork' : 'Resume', retryId,
       includedUsageOnly: lesson || saved.request.includedPlanOnly === true || includedUsageOnly });
@@ -141,7 +147,7 @@ export async function continueJob(target, text, { fork = false, atTurn, dispatch
   } finally { if (!keep) removeWorktree(cwd, directory); }
   if (!result.ok) return result;
   const closeout = await closeOutJob({ cwd, branch, baseCommit, commit: result.commit, author: saved.request.agent, task: text,
-    evidence: { goalCheck: result.goalCheck, gate: result.gate }, dispatchFn, reviewFn, retryId, allowSameFamily,
+    evidence: { goalCheck: result.goalCheck, gate: result.gate }, dispatchFn, reviewFn, retryId,
     ...(lesson ? { autoLand: false } : {}),
     includedUsageOnly: lesson || saved.request.includedPlanOnly === true, allowUnknownAuth: saved.request.allowUnknownAuth === true });
   return { ...result, ...closeout };
