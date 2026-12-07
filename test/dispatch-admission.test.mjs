@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { validateDispatchRequest } from '../src/dispatch-request.mjs';
 import { executeOnNode } from '../src/executor.mjs';
-import { dispatchWithReceipt } from '../src/dispatch.mjs';
+import { dispatchWithReceipt } from './orchestrator-context.mjs';
 
 const request = { agent: 'codex', cwd: '/target/workspace', prompt: 'Read the project', node: 'build-box' };
 const mesh = { findMeshNode: () => ({ hostname: 'build-box', online: true }) };
@@ -108,7 +108,8 @@ test('remote dispatch uses the installed owner and retains its receipt without r
   assert.equal(result.receiptError, undefined);
   assert.deepEqual(result.execution, { node: 'build-box', workspace: request.cwd, remote: true, remoteJob: result.job, receiptOwner: 'destination' });
   const [wire] = calls;
-  assert.deepEqual(wire.argv, ['total-recall', 'meta-harness', 'dispatch', '--stdin', '--background', '--json']);
+  // The peer runs a fresh process, so an orchestrator-owned launch carries the named issued context.
+  assert.deepEqual(wire.argv, ['total-recall', 'meta-harness', 'dispatch', '--stdin', '--background', '--json', '--orchestrator-issued']);
   assert.equal(wire.cwd, request.cwd);
   const forwarded = JSON.parse(wire.input);
   assert.equal(forwarded.prompt, request.prompt);

@@ -115,8 +115,8 @@ test('a third-party/claudeGpt quota receipt walls only claudeGpt, never agy glob
     },
   ];
   const bothGlobal = activeQuotaWalls(bothWalled, NOW);
-  assert.ok(bothGlobal.agy, 'agy should be globally walled only when both buckets are walled');
-  assert.equal(bothGlobal.agy.until, '2026-12-07T18:38:59.000Z');
+  assert.ok(bothGlobal.agy, 'agy should be globally walled when gemini bucket is walled');
+  assert.equal(bothGlobal.agy.until, '2026-12-07T19:48:38.000Z');
 });
 
 test('inspectQuotas reports agy as ready when Gemini has quota and only claudeGpt is at 0%', async () => {
@@ -169,8 +169,8 @@ test('includedAdmission and evaluateAgyAllowance enforce per-bucket quota for ag
       model: 'claude-opus-5.5',
     });
     assert.equal(claudeResult.ok, false);
-    assert.equal(claudeResult.failureKind, 'quota');
-    assert.equal(claudeResult.bucket, 'claudeGpt');
+    assert.equal(claudeResult.failureKind, 'model');
+    assert.match(claudeResult.error, /only admits Gemini models/i);
 
     const geminiResult = await includedAdmission('agy', cwd, BOUND_POLICY, {
       receipts: async () => [],
@@ -237,7 +237,7 @@ test('routeTask skips exhausted agy claudeGpt models and automatically selects a
     assert.ok(!routed.candidates.some(c => c.model.startsWith('claude') || c.model.startsWith('gpt')),
       `exhausted claudeGpt models must not be candidates: ${JSON.stringify(routed.candidates)}`);
 
-    // If profile ONLY allows claude/gpt models on agy and claudeGpt is exhausted, no job may be routed.
+    // If profile ONLY allows claude/gpt models on agy, agy is rejected for model policy (never held for claudeGpt quota).
     const blocked = await routeTask('Implement a bug fix', {
       ...baseOptions,
       configuration: {
@@ -252,8 +252,8 @@ test('routeTask skips exhausted agy claudeGpt models and automatically selects a
     assert.equal(blocked.ok, false);
     assert.equal(blocked.selected, null);
     assert.equal(blocked.candidates.length, 0);
-    assert.ok(blocked.excluded.some(e => e.harness === 'agy' && e.failureKind === 'quota'),
-      `expected quota exclusion: ${JSON.stringify(blocked.excluded)}`);
+    assert.ok(blocked.excluded.some(e => e.harness === 'agy' && e.failureKind === 'model'),
+      `expected model exclusion (not claudeGpt quota hold): ${JSON.stringify(blocked.excluded)}`);
   } finally {
     fs.rmSync(cwd, { recursive: true, force: true });
   }

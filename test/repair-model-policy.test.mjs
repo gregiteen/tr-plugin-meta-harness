@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { roleModelRefusal, routingProfileName } from '../src/model-policy.mjs';
-import { dispatchWithReceipt } from '../src/dispatch.mjs';
+import { dispatchWithReceipt } from './orchestrator-context.mjs';
 import { routingProfiles } from '../src/configuration.mjs';
 
 const profiles = { repair: [{ harness: 'codex', model: 'operator-selected-repair' }],

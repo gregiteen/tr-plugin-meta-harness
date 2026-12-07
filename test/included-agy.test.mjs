@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { agyPlanProblems, bindAgyPlan, includedAdmission, readIncludedPolicy, INCLUDED_AGENTS } from '../src/included-usage.mjs';
-import { dispatchWithReceipt } from '../src/dispatch.mjs';
+import { dispatchWithReceipt } from './orchestrator-context.mjs';
 import { resolvePool } from '../src/pool.mjs';
 import { AGY_PAID_ENV, AGY_PLAN_ARGS, INCLUDED_BILLING } from '../src/worker.mjs';
 

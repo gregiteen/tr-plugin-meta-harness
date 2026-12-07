@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { bindClaudeIncludedKey, bindClaudeMaxPlan, bindOpenRouter, enforceIncludedUsage, evaluateCodexAllowance, includedAdmission, openRouterAdmission, readIncludedPolicy } from '../src/included-usage.mjs';
-import { dispatchWithReceipt } from '../src/dispatch.mjs';
+import { dispatchWithReceipt } from './orchestrator-context.mjs';
 import { resolvePool } from '../src/pool.mjs';
 import { archiveUnreplayableReasoning, cancelIncludedJob, listIncludedJobs, retryIncludedJob, queueIncludedJob, nextPipelineRetry, recoverLegacyQuota } from '../src/usage-queue.mjs';
 import { configDir } from '../src/paths.mjs';

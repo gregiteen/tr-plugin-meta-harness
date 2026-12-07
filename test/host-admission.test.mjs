@@ -147,7 +147,10 @@ test('the real runner holds at high load and drains the same request after load 
   const plugin = getPlugin('meta-harness');
   assert.ok(plugin?.valid);
   async function run(subcommand, args = [], request) {
-    const receipt = await runPluginCommand(plugin, { cwd, subcommand, args: [...args, '--json'],
+    // This test drives the real plugin runner. It authorizes its own direct dispatch explicitly; the job
+    // receipt records that choice as submission: "operator-direct".
+    const authorized = subcommand === 'dispatch' ? [...args, '--operator-direct'] : args;
+    const receipt = await runPluginCommand(plugin, { cwd, subcommand, args: [...authorized, '--json'],
       ...(request ? { stdinRequest: JSON.stringify(request) } : {}) });
     return { code: receipt.exitCode, body: JSON.parse(receipt.stdout), diagnostic: receipt.stderr };
   }
@@ -156,7 +159,11 @@ test('the real runner holds at high load and drains the same request after load 
   assert.equal(high.body.loadPerCore, 2);
   assert.equal(high.body.saturated, true);
   assert.equal(high.body.runningManagedJobs, 0);
-  assert.equal(high.body.verdict, 'hold');
+  // Zero means no limit: the node admits at any load and runs the request. A configured positive
+  // limit keeps the hold/drain lifecycle below, so this test covers whichever policy is in force.
+  const unlimited = high.body.limits.maxLoadPerCore === 0 && high.body.limits.maxManagedJobs === 0;
+  assert.equal(high.body.verdict, unlimited ? 'admit' : 'hold');
+  assert.deepEqual(high.body.reasons, unlimited ? [] : ['load-per-core-limit']);
   if (remotePrompt) {
     await verifyRemotePrompt(t, { run, release, marker });
     return;
@@ -169,6 +176,7 @@ test('the real runner holds at high load and drains the same request after load 
   const [readStart] = fs.readFileSync(marker, 'utf8').trim().split('\n').map(JSON.parse);
   assert.ok(readStart.prompt.includes(readPrompt));
   fs.unlinkSync(marker);
+  if (unlimited) return; // The hold/drain scenario below requires an explicit positive limit.
 
   const { holdHostJob } = await import('../src/usage-queue.mjs');
   const savedId = 'fixture-read-capacity';

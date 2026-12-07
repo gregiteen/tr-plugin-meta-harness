@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { bindClaudeToken, claudeTokenCurrent, includedAdmission, includedUsageStatus, readIncludedPolicy } from '../src/included-usage.mjs';
-import { dispatchWithReceipt } from '../src/dispatch.mjs';
+import { dispatchWithReceipt } from './orchestrator-context.mjs';
 import { resolvePool } from '../src/pool.mjs';
 import { decisionFixture } from './decision-fixture.mjs';
 import { routeTask } from '../src/router.mjs';

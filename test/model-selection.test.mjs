@@ -6,7 +6,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { ADAPTERS, EXTENDED_ADAPTERS, MODEL_SELECTION, modelRefusal, applyModel, dispatchAgent } from '../src/worker.mjs';
 import { createModelValidator, filterPoolByModel, queryAiModels } from '../src/model-selection.mjs';
-import { dispatchWithReceipt } from '../src/dispatch.mjs';
+import { dispatchWithReceipt } from './orchestrator-context.mjs';
 import { coordinateTask } from '../src/coordinator.mjs';
 import { executeRoutedTask } from '../src/cascade.mjs';
 import { forwardRemoteOperation } from '../src/remote-operation.mjs';

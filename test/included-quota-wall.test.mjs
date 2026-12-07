@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { bindClaudeMaxPlan, includedAdmission, readIncludedPolicy } from '../src/included-usage.mjs';
-import { dispatchWithReceipt } from '../src/dispatch.mjs';
+import { dispatchWithReceipt } from './orchestrator-context.mjs';
 import { listIncludedJobs } from '../src/usage-queue.mjs';
 import { activeQuotaWalls, includedBillingReceipts, readReceipts, recordRunReceipt, STORED_QUOTA_MESSAGE } from '../src/learner.mjs';
 import { resolvePool } from '../src/pool.mjs';

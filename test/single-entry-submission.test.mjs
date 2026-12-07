@@ -1,0 +1,204 @@
+/**
+ * Metaharness is the only entry point for job submissions. These regressions prove the tool layer refuses a
+ * direct operator submission from `route --execute`, `coordinate --execute` and `dispatch --stdin`, that the
+ * shared guard reports the distinct `submission-bypass` failureKind with the owning command, that the internal
+ * orchestrator path still dispatches, and that a full orchestration still runs end to end.
+ */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { run, directSubmissionRefusal } from '../cli.mjs';
+import { dispatchWithReceipt } from '../src/dispatch.mjs';
+import { runInOrchestratorContext, orchestratorMarker } from '../src/submission-guard.mjs';
+import { requireOrchestratorSubmission, SUBMISSION_BYPASS, ORCHESTRATION_COMMAND } from '../src/submission-guard.mjs';
+import { OPERATOR_DIRECT_FLAG, OPERATOR_DIRECT_ENV, ORCHESTRATOR_ISSUED_ENV, SUBMISSION, submissionProvenance, submissionRecord } from '../src/submission-guard.mjs';
+import { orchestrateGoal } from '../src/orchestrator.mjs';
+import { decisionFixture } from './decision-fixture.mjs';
+
+const tmp = t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mh-single-entry-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  return dir;
+};
+
+/** Run one CLI invocation in-process and read the single JSON result it prints. */
+async function cli(args, { stdin } = {}) {
+  const printed = [];
+  const log = console.log;
+  const readFileSync = fs.readFileSync;
+  const previousExitCode = process.exitCode;
+  console.log = (...parts) => printed.push(parts.join(' '));
+  if (stdin !== undefined) fs.readFileSync = (fd, ...rest) => (fd === 0 ? stdin : readFileSync(fd, ...rest));
+  try {
+    await run(['node', 'total-recall', 'meta-harness', ...args]);
+  } finally {
+    console.log = log;
+    fs.readFileSync = readFileSync;
+    // A refused invocation sets exitCode 1; the test process must not inherit it.
+    process.exitCode = previousExitCode;
+  }
+  return JSON.parse(printed.find(line => line.trim().startsWith('{')) || 'null');
+}
+
+test('a direct route --execute is refused with the shared submission-bypass guard', async () => {
+  const result = await cli(['route', 'do the work', '--execute', '--json']);
+  assert.equal(result.ok, false);
+  assert.equal(result.failureKind, SUBMISSION_BYPASS);
+  assert.equal(result.launchPrevented, true);
+  assert.equal(result.operatorAction, ORCHESTRATION_COMMAND);
+  assert.match(result.error, /orchestrate/);
+});
+
+test('a direct coordinate --execute is refused with the shared submission-bypass guard', async () => {
+  const result = await cli(['coordinate', 'do the work', '--execute', '--json']);
+  assert.equal(result.ok, false);
+  assert.equal(result.failureKind, SUBMISSION_BYPASS);
+  assert.equal(result.operatorAction, ORCHESTRATION_COMMAND);
+});
+
+test('a direct dispatch is refused even with a valid stdin request', async () => {
+  const result = await cli(['dispatch', '--stdin', '--json'], {
+    stdin: JSON.stringify({ agent: 'codex', cwd: process.cwd(), prompt: 'do the work', permissions: { read: true } }),
+  });
+  assert.equal(result.ok, false);
+  assert.equal(result.failureKind, SUBMISSION_BYPASS);
+  assert.equal(result.operatorAction, ORCHESTRATION_COMMAND);
+});
+
+test('a direct dispatch --background is refused before it opens a job log', async () => {
+  const result = await cli(['dispatch', '--stdin', '--background', '--json'], {
+    stdin: JSON.stringify({ agent: 'codex', cwd: process.cwd(), prompt: 'do the work', permissions: { read: true } }),
+  });
+  assert.equal(result.ok, false);
+  assert.equal(result.failureKind, SUBMISSION_BYPASS);
+});
+
+test('the shared guard is one check: route, coordinate and dispatch all read the same refusal', async () => {
+  for (const operation of ['route', 'coordinate', 'dispatch']) {
+    const refusal = requireOrchestratorSubmission({ operation });
+    assert.equal(refusal.failureKind, SUBMISSION_BYPASS, operation);
+    assert.equal(refusal.operatorAction, ORCHESTRATION_COMMAND, operation);
+  }
+  // Inside the orchestrator context the same guard admits the launch.
+  await runInOrchestratorContext(async () => {
+    assert.equal(requireOrchestratorSubmission({ operation: 'route' }), true);
+    assert.ok(orchestratorMarker());
+  });
+});
+
+test('dispatchWithReceipt refuses a submission that carries no private orchestrator marker', async () => {
+  const result = await dispatchWithReceipt({ agent: 'codex', cwd: process.cwd(), prompt: 'do the work' },
+    { dispatchFn: async () => { throw new Error('the engine must not launch'); } });
+  assert.equal(result.ok, false);
+  assert.equal(result.failureKind, SUBMISSION_BYPASS);
+  assert.equal(result.launchPrevented, true);
+  assert.equal(result.operatorAction, ORCHESTRATION_COMMAND);
+});
+
+test('an orchestrator-internal dispatch is allowed and reaches the engine', async () => {
+  const seen = [];
+  const result = await runInOrchestratorContext(() => dispatchWithReceipt(
+    { agent: 'codex', cwd: process.cwd(), prompt: 'do the work' },
+    { dispatchFn: async request => { seen.push(request.agent); return { ok: true, response: 'done' }; },
+      record: async () => ({ id: 'receipt-fixture' }), usagePolicy: async () => ({ enabled: false }) }));
+  assert.equal(seen.length, 1);
+  assert.equal(result.ok, true);
+  assert.equal(result.receiptId, 'receipt-fixture');
+});
+
+test('a full orchestration still runs end to end inside the orchestrator context', async t => {
+  const dir = tmp(t);
+  const dispatched = [];
+  const out = await orchestrateGoal('Upgrade two plugins in parallel', {
+    cwd: dir,
+    execute: true,
+    notify: false,
+    ...decisionFixture(['codex', 'agy']),
+    modelValidator: () => ({ ok: true, source: 'catalog' }),
+    dispatchFn: async () => ({
+      ok: true,
+      response: JSON.stringify({
+        title: 'Upgrade DSH and Alerts Homes',
+        subtasks: [
+          { id: 't1', title: 'DSH: Upgrade Home', cwd: dir, task: 'Upgrade DSH', dependsOn: [] },
+          { id: 't2', title: 'Alerts: Upgrade Home', cwd: dir, task: 'Upgrade Alerts', dependsOn: [] },
+        ],
+      }),
+    }),
+    routeFn: async (task, opts) => {
+      // The orchestration reached its own routed engine, which runs inside the orchestrator context.
+      assert.ok(orchestratorMarker(), 'the orchestration must hold the internal marker');
+      dispatched.push(task);
+      return { ok: true, branch: `meta-harness/${task.toLowerCase().replace(/\s+/g, '-')}`, commit: 'deadbeef' };
+    },
+  });
+  assert.equal(out.ok, true);
+  assert.equal(out.title, 'Upgrade DSH and Alerts Homes');
+  assert.equal(out.subtasks.length, 2);
+  assert.ok(dispatched.includes('Upgrade DSH'));
+  assert.ok(dispatched.includes('Upgrade Alerts'));
+});
+
+test('a direct resume, fork or usage-retry is refused from a chat context', async () => {
+  for (const args of [['resume', 'mxabc12345', 'Continue the work', '--json'],
+    ['fork', 'mxabc12345', '--json'], ['usage-retry', 'mxabc12345', '--json']]) {
+    const result = await cli(args);
+    assert.equal(result.ok, false, args.join(' '));
+    assert.equal(result.failureKind, SUBMISSION_BYPASS, args.join(' '));
+    assert.equal(result.launchPrevented, true, args.join(' '));
+    assert.equal(result.operatorAction, ORCHESTRATION_COMMAND, args.join(' '));
+  }
+});
+
+test('the refusal names the orchestrate command and the explicit operator remedy', async () => {
+  const result = await cli(['dispatch', '--stdin', '--json'], {
+    stdin: JSON.stringify({ agent: 'codex', cwd: process.cwd(), prompt: 'do the work' }),
+  });
+  assert.equal(result.failureKind, SUBMISSION_BYPASS);
+  assert.match(result.error, /orchestrate "<task>" --execute --json/);
+  assert.match(result.error, /--operator-direct/);
+  assert.match(result.error, /TR_METAHARNESS_OPERATOR_DIRECT=1/);
+});
+
+test('the sanctioned arms are never refused: orchestrate, planning reads and review', () => {
+  assert.equal(directSubmissionRefusal('orchestrate', ['orchestrate', 'do it', '--execute']), null);
+  assert.equal(directSubmissionRefusal('route', ['route', 'do it']), null);
+  assert.equal(directSubmissionRefusal('coordinate', ['coordinate', 'do it']), null);
+  assert.equal(directSubmissionRefusal('review', ['review', 'HEAD~1..HEAD']), null);
+  assert.ok(directSubmissionRefusal('route', ['route', 'do it', '--execute']));
+  assert.ok(directSubmissionRefusal('coordinate', ['coordinate', 'do it', '--execute']));
+  assert.ok(directSubmissionRefusal('fork', ['fork', 'mxabc12345']));
+});
+
+test('the named authorizations admit a submission and are recorded in the job receipt', async () => {
+  // A bare context is refused.
+  assert.equal(submissionProvenance({ args: [], env: {} }), null);
+  // The operator escape hatch, as a flag and as an environment variable.
+  assert.equal(submissionProvenance({ args: ['usage-retry', 'x', OPERATOR_DIRECT_FLAG], env: {} }), SUBMISSION.OPERATOR_DIRECT);
+  assert.equal(submissionProvenance({ args: [], env: { [OPERATOR_DIRECT_ENV]: '1' } }), SUBMISSION.OPERATOR_DIRECT);
+  // The orchestrator-issued context for a child process or mesh peer.
+  assert.equal(submissionProvenance({ args: [], env: { [ORCHESTRATOR_ISSUED_ENV]: '1' } }), SUBMISSION.ORCHESTRATOR_ISSUED);
+  // Only the cross-process and operator channels appear in the receipt; the in-process orchestrator is the normal path.
+  assert.deepEqual(submissionRecord(SUBMISSION.ORCHESTRATOR), {});
+  assert.deepEqual(submissionRecord(SUBMISSION.ORCHESTRATOR_ISSUED), { submission: 'orchestrator-issued' });
+  assert.deepEqual(submissionRecord(SUBMISSION.OPERATOR_DIRECT), { submission: 'operator-direct' });
+  // A named authorization clears the CLI arm; the queue then refuses the unknown job on its own terms.
+  const admitted = await cli(['usage-retry', 'mx0000000000', OPERATOR_DIRECT_FLAG, '--json']);
+  assert.notEqual(admitted.failureKind, SUBMISSION_BYPASS);
+  const issued = await cli(['usage-retry', 'mx0000000000', '--orchestrator-issued', '--json']);
+  assert.notEqual(issued.failureKind, SUBMISSION_BYPASS);
+  // The job receipt records the authorization, so a cross-process claim is never silent.
+  assert.deepEqual(receiptSubmissions(), ['operator-direct', 'orchestrator-issued']);
+});
+
+/** The `submission` field of every job record this test started in the isolated store. */
+function receiptSubmissions() {
+  const jobs = path.join(process.env.AGENT_DIR, 'skills', 'total-recall', 'config', 'meta-harness', 'jobs');
+  return fs.readdirSync(jobs).filter(name => name.endsWith('.log'))
+    .map(name => JSON.parse(fs.readFileSync(path.join(jobs, name), 'utf8').split('\n')[0]))
+    .filter(record => record.operation === 'usage-retry')
+    .sort((a, b) => a.startedAt.localeCompare(b.startedAt))
+    .map(record => record.submission);
+}

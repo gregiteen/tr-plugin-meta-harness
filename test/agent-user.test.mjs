@@ -9,7 +9,7 @@ import { configDir } from '../src/paths.mjs';
 import { execFileSync } from 'node:child_process';
 import { commitAll, gitPointerProblem, isDirty, recordGitPointer, removeWorktree } from '../src/worktree.mjs';
 import { workerProgram } from '../src/executor.mjs';
-import { dispatchWithReceipt } from '../src/dispatch.mjs';
+import { dispatchWithReceipt } from './orchestrator-context.mjs';
 import { executeRoutedTask } from '../src/cascade.mjs';
 import { runSession } from '../src/session/run.mjs';
 
