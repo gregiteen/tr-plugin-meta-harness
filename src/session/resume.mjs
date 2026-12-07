@@ -9,7 +9,7 @@ import { StringDecoder } from 'node:string_decoder';
 // Match the one-shot adapters in worker.mjs. Callers can supply their prepared
 // args (model, permissions and provider settings), without the prompt operand.
 const COMMANDS = {
-  agy: ['--mode', 'auto', '--sandbox', '--output-format', 'json', '-p'],
+  agy: ['--mode', 'auto', '--sandbox', '--output-format', 'stream-json', '-p'],
   cursor: ['--print', '--output-format', 'json'],
   dsh: ['--profile', 'headless', '--json', '-'],
   grok: ['--output-format', 'json', '-p'],
@@ -297,6 +297,14 @@ export function createResumeDriver({ harness, binary, args = [], cwd, env, job,
         (last?.messages?.some(m => ['error', 'aborted'].includes(m.stopReason)) ? 'Agent turn failed' : null) ||
         (clineResult && clineResult.finishReason !== 'completed' ? `Cline run ended: ${clineResult.finishReason || 'unknown'}` : null);
       let response = last?.result ?? last?.response ?? last?.text;
+      if (agyPrint && (typeof response !== 'string' || !response.trim())) {
+        const resultFrame = frames.findLast(f => f.type === 'result' && typeof (f.result ?? f.response ?? f.text) === 'string');
+        const textFrames = frames.filter(f => f.type === 'text' && typeof f.text === 'string').map(f => f.text);
+        const msgFrames = frames.filter(f => (f.type === 'assistant' || f.type === 'message' || f.type === 'message_end') &&
+          (typeof f.text === 'string' || f.message?.role === 'assistant')).map(f => typeof f.text === 'string' ? f.text : textOf(f.message?.content)).filter(Boolean);
+        response = resultFrame ? (resultFrame.result ?? resultFrame.response ?? resultFrame.text)
+          : textFrames.length ? textFrames.join('') : msgFrames.length ? msgFrames.join('\n') : response;
+      }
       if (id === 'cline' && !harness?.custom) response = clineResult?.text;
       // The installed OpenHands CLI mixes SDK events with display text. It writes
       // this marker after conversation.run() returns, even when stdout is piped.
