@@ -275,3 +275,31 @@ test('a job commit the worker pushed itself counts as landed after later commits
   assert.equal(fixture.remoteGit('rev-parse', 'HEAD').trim(), later);
   assert.equal(fixture.git('branch', '--list', 'meta-harness/*').trim(), '');
 });
+
+test('closeout defers grouped release/deploy while sibling jobs are in progress and ships once drained', async t => {
+  const fixture = repo(t);
+  const job1 = changedJob(fixture, 'part1.txt');
+  const deploys = [];
+  const first = await closeOutJob({
+    ...job1,
+    reviewFn: async () => approveReview(),
+    siblingJobsFn: async () => [{ job: 'sibling-running', repo: path.basename(fixture.cwd) }],
+    deployFn: async (_dir, commit, opts) => { deploys.push({ commit, opts }); return { ok: true }; },
+  });
+  assert.equal(first.ok, true, first.error);
+  assert.equal(first.release?.grouped, true);
+  assert.equal(first.release?.deferred, true);
+  assert.equal(deploys.length, 0);
+
+  const job2 = changedJob(fixture, 'part2.txt');
+  const second = await closeOutJob({
+    ...job2,
+    reviewFn: async () => approveReview(),
+    siblingJobsFn: async () => [],
+    deployFn: async (_dir, commit, opts) => { deploys.push({ commit, opts }); return { ok: true }; },
+  });
+  assert.equal(second.ok, true, second.error);
+  assert.equal(deploys.length, 1);
+  assert.equal(deploys[0].opts.grouped, true);
+  assert.equal(second.deployment?.ok, true);
+});
