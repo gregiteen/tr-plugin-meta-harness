@@ -8,7 +8,7 @@ import { readCodexRateLimits, measuredWalls } from '../src/telemetry.mjs';
 import { inspectQuotas, getBenchmarks, routeTask, placeLocalWork } from '../src/router.mjs';
 
 test('inspectQuotas returns honest system memory and never fabricates subscription percentages', async () => {
-  const result = await inspectQuotas({ openRouterKey: '' });
+  const result = await inspectQuotas({ openRouterKey: '', agyUsage: null });
   assert.equal(result.ok, true);
   assert.ok(result.quotas.system.totalMemGB > 0);
   assert.ok(result.quotas.system.freeMemGB >= 0);
