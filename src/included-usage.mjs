@@ -8,7 +8,8 @@ import { createInterface } from 'node:readline';
 import { pathToFileURL } from 'node:url';
 import { configDir } from './paths.mjs';
 import { agentEnvironment, AGY_PAID_ENV, AGY_PLAN_ARGS, CODEX_PLAN_ARGS, findBinary, OPENROUTER_AGENTS, probeClaudeIncludedTurn, readClaudeMaxOrganization, readClaudeTokenAccount, claudeTokenAccepted, runProcess } from './worker.mjs';
-import { activeQuotaWalls, includedBillingReceipts, quotaWallCanRecheck, quotaWallRecheckMs, readReceipts, recordRunReceipt, STORED_QUOTA_MESSAGE } from './learner.mjs';
+import { activeAgyBucketWalls, activeQuotaWalls, includedBillingReceipts, quotaWallCanRecheck, quotaWallRecheckMs, readReceipts, recordRunReceipt, STORED_QUOTA_MESSAGE } from './learner.mjs';
+import { agyModelBucket, parseAgyUsage } from './telemetry.mjs';
 import { retryStoreBusyAsync, storeBusy } from './store-busy.mjs';
 
 export const INCLUDED_AGENTS = ['claude', 'codex', 'agy'];
@@ -370,7 +371,7 @@ export async function queryAgyUsage(cwd, { env = process.env, probe = runProcess
   catch { throw new Error('Antigravity returned invalid usage JSON.'); }
 }
 
-export function evaluateAgyAllowance(report, now = Date.now()) {
+export function evaluateAgyAllowance(report, now = Date.now(), { model } = {}) {
   const groups = report?.command?.data?.groups;
   if (report?.status !== 'SUCCESS' || !Array.isArray(groups) || !groups.length) {
     return { ok: false, failureKind: 'admission-unavailable', error: 'Antigravity did not report current quota groups.' };
@@ -401,10 +402,54 @@ export function evaluateAgyAllowance(report, now = Date.now()) {
   if (!allBuckets.length) {
     return { ok: false, failureKind: 'admission-unavailable', error: 'Antigravity reported no quota buckets.' };
   }
+  const parsedBuckets = parseAgyUsage(report, { now })?.buckets || {};
+  const availableBucketKeys = Object.values(parsedBuckets).filter(b => !b.exhausted).map(b => b.key);
+  const exhaustedBucketKeys = Object.values(parsedBuckets).filter(b => b.exhausted).map(b => b.key);
+  const requestedBucketKey = model ? agyModelBucket(model) : null;
+  if (requestedBucketKey && parsedBuckets[requestedBucketKey]) {
+    const target = parsedBuckets[requestedBucketKey];
+    if (target.exhausted) {
+      return {
+        ok: false,
+        plan: AGY_PLAN,
+        usagePercent: 100,
+        observedAt,
+        groups: parsedGroups,
+        buckets: parsedBuckets,
+        bucket: requestedBucketKey,
+        availableBuckets: availableBucketKeys,
+        exhaustedBuckets: exhaustedBucketKeys,
+        failureKind: 'quota',
+        error: `Antigravity ${target.label} quota is exhausted${target.resetsAt ? ` until ${target.resetsAt}` : ''}.`,
+        resetsAt: target.resetsAt || null,
+      };
+    }
+    const usagePercent = Math.max(target.fiveHourUsedPercent ?? 0, target.weeklyUsedPercent ?? 0);
+    return {
+      ok: true,
+      plan: AGY_PLAN,
+      usagePercent,
+      observedAt,
+      groups: parsedGroups,
+      buckets: parsedBuckets,
+      bucket: requestedBucketKey,
+      availableBuckets: availableBucketKeys,
+      exhaustedBuckets: exhaustedBucketKeys,
+    };
+  }
   const availableGroups = parsedGroups.filter(group => group.available);
   if (availableGroups.length) {
     const usagePercent = Math.max(...availableGroups.flatMap(group => group.buckets.map(bucket => bucket.usedPercent)));
-    return { ok: true, plan: AGY_PLAN, usagePercent, observedAt, groups: parsedGroups };
+    return {
+      ok: true,
+      plan: AGY_PLAN,
+      usagePercent,
+      observedAt,
+      groups: parsedGroups,
+      buckets: parsedBuckets,
+      availableBuckets: availableBucketKeys,
+      exhaustedBuckets: exhaustedBucketKeys,
+    };
   }
   const exhaustedResets = allBuckets
     .filter(bucket => bucket.remainingFraction <= 0 && bucket.resetsAt && Date.parse(bucket.resetsAt) > now)
@@ -415,19 +460,22 @@ export function evaluateAgyAllowance(report, now = Date.now()) {
     usagePercent: 100,
     observedAt,
     groups: parsedGroups,
+    buckets: parsedBuckets,
+    availableBuckets: availableBucketKeys,
+    exhaustedBuckets: exhaustedBucketKeys,
     failureKind: 'quota',
     error: 'Antigravity has reached an included usage limit.',
     resetsAt: exhaustedResets.length ? new Date(Math.min(...exhaustedResets)).toISOString() : null,
   };
 }
 
-export async function readAgyAllowance(cwd, { query = queryAgyUsage, problems = agyPlanProblems, now = Date.now() } = {}) {
+export async function readAgyAllowance(cwd, { query = queryAgyUsage, problems = agyPlanProblems, now = Date.now(), model } = {}) {
   const found = problems();
   if (found.length) return { ok: false, failureKind: 'billing-policy', error: found[0] };
   let report;
   try { report = await query(cwd); }
   catch (error) { return { ok: false, failureKind: 'admission-unavailable', error: error.message }; }
-  return evaluateAgyAllowance(report || {}, now);
+  return evaluateAgyAllowance(report || {}, now, { model });
 }
 
 export async function readClaudeAllowance(cwd, policy, { readKey = authKey, readToken = authClaudeToken,
@@ -541,7 +589,7 @@ export async function reprobeQuotaWalls({ cwd = process.cwd(), force = false, no
 const admissionFailure = error => (storeBusy(error) ? 'admission-unavailable' : 'auth');
 
 export async function includedAdmission(agent, cwd, policy, { readKey = authKey, readToken = authClaudeToken, codex = readCodexAllowance,
-  agyAllowance = readAgyAllowance, receipts = readReceipts, agy = agyPlanProblems, retry } = {}) {
+  agyAllowance = readAgyAllowance, receipts = readReceipts, agy = agyPlanProblems, model, retry } = {}) {
   if (!INCLUDED_AGENTS.includes(agent)) return { ok: false, failureKind: 'billing-policy', error: 'This harness is outside the included usage policy.' };
   if (agent === 'agy' && !policy.agy) {
     return { ok: false, failureKind: 'billing-policy', error: 'Antigravity is not bound to a Google plan on this node; the operator binds it with: total-recall meta-harness included-bind-agy' };
@@ -549,7 +597,8 @@ export async function includedAdmission(agent, cwd, policy, { readKey = authKey,
   if (agent === 'claude' && !claudeTokenCurrent(policy) && !policy.claudePlan && !claudeProofCurrent(policy)) {
     return { ok: false, failureKind: 'billing-policy', error: 'Store a Claude subscription token (claude setup-token) in Total Recall Auth and bind it with included-bind-claude-token.' };
   }
-  const wall = activeQuotaWalls(includedBillingReceipts(await receipts()))[agent];
+  const billingReceipts = includedBillingReceipts(await receipts());
+  const wall = activeQuotaWalls(billingReceipts)[agent];
   if (wall && !quotaWallCanRecheck(agent, wall)) {
     return { ok: false, failureKind: 'quota', error: STORED_QUOTA_MESSAGE, fromWall: true, resetsAt: wall.resetReported ? wall.until : null };
   }
@@ -558,9 +607,22 @@ export async function includedAdmission(agent, cwd, policy, { readKey = authKey,
     // Checked on every run: the saved settings can change after the binding.
     const problems = agy();
     if (problems.length) return { ok: false, failureKind: 'billing-policy', error: problems[0] };
-    if (wall && agyAllowance) {
-      const check = await agyAllowance(cwd);
-      if (!check.ok) return check;
+    const bucketKey = model ? agyModelBucket(model) : null;
+    const bucketWall = bucketKey ? activeAgyBucketWalls(billingReceipts)[bucketKey] : null;
+    if (bucketWall && !quotaWallCanRecheck('agy', bucketWall)) {
+      return {
+        ok: false, failureKind: 'quota', bucket: bucketKey,
+        error: STORED_QUOTA_MESSAGE, fromWall: true,
+        resetsAt: bucketWall.resetReported ? bucketWall.until : null,
+      };
+    }
+    if ((wall || bucketWall || bucketKey) && agyAllowance) {
+      const check = await agyAllowance(cwd, { model });
+      if (!check.ok) {
+        if (check.failureKind === 'quota' || check.failureKind === 'billing-policy' || wall || bucketWall) return check;
+      } else if (check.buckets) {
+        return { ok: true, agy: { plan: policy.agy.plan }, buckets: check.buckets, usagePercent: check.usagePercent, observedAt: check.observedAt };
+      }
     }
     return { ok: true, agy: { plan: policy.agy.plan } };
   }

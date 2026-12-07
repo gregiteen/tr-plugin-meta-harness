@@ -477,12 +477,10 @@ export async function eligibleRetries(now = Date.now(), { notify } = {}) {
   const jobs = await reconcileRetryJobs(readRows(await queueStore()), now, notify);
   const busy = new Set(jobs.filter(job => retryInProgress(job) && !isolatedReplay(job)).map(retryWorkspace));
   const eligible = [];
-  const failedRetryRank = job => (job.attempts > 0 || job.finishedAt) ? 0 : 1;
-  const queuedAt = job => Date.parse(job.queuedAt) || 0;
-  const order = (a, b) => retryPriority(a) - retryPriority(b) || failedRetryRank(a) - failedRetryRank(b) || queuedAt(a) - queuedAt(b);
+  const lastAttempt = job => Math.max(Date.parse(job.startedAt) || 0, Date.parse(job.drainLaunchFailedAt) || 0);
+  const order = (a, b) => retryPriority(a) - retryPriority(b) || lastAttempt(a) - lastAttempt(b);
   for (const job of jobs.toSorted(order)) {
-    const backoffMs = job.attempts > 1 ? Math.min((job.attempts - 1) * 15_000, 60_000) : 0;
-    if (!mayRetry(job) || (backoffMs > 0 && Date.parse(job.finishedAt) > now - backoffMs)) continue;
+    if (!mayRetry(job) || Date.parse(job.finishedAt) > now - 5 * 60_000) continue;
     if (Date.parse(job.nextRetryAt) > now) continue; // backing off after a non-quota failure
     if (!isolatedReplay(job)) {
       const workspace = retryWorkspace(job);

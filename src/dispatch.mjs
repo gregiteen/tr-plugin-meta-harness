@@ -117,7 +117,8 @@ export async function dispatchWithReceipt(request, { dispatchFn, reviewFn, node 
           admission = { ok: false, failureKind: 'billing-policy', error: 'An available included route takes precedence over DSH OpenRouter use.' };
         }
       }
-      admission ??= openRouter ? await admitOpenRouter(request.agent, policy) : await admit(request.agent, request.cwd, planOnly ? { ...policy, claude: undefined } : policy);
+      admission ??= openRouter ? await admitOpenRouter(request.agent, policy)
+        : await admit(request.agent, request.cwd, planOnly ? { ...policy, claude: undefined } : policy, { model: request.model });
       if (!admission.ok) {
         result = { ...admission, agent: request.agent, exitCode: null };
         launchPrevented = true;
@@ -201,7 +202,8 @@ export async function dispatchWithReceipt(request, { dispatchFn, reviewFn, node 
   if (launchPrevented) {
     // Record a new provider refusal, never a refusal derived from the existing wall.
     if (result.failureKind === 'quota' && !result.fromWall) {
-      try { await record({ harness: request.agent, role, task: String(request.contextTask || request.prompt || '').slice(0, 200), success: false,
+      try { await record({ harness: request.agent, model: request.model ?? null, ...(result.bucket ? { bucket: result.bucket } : {}),
+        role, task: String(request.contextTask || request.prompt || '').slice(0, 200), success: false,
         failureKind: 'quota', billingMode, error: result.error, resetsAt: result.resetsAt || null,
         ...(selected ? { selection: selected } : {}) }); } catch { /* bookkeeping must not hide the refusal */ }
     }
@@ -213,7 +215,7 @@ export async function dispatchWithReceipt(request, { dispatchFn, reviewFn, node 
     receipt = await record({
     harness: request.agent, role, node, task: request.contextTask || request.prompt, complexityScore,
       billingMode,
-    model: result.model ?? null, exitCode: result.exitCode ?? null, finishedReason: result.finishedReason ?? null,
+    model: result.model ?? request.model ?? null, exitCode: result.exitCode ?? null, finishedReason: result.finishedReason ?? null,
     ...(selected ? { selection: selected } : {}),
       tools: result.toolResults,
     success: result.ok === true, durationMs, failureKind: result.ok ? null : result.failureKind || 'agent',
