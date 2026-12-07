@@ -5,14 +5,14 @@ import { createJobTransport, meshJobId } from './jobs-mesh.mjs';
 import { observeRemoteJob, remoteJobKey } from './remote-job.mjs';
 import { jobPaths } from './control.mjs';
 import { cancellationResult, createProgress } from './worker.mjs';
-import { headCommit, isDirty } from './worktree.mjs';
+import { headCommit, isDirtySource } from './worktree.mjs';
 import { placementRepository } from './mesh-checkout.mjs';
 
 const refused = new Set([400, 403, 404, 409]);
 
 function cleanSourceRevision(cwd) {
   const revision = headCommit(cwd);
-  if (isDirty(cwd)) throw new Error('The origin checkout has uncommitted changes.');
+  if (isDirtySource(cwd)) throw new Error('The origin checkout has uncommitted changes.');
   return revision;
 }
 
