@@ -415,7 +415,7 @@ const AGY_PAID_ENV_KEYS = [
   'GEMINI_API_KEY', 'GOOGLE_API_KEY', 'GOOGLE_GENAI_USE_VERTEXAI',
   'GOOGLE_CLOUD_PROJECT', 'GOOGLE_CLOUD_LOCATION', 'GOOGLE_APPLICATION_CREDENTIALS',
 ];
-const AGY_USAGE_ARGS = ['--settings-override', JSON.stringify({ modelProvider: '', useG1Credits: false }), 'usage', '--json'];
+const AGY_USAGE_ARGS = ['--settings', JSON.stringify({ modelProvider: '', useG1Credits: false }), 'usage', '--json'];
 
 let agyUsageCache = null;
 
