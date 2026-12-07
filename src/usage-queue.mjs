@@ -29,16 +29,16 @@ function readRows(store) {
 }
 
 async function mutateQueue(change, file, shouldWrite = () => true) {
-  for (let attempt = 0; attempt < 12; attempt += 1) {
+  for (let attempt = 0; attempt < 30; attempt += 1) {
     const store = await queueStore(file);
     const jobs = readRows(store);
     const result = change(jobs);
     if (!shouldWrite(result)) return result;
     try { store.write(jobs); return result; }
     catch (error) {
-      if (!error.message.includes('version conflict') || attempt === 11) throw error;
+      if (!error.message.includes('version conflict') || attempt === 29) throw error;
       // Stagger competing retry owners before reading the next committed version.
-      await delay(40 * (attempt + 1) + Math.floor(Math.random() * 80));
+      await delay(30 * Math.min(attempt + 1, 8) + Math.floor(Math.random() * 100));
     }
   }
 }
@@ -417,10 +417,12 @@ export async function eligibleRetries(now = Date.now()) {
   const jobs = await reconcileRetryJobs(readRows(await queueStore()), now);
   const busy = new Set(jobs.filter(job => retryInProgress(job) && !isolatedReplay(job)).map(retryWorkspace));
   const eligible = [];
-  const lastAttempt = job => Math.max(Date.parse(job.startedAt) || 0, Date.parse(job.drainLaunchFailedAt) || 0);
-  const order = (a, b) => retryPriority(a) - retryPriority(b) || lastAttempt(a) - lastAttempt(b);
+  const failedRetryRank = job => (job.attempts > 0 || job.finishedAt) ? 0 : 1;
+  const queuedAt = job => Date.parse(job.queuedAt) || 0;
+  const order = (a, b) => retryPriority(a) - retryPriority(b) || failedRetryRank(a) - failedRetryRank(b) || queuedAt(a) - queuedAt(b);
   for (const job of jobs.toSorted(order)) {
-    if (!mayRetry(job) || Date.parse(job.finishedAt) > now - 5 * 60_000) continue;
+    const backoffMs = job.attempts > 1 ? Math.min((job.attempts - 1) * 15_000, 60_000) : 0;
+    if (!mayRetry(job) || (backoffMs > 0 && Date.parse(job.finishedAt) > now - backoffMs)) continue;
     if (!isolatedReplay(job)) {
       const workspace = retryWorkspace(job);
       if (busy.has(workspace)) continue;

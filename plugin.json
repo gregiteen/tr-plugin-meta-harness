@@ -772,7 +772,7 @@
       },
       {
         "name": "included-status",
-        "description": "Read included usage policy and optionally check Codex allowance without a turn",
+        "description": "Read included usage policy and optionally probe live allowances and quota-walled harnesses",
         "effect": "read",
         "output": "json",
         "args": [
@@ -780,7 +780,7 @@
             "name": "probe",
             "flag": "--probe",
             "type": "boolean",
-            "label": "Read live Codex allowance"
+            "label": "Probe live Codex/Antigravity allowances and clear recovered quota walls"
           }
         ]
       },

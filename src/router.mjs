@@ -341,7 +341,7 @@ export async function routeTask(taskDescription, options = {}) {
       else if (policy.enabled) {
         admission = await (options.admit || includedAdmission)(harness, options.cwd || process.cwd(),
           options.includedPlanOnly ? { ...policy, claude: undefined } : policy,
-          { codex: options.codexAllowance, receipts: async () => pool.entries });
+          { codex: options.codexAllowance, agyAllowance: options.agyAllowance, receipts: async () => pool.entries });
         if (!admission.ok) {
           reject(admission.error || 'included usage admission failed', admission.failureKind, admission.resetsAt);
           if (admission.failureKind === 'quota' && !admission.fromWall) {

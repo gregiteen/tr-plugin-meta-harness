@@ -96,7 +96,7 @@ test('review picks an independent reviewer, reports dispatch failure, and flags 
   const failed = await executeCodeReview({ cwd, author: 'agy', availableHarnesses: ['agy', 'codex'], dispatchFn: async () => ({ ok: false, error: 'quota', failureKind: 'quota' }) });
   assert.equal(failed.ok, false);
   assert.equal(failed.review, undefined);
-  await assert.rejects(executeCodeReview({ cwd, author: 'agy', availableHarnesses: ['agy'], dispatchFn: async () => ({ ok: true, response: '' }) }), /No independent reviewer/);
+  await assert.rejects(executeCodeReview({ cwd, author: 'agy', allowSameFamily: false, availableHarnesses: ['agy'], dispatchFn: async () => ({ ok: true, response: '' }) }), /No independent reviewer/);
 });
 
 test('automatic review reselects an independent admitted harness after reviewer quota', async t => {
@@ -296,7 +296,7 @@ test('a reviewer held only by its usage limit is a quota result with the reset, 
   const { cwd } = repo(t);
   fs.writeFileSync(path.join(cwd, 'a.txt'), 'finished work\n');
   const resetsAt = new Date(Date.now() + 3600_000).toISOString();
-  const result = await executeCodeReview({ cwd, author: 'codex', availableHarnesses: ['codex', 'agy'], includedUsageOnly: true,
+  const result = await executeCodeReview({ cwd, author: 'codex', allowSameFamily: false, availableHarnesses: ['codex', 'agy'], includedUsageOnly: true,
     ...decisionFixture(['codex', 'agy']), policy: { enabled: true, agy: { plan: 'google-personal' } },
     admit: async agent => agent === 'agy'
       ? { ok: false, failureKind: 'quota', error: 'This harness is waiting for included usage.', resetsAt }

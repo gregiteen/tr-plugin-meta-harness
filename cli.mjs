@@ -577,8 +577,17 @@ async function runOperation(argv, { background = false, preparedDispatch, origin
       result = { ok: true, job: await queue.allowSameFamilyReview(positional[0]) };
     }
     else if (operation === 'usage-drain') {
+      let wallReprobe = null;
+      try {
+        const { reprobeQuotaWalls } = await import('./src/included-usage.mjs');
+        wallReprobe = await reprobeQuotaWalls();
+      } catch (error) {
+        wallReprobe = { ok: false, error: error.message, probed: {}, cleared: [], stillWalled: [] };
+      }
+      const reprobeSummary = wallReprobe && (Object.keys(wallReprobe.probed || {}).length || wallReprobe.ok === false)
+        ? { wallReprobe } : {};
       const eligible = await queue.drainableJobs(await queue.eligibleRetries());
-      if (!eligible.length) result = { ok: true, status: 'idle' };
+      if (!eligible.length) result = { ok: true, status: 'idle', ...reprobeSummary };
       else {
         const capacity = await readCapacityStatus();
         const localHold = capacity.verdict !== 'admit';
@@ -609,6 +618,7 @@ async function runOperation(argv, { background = false, preparedDispatch, origin
         }
         result = { ok: failures.length === 0, status: started.length ? 'started' : failures.length ? 'failed'
           : localHold || blocked ? 'held' : breaker ? 'in-progress' : 'idle', started,
+          ...reprobeSummary,
           ...(failures.length ? { failures } : {}),
           ...(localHold || blocked ? { capacity: blocked || capacity } : {}), ...(breaker ? { reason: 'shared-capacity' } : {}) };
       }

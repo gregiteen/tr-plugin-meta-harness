@@ -70,7 +70,8 @@ export const includedBillingReceipts = (entries = []) =>
 
 // The stored-wall refusal is not another observation of provider capacity.
 export const STORED_QUOTA_MESSAGE = 'This harness is waiting for included usage.';
-const QUOTA_RECHECK_MS = 30 * 60_000;
+export const QUOTA_RECHECK_MS = 30 * 60_000;
+export const REPORTED_WALL_REPROBE_MS = 60 * 60_000;
 
 /** A harness is walled from its last quota failure until the reported reset, or until a later success proves it clear. */
 export function activeQuotaWalls(entries = [], now = Date.now(), unknownResetMs = 60 * 60 * 1000) {
@@ -88,9 +89,14 @@ export function activeQuotaWalls(entries = [], now = Date.now(), unknownResetMs 
   return walls;
 }
 
+export function quotaWallRecheckMs(harness, wall) {
+  if (!wall) return Infinity;
+  if (harness === 'codex' || harness === 'agy' || !wall.resetReported) return QUOTA_RECHECK_MS;
+  return REPORTED_WALL_REPROBE_MS;
+}
+
 export function quotaWallCanRecheck(harness, wall, now = Date.now()) {
-  return Boolean(wall && (harness === 'codex' || !wall.resetReported) &&
-    Date.parse(wall.observedAt) <= now - QUOTA_RECHECK_MS);
+  return Boolean(wall && Date.parse(wall.observedAt) <= now - quotaWallRecheckMs(harness, wall));
 }
 
 export function proposalsFrom(scorecard, entries = []) {

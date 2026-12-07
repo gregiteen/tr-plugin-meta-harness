@@ -118,6 +118,40 @@ function exactClaudeSettings(settings, model) {
   return { ...settings, availableModels: [model], fallbackModel: [], switchModelsOnFlag: false };
 }
 
+/** Minimal single-turn probe under a bound included Claude credential to detect quota recovery. */
+export async function probeClaudeIncludedTurn({ cwd = process.cwd(), admission, probe = runProcess, env = process.env, timeoutMs = 20_000 } = {}) {
+  const binary = findBinary('claude', env);
+  if (!binary) return { ok: false, failureKind: 'admission-unavailable', error: 'Claude Code executable is unavailable.' };
+  const token = admission?.claudeToken;
+  const settings = token ? JSON.parse(CLAUDE_TOKEN_ARGS[1])
+    : admission?.claudePlan ? JSON.parse(CLAUDE_PLAN_ARGS[1]) : {};
+  const credentialEnv = token ? claudeTokenEnv(token) : admission?.key ? claudeIncludedEnv(admission.key) : {};
+  if (!token && !admission?.claudePlan && !admission?.key) {
+    return { ok: false, failureKind: 'billing-policy', error: 'No bound Claude included credential is available to probe.' };
+  }
+  const args = ['--print', '--output-format', 'json', '--max-turns', '1', '--no-session-persistence',
+    '--tools', '', '--strict-mcp-config', '--settings', JSON.stringify({ ...settings, disableAllHooks: true }), '-p'];
+  let result;
+  try {
+    result = await probe(binary, args, { cwd, env: { ...harnessEnvironment(env), ...credentialEnv }, input: 'Reply OK', timeoutMs });
+  } catch (error) {
+    return { ok: false, failureKind: 'admission-unavailable', error: error.message || 'Claude quota probe failed.' };
+  }
+  const observedAt = new Date().toISOString();
+  let parsed = null;
+  try { parsed = JSON.parse(String(result.stdout || '').trim()); } catch { /* non-JSON output */ }
+  const combined = [parsed?.result, parsed?.error, result.stderr, result.stdout, result.reason].filter(Boolean).join('\n').trim();
+  if (!result.reason && result.exitCode === 0 && parsed?.is_error !== true) {
+    return { ok: true, observedAt };
+  }
+  const classified = classifyFailure(combined || `Claude probe exited ${result.exitCode ?? 'unknown'}`);
+  if (classified.failureKind === 'quota') {
+    return { ok: false, failureKind: 'quota', error: combined.slice(0, 300) || 'Claude has reached an included usage limit.', resetsAt: classified.resetsAt || null, observedAt };
+  }
+  return { ok: false, failureKind: classified.failureKind === 'auth' ? 'auth' : 'admission-unavailable',
+    error: combined.slice(0, 300) || `Claude probe failed (${result.reason || `exit ${result.exitCode}`}).`, observedAt };
+}
+
 /** The harness or node could not start the work. This says nothing about the quality of the harness. */
 export function notReady(message) {
   const error = new Error(message);

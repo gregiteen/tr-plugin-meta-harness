@@ -4,8 +4,9 @@
  * Runs automated code reviews across integrated agent platforms (claude, codex, agy,
  * grok, dsh, hermes, etc.).
  *
- * Reviews use a fresh read-only session. A different model family is required
- * unless the operator explicitly authorized a same-family review.
+ * Reviews use a fresh read-only session. Same-family reviews are allowed by
+ * default (Greg's standing rule); pass `allowSameFamily: false` only when a
+ * caller explicitly requires a different model family.
  */
 
 import { spawnSync } from 'node:child_process';
@@ -116,7 +117,12 @@ export function selectAdversarialReviewer(authorHarness, availablePool = [], opt
     return distinctFamilyCandidates[0];
   }
 
-  // Nobody independent is available when every remaining harness shares the author's family.
+  if (options.allowSameFamily !== false && availablePool.length > 0) {
+    const fallback = [...availablePool].sort((a, b) => (b.qualityScore || 8) - (a.qualityScore || 8));
+    return fallback[0];
+  }
+
+  // Nobody independent is available when cross-family is explicitly required.
   return null;
 }
 
@@ -220,6 +226,7 @@ async function executeLocalReview(options, selection) {
   const availableHarnesses = options.reviewer
     ? (options.availableHarnesses ?? [options.reviewer]).filter(id => id === options.reviewer)
     : options.availableHarnesses;
+  const allowSameFamily = options.allowSameFamily !== false;
   const reviewRouteOptions = {
     ...options, cwd, agent: undefined, availableHarnesses, role: 'Reviewer', permissions: { read: true, write: false },
     ...(options.reviewer ? { requiredHarness: options.reviewer } : {}),
@@ -230,6 +237,15 @@ async function executeLocalReview(options, selection) {
     stageContext: { target: diffResult.target, stat: diffResult.stat ?? null, changedBytes: Buffer.byteLength(diffResult.diff),
       evidence: options.evidence ?? null },
   });
+  if (!route.ok && allowSameFamily && options.allowSameFamily !== true && author && !options.reviewer &&
+      !['configuration', 'decision', 'model'].includes(route.failureKind)) {
+    reviewRouteOptions.independentFrom = null;
+    route = await routeTask(task, {
+      ...reviewRouteOptions,
+      stageContext: { target: diffResult.target, stat: diffResult.stat ?? null, changedBytes: Buffer.byteLength(diffResult.diff),
+        evidence: options.evidence ?? null },
+    });
+  }
   const truncated = diffResult.diff.length > MAX_DIFF;
   const snapshot = reviewSnapshot(cwd, diffResult);
   selection.commit = snapshot.commit;
@@ -251,7 +267,7 @@ async function executeLocalReview(options, selection) {
       const authorFamily = ADAPTER_CATALOG[author]?.family || null;
       const reviewerFamily = ADAPTER_CATALOG[reviewer.id]?.family || reviewer.family || null;
       const sameFamily = author && (reviewer.id === author || (authorFamily && authorFamily === reviewerFamily));
-      if (sameFamily && options.allowSameFamily !== true) {
+      if (sameFamily && !allowSameFamily) {
         throw new Error(`${reviewer.id} shares a model family with the author ${author}, so it cannot review this independently`);
       }
       independence = sameFamily ? 'same-family-authorized'

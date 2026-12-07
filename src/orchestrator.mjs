@@ -8,6 +8,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { dispatchWithReceipt } from './dispatch.mjs';
 import { executeRoutedTask } from './cascade.mjs';
@@ -37,6 +38,18 @@ const NO_COMPLETED_RESULT = 'Agent returned no completed result.';
 const LIMIT_FIELDS = ['maxBudgetUsd', 'maxTokens', 'maxTurns'];
 const MAX_SUBTASKS = 12;
 const MAX_LANDING_REVIEWS = 5;
+
+const SELF_REPO_ROOT = (() => {
+  const dir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  try { return fs.realpathSync(dir); } catch { return dir; }
+})();
+
+export function isMetaharnessSelfRepo(candidateCwd) {
+  if (!candidateCwd) return false;
+  let resolved = path.resolve(candidateCwd);
+  try { resolved = fs.realpathSync(resolved); } catch { /* keep path.resolve */ }
+  return resolved === SELF_REPO_ROOT || resolved.startsWith(`${SELF_REPO_ROOT}${path.sep}`);
+}
 
 async function selectMeteredRecovery(request, excluded) {
   const policy = await readIncludedPolicy();
@@ -378,6 +391,17 @@ function buildPlannerPrompt(goal, cwd) {
  * 3. Runs event-driven recovery on failed subtasks and optional safe branch landing.
  */
 export async function orchestrateGoal(goal, options = {}) {
+  const targetCwd = path.resolve(options.cwd || process.cwd());
+  if (options.execute === true && options.allowSelfRepo !== true && !options.dispatchFn && !options.routeFn && isMetaharnessSelfRepo(targetCwd)) {
+    return {
+      ok: false,
+      mode: 'orchestrate',
+      failureKind: 'self-repo',
+      launchPrevented: true,
+      recoverable: false,
+      error: `Metaharness refuses to orchestrate tasks targeting its own repository (${SELF_REPO_ROOT}).`,
+    };
+  }
   const id = options.orchestrationId;
   if (!id || options.execute !== true) return runOrchestration(goal, options);
   if (!options.retry) {

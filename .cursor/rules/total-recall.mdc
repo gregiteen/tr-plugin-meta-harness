@@ -6,14 +6,17 @@ alwaysApply: true
 <!-- BEGIN INJECTED ACTIVE DIRECTIVES: do not edit by hand; rebuilt by total-recall surface -->
 # Total Recall: start here
 
-**CLI-first execution.** Use the Total Recall CLI as the primary way to execute work. Discover existing operations with `total-recall --help` and `total-recall plugin library`. Keep scripts in registered commands from their first run. Register new scripts and reusable command sequences with `total-recall composable-cli create`. Use `total-recall automations` to schedule and run recurring work. Lesson agents capture reusable procedures and register missing commands through Composable CLI.
+**CLI-first execution.** Use the Total Recall CLI for operations. Register new scripts and reusable command sequences with `total-recall composable-cli create` before running them. Use `total-recall automations` to schedule and run recurring work.
 
 This repository uses Total Recall. Its rules are not copied into this file: they are compiled for your task when you acknowledge preflight.
 
 1. Read `.agent/skills/total-recall/SKILL.md`.
 2. Run `total-recall tr-preflight --ack --task "<task>" --action read,edit,test` and read everything it prints. Those are the rules for this task. Re-run `tr-preflight --ack` whenever the task, action, or repository changes. Until it passes, working tools are denied.
-3. Do the work yourself. To hand work to another agent harness, use `total-recall meta-harness route "<task>" --execute --json`.
-4. Look commands and architecture up when needed: `total-recall --help`, `total-recall <namespace> --help`, `total-recall plugin library`, `total-recall openwiki hubs --json`.
+3. Look commands and architecture up when needed with `total-recall --help`, `total-recall <namespace> --help`, `total-recall plugin library`, and `total-recall openwiki hubs --json`.
+
+**Metaharness task routing.** Main Chat stays with the user and owns the plan and its dependencies. For project work, default to hybrid orchestration with `total-recall meta-harness orchestrate "<task>" --execute --json`. Send the task, context, and constraints without harness or model pins. Decision selects the harness and model from available evidence. Watch and manage jobs, and check their evidence. Manage PRs and landing branches through checks, review, fixes, and authorized landing. Verify and report closure. A Metaharness worker executes its assignment directly to avoid recursive dispatch.
+
+**Lesson Review & flagging.** Whenever you find a problem, run `total-recall flag "<problem and evidence>" [--fix "<suggested fix>"]` from the owning registered repository checkout. The CLI records that checkout path so the follow-up can run after a temporary worktree is removed. The Lesson Review follow-up queue sends the problem to Metaharness for investigation and repair.
 <!-- END INJECTED ACTIVE DIRECTIVES -->
 
 # 🔴 MANDATORY FIRST STEP ON EVERY TURN: TOTAL RECALL FIRST
