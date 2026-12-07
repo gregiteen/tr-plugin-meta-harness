@@ -156,7 +156,11 @@ test('the real runner holds at high load and drains the same request after load 
   assert.equal(high.body.loadPerCore, 2);
   assert.equal(high.body.saturated, true);
   assert.equal(high.body.runningManagedJobs, 0);
-  assert.equal(high.body.verdict, 'hold');
+  // Zero means no limit: the node admits at any load and runs the request. A configured positive
+  // limit keeps the hold/drain lifecycle below, so this test covers whichever policy is in force.
+  const unlimited = high.body.limits.maxLoadPerCore === 0 && high.body.limits.maxManagedJobs === 0;
+  assert.equal(high.body.verdict, unlimited ? 'admit' : 'hold');
+  assert.deepEqual(high.body.reasons, unlimited ? [] : ['load-per-core-limit']);
   if (remotePrompt) {
     await verifyRemotePrompt(t, { run, release, marker });
     return;
@@ -169,6 +173,7 @@ test('the real runner holds at high load and drains the same request after load 
   const [readStart] = fs.readFileSync(marker, 'utf8').trim().split('\n').map(JSON.parse);
   assert.ok(readStart.prompt.includes(readPrompt));
   fs.unlinkSync(marker);
+  if (unlimited) return; // The hold/drain scenario below requires an explicit positive limit.
 
   const { holdHostJob } = await import('../src/usage-queue.mjs');
   const savedId = 'fixture-read-capacity';

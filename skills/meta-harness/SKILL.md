@@ -1,7 +1,7 @@
 ---
 name: meta-harness
 description: Discover, route, coordinate, review and run coding agent harnesses through Total Recall across mesh nodes.
-version: 0.5.62
+version: 0.5.65
 repo_scoped: false
 ---
 
@@ -122,6 +122,7 @@ capsule. The reasoning allowance, one-turn limit and usage controls still apply.
 - `usage-queue`, `usage-retry <job>`, `usage-cancel <job>`: jobs waiting for host capacity or included usage. A capacity hold reports its reason and keeps the original job ID. Follow that ID with `watch`.
 - `usage-allow-same-family <job>`: record an operator's approval for a fresh same-family reviewer after an orchestration is already waiting. The job keeps its ID, checkpoints and requirements for source verification, review verdicts and validation. A hold before work can retry. Holds involving uncertain writes retain their existing review requirement.
 - `usage-priority <job> --priority <mission|critical|high|normal|background>`: move a waiting job in the drain order. The next drain uses the new priority. `mission` is only for work the owner names mission-critical; it drains ahead of operator alerts.
+- `usage-reorder <job> [--before <id> | --after <id> | --index <n>] [--expected-revision <rev>]`: reorder a waiting job within its priority tier, guarded by optimistic queue revision checking.
 - `successors <original-job>`: find newer receipts on the owning node from explicit parent links and the recorded native session. Verify each matching job's objective and result before deciding whether to continue.
 - `usage-recover <original-job> --resets-at <UTC timestamp> [--apply]`: preview or register a historical Claude dispatch that ended as an agent error despite a recorded native quota failure. The owner checks the exact saved session, reset, newer receipts, workspace, and prior tool use. Applying a verified recovery queues the original ID for the normal usage drain. A missing workspace or uncertain write needs the originating owner's continuation procedure.
 - `usage-drain`: the per-node scheduler checks for recoverable jobs every five minutes. Before draining, it periodically re-probes quota-walled included harnesses (`agy`, `claude`, `codex`) once their recheck interval elapses (30 minutes for Codex, Antigravity, and unknown-reset walls; 60 minutes for reported-reset Claude walls), clearing stale walls automatically upon verified recovery and throttling failed probes via SSSS `quota-probe-state.json`. Each replay rechecks host capacity and applicable included usage. Orchestrations run workers in their own worktrees, so several can retry in one workspace; jobs that edit the workspace in place start one at a time. The drain starts mission-critical work (`priority: mission`) first, then operator alert responses (`priority: critical`), then Lesson Review and `--priority high` jobs, then normal, then `--priority background` (Project Manager bulk work), oldest attempt first within each priority. Code Quality gates and other heavy external work register with `registerExternalLoad` from the `capacity` runtime module and count as managed jobs while they run. Completed subtasks remain complete. An uncertain write stays queued for verification.

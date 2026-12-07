@@ -595,7 +595,8 @@ async function runOperation(argv, { background = false, preparedDispatch, origin
         const offloaded = await queue.offloadedRetries(eligible, savedOffload);
         const mesh = await queue.meshOrchestrationRetries(eligible, portableOrchestration);
         const readOnly = await queue.readOnlyRetries(eligible);
-        let readOnlySlots = Math.max(0, (capacity.limits?.maxManagedJobs ?? 1) - await queue.runningReadOnlyRetries());
+        const jobLimit = capacity.limits?.maxManagedJobs ?? 1;
+        let readOnlySlots = jobLimit === 0 ? Infinity : Math.max(0, jobLimit - await queue.runningReadOnlyRetries());
         if (localHold) await queue.holdHostDrain(eligible.filter(id => !offloaded.has(id) && !mesh.has(id) && !readOnly.has(id)), capacity);
         const started = [];
         const failures = [];

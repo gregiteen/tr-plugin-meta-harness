@@ -73,8 +73,8 @@ export async function saveMetaharnessConfiguration(overrides) {
   routingProfiles(values.routingProfiles);
   lessonQueueMaxAgeMs(values);
   retryPolicy(values);
-  if (!(values.maxLoadPerCore > 0) || !Number.isSafeInteger(values.maxManagedJobs) || values.maxManagedJobs < 1) {
-    throw new Error('Host admission requires a positive load threshold and a positive managed-job limit.');
+  if (!Number.isFinite(values.maxLoadPerCore) || values.maxLoadPerCore < 0 || !Number.isSafeInteger(values.maxManagedJobs) || values.maxManagedJobs < 0) {
+    throw new Error('Host admission requires a non-negative load threshold and a non-negative whole managed-job limit; zero removes that limit.');
   }
   if (values.openRouterManagementCredential && !/^[A-Z][A-Z0-9_]{1,100}$/.test(values.openRouterManagementCredential)) {
     throw new Error('Use a credential name from Total Recall Auth.');

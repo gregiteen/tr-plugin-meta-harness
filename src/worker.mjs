@@ -300,7 +300,9 @@ export function getActiveAdapters() {
 
 export function agentEnvironment(source = process.env) {
   // Provider keys are never ambient. An adapter that needs one declares it under `credentials`.
-  const allowed = ['PATH', 'HOME', 'USER', 'LOGNAME', 'SHELL', 'TMPDIR', 'TMP', 'TEMP', 'LANG', 'LC_ALL', 'TERM', 'SYSTEMROOT', 'SystemRoot', 'APPDATA', 'LOCALAPPDATA', 'USERPROFILE', 'CODEX_HOME', 'CLAUDE_CONFIG_DIR', 'XDG_CONFIG_HOME', 'XDG_DATA_HOME', 'DSH_HOME', 'HERMES_HOME', 'PI_CODING_AGENT_DIR'];
+  // DSH_HOME is deliberately not carried: a managed DSH dispatch must run against ~/.dsh, where the
+  // approved OpenRouter binding and the headless profile live. Any other home is refused at admission.
+  const allowed = ['PATH', 'HOME', 'USER', 'LOGNAME', 'SHELL', 'TMPDIR', 'TMP', 'TEMP', 'LANG', 'LC_ALL', 'TERM', 'SYSTEMROOT', 'SystemRoot', 'APPDATA', 'LOCALAPPDATA', 'USERPROFILE', 'CODEX_HOME', 'CLAUDE_CONFIG_DIR', 'XDG_CONFIG_HOME', 'XDG_DATA_HOME', 'HERMES_HOME', 'PI_CODING_AGENT_DIR'];
   return Object.fromEntries(allowed.filter(key => typeof source[key] === 'string').map(key => [key, source[key]]));
 }
 
@@ -835,7 +837,7 @@ async function dispatchAgentInWorkspace(request, adapter, { probe = runProcess, 
   }
   if (openRouter && adapter.id === 'dsh') {
     const report = await readOwner(['dsh', 'model']);
-    if (!report.defaults?.some(row => row.home === '~/.dsh' && row.profile === 'headless' && row.provider === 'openrouter' && row.model === openRouter.model) || env.DSH_HOME) {
+    if (!report.defaults?.some(row => row.home === '~/.dsh' && row.profile === 'headless' && row.provider === 'openrouter' && row.model === openRouter.model) || agentEnvironment(env).DSH_HOME) {
       throw notReady('DSH headless must select the model and provider in its approved OpenRouter binding.');
     }
   }
