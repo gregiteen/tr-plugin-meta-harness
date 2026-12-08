@@ -14,6 +14,7 @@ import { dispatchWithReceipt } from '../src/dispatch.mjs';
 import { runInOrchestratorContext, orchestratorMarker } from '../src/submission-guard.mjs';
 import { requireOrchestratorSubmission, SUBMISSION_BYPASS, ORCHESTRATION_COMMAND } from '../src/submission-guard.mjs';
 import { OPERATOR_DIRECT_FLAG, OPERATOR_DIRECT_ENV, ORCHESTRATOR_ISSUED_ENV, SUBMISSION, submissionProvenance, submissionRecord } from '../src/submission-guard.mjs';
+import { MIGRATION_PENDING_ENV, MIGRATION_PENDING_PRODUCERS, submissionDetail } from '../src/submission-guard.mjs';
 import { orchestrateGoal } from '../src/orchestrator.mjs';
 import { decisionFixture } from './decision-fixture.mjs';
 
@@ -191,6 +192,41 @@ test('the named authorizations admit a submission and are recorded in the job re
   assert.notEqual(issued.failureKind, SUBMISSION_BYPASS);
   // The job receipt records the authorization, so a cross-process claim is never silent.
   assert.deepEqual(receiptSubmissions(), ['operator-direct', 'orchestrator-issued']);
+});
+
+test('a reviewed migration-pending producer clears only its own arm and is recorded by name', () => {
+  const env = { [MIGRATION_PENDING_ENV]: 'skill-manager-gap-fix' };
+  // The release gate still lists this producer, so its own arm is admitted.
+  assert.equal(MIGRATION_PENDING_PRODUCERS['skill-manager-gap-fix'].arm, 'dispatch');
+  assert.equal(directSubmissionRefusal('dispatch', ['dispatch', '--stdin'], env), null);
+  // The receipt names the producer, so the still-unmigrated path stays attributable.
+  assert.equal(submissionProvenance({ args: [], env, operation: 'dispatch' }), SUBMISSION.MIGRATION_PENDING);
+  assert.deepEqual(submissionDetail({ env, operation: 'dispatch' }),
+    { submission: 'migration-pending', migrationPending: 'skill-manager-gap-fix' });
+  assert.deepEqual(submissionRecord(SUBMISSION.MIGRATION_PENDING, { producer: 'skill-manager-gap-fix' }),
+    { submission: 'migration-pending', migrationPending: 'skill-manager-gap-fix' });
+  // An undeclared id, another arm and no declaration at all keep the orchestrator requirement.
+  assert.ok(directSubmissionRefusal('dispatch', ['dispatch', '--stdin'], { [MIGRATION_PENDING_ENV]: 'unknown-producer' }));
+  assert.ok(directSubmissionRefusal('fork', ['fork', 'mxabc12345'], env));
+  assert.ok(directSubmissionRefusal('dispatch', ['dispatch', '--stdin'], {}));
+  // The declaration is not a general escape hatch: without a match the provenance stays null.
+  assert.equal(submissionProvenance({ args: [], env: {}, operation: 'dispatch' }), null);
+});
+
+test('the migration-pending announcement names the producer and its owner', async () => {
+  const written = [];
+  const write = process.stderr.write;
+  process.stderr.write = chunk => { written.push(String(chunk)); return true; };
+  try {
+    assert.equal(requireOrchestratorSubmission({ operation: 'dispatch', env: { [MIGRATION_PENDING_ENV]: 'skill-manager-gap-fix' } }), true);
+  } finally {
+    process.stderr.write = write;
+  }
+  const announcement = JSON.parse(written.join('').trim().split('\n').find(Boolean));
+  assert.equal(announcement.warning, 'migration-pending-submission');
+  assert.equal(announcement.producer, 'skill-manager-gap-fix');
+  assert.equal(announcement.owner, 'tr-plugin-skill-manager');
+  assert.match(announcement.message, /orchestrate/);
 });
 
 /** The `submission` field of every job record this test started in the isolated store. */

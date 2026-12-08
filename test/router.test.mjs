@@ -84,3 +84,35 @@ test('route inspects once and reads no fleet or balance it does not use', async 
   assert.equal(inspections, 1);
   assert.equal(fs.existsSync(calls), false, 'route must not run system-monitor or read secrets for this decision');
 });
+
+test('a single-family approved scope keeps the documented same-family review fallback', async () => {
+  // The live machine approves one family (operator-bound dsh) and excludes every other harness by
+  // config scope, so no independent verifier can ever exist there. requireIndependentVerifier must not
+  // turn that into a deadlock: the candidate is still admitted and the review falls back to a fresh
+  // same-family read-only session. Only claude is approved below, so codex is out of approved scope.
+  const fixture = decisionFixture(['claude', 'codex']);
+  const route = await routeTask('Summarize the release state', {
+    ...fixture, availableHarnesses: ['claude', 'codex'],
+    approvedPairs: [{ harness: 'claude', model: 'claude-fixture-model' }], requireIndependentVerifier: true,
+  });
+  assert.equal(route.ok, true);
+  assert.equal(route.selected, 'claude');
+  assert.equal(route.model, 'claude-fixture-model');
+  assert.notEqual(route.excluded.find(row => row.harness === 'claude')?.reason,
+    'no admitted independent verifier has an exact model');
+});
+
+test('a second approved family still refuses the candidate that would leave no independent verifier', async () => {
+  // Two families are approved, so an independent verifier is possible in principle. With the author's
+  // peer already excluded and the pinned verifier being codex itself, codex cannot be verified by
+  // anything and must not be admitted, even though it is the last candidate standing.
+  const fixture = decisionFixture(['claude', 'codex']);
+  const route = await routeTask('Implement the guarded change', {
+    ...fixture, availableHarnesses: ['claude', 'codex'],
+    approvedPairs: [{ harness: 'claude', model: 'claude-fixture-model' }, { harness: 'codex', model: 'codex-fixture-model' }],
+    requireIndependentVerifier: true, verifierHarness: 'codex', excludeHarnesses: ['claude'],
+  });
+  assert.equal(route.ok, false);
+  assert.equal(route.excluded.find(row => row.harness === 'codex')?.reason,
+    'no admitted independent verifier has an exact model');
+});

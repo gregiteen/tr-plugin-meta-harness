@@ -326,6 +326,26 @@ explicit bound when a caller names one.
 4. Re-check this inventory after each owner migration: run the producer's own suite and one real
    path, then delete its row here.
 
+### Migration-pending admission (2026-12-08, interim)
+
+The guard was released to the installed node before the `producers` rows migrated, and on 2026-12-08 it
+refused `skill-manager-gap-fix` in the live plugin — exactly the failure item 1 above forbids. The interim
+repair admits a producer only when it declares itself by name and only for its own arm:
+
+- The declaration is `TR_METAHARNESS_MIGRATION_PENDING=<producer id>`. The id must appear in the reviewed
+  `MIGRATION_PENDING_PRODUCERS` table in `src/submission-guard.mjs`, and the invocation must be that
+  producer's own arm.
+- The job receipt records `submission: "migration-pending"` with `migrationPending: <producer id>`, and the
+  guard prints one JSON announcement on stderr. Nothing else is admitted by this channel.
+- An undeclared id, a declared producer calling another arm, and no declaration at all all keep the
+  orchestrator requirement.
+
+`skill-manager-gap-fix` remains listed below as migration-pending, and it now declares itself from
+`tr-plugin-skill-manager` `dispatchGap`. Its real unblock is the follow-up capability in the next section:
+`orchestrate` must carry a per-job `resultSchema` into each subtask and expose the subtask's `structured`
+result, and it must be able to express a synchronous `internalReasoning` single-shot. Delete the table row
+only after the producer submits through `orchestrate` and its own suite plus one real path pass.
+
 ### Remaining release gate, stated exactly (task-5, 2026-12-07)
 
 The guard may land on an installed node only when every `producers` entry either submits through

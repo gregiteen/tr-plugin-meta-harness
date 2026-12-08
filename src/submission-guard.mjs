@@ -11,7 +11,7 @@
  * closeout dispatch, continuation), so a run-wide counter carries the marker. Only the marked call tree
  * increments it; no caller input can.
  *
- * Two authorizations cross a process boundary, and both are explicit, named and recorded:
+ * Three authorizations cross a process boundary, and all three are explicit, named and recorded:
  *
  * - `--orchestrator-issued` (or `TR_META_HARNESS_ORCHESTRATOR_ISSUED=1`) is issued by the orchestrator to a
  *   child process it spawns or a mesh peer it drives. Only code that already holds the private marker can
@@ -20,8 +20,13 @@
  * - `--operator-direct` (or `TR_METAHARNESS_OPERATOR_DIRECT=1`) is the operator's explicit escape hatch for
  *   deliberate work outside the orchestrator. It is recorded in the job receipt as
  *   `submission: "operator-direct"` and announced on stderr.
+ * - `TR_METAHARNESS_MIGRATION_PENDING=<producer>` is the temporary channel for a producer that the release
+ *   gate still lists as migration-pending. It admits the call only when `<producer>` appears in the
+ *   reviewed `MIGRATION_PENDING_PRODUCERS` table and this invocation is that producer's own arm. The job
+ *   receipt records `submission: "migration-pending"` with the producer id, and the admission is announced
+ *   on stderr. No other caller and no other arm is admitted by it.
  *
- * A managed worker may not use either channel: `TR_META_HARNESS_RUN` stays an absolute refusal.
+ * A managed worker may not use any of these channels: `TR_META_HARNESS_RUN` stays an absolute refusal.
  */
 import { AsyncLocalStorage } from 'node:async_hooks';
 
@@ -43,8 +48,23 @@ export const OPERATOR_DIRECT_ENV = 'TR_METAHARNESS_OPERATOR_DIRECT';
 export const ORCHESTRATOR_ISSUED_FLAG = '--orchestrator-issued';
 export const ORCHESTRATOR_ISSUED_ENV = 'TR_META_HARNESS_ORCHESTRATOR_ISSUED';
 
-/** How an admitted submission was authorized. Only the first value stays out of the receipt. */
-export const SUBMISSION = { ORCHESTRATOR: 'orchestrator', ORCHESTRATOR_ISSUED: 'orchestrator-issued', OPERATOR_DIRECT: 'operator-direct' };
+/**
+ * The temporary channel for producers the release gate still lists as migration-pending. The producer
+ * declares itself by name; the guard admits only a name in this reviewed table, and only for that
+ * producer's own arm. Delete a row once its owner has migrated to `orchestrate` and its own suite plus one
+ * real path pass. Source of record: docs/ORCHESTRATOR_MIGRATION_INVENTORY_2026-12.md.
+ */
+export const MIGRATION_PENDING_ENV = 'TR_METAHARNESS_MIGRATION_PENDING';
+export const MIGRATION_PENDING_PRODUCERS = Object.freeze({
+  'skill-manager-gap-fix': Object.freeze({
+    arm: 'dispatch',
+    owner: 'tr-plugin-skill-manager',
+    blocker: 'Needs a synchronous structured answer with internalReasoning: true and maxTurns 1; orchestrate cannot express internalReasoning and is async.',
+  }),
+});
+
+/** How an admitted submission was authorized. Only the in-process orchestrator stays out of the receipt. */
+export const SUBMISSION = { ORCHESTRATOR: 'orchestrator', ORCHESTRATOR_ISSUED: 'orchestrator-issued', OPERATOR_DIRECT: 'operator-direct', MIGRATION_PENDING: 'migration-pending' };
 
 let activeRuns = 0;
 
@@ -104,21 +124,41 @@ function envOn(env, name) {
   return value !== undefined && value !== '' && value !== '0' && value !== 'false';
 }
 
+/** The reviewed migration-pending producer this invocation declares, when it is that producer's own arm. */
+export function migrationPendingProducer({ operation, env = process.env } = {}) {
+  const declared = typeof env?.[MIGRATION_PENDING_ENV] === 'string' ? env[MIGRATION_PENDING_ENV].trim() : '';
+  const entry = declared ? MIGRATION_PENDING_PRODUCERS[declared] : null;
+  if (!entry) return null;
+  return operation === undefined || entry.arm === operation ? { id: declared, ...entry } : null;
+}
+
 /** The submission authorization of this invocation, or null when nothing authorizes a direct submission. */
-export function submissionProvenance({ args = [], env = process.env } = {}) {
+export function submissionProvenance({ args = [], env = process.env, operation } = {}) {
   if (isOrchestratorContext()) return SUBMISSION.ORCHESTRATOR;
   if (flagPresent(args, ORCHESTRATOR_ISSUED_FLAG) || envOn(env, ORCHESTRATOR_ISSUED_ENV)) return SUBMISSION.ORCHESTRATOR_ISSUED;
   if (flagPresent(args, OPERATOR_DIRECT_FLAG) || envOn(env, OPERATOR_DIRECT_ENV)) return SUBMISSION.OPERATOR_DIRECT;
+  if (migrationPendingProducer({ operation, env })) return SUBMISSION.MIGRATION_PENDING;
   return null;
 }
 
 /**
- * The receipt field for an admitted submission. The in-process orchestrator is the normal path and adds
- * nothing; every cross-process or operator authorization is recorded so it stays attributable.
+ * The receipt fields for an admitted submission. The in-process orchestrator is the normal path and adds
+ * nothing; every cross-process, operator or migration-pending authorization is recorded so it stays
+ * attributable, and a migration-pending row also names the producer that still has to migrate.
  */
-export function submissionRecord(provenance) {
+export function submissionRecord(provenance, { producer } = {}) {
+  if (provenance === SUBMISSION.MIGRATION_PENDING) {
+    return { submission: provenance, ...(producer ? { migrationPending: producer } : {}) };
+  }
   return provenance === SUBMISSION.ORCHESTRATOR_ISSUED || provenance === SUBMISSION.OPERATOR_DIRECT
     ? { submission: provenance } : {};
+}
+
+/** The receipt fields for this invocation, resolving the producer a migration-pending row must name. */
+export function submissionDetail({ args = [], env = process.env, operation } = {}) {
+  const provenance = submissionProvenance({ args, env, operation });
+  const producer = provenance === SUBMISSION.MIGRATION_PENDING ? migrationPendingProducer({ operation, env })?.id : null;
+  return submissionRecord(provenance, { producer });
 }
 
 /** The environment an orchestrator-owned parent hands to a child process it spawns. */
@@ -137,8 +177,23 @@ export function issueOrchestratorContext(args = []) {
  * --execute, dispatch, resume, fork and usage-retry. The refusal names the owning command and the explicit
  * operator remedy. `operation` is the CLI verb being attempted; `surface` names the calling surface.
  */
+/**
+ * Announce an admitted migration-pending submission. The receipt records it durably; stderr makes the
+ * still-unmigrated producer visible at the moment it submits, so nobody mistakes it for a migrated path.
+ */
+export function announceMigrationPending({ operation, env = process.env } = {}) {
+  const producer = migrationPendingProducer({ operation, env });
+  if (!producer) return null;
+  const announcement = { warning: 'migration-pending-submission', producer: producer.id, owner: producer.owner,
+    operation, message: `Producer ${producer.id} still calls \`meta-harness ${operation}\` directly. Its migration to \`${ORCHESTRATION_COMMAND}\` is pending, so this submission is admitted and recorded as migration-pending.` };
+  process.stderr.write(`${JSON.stringify(announcement)}\n`);
+  return announcement;
+}
+
 export function requireOrchestratorSubmission({ operation, surface, args = [], env = process.env } = {}) {
-  if (submissionProvenance({ args, env })) return true;
+  const provenance = submissionProvenance({ args, env, operation });
+  if (provenance === SUBMISSION.MIGRATION_PENDING) announceMigrationPending({ operation, env });
+  if (provenance) return true;
   const verb = typeof operation === 'string' && operation.trim() ? operation.trim() : 'submission';
   const where = typeof surface === 'string' && surface.trim() ? surface.trim() : `meta-harness ${verb}`;
   return {

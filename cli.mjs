@@ -32,7 +32,7 @@ import { appendCommand, waitingRequests } from './src/control.mjs';
 import { sessionOptions } from './src/session/run.mjs';
 import { placementOptions, workspaceProjectId } from './src/fleet-placement.mjs';
 import { continueJob } from './src/session-jobs.mjs';
-import { OPERATOR_DIRECT_FLAG, ORCHESTRATOR_ISSUED_FLAG, SUBMISSION, requireOrchestratorSubmission, runInOrchestratorContext, submissionProvenance, submissionRecord } from './src/submission-guard.mjs';
+import { OPERATOR_DIRECT_FLAG, ORCHESTRATOR_ISSUED_FLAG, SUBMISSION, requireOrchestratorSubmission, runInOrchestratorContext, submissionDetail, submissionProvenance } from './src/submission-guard.mjs';
 
 import { chatTarget, setChatDefault } from './src/chat.mjs';
 
@@ -184,7 +184,7 @@ export async function run(argv = [], { backgroundJobId, placementAdmission } = {
         const refusal = isLocalExecutionNode(request.node) ? briefPathRefusal(request) : null;
         if (refusal) result = refusal;
         else {
-          launch = await launchBackgroundDispatch(request, { submission: submissionProvenance({ args, env: process.env }) });
+          launch = await launchBackgroundDispatch(request, { submission: submissionProvenance({ args, env: process.env, operation: command }) });
           if (!launch.held) console.error(JSON.stringify({ agent: request.agent,
             edits: request.permissions.write ? 'reviewed and pushed to the default branch on success'
               : 'discarded; pass permissions {"read":true,"write":true}, or use route --execute, to preserve them' }));
@@ -216,7 +216,7 @@ export async function run(argv = [], { backgroundJobId, placementAdmission } = {
       const task = preparedDispatch?.prompt || positional.join(' ');
       const parentJob = ['resume', 'fork', 'usage-retry'].includes(operation) ? positional[0] : undefined;
       details = { id: backgroundJobId || newJobId(), title: preparedDispatch?.title || value('--title'), task, cwd, parentJob,
-        ...submissionRecord(submissionProvenance({ args, env: process.env })),
+        ...submissionDetail({ args, env: process.env, operation }),
         ...(operation === 'orchestrate' ? { priority: priorityOption(value) } : preparedDispatch?.priority ? { priority: preparedDispatch.priority } : {}) };
       const retryQueue = operation === 'usage-retry' ? await import('./src/usage-queue.mjs') : null;
       if (retryQueue) {

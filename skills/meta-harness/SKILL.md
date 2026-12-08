@@ -1,7 +1,7 @@
 ---
 name: meta-harness
 description: Discover, route, coordinate, review and run coding agent harnesses through Total Recall across mesh nodes.
-version: 0.5.65
+version: 0.5.66
 repo_scoped: false
 ---
 
@@ -43,6 +43,9 @@ Metaharness and orchestrator maintenance stays in the current operator session t
 7. **Use admitted subscription plans first.** Codex and Claude use their native sign-in for included usage. A Claude API key requires a verified included grant. OpenRouter uses the exact operator-bound model through DSH. Included-only jobs stay on subscription routes. For an automatic job that hits quota, the orchestrator checks the configured model order while preserving its checkpoint and verified write state. The queue retries the original parent when no eligible route can continue. Each attempt honors its limits, billing policy and review requirements.
 8. **Harnesses change only through the install.** Never configure a harness by hand or with a one-off script: change the installer, sync the scaffold and run the install. A fix that exists on one machine is not a fix, and only a clean install from the packed package proves it.
 9. **Harness questions start in the cached official docs.** For any question about a harness (settings, hooks, CLI, memory, permissions), run `docs-search --agent <id> --query <text>` or `docs-read` first. Use the web only when the cache lacks the answer or is stale.
+10. **Keep queue position and retry at once.** A failed job keeps its priority and its place in the queue and restarts immediately, failing over to the next ready harness or model; it never moves to the back of the queue. Metaharness cancels superseded jobs, and a failure whose `canRetry` is false never stays in `waiting`.
+11. **Quota is live state, never stored state.** The orchestrator manages the live quota and availability of every harness and model in memory without persisting it. It re-probes a quota-walled harness so a plan renewal or an upgrade is recognized instead of stalling on a stale cached receipt, and it passes that live status to Decision only as candidate context for the routing task, leaving the Decision plugin's own models unchanged. A dispatched agent receives the same live status.
+12. **Record every failure where it can improve the system.** Durably record each harness failure, stall, quota wall, auth wall, review-unavailable deadlock, gate failure and merge conflict, and feed those records into improvement proposals and Lesson Review fixes.
 
 ## Commands
 
