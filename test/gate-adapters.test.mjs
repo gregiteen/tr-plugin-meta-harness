@@ -508,12 +508,15 @@ test('DSH: replaces a mount that points at the wrong place, and keeps the rest o
   }
 });
 
-test('DSH: says so when the hook bridge cannot be found, and does not count as installed', () => {
+test('DSH: reports the missing hook bridge, but the hooks.json gate still counts as installed', () => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-nobridge-test-'));
   try {
     const res = get('dsh').install({ home, env: { PATH: '' } });
     assert.match(res.unsupported, /bridge package was not found/);
-    assert.strictEqual(get('dsh').verify({ home, env: { PATH: '' } }).installed, false);
+    // DSH reads hooks.json itself, so the PreToolUse and PostToolUse entries are the gate and it
+    // enforces. The cordis bridge is only the fallback mount for a DSH that cannot do that, and
+    // requiring it here reported installed:false on a machine where the gate denies calls (PSM-052).
+    assert.strictEqual(get('dsh').verify({ home, env: { PATH: '' } }).installed, true);
   } finally {
     fs.rmSync(home, { recursive: true, force: true });
   }
