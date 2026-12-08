@@ -1,13 +1,13 @@
 ---
 name: meta-harness
 description: Discover, route, coordinate, review and run coding agent harnesses through Total Recall across mesh nodes.
-version: 0.5.66
+version: 0.5.67
 repo_scoped: false
 ---
 
 # Metaharness
 
-Managed jobs use their harness's normal tools and hooks. Workers perform their own assignments and may inspect Metaharness. Job submission belongs to the operator and orchestrator. A read-only retry that hits quota before launch keeps its job ID and limits. The orchestrator checks included plans first. Eligible metered recovery uses the exact model in the configured DSH binding.
+Managed jobs use their harness's normal tools and hooks. Workers perform their own assignments and may inspect Metaharness. Job submission belongs to the orchestrator alone: no operator, agent or calling harness submits outside it, and the retired `--operator-direct` flag no longer admits one. A read-only retry that hits quota before launch keeps its job ID and limits. The orchestrator checks included plans first. Eligible metered recovery uses the exact model in the configured DSH binding.
 
 Automatic routing checks the current profile and stage exclusions before probing provider allowance. Decisions can select only currently admitted harness and model pairs. A quota refusal from an unused route cannot replace the actual failure of a worker that ran. A read-only peer job can continue on another node after a settled admission refusal. If it revisits a peer, `route --exclude-harnesses` leaves the refused harness out of the new selection. Its receipt retains the earlier refusal.
 
