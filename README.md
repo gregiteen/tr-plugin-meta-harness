@@ -236,9 +236,9 @@ The orchestrator is the only entry point for job submissions. `route --execute`,
 `coordinate --execute`, `dispatch`, `resume`, `fork` and `usage-retry` drive a worker
 directly, so the CLI refuses them outside an orchestration with
 `failureKind: submission-bypass` and exits non-zero. The refusal names the owning command.
-An operator who must submit outside the orchestrator repeats the command with the explicit
-`--operator-direct` flag (or `TR_METAHARNESS_OPERATOR_DIRECT=1`). The orchestrator issues
-`--orchestrator-issued` to a child process or mesh peer it owns. Both channels are recorded in
+The retired `--operator-direct` flag and `TR_METAHARNESS_OPERATOR_DIRECT=1` no longer admit a
+submission; they stay recognised only so the refusal can name them. The orchestrator issues
+`--orchestrator-issued` to a child process or mesh peer it owns, and that claim is recorded in
 the job receipt as `submission`, so a cross-process claim stays auditable and never silent.
 Planning reads (`route` and `coordinate` without `--execute`), status and control commands stay
 available.

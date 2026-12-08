@@ -12,8 +12,11 @@ them.** They either submit one orchestration brief, or the orchestrator issues t
 orchestrator context (`--orchestrator-issued` / `TR_META_HARNESS_ORCHESTRATOR_ISSUED=1`) because
 they are themselves orchestrator-owned.
 
-A human operator keeps the explicit `--operator-direct` flag
-(`TR_METAHARNESS_OPERATOR_DIRECT=1`) as the recorded escape hatch.
+The `--operator-direct` flag and `TR_METAHARNESS_OPERATOR_DIRECT=1` were retired on 2026-12-08
+(Greg: the orchestrator is the single entry point and no one else submits). They no longer admit
+a submission; the two spellings stay recognised only so the refusal can name them. The remaining
+named channel is the reviewed `TR_METAHARNESS_MIGRATION_PENDING` producer row, which records
+`submission: "migration-pending"` with the producer id in the receipt.
 
 ## Migration blockers — resolved (2026-12-07, second pass)
 
