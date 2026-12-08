@@ -8,7 +8,7 @@ import { execFileSync } from 'node:child_process';
 import { routeTask } from '../src/router.mjs';
 import { executeRoutedTask } from '../src/cascade.mjs';
 import { dispatchAgent } from '../src/worker.mjs';
-import { dispatchWithReceipt } from '../src/dispatch.mjs';
+import { dispatchWithReceipt } from './orchestrator-context.mjs';
 import { readReceipts } from '../src/learner.mjs';
 import { choosePair, decisionFixture, readyAgent } from './decision-fixture.mjs';
 import { requestRoutingSelection } from '../src/routing-decision.mjs';

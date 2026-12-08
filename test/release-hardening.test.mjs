@@ -6,7 +6,7 @@ import path from 'node:path';
 import { execFileSync, spawn } from 'node:child_process';
 import { decisionFixture } from './decision-fixture.mjs';
 import { routeTask } from '../src/router.mjs';
-import { dispatchWithReceipt } from '../src/dispatch.mjs';
+import { dispatchWithReceipt } from './orchestrator-context.mjs';
 import { dispatchAgent } from '../src/worker.mjs';
 import { runQualityGate } from '../src/gate.mjs';
 import { coordinateTask } from '../src/coordinator.mjs';

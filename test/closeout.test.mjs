@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { closeOutJob, npmRelease } from '../src/closeout.mjs';
-import { dispatchWithReceipt } from '../src/dispatch.mjs';
+import { dispatchWithReceipt } from './orchestrator-context.mjs';
 import { sweepJobBranches } from '../src/job-branches.mjs';
 import { attachTestRemote, approveReview, gitAt } from './git-remote-fixture.mjs';
 

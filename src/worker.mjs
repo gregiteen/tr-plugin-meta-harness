@@ -194,10 +194,20 @@ function configuredAgyExcluded(env = process.env) {
   try { return new RegExp(String(pattern), 'i'); } catch { return null; }
 }
 
+/** Antigravity (agy) is restricted to Gemini models; Claude and GPT models are never admitted on agy. */
+export function isAgyForbiddenModel(model) {
+  const name = String(model || '').trim().toLowerCase();
+  if (!name) return false;
+  return /(?:^|\/)(?:claude|gpt)(?:[-._/\s]|$|\d)/i.test(name);
+}
+
 /** Why this harness cannot run this model, or null. Shape, configured operator policy and harness support only; catalogs live elsewhere. */
 export function modelRefusal(harness, model, { env = process.env } = {}) {
   if (typeof model !== 'string' || !model.trim() || model.length > 200 || /[\0-\x1f\s]/.test(model) || model.startsWith('-')) return 'Invalid requested model';
   if (harness === 'agy') {
+    if (isAgyForbiddenModel(model)) {
+      return `Antigravity (agy) only admits Gemini models; ${model} is not permitted on agy.`;
+    }
     const excluded = configuredAgyExcluded(env);
     if (excluded && excluded.test(model)) {
       return `Antigravity (agy) excludes ${model} by configuration (${excluded.source}).`;

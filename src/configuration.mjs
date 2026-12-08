@@ -1,5 +1,6 @@
 import manifest from '../plugin.json' with { type: 'json' };
 import { hostModule } from './executor.mjs';
+import { isAgyForbiddenModel } from './worker.mjs';
 
 const defaults = Object.fromEntries(manifest.configuration.fields.filter(field => field.default !== undefined)
   .map(field => [field.name, field.default]));
@@ -70,7 +71,11 @@ export async function saveMetaharnessConfiguration(overrides) {
   ]);
   if (!plugin) throw new Error('The installed Metaharness plugin is unavailable.');
   const values = configurationValues(manifest.configuration, { ...readPluginRecord(plugin)?.configuration, ...overrides });
-  routingProfiles(values.routingProfiles);
+  const parsedProfiles = routingProfiles(values.routingProfiles);
+  for (const [name, pairs] of Object.entries(parsedProfiles)) {
+    const forbidden = pairs.find(pair => pair.harness === 'agy' && isAgyForbiddenModel(pair.model));
+    if (forbidden) throw new Error(`The ${name} routing profile cannot assign ${forbidden.model} to agy; Antigravity only admits Gemini models.`);
+  }
   lessonQueueMaxAgeMs(values);
   retryPolicy(values);
   if (!Number.isFinite(values.maxLoadPerCore) || values.maxLoadPerCore < 0 || !Number.isSafeInteger(values.maxManagedJobs) || values.maxManagedJobs < 0) {

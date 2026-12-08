@@ -147,7 +147,10 @@ test('the real runner holds at high load and drains the same request after load 
   const plugin = getPlugin('meta-harness');
   assert.ok(plugin?.valid);
   async function run(subcommand, args = [], request) {
-    const receipt = await runPluginCommand(plugin, { cwd, subcommand, args: [...args, '--json'],
+    // This test drives the real plugin runner. It authorizes its own direct dispatch explicitly; the job
+    // receipt records that choice as submission: "operator-direct".
+    const authorized = subcommand === 'dispatch' ? [...args, '--operator-direct'] : args;
+    const receipt = await runPluginCommand(plugin, { cwd, subcommand, args: [...authorized, '--json'],
       ...(request ? { stdinRequest: JSON.stringify(request) } : {}) });
     return { code: receipt.exitCode, body: JSON.parse(receipt.stdout), diagnostic: receipt.stderr };
   }

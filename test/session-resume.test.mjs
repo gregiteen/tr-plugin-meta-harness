@@ -361,6 +361,17 @@ test('DSH turn_end counts one turn and tool_call starts a step with its tool nam
   assert.equal(capped.failureKind, 'limit');
 });
 
+// DSH reports `turn_end`. With `maxTurns: 1` the driver judged that already-finished turn as an exceeded
+// cap and SIGTERM'd the run as `Metaharness turn limit reached.`, discarding the response it had collected.
+// That is why Lesson Review, rule review and skill-gap research never completed while blaming a turn wall
+// rather than a quota wall. Internal reasoning is one bounded generation; the run loop still bounds it.
+test('a one-turn internal reasoning run returns its result instead of a turn-limit failure', async t => {
+  const { driver } = setup(t, { harness: 'dsh', mode: 'dsh-tools', options: { internalReasoning: true, maxTurns: 1 } });
+  await driver.start('Brief');
+  const result = await driver.done;
+  assert.equal(result.ok, true, result.error);
+});
+
 for (const [name, options] of [['tokens', { maxTokens: 5 }], ['budget', { maxBudgetUsd: 0.04 }], ['turns', { maxTurns: 2 }]]) {
   test(`Metaharness stops at the ${name} cap and reports limit`, async t => {
     const { driver, records, events } = setup(t, { harness: 'pi', mode: name === 'turns' ? 'pi-turns' : 'pi-cap', options });

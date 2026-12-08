@@ -13,7 +13,7 @@ import { appendEvent, tailInbox } from '../src/control.mjs';
 import { PluginStateStore } from '../src/ssss-store.mjs';
 import { createJobTransport, peerJobCommand } from '../src/jobs-mesh.mjs';
 import { createDispatchJob, runJobAction, submitLessonOrchestration } from '../src/jobs-service.mjs';
-import { dispatchWithReceipt } from '../src/dispatch.mjs';
+import { dispatchWithReceipt } from './orchestrator-context.mjs';
 import { readIncludedPolicy } from '../src/included-usage.mjs';
 import { retryIncludedJob } from '../src/usage-queue.mjs';
 import { FLEET_ROUTE } from '../src/harness-fleet.mjs';

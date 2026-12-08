@@ -10,6 +10,7 @@ import { cancelJob, startJob } from '../src/jobs.mjs';
 import { runProcess, readProgress } from '../src/worker.mjs';
 
 const source = new URL('../src/', import.meta.url).href;
+const helper = new URL('./orchestrator-context.mjs', import.meta.url).href;
 const cli = new URL('../cli.mjs', import.meta.url).href;
 const decisionFixture = new URL('./decision-fixture.mjs', import.meta.url).href;
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -40,7 +41,7 @@ async function runningJob(t, mode = 'route') {
     import path from 'node:path';
     import { executeRoutedTask } from ${JSON.stringify(source + 'cascade.mjs')};
     import { coordinateTask } from ${JSON.stringify(source + 'coordinator.mjs')};
-    import { dispatchWithReceipt } from ${JSON.stringify(source + 'dispatch.mjs')};
+    import { dispatchWithReceipt } from ${JSON.stringify(helper)};
     import { runProcess, createProgress } from ${JSON.stringify(source + 'worker.mjs')};
     import { stopOnTermination, finishCancellation } from ${JSON.stringify(source + 'termination.mjs')};
     import { startJob } from ${JSON.stringify(source + 'jobs.mjs')};
@@ -153,7 +154,7 @@ for (const mode of ['pipeline', 'dispatch']) test(`${mode} cancellation keeps WI
   assert.equal(calls.length, mode === 'pipeline' ? 3 : 1, 'no verifier starts');
 });
 
-test('a background dispatch records its PID first and saves the terminal result', async t => {
+test('a direct background dispatch is refused before it records a job log', async t => {
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'mh-background-no-git-'));
   t.after(() => fs.rmSync(cwd, { recursive: true, force: true }));
   const input = JSON.stringify({ agent: 'dsh', cwd, prompt: 'Write a fixture file.',
@@ -161,17 +162,13 @@ test('a background dispatch records its PID first and saves the terminal result'
   const execution = await runProcess(process.execPath, ['--input-type=module', '-e',
     `import {run} from ${JSON.stringify(cli)}; await run(['node','total-recall','meta-harness','dispatch','--stdin','--background','--json']);`],
   { env: process.env, input });
-  assert.equal(execution.exitCode, 0, execution.stderr);
-  const job = JSON.parse(execution.stdout);
-  assert.equal(job.background, true);
-  await until(() => !fs.existsSync(job.log.replace('.log', '.pid')) &&
-    fs.readFileSync(job.log, 'utf8').trim().split('\n').some(line => line.startsWith('{"ok":')));
-  const lines = fs.readFileSync(job.log, 'utf8').trim().split('\n').filter(line => line.startsWith('{')).map(line => JSON.parse(line));
-  assert.equal(lines[0].pid, job.pid);
-  assert.equal(lines[0].job, job.job);
-  assert.equal(lines.at(-1).ok, false);
-  assert.equal(lines.at(-1).failureKind, 'workspace');
-  assert.equal(fs.existsSync(job.log.replace('.log', '.pid')), false);
+  assert.equal(execution.exitCode, 1, execution.stderr);
+  const outcome = JSON.parse(execution.stdout);
+  assert.equal(outcome.failureKind, 'submission-bypass');
+  assert.match(outcome.error, /orchestrate/);
+  // No job host, log or PID file may be created for a refused submission.
+  assert.equal(outcome.log, undefined);
+  assert.equal(outcome.pid, undefined);
 });
 
 test('cancel accepts an attempt ID from watch', { timeout: 20_000 }, async t => {
