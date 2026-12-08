@@ -32,7 +32,7 @@ import { appendCommand, waitingRequests } from './src/control.mjs';
 import { sessionOptions } from './src/session/run.mjs';
 import { placementOptions, workspaceProjectId } from './src/fleet-placement.mjs';
 import { continueJob } from './src/session-jobs.mjs';
-import { OPERATOR_DIRECT_FLAG, ORCHESTRATOR_ISSUED_FLAG, SUBMISSION, requireOrchestratorSubmission, runInOrchestratorContext, submissionDetail, submissionProvenance } from './src/submission-guard.mjs';
+import { ORCHESTRATOR_ISSUED_FLAG, SUBMISSION, requireOrchestratorSubmission, runInOrchestratorContext, submissionDetail, submissionProvenance } from './src/submission-guard.mjs';
 
 import { chatTarget, setChatDefault } from './src/chat.mjs';
 
@@ -327,8 +327,7 @@ async function detachRun(argv) {
   // A detached child cannot hold the in-process marker. The parent issues the named context it already
   // holds, so the child stays orchestrator-owned and records that provenance in its job receipt.
   const provenance = submissionProvenance({ args: command, env: process.env });
-  const issued = provenance === SUBMISSION.OPERATOR_DIRECT ? [...args, OPERATOR_DIRECT_FLAG]
-    : provenance === SUBMISSION.ORCHESTRATOR || provenance === SUBMISSION.ORCHESTRATOR_ISSUED ? [...args, ORCHESTRATOR_ISSUED_FLAG] : args;
+  const issued = provenance === SUBMISSION.ORCHESTRATOR || provenance === SUBMISSION.ORCHESTRATOR_ISSUED ? [...args, ORCHESTRATOR_ISSUED_FLAG] : args;
   return launchDetachedJob(id => ['--input-type=module', '-e',
     `import(${JSON.stringify(entry)}).then(m=>m.run(${JSON.stringify(issued)}, {backgroundJobId:${JSON.stringify(id)}}))`], { key });
 }

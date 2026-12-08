@@ -153,14 +153,15 @@ test('a direct resume, fork or usage-retry is refused from a chat context', asyn
   }
 });
 
-test('the refusal names the orchestrate command and the explicit operator remedy', async () => {
+test('the refusal names the orchestrate command and the retired operator hatch', async () => {
   const result = await cli(['dispatch', '--stdin', '--json'], {
     stdin: JSON.stringify({ agent: 'codex', cwd: process.cwd(), prompt: 'do the work' }),
   });
   assert.equal(result.failureKind, SUBMISSION_BYPASS);
   assert.match(result.error, /orchestrate "<task>" --execute --json/);
+  assert.match(result.error, /single entry point/);
   assert.match(result.error, /--operator-direct/);
-  assert.match(result.error, /TR_METAHARNESS_OPERATOR_DIRECT=1/);
+  assert.match(result.error, /no longer admit/);
 });
 
 test('the sanctioned arms are never refused: orchestrate, planning reads and review', () => {
@@ -174,24 +175,23 @@ test('the sanctioned arms are never refused: orchestrate, planning reads and rev
 });
 
 test('the named authorizations admit a submission and are recorded in the job receipt', async () => {
-  // A bare context is refused.
+  // A bare context is refused, and so is the retired operator hatch in both spellings.
   assert.equal(submissionProvenance({ args: [], env: {} }), null);
-  // The operator escape hatch, as a flag and as an environment variable.
-  assert.equal(submissionProvenance({ args: ['usage-retry', 'x', OPERATOR_DIRECT_FLAG], env: {} }), SUBMISSION.OPERATOR_DIRECT);
-  assert.equal(submissionProvenance({ args: [], env: { [OPERATOR_DIRECT_ENV]: '1' } }), SUBMISSION.OPERATOR_DIRECT);
+  assert.equal(submissionProvenance({ args: ['usage-retry', 'x', OPERATOR_DIRECT_FLAG], env: {} }), null);
+  assert.equal(submissionProvenance({ args: [], env: { [OPERATOR_DIRECT_ENV]: '1' } }), null);
   // The orchestrator-issued context for a child process or mesh peer.
   assert.equal(submissionProvenance({ args: [], env: { [ORCHESTRATOR_ISSUED_ENV]: '1' } }), SUBMISSION.ORCHESTRATOR_ISSUED);
-  // Only the cross-process and operator channels appear in the receipt; the in-process orchestrator is the normal path.
+  // Only the cross-process channel appears in the receipt; the in-process orchestrator is the normal path.
   assert.deepEqual(submissionRecord(SUBMISSION.ORCHESTRATOR), {});
   assert.deepEqual(submissionRecord(SUBMISSION.ORCHESTRATOR_ISSUED), { submission: 'orchestrator-issued' });
-  assert.deepEqual(submissionRecord(SUBMISSION.OPERATOR_DIRECT), { submission: 'operator-direct' });
-  // A named authorization clears the CLI arm; the queue then refuses the unknown job on its own terms.
-  const admitted = await cli(['usage-retry', 'mx0000000000', OPERATOR_DIRECT_FLAG, '--json']);
-  assert.notEqual(admitted.failureKind, SUBMISSION_BYPASS);
+  // The retired hatch no longer clears the CLI arm: the orchestrator is the only entry point.
+  const refused = await cli(['usage-retry', 'mx0000000000', OPERATOR_DIRECT_FLAG, '--json']);
+  assert.equal(refused.failureKind, SUBMISSION_BYPASS);
+  assert.equal(refused.operatorAction, ORCHESTRATION_COMMAND);
   const issued = await cli(['usage-retry', 'mx0000000000', '--orchestrator-issued', '--json']);
   assert.notEqual(issued.failureKind, SUBMISSION_BYPASS);
   // The job receipt records the authorization, so a cross-process claim is never silent.
-  assert.deepEqual(receiptSubmissions(), ['operator-direct', 'orchestrator-issued']);
+  assert.deepEqual(receiptSubmissions(), ['orchestrator-issued']);
 });
 
 test('a reviewed migration-pending producer clears only its own arm and is recorded by name', () => {

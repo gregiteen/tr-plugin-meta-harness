@@ -147,9 +147,10 @@ test('the real runner holds at high load and drains the same request after load 
   const plugin = getPlugin('meta-harness');
   assert.ok(plugin?.valid);
   async function run(subcommand, args = [], request) {
-    // This test drives the real plugin runner. It authorizes its own direct dispatch explicitly; the job
-    // receipt records that choice as submission: "operator-direct".
-    const authorized = subcommand === 'dispatch' ? [...args, '--operator-direct'] : args;
+    // This test drives the real plugin runner. The orchestrator is the single entry point, so the test
+    // presents the orchestrator-issued context; the job receipt records it as
+    // submission: "orchestrator-issued". The retired --operator-direct flag is refused.
+    const authorized = subcommand === 'dispatch' ? [...args, '--orchestrator-issued'] : args;
     const receipt = await runPluginCommand(plugin, { cwd, subcommand, args: [...authorized, '--json'],
       ...(request ? { stdinRequest: JSON.stringify(request) } : {}) });
     return { code: receipt.exitCode, body: JSON.parse(receipt.stdout), diagnostic: receipt.stderr };

@@ -17,9 +17,9 @@
  *   child process it spawns or a mesh peer it drives. Only code that already holds the private marker can
  *   issue it. A child that uses it is recorded in its job receipt as `submission: "orchestrator-issued"`,
  *   so a forged claim is always visible in the receipt, never silent.
- * - `--operator-direct` (or `TR_METAHARNESS_OPERATOR_DIRECT=1`) is the operator's explicit escape hatch for
- *   deliberate work outside the orchestrator. It is recorded in the job receipt as
- *   `submission: "operator-direct"` and announced on stderr.
+ * - `--operator-direct` and `TR_METAHARNESS_OPERATOR_DIRECT=1` are retired and refused. The orchestrator is
+ *   the single entry point (Greg, 2026-12-08): no operator, agent or calling harness submits a job outside
+ *   it. A command that still passes either spelling is refuted with SUBMISSION_BYPASS and launches nothing.
  * - `TR_METAHARNESS_MIGRATION_PENDING=<producer>` is the temporary channel for a producer that the release
  *   gate still lists as migration-pending. It admits the call only when `<producer>` appears in the
  *   reviewed `MIGRATION_PENDING_PRODUCERS` table and this invocation is that producer's own arm. The job
@@ -40,7 +40,10 @@ export const SUBMISSION_BYPASS = 'submission-bypass';
 /** The owning command an operator or calling harness must use instead of a direct job submission. */
 export const ORCHESTRATION_COMMAND = 'total-recall meta-harness orchestrate "<task>" --execute --json';
 
-/** The explicit operator escape hatch. Named in the refusal so the remedy is discoverable. */
+/**
+ * The retired operator escape hatch. Both spellings stay recognised only so a caller that still passes one
+ * receives the single-entry-point refusal naming it; neither admits a submission any more.
+ */
 export const OPERATOR_DIRECT_FLAG = '--operator-direct';
 export const OPERATOR_DIRECT_ENV = 'TR_METAHARNESS_OPERATOR_DIRECT';
 
@@ -64,7 +67,7 @@ export const MIGRATION_PENDING_PRODUCERS = Object.freeze({
 });
 
 /** How an admitted submission was authorized. Only the in-process orchestrator stays out of the receipt. */
-export const SUBMISSION = { ORCHESTRATOR: 'orchestrator', ORCHESTRATOR_ISSUED: 'orchestrator-issued', OPERATOR_DIRECT: 'operator-direct', MIGRATION_PENDING: 'migration-pending' };
+export const SUBMISSION = { ORCHESTRATOR: 'orchestrator', ORCHESTRATOR_ISSUED: 'orchestrator-issued', MIGRATION_PENDING: 'migration-pending' };
 
 let activeRuns = 0;
 
@@ -136,7 +139,7 @@ export function migrationPendingProducer({ operation, env = process.env } = {}) 
 export function submissionProvenance({ args = [], env = process.env, operation } = {}) {
   if (isOrchestratorContext()) return SUBMISSION.ORCHESTRATOR;
   if (flagPresent(args, ORCHESTRATOR_ISSUED_FLAG) || envOn(env, ORCHESTRATOR_ISSUED_ENV)) return SUBMISSION.ORCHESTRATOR_ISSUED;
-  if (flagPresent(args, OPERATOR_DIRECT_FLAG) || envOn(env, OPERATOR_DIRECT_ENV)) return SUBMISSION.OPERATOR_DIRECT;
+  // The retired operator hatch deliberately falls through to the refusal below: naming it no longer admits.
   if (migrationPendingProducer({ operation, env })) return SUBMISSION.MIGRATION_PENDING;
   return null;
 }
@@ -150,8 +153,7 @@ export function submissionRecord(provenance, { producer } = {}) {
   if (provenance === SUBMISSION.MIGRATION_PENDING) {
     return { submission: provenance, ...(producer ? { migrationPending: producer } : {}) };
   }
-  return provenance === SUBMISSION.ORCHESTRATOR_ISSUED || provenance === SUBMISSION.OPERATOR_DIRECT
-    ? { submission: provenance } : {};
+  return provenance === SUBMISSION.ORCHESTRATOR_ISSUED ? { submission: provenance } : {};
 }
 
 /** The receipt fields for this invocation, resolving the producer a migration-pending row must name. */
@@ -163,8 +165,7 @@ export function submissionDetail({ args = [], env = process.env, operation } = {
 
 /** The environment an orchestrator-owned parent hands to a child process it spawns. */
 export function submissionEnvironment(provenance, env = process.env) {
-  return provenance === SUBMISSION.ORCHESTRATOR_ISSUED ? { ...env, [ORCHESTRATOR_ISSUED_ENV]: '1' }
-    : provenance === SUBMISSION.OPERATOR_DIRECT ? { ...env, [OPERATOR_DIRECT_ENV]: '1' } : env;
+  return provenance === SUBMISSION.ORCHESTRATOR_ISSUED ? { ...env, [ORCHESTRATOR_ISSUED_ENV]: '1' } : env;
 }
 
 /** Append the orchestrator-issued flag to a child or peer command only while the private marker is held. */
@@ -201,6 +202,6 @@ export function requireOrchestratorSubmission({ operation, surface, args = [], e
     failureKind: SUBMISSION_BYPASS,
     launchPrevented: true,
     operatorAction: ORCHESTRATION_COMMAND,
-    error: `${where} may not submit a job directly. Metaharness orchestrates every job; submit it with \`${ORCHESTRATION_COMMAND}\`. The Metaharness orchestrator owns harness and model selection, retries, review and landing, while this CLI stays a user-facing surface for status and control. An operator who must submit outside the orchestrator repeats the command with \`${OPERATOR_DIRECT_FLAG}\` (or ${OPERATOR_DIRECT_ENV}=1); the job receipt records that choice.`,
+    error: `${where} may not submit a job directly. The Metaharness orchestrator is the single entry point for every job; submit it with \`${ORCHESTRATION_COMMAND}\`. The orchestrator is an AI agent that gathers missing context, prioritizes the queue, follows each job to a verified terminal state and reports the status it can establish back to the submitting agent. It owns harness and model selection, retries, review and landing, while this CLI stays a user-facing surface for status and control. \`${OPERATOR_DIRECT_FLAG}\` and ${OPERATOR_DIRECT_ENV}=1 are retired and no longer admit a submission.`,
   };
 }

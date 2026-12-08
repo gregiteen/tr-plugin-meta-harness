@@ -146,9 +146,9 @@ function jobRecord(operation, { id = newJobId(), title, task, cwd, repo = repoLa
     ...(repo ? { repo } : {}),
     ...(validJobId(parentJob) ? { parentJob } : {}),
     ...(observerOnly ? { observerOnly: true } : {}),
-    // How a cross-process, operator or migration-pending submission was authorized. The in-process
+    // How a cross-process or migration-pending submission was authorized. The in-process
     // orchestrator adds nothing; a migration-pending row also names the producer that must still migrate.
-    ...(['orchestrator-issued', 'operator-direct', 'migration-pending'].includes(submission) ? { submission } : {}),
+    ...(['orchestrator-issued', 'migration-pending'].includes(submission) ? { submission } : {}),
     ...(submission === 'migration-pending' && typeof migrationPending === 'string' && migrationPending ? { migrationPending } : {}),
   };
 }
