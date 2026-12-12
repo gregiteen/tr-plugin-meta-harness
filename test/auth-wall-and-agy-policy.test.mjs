@@ -389,3 +389,22 @@ test('agy never admits or routes Claude or GPT models even when claudeGpt has 10
   assert.equal(routed.model, 'gemini-4-neon');
   assert.deepEqual(routed.candidates, [{ harness: 'agy', model: 'gemini-4-neon' }]);
 });
+
+
+test('unattended auth recovery observes both receipt and attempted-probe cooldowns', async () => {
+  const now = Date.parse('2026-12-07T12:00:00Z');
+  const receipt = { harness: 'claude', timestamp: new Date(now - 2 * 3600000).toISOString(), success: false, failureKind: 'auth', billingMode: 'included', error: ORG_DISABLED_ERROR };
+  let calls = 0, state = {};
+  const opts = { cwd, now, policy: CLAUDE_TOKEN_POLICY, receipts: async () => [receipt], record: async () => {},
+    claude: async () => { calls++; return { ok: false, failureKind: 'admission-unavailable' }; },
+    probeStore: { read: () => state, write: value => { state = value; } } };
+  await reprobeQuotaWalls(opts);
+  assert.equal(calls, 1);
+  assert.equal((await reprobeQuotaWalls({ ...opts, now: now + 60000 })).probed.claude.skipped, true);
+  assert.equal(calls, 1);
+  await reprobeQuotaWalls({ ...opts, now: now + 3600000 + 1 });
+  assert.equal(calls, 2);
+  const fresh = { ...receipt, timestamp: new Date(now).toISOString() };
+  await reprobeQuotaWalls({ ...opts, receipts: async () => [fresh] });
+  assert.equal(calls, 2);
+});

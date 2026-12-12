@@ -240,42 +240,15 @@ test('a harness whose update rewrites loaded files waits while a copy is running
   }
 });
 
-test('DSH moves with npm in the prefix it is installed in, forward only', async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-updates-npm-'));
-  try {
-    const pkg = path.join(dir, 'prefix', 'lib', 'node_modules', '@deepseek-ai', 'dsh');
-    fs.mkdirSync(path.join(pkg, 'lib'), { recursive: true });
-    fs.mkdirSync(path.join(dir, 'bin'));
-    const state = path.join(dir, 'installed');
-    fs.writeFileSync(state, '0.2.0-rc.2');
-    fs.writeFileSync(path.join(pkg, 'lib', 'bin.js'), `#!/bin/sh\ncat "${state}"\n`, { mode: 0o755 });
-    fs.symlinkSync(path.join(pkg, 'lib', 'bin.js'), path.join(dir, 'bin', 'dsh'));
-    const npm = (latest) => fs.writeFileSync(path.join(dir, 'bin', 'npm'), `#!/bin/sh
-echo "$*" >> "${dir}/npm.calls"
-if [ "$1" = view ]; then echo ${latest}; else printf %s "${latest}" > "${state}"; fi
-`, { mode: 0o755 });
-    const env = { PATH: `${path.join(dir, 'bin')}:/usr/bin:/bin`, HOME: dir };
-    const find = (name) => (fs.existsSync(path.join(dir, 'bin', name)) ? path.join(dir, 'bin', name) : null);
-    const go = (extra = {}) => updateHarnesses({ only: 'dsh', env, find, gates: async () => {}, processes: async () => [], ...extra });
-
-    npm('0.2.0-rc.1');
-    assert.strictEqual((await go()).rows[0].status, 'current', 'a latest tag behind the installed pre-release never downgrades it');
-    npm('0.2.2-rc.1');
-    assert.deepStrictEqual((await go({ dryRun: true })).rows[0], { harness: 'dsh', before: '0.2.0-rc.2', pending: '0.2.2-rc.1', status: 'would-update' });
-    const busy = await go({ processes: async () => [`node ${fs.realpathSync(pkg)}/lib/server.js`] });
-    assert.strictEqual(busy.rows[0].status, 'busy', 'a process running from inside the package counts');
-    const done = await go();
-    assert.deepStrictEqual(done.rows[0], { harness: 'dsh', before: '0.2.0-rc.2', pending: '0.2.2-rc.1', after: '0.2.2-rc.1', status: 'updated', gate: 'reinstalled' });
-    const installs = fs.readFileSync(path.join(dir, 'npm.calls'), 'utf8').split('\n').filter((line) => line.startsWith('install'));
-    assert.deepStrictEqual(installs, [`install -g --prefix ${fs.realpathSync(path.join(dir, 'prefix'))} @deepseek-ai/dsh@0.2.2-rc.1`]);
-
-    // Installed some other way: npm is not pointed at it.
-    fs.rmSync(path.join(dir, 'bin', 'dsh'));
-    fs.writeFileSync(path.join(dir, 'bin', 'dsh'), '#!/bin/sh\necho 0.1.0\n', { mode: 0o755 });
-    assert.strictEqual((await go()).rows[0].status, 'unsupported');
-  } finally {
-    fs.rmSync(dir, { recursive: true, force: true });
-  }
+test('DSH custom build is never probed, replaced or reconfigured by stock maintenance', async () => {
+  const calls = [];
+  const result = await updateHarnesses({ only: 'dsh', find: () => '/nonexistent/custom/dsh',
+    run: async (...args) => { calls.push(args); throw new Error('unexpected updater call'); },
+    gates: async () => { throw new Error('unexpected gate update'); } });
+  assert.strictEqual(result.ok, false);
+  assert.strictEqual(result.rows[0].status, 'failed');
+  assert.match(result.rows[0].detail, /custom DSH installer/);
+  assert.deepStrictEqual(calls, []);
 });
 
 test('versions order with pre-releases before their release', async () => {
