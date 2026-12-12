@@ -392,3 +392,7 @@ producers and the guard owner (`mh-guard`) owns that surface.
 Until those land, do not release the guard. `operator-alerts-responder` and `core-lesson-fix` remain
 the highest-risk rows: both are autonomous, so a `submission-bypass` refusal appears only in their own
 logs.
+
+## December 12 verification checkpoint
+
+The migrated source owners are committed locally: Core `89b5713e`, Google Accounts `d6a0b96`, Publisher `1c148b0`, Code Quality `c9a60bc`, Metaharness `f2c0ff2`; Core scaffold `480b7d8c` synchronizes the Code Quality owner release files and lock with zero drift. Caller tests: Core 24/24 targeted, Google Accounts 26/26, Publisher 51/51, Code Quality 103/103. The Metaharness full gate was interrupted by the host-load safety monitor (563 passes, 24 cancellations, zero assertion failures; SSSS passes). Gate receipt `a5b960b1-3c56-47a2-88ba-1b7448adb729` is not a release approval. Other pre-existing commits and dirty work were preserved. Paid fallback is explicitly outside this included-plan migration. Complete full gate and installed contract verification before coordinated publication or activation.
