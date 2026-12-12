@@ -322,3 +322,63 @@ test('closeout defers grouped release/deploy while sibling jobs are in progress 
   assert.equal(deploys[0].opts.grouped, true);
   assert.equal(second.deployment?.ok, true);
 });
+
+
+test('pinned repair refuses a changed base during asynchronous admission without a worker or new branch', async t => {
+  const { cwd, git } = repo(t, { remote: false });
+  const base = git('rev-parse', 'HEAD').trim();
+  const result = await dispatchWithReceipt({ cwd, agent: 'dsh', prompt: 'repair fixture', permissions: { read: true, write: true } }, {
+    manageWrites: true, retainOnly: true, expectedBase: base, verifyReservation: async () => true,
+    usagePolicy: async () => {
+      fs.writeFileSync(path.join(cwd, 'later.txt'), 'operator change');
+      git('add', 'later.txt'); git('commit', '-qm', 'operator moved reservation');
+      return { enabled: false };
+    },
+    record: async () => assert.fail('No worker receipt for workspace refusal'),
+    dispatchFn: async () => assert.fail('Changed reservation cannot run'),
+  });
+  assert.equal(result.ok, false);
+  assert.equal(result.failureKind, 'workspace');
+  assert.equal(result.launchPrevented, true);
+  assert.equal(git('branch', '--list', 'meta-harness/*').trim(), '');
+  assert.notEqual(git('rev-parse', 'HEAD').trim(), base);
+});
+
+test('pinned repair rechecks owner after isolation and never launches a revoked repair', async t => {
+  const { cwd, git } = repo(t, { remote: false });
+  const base = git('rev-parse', 'HEAD').trim();
+  let checks = 0;
+  const result = await dispatchWithReceipt({ cwd, agent: 'dsh', prompt: 'repair fixture', permissions: { read: true, write: true } }, {
+    manageWrites: true, retainOnly: true, expectedBase: base, verifyReservation: async () => ++checks === 1,
+    usagePolicy: async () => ({ enabled: false }),
+    record: async () => assert.fail('No worker receipt for reservation refusal'),
+    dispatchFn: async () => assert.fail('Revoked reservation cannot run'),
+  });
+  assert.equal(checks, 2);
+  assert.equal(result.failureKind, 'workspace');
+  assert.equal(result.launchPrevented, true);
+  assert.equal(git('rev-parse', 'HEAD').trim(), base);
+  assert.equal(git('branch', '--list', 'meta-harness/*').trim(), '');
+});
+
+test('verified pinned repair launches only from its exact revision and retains changes for the gate owner', async t => {
+  const { cwd, git } = repo(t, { remote: false });
+  const base = git('rev-parse', 'HEAD').trim();
+  let checks = 0;
+  const result = await dispatchWithReceipt({ cwd, agent: 'dsh', prompt: 'repair fixture', permissions: { read: true, write: true } }, {
+    manageWrites: true, retainOnly: true, expectedBase: base, verifyReservation: async () => { checks++; return true; },
+    usagePolicy: async () => ({ enabled: false }), record: async () => ({}),
+    dispatchFn: async request => {
+      assert.equal(gitAt(request.cwd, 'rev-parse', 'HEAD').trim(), base);
+      fs.writeFileSync(path.join(request.cwd, 'repair.txt'), 'fixture repair');
+      return { ok: true };
+    },
+    reviewFn: async () => assert.fail('No automatic publication for gate repairs'),
+  });
+  assert.equal(checks, 2);
+  assert.equal(result.ok, true);
+  assert.equal(result.baseCommit, base);
+  assert.notEqual(result.commit, base);
+  assert.equal(git('rev-parse', 'HEAD').trim(), base);
+  assert.equal(git('rev-parse', result.branch).trim(), result.commit);
+});

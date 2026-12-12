@@ -135,5 +135,7 @@ export async function runDispatch(request, { jobId, selection, retryId, readRepa
   return dispatchWithReceipt({ ...launch, ...(progressFile ? { jobId, progressFile } : {}),
     ...(selection ? { contextCwd: selection.cwd, contextLayer: selection.layer } : {}) },
   { node, role: role || 'Dispatch', manageWrites: true, includedUsageOnly: Boolean(selection), exactModel, retryId, publisherScratch: selection?.publisherScratch === true, retainOnly: Boolean(gateRepair),
+    ...(gateRepair ? { expectedBase: gateRepair.revision,
+      verifyReservation: async () => matchesGateRepair(await readRepair(gateRepair.caseId), gateRepair, retryId || jobId) } : {}),
     orchestratorMarker: orchestratorMarker() });
 }
