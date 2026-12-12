@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import path from 'node:path';
 import { recordHeldJob, startJob } from './jobs.mjs';
 import { dispatchRequest, offloadHeldDispatch, runDispatch } from './background-dispatch.mjs';
 import { readOnlyDispatch } from './dispatch-request.mjs';
@@ -8,6 +9,7 @@ import { isLocalExecutionNode } from './pool.mjs';
 import { holdHostJob } from './usage-queue.mjs';
 import { runInOrchestratorContext, submissionRecord, SUBMISSION } from './submission-guard.mjs';
 import { readDetachedAdmission } from './detached-admission.mjs';
+import { publisherWorkspace, releasePublisherInputs } from './publisher-inputs.mjs';
 
 // Refuse an unowned entry before starting a job, reserving capacity, or installing a worker scope.
 let payload, packet;
@@ -24,11 +26,20 @@ const details = {
   id: process.argv[2], title: payload?.request?.title, task: payload?.request?.prompt, cwd: payload?.request?.cwd,
   ...submissionRecord(provenance, { producer: packet.producer }),
 };
-let job, result, reservation;
+let job, result, reservation, publisherSnapshot;
 try {
   const { request, controls, model, selection } = payload;
   const dispatch = dispatchRequest(request, controls, model, { background: true });
   const readOnly = readOnlyDispatch(dispatch);
+  if (selection?.publisherOwnedScratch) {
+    const cwd = publisherWorkspace(dispatch.cwd, dispatch.agent);
+    if (selection.publisherScratch !== true || selection.cwd !== cwd || selection.exactModel !== dispatch.model ||
+        !readOnly || !isLocalExecutionNode(dispatch.node) || dispatch.includedPlanOnly !== true ||
+        dispatch.queueIfExhausted !== false || !path.basename(cwd).startsWith('publisher-' + dispatch.agent + '-mh-')) {
+      throw new Error('Invalid transferred Publisher snapshot.');
+    }
+    publisherSnapshot = { cwd, agent: dispatch.agent };
+  }
   if (isLocalExecutionNode(dispatch.node)) reservation = await reserveCapacity(details.id, { readOnly: readOnly && dispatch.offloaded });
   if (reservation && !reservation.release) {
     if (readOnly) {
@@ -59,6 +70,12 @@ try {
 try {
   if (job) job.finish(finishCancellation({ ...result, job: job.job }));
 } finally {
-  await reservation?.release?.();
+  try { await reservation?.release?.(); }
+  finally {
+    if (publisherSnapshot) {
+      try { releasePublisherInputs(publisherSnapshot.cwd, publisherSnapshot.agent); }
+      catch (error) { console.error(JSON.stringify({ publisherSnapshotCleanup: 'review-required', error: error.message })); }
+    }
+  }
 }
 if (!result.ok) process.exitCode ||= result.held ? 75 : 1;

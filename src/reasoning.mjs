@@ -14,7 +14,7 @@ import { validateDispatchRequest, readOnlyDispatch } from './dispatch-request.mj
 import { manualOrchestrationRefusal } from './configuration.mjs';
 import { launchBackgroundDispatch } from './background-dispatch.mjs';
 import { exactJob } from './jobs.mjs';
-import { publisherInputs } from './publisher-inputs.mjs';
+import { publisherInputs, stagePublisherInputs, releasePublisherInputs } from './publisher-inputs.mjs';
 import { setTimeout as delay } from 'node:timers/promises';
 
 
@@ -83,7 +83,18 @@ export async function submitPublisherRead(body, { manualRefusal = manualOrchestr
     request = validateDispatchRequest({ ...body, cwd, includedPlanOnly: true, queueIfExhausted: false,
       permissions: { read: true, write: false, send: false, destructive: false } });
   } catch (error) { return { ok: false, failureKind: 'request', launchPrevented: true, error: error.message }; }
-  return observeBounded(request, { ...dependencies, selection: { cwd: request.cwd, exactModel: request.model, publisherScratch: true } });
+  // The caller's scratch is disposable even on an ambiguous observation timeout.
+  // Transfer the inputs before launch; only the authenticated detached owner
+  // may clean its snapshot once it finishes. An ambiguous launch preserves it.
+  let staged;
+  try { staged = stagePublisherInputs(request.cwd, request.agent); }
+  catch (error) { return { ok: false, failureKind: 'request', launchPrevented: true, error: error.message }; }
+  const result = await observeBounded({ ...request, cwd: staged }, { ...dependencies,
+    selection: { cwd: staged, exactModel: request.model, publisherScratch: true, publisherOwnedScratch: true } });
+  if (result?.launchPrevented === true && !result.job && !result.queued && !result.queueId) {
+    releasePublisherInputs(staged, request.agent);
+  }
+  return result;
 }
 
 // One reasoning generation is bounded; the reasoning config may lower or raise it.

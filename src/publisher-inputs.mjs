@@ -41,3 +41,29 @@ export function publisherInputs(cwd, agent, destination) {
   }
   return source;
 }
+
+
+/** Transfer a bounded private snapshot before a detached owner is launched. */
+export function stagePublisherInputs(cwd, agent) {
+  publisherWorkspace(cwd, agent);
+  const staged = fs.mkdtempSync(path.join(os.tmpdir(), 'publisher-' + agent + '-mh-'));
+  try {
+    publisherInputs(cwd, agent, staged);
+    return publisherWorkspace(staged, agent);
+  } catch (error) {
+    fs.rmSync(staged, { recursive: true, force: true });
+    throw error;
+  }
+}
+
+/** Only the detached owner disposes its transferred snapshot. */
+export function releasePublisherInputs(cwd, agent) {
+  if (typeof cwd !== 'string' || !path.basename(cwd).startsWith('publisher-' + agent + '-mh-')) {
+    throw new Error('Not a Metaharness-owned Publisher snapshot.');
+  }
+  let real;
+  try { real = publisherWorkspace(cwd, agent); }
+  catch (error) { if (error.code === 'ENOENT') return false; throw error; }
+  fs.rmSync(real, { recursive: true, force: true });
+  return true;
+}
