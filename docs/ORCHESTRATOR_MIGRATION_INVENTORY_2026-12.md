@@ -1,5 +1,16 @@
 # Orchestrator migration inventory (2026-12)
 
+## Current boundary update — December 12, 2026
+
+The prior bare issued-context and migration-pending declarations below are historical; they no longer grant authority.
+The current candidate scopes local ownership, passes detached request identity on an inherited parent channel, and verifies
+Mesh requests against the existing Auth-owned Mesh trust credential, exact destination and request, short expiry, and
+a single-use SSSS nonce. The new bounded research owner API preserves the Skill Manager's included-only, read-only,
+one-turn contract; its caller is migrated in source. HTTP jobs:write intake and Mesh placement/create are separately
+authorized owner paths; the remaining legacy producer inventory still needs owner migration and verified deployment.
+A shared Mesh credential establishes trusted fleet membership, not protection from malicious code with operator privileges.
+Do not roll out to peers without verified protocol support and trust configuration.
+
 Status: **release gate**. Source change that introduces this inventory: `src/submission-guard.mjs`
 and the refusal wired through `cli.mjs`, `src/dispatch.mjs`, `src/queue`/`src/orchestrator.mjs`
 (task-2, `tr-plugin-meta-harness`).

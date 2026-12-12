@@ -12,6 +12,9 @@ import { once } from 'node:events';
 import { pathToFileURL } from 'node:url';
 import { hostModule, quoteArgument } from '../src/executor.mjs';
 import { readManagedJobCount } from '../src/capacity.mjs';
+import { issuePeerAdmission } from '../src/peer-admission.mjs';
+import { runInOrchestratorContext } from '../src/submission-guard.mjs';
+const issueAdmission = request => runInOrchestratorContext(() => issuePeerAdmission(request, { trust: async () => ({ secret: 'fixture-only', self: 'fixture-origin', known: () => true }) }));
 
 test('a process that reused a historical job PID consumes no capacity', async t => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'mh-stale-process-'));
@@ -82,6 +85,13 @@ test('the real runner holds at high load and drains the same request after load 
   fs.mkdirSync(plugins);
   fs.symlinkSync(checkout, path.join(plugins, 'meta-harness'));
   fs.symlinkSync(systemMonitor, path.join(plugins, 'system-monitor'));
+  const meshFixture = path.join(plugins, 'mesh');
+  fs.mkdirSync(meshFixture);
+  fs.writeFileSync(path.join(meshFixture, 'plugin.json'), JSON.stringify({ id: 'mesh', name: 'Mesh fixture', version: '1.0.0', description: 'Isolated Mesh trust fixture', runtime: { modules: { mesh: 'mesh.mjs', 'mesh-auth': 'auth.mjs' } }, ui: { home: 'home', design_tokens: 'DESIGN.md', elements: [{ id: 'home', kind: 'panel', tag: 'mh-mesh-fixture', module: 'mesh.mjs', description: 'Fixture' }] } }));
+  fs.writeFileSync(path.join(meshFixture, 'DESIGN.md'), '# Fixture');
+  fs.writeFileSync(path.join(meshFixture, 'mesh.mjs'), "export const ensureMeshStatus=async()=>true; export const getMeshSelf=()=>({hostname:'fixture-peer'}); export const findMeshNode=()=>({hostname:'fixture-origin'});");
+  fs.writeFileSync(path.join(meshFixture, 'auth.mjs'), "export const getMeshSyncToken=async()=> 'fixture-only';");
+
   const load = path.join(cwd, 'load');
   const marker = path.join(cwd, 'started');
   const release = path.join(cwd, 'release-remote-dispatch');
@@ -150,9 +160,13 @@ test('the real runner holds at high load and drains the same request after load 
     // This test drives the real plugin runner. The orchestrator is the single entry point, so the test
     // presents the orchestrator-issued context; the job receipt records it as
     // submission: "orchestrator-issued". The retired --operator-direct flag is refused.
-    const authorized = subcommand === 'dispatch' ? [...args, '--orchestrator-issued'] : args;
-    const receipt = await runPluginCommand(plugin, { cwd, subcommand, args: [...authorized, '--json'],
-      ...(request ? { stdinRequest: JSON.stringify(request) } : {}) });
+    const authorized = ['dispatch', 'usage-retry', 'resume', 'fork'].includes(subcommand) || ['route','coordinate'].includes(subcommand) && args.includes('--execute');
+    const flags = [...args.filter(arg => arg !== '--orchestrator-issued'), '--json'];
+    if (authorized && !flags.includes('--stdin')) flags.push('--stdin');
+    const input = request ? JSON.stringify(request) : '';
+    const packet = authorized ? await issueAdmission({ target: 'fixture-peer', cwd, argv: ['total-recall','meta-harness',subcommand,...flags], input }) : null;
+    const receipt = await runPluginCommand(plugin, { cwd, subcommand, args: [...flags, ...(packet ? ['--peer-admission'] : [])],
+      ...(packet || request ? { stdinRequest: packet ? JSON.stringify(packet) : input } : {}) });
     return { code: receipt.exitCode, body: JSON.parse(receipt.stdout), diagnostic: receipt.stderr };
   }
   const high = await run('capacity-status');
@@ -303,10 +317,10 @@ test('the real runner holds at high load and drains the same request after load 
   }
   let activeId;
   try {
-    const lost = await executeOnNode('fixture-peer',
+    const lost = await runInOrchestratorContext(() => executeOnNode('fixture-peer',
       { operation: 'dispatch', agent: 'codex', cwd, prompt: 'Hold the active remote fixture.', allowUnknownAuth: true },
       {
-        mesh: { findMeshNode: () => ({ hostname: 'fixture-peer', online: true }) },
+        issueAdmission, mesh: { findMeshNode: () => ({ hostname: 'fixture-peer', online: true }) },
         access: { resolveNodeAccess: () => ({}), buildSshArgs: () => ['fixture-peer'] },
         async processRunner(_binary, _args, { input }) {
           const statement = input.split('\n').find(line => line.includes('console.log(JSON.stringify(await runWorker('));
@@ -317,7 +331,7 @@ test('the real runner holds at high load and drains the same request after load 
           activeId = native.body.job;
           return { exitCode: 0, stdout: JSON.stringify({ ok: native.code === 0, output: JSON.stringify(native.body), exitCode: native.code }) };
         },
-      });
+      }));
     assert.equal(lost.recoverable, true);
     assert.equal(lost.execution.remoteJob, activeId);
     const active = await run('watch', [activeId, '--result']);

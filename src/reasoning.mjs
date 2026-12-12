@@ -10,6 +10,52 @@ import { readCodexRateLimits } from './telemetry.mjs';
 import { enforceVelocityCircuitBreaker } from './alerts.mjs';
 import { readIncludedPolicy } from './included-usage.mjs';
 import { routeTask } from './router.mjs';
+import { validateDispatchRequest, readOnlyDispatch } from './dispatch-request.mjs';
+import { manualOrchestrationRefusal } from './configuration.mjs';
+import { launchBackgroundDispatch } from './background-dispatch.mjs';
+import { exactJob } from './jobs.mjs';
+import { setTimeout as delay } from 'node:timers/promises';
+
+
+/**
+ * Bounded synchronous research is a native orchestration intake, not an external dispatch override.
+ * Used by trusted installed plugin owners that require a single read-only, included-plan result.
+ * The native background owner keeps the existing receipt/queue contract.
+ */
+export async function submitBoundedResearch(body, { launch = launchBackgroundDispatch,
+  lookup = exactJob, pause = delay, manualRefusal = manualOrchestrationRefusal, now = Date.now } = {}) {
+  const refusal = await manualRefusal();
+  if (refusal) return refusal;
+  if (process.env.TR_META_HARNESS_RUN) return { ok: false, failureKind: 'worker-submission', launchPrevented: true };
+  const fields = new Set(['agent', 'model', 'cwd', 'prompt', 'timeoutMs', 'maxTurns', 'maxTokens', 'internalReasoning',
+    'includedPlanOnly', 'permissions', 'resultSchema']);
+  if (!body || Object.keys(body).some(key => !fields.has(key)) || body.internalReasoning !== true ||
+      body.includedPlanOnly !== true || body.maxTurns !== 1 || !readOnlyDispatch(body)) {
+    return { ok: false, failureKind: 'submission-bypass', launchPrevented: true, error: 'Bounded research requires a single read-only included-plan reasoning turn.' };
+  }
+  let request;
+  try {
+    request = validateDispatchRequest({ ...body, role: 'Reasoning' });
+  } catch (error) { return { ok: false, failureKind: 'request', launchPrevented: true, error: error.message }; }
+  return runInOrchestratorContext(async () => {
+    const receipt = await launch(request);
+    if (receipt.held || receipt.ok === false) return receipt;
+    const deadline = now() + (request.timeoutMs ?? 180_000) + 60_000;
+    while (now() < deadline) {
+      const record = lookup(receipt.job);
+      if (record?.result) return record.result;
+      if (receipt.pid) {
+        try { process.kill(receipt.pid, 0); } catch (error) {
+          if (error.code !== 'ESRCH') throw error;
+          return lookup(receipt.job)?.result ?? { ok: false, job: receipt.job, failureKind: 'lost', error: 'Research owner stopped without a terminal receipt.' };
+        }
+      }
+      await pause(250);
+    }
+    return { ok: false, job: receipt.job, failureKind: 'observation-timeout', recoverable: true,
+      error: 'Research result remains owned by the recorded job; inspect its receipt before retrying.' };
+  });
+}
 
 // One reasoning generation is bounded; the reasoning config may lower or raise it.
 const DEFAULT_REASONING_MAX_TOKENS = 64000;

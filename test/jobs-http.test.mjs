@@ -13,7 +13,8 @@ import { appendEvent, tailInbox } from '../src/control.mjs';
 import { PluginStateStore } from '../src/ssss-store.mjs';
 import { createJobTransport, peerJobCommand } from '../src/jobs-mesh.mjs';
 import { createDispatchJob, runJobAction, submitLessonOrchestration } from '../src/jobs-service.mjs';
-import { dispatchWithReceipt } from './orchestrator-context.mjs';
+import { dispatchWithReceipt, runInOrchestratorContext } from './orchestrator-context.mjs';
+import { issuePeerJobAdmission } from '../src/peer-admission.mjs';
 import { readIncludedPolicy } from '../src/included-usage.mjs';
 import { retryIncludedJob } from '../src/usage-queue.mjs';
 import { FLEET_ROUTE } from '../src/harness-fleet.mjs';
@@ -268,14 +269,16 @@ test('Mesh qualifies peer IDs, forwards controls to the installed owner, and ref
         assert.equal(node, 'peer-a');
         assert.equal(command, peerJobCommand);
         assert.match(command, /^exec node /);
-        const { action, args } = JSON.parse(options.input);
+        const { action, args, admission } = JSON.parse(options.input);
+        if (action === 'create') assert.ok(admission?.proof);
         calls.push(action);
         const value = action === 'create' ? { job_id: job.job } : await runJobAction(action, args);
         return { success: true, stdout: JSON.stringify({ value }) };
       },
     };
-    const transport = createJobTransport({ loadMesh: async () => mesh, local: () => assert.fail('No peer fallback to local') });
-    const created = await transport('create', { prompt: 'Start on the peer' }, 'peer-a');
+    const transport = createJobTransport({ loadMesh: async () => mesh, local: () => assert.fail('No peer fallback to local'),
+      issueAdmission: (target, action, args) => issuePeerJobAdmission(target, action, args, { trust: async () => ({ secret: 'fixture-only', self: 'fixture-origin', known: () => true }) }) });
+    const created = await runInOrchestratorContext(() => transport('create', { prompt: 'Start on the peer' }, 'peer-a'));
     assert.equal(created.node, 'peer-a');
     assert.notEqual(created.job_id, job.job);
     const id = created.job_id;

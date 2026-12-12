@@ -442,14 +442,14 @@ test('a deferred question holds the session with no model call until the reply, 
 
 test('finished remote session continuations go to the recorded owner and remote job ID', async () => {
   const job = startJob('route');
-  job.finish({ ok: true, execution: { remote: true, node: 'fixture-peer', remoteJob: 'remote-fixture-job' } });
+  job.finish({ ok: true, execution: { remote: true, node: 'fixture-peer', remoteJob: 'remote-fixture-job', workspace: '/fixture/workspace' } });
   const text = "continue 'literal' $(data)";
   let call;
-  const result = await continueJob(job.job, text, { execFileFn: async (binary, args) => {
-    call = { binary, args }; return { stdout: '{"ok":true,"sessionId":"remote-session"}' };
+  const result = await continueJob(job.job, text, { executeOnNodeFn: async (node, request) => {
+    call = { node, request }; return { output: '{"ok":true,"sessionId":"remote-session"}' };
   } });
   assert.equal(result.ok, true);
-  assert.deepEqual(call.args.slice(0, 3), ['mesh', 'exec', 'fixture-peer']);
-  assert.ok(call.args[3].includes("'remote-fixture-job'"));
-  assert.ok(call.args[3].includes('$(data)'));
+  assert.equal(call.node, 'fixture-peer');
+  assert.equal(call.request.cwd, '/fixture/workspace');
+  assert.deepEqual(call.request.argv, ['total-recall', 'meta-harness', 'resume', 'remote-fixture-job', text, '--json']);
 });

@@ -5,7 +5,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { validateDispatchRequest } from '../src/dispatch-request.mjs';
 import { executeOnNode } from '../src/executor.mjs';
-import { dispatchWithReceipt } from './orchestrator-context.mjs';
+import { dispatchWithReceipt, runInOrchestratorContext } from './orchestrator-context.mjs';
+import { issuePeerAdmission } from '../src/peer-admission.mjs';
+const issueAdmission = request => issuePeerAdmission(request, { trust: async () => ({ secret: 'fixture-only', self: 'origin', known: () => true }) });
 
 const request = { agent: 'codex', cwd: '/target/workspace', prompt: 'Read the project', node: 'build-box' };
 const mesh = { findMeshNode: () => ({ hostname: 'build-box', online: true }) };
@@ -91,7 +93,7 @@ test('remote dispatch uses the installed owner and retains its receipt without r
   const calls = [];
   const native = { ok: true, response: 'done', receiptId: 'run-on-destination' };
   const dispatchFn = job => executeOnNode(request.node, { ...job, operation: 'dispatch' }, {
-    mesh, access, worker: () => assert.fail('Remote work must not execute locally'),
+    mesh, access, issueAdmission, worker: () => assert.fail('Remote work must not execute locally'),
     processRunner: async (_binary, _args, { input }) => {
       const statement = input.split('\n').find(line => line.includes('console.log(JSON.stringify(await runWorker('));
       calls.push(JSON.parse(statement.slice(statement.indexOf('runWorker(') + 10, statement.lastIndexOf(')))'))));
@@ -109,7 +111,8 @@ test('remote dispatch uses the installed owner and retains its receipt without r
   assert.deepEqual(result.execution, { node: 'build-box', workspace: request.cwd, remote: true, remoteJob: result.job, receiptOwner: 'destination' });
   const [wire] = calls;
   // The peer runs a fresh process, so an orchestrator-owned launch carries the named issued context.
-  assert.deepEqual(wire.argv, ['total-recall', 'meta-harness', 'dispatch', '--stdin', '--background', '--json', '--orchestrator-issued']);
+  assert.deepEqual(wire.argv, ['total-recall', 'meta-harness', 'dispatch', '--stdin', '--background', '--json']);
+  assert.ok(wire.peerAdmission?.proof);
   assert.equal(wire.cwd, request.cwd);
   const forwarded = JSON.parse(wire.input);
   assert.equal(forwarded.prompt, request.prompt);
@@ -118,7 +121,7 @@ test('remote dispatch uses the installed owner and retains its receipt without r
 });
 
 test('remote dispatch does not fall back if the installed owner fails', async () => {
-  const dependencies = { mesh, access, worker: () => assert.fail('No local fallback') };
+  const dependencies = { mesh, access, issueAdmission, worker: () => assert.fail('No local fallback') };
   const invoke = outcome => executeOnNode(request.node, { ...request, operation: 'dispatch' }, {
     ...dependencies, processRunner: async (_binary, _args, { input }) => {
       const statement = input.split('\n').find(line => line.includes('console.log(JSON.stringify(await runWorker('));
@@ -129,7 +132,7 @@ test('remote dispatch does not fall back if the installed owner fails', async ()
     },
   });
   const failure = { ok: false, error: 'Provider signed out', failureKind: 'auth', receiptId: 'run-failed' };
-  const result = await invoke(failure);
+  const result = await runInOrchestratorContext(() => invoke(failure));
   assert.equal(result.ok, false);
   assert.equal(result.failureKind, 'auth');
   assert.equal(result.execution.receiptOwner, 'destination');

@@ -239,9 +239,14 @@ The orchestrator is the only entry point for job submissions. `route --execute`,
 directly, so the CLI refuses them outside an orchestration with
 `failureKind: submission-bypass` and exits non-zero. The refusal names the owning command.
 The retired `--operator-direct` flag and `TR_METAHARNESS_OPERATOR_DIRECT=1` no longer admit a
-submission; they stay recognised only so the refusal can name them. The orchestrator issues
-`--orchestrator-issued` to a child process or mesh peer it owns, and that claim is recorded in
-the job receipt as `submission`, so a cross-process claim stays auditable and never silent.
+submission; they stay recognised only so the refusal can name them. Bare
+`--orchestrator-issued`, its environment equivalent, and the old migration-producer declaration
+also grant no authority. Local detached children require a parent-bound handoff; Mesh submissions
+require an expiring, single-use proof bound to the exact request and destination, using the existing
+Auth-owned Mesh trust credential. A verified cross-process owner is recorded in the job receipt.
+Older peers that do not support this protocol are refused before managed work is launched.
+Trusted operator processes and Mesh credential holders remain the trust boundary; this is not an
+OS sandbox for arbitrary code running with the operator's privileges.
 Planning reads (`route` and `coordinate` without `--execute`), status and control commands stay
 available.
 

@@ -1,4 +1,6 @@
 import fs from 'node:fs';
+import { AsyncLocalStorage } from 'node:async_hooks';
+import { PEER_ADMISSION_FLAG, verifyPeerAdmission } from './src/peer-admission.mjs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -37,6 +39,7 @@ import { ORCHESTRATOR_ISSUED_FLAG, SUBMISSION, requireOrchestratorSubmission, ru
 
 import { chatTarget, setChatDefault } from './src/chat.mjs';
 
+const peerInput = new AsyncLocalStorage();
 const VALUE_FLAGS = ['--result-schema-json', '--goal', '--max-turns', '--max-budget-usd', '--max-tokens', '--result-schema', '--at', '--node', '--mode', '--orchestrator', '--branch', '--reviewer', '--thread', '--status', '--platform', '--agent', '--url', '--query', '--tier', '--threshold', '--author', '--explorer', '--architect', '--implementer', '--verifier', '--title', '--summary', '--cwd', '--tools', '--setting-sources', '--model', '--name', '--tail', '--timeout-ms', '--void', '--reason', '--approvals', '--question-timeout-ms', '--brains'];
 VALUE_FLAGS.push('--k', '--repeats', '--catalog-samples', '--corpus', '--baseline', '--min-recall', '--min-mrr', '--max-p95-ms', '--max-recall-drop', '--core-root');
 VALUE_FLAGS.push('--background-key');
@@ -162,6 +165,21 @@ export async function run(argv = [], { backgroundJobId, placementAdmission } = {
   }
   const args = argv.slice(3);
   const [command] = args;
+  if (command === 'peer-admission-status') { console.log(JSON.stringify({ ok: true, protocol: 1 })); return; }
+  if (args.includes(PEER_ADMISSION_FLAG)) {
+    try {
+      if (args.filter(arg => arg === PEER_ADMISSION_FLAG).length !== 1) throw new Error('Duplicate admission flag');
+      const original = args.filter(arg => arg !== PEER_ADMISSION_FLAG);
+      const raw = fs.readFileSync(0, 'utf8');
+      if (Buffer.byteLength(raw) > 150000) throw new Error('Admission packet too large');
+      const input = await verifyPeerAdmission({ argv: ['total-recall', 'meta-harness', ...original], cwd: process.cwd(), packet: JSON.parse(raw) });
+      return await peerInput.run(input, () => runInOrchestratorContext(() => run([...argv.slice(0, 3), ...original], { backgroundJobId, placementAdmission }), SUBMISSION.ORCHESTRATOR_ISSUED));
+    } catch (error) {
+      process.exitCode = 1;
+      console.log(JSON.stringify({ ok: false, failureKind: 'submission-bypass', launchPrevented: true, error: 'Verified Mesh orchestration admission is required.' }));
+      return;
+    }
+  }
   const { executes, detached } = taskMode(args);
   const help = args.includes('--help') || args.includes('-h');
   if (process.env.TR_META_HARNESS_RUN && !help && (executes || WORKER_BLOCKED_OPERATIONS.has(command) ||
@@ -207,7 +225,8 @@ export async function run(argv = [], { backgroundJobId, placementAdmission } = {
         const refusal = isLocalExecutionNode(request.node) ? briefPathRefusal(request) : null;
         if (refusal) result = refusal;
         else {
-          launch = await launchBackgroundDispatch(request, { submission: submissionProvenance({ args, env: process.env, operation: command }) });
+          const provenance = submissionProvenance({ args, env: process.env, operation: command });
+          launch = await runInOrchestratorContext(() => launchBackgroundDispatch(request, { submission: provenance }), provenance);
           if (!launch.held) console.error(JSON.stringify({ agent: request.agent,
             edits: request.permissions.write ? 'reviewed and pushed to the default branch on success'
               : 'discarded; pass permissions {"read":true,"write":true}, or use route --execute, to preserve them' }));
@@ -347,12 +366,11 @@ async function detachRun(argv) {
   if (keyIndex >= 0 && (!key || !argv.includes('--background'))) throw new Error('Supply --background-key only for a detached job.');
   const command = keyIndex < 0 ? argv : argv.filter((_value, index) => index !== keyIndex && index !== keyIndex + 1);
   const args = [...withoutFlag(command, '--background'), ...(command.includes('--execute') && !command.includes('--wait') ? ['--wait'] : [])];
-  // A detached child cannot hold the in-process marker. The parent issues the named context it already
-  // holds, so the child stays orchestrator-owned and records that provenance in its job receipt.
   const provenance = submissionProvenance({ args: command, env: process.env });
-  const issued = provenance === SUBMISSION.ORCHESTRATOR || provenance === SUBMISSION.ORCHESTRATOR_ISSUED ? [...args, ORCHESTRATOR_ISSUED_FLAG] : args;
-  return launchDetachedJob(id => ['--input-type=module', '-e',
-    `import(${JSON.stringify(entry)}).then(m=>m.run(${JSON.stringify(issued)}, {backgroundJobId:${JSON.stringify(id)}}))`], { key });
+  const child = new URL('./src/detached-admission.mjs', import.meta.url).href;
+  return runInOrchestratorContext(() => launchDetachedJob(id => ['--input-type=module', '-e',
+    `Promise.all([import(${JSON.stringify(entry)}),import(${JSON.stringify(child)})]).then(([m,a])=>a.runDetachedCommand(${JSON.stringify(args)},${JSON.stringify(id)},undefined,m.run)).catch(e=>{console.error(e.message);process.exitCode=1})`],
+    { key, admission: { purpose: 'command', request: [args, null], provenance: provenance || SUBMISSION.ORCHESTRATOR } }), provenance || SUBMISSION.ORCHESTRATOR);
 }
 
 async function observeManagedJob(launch, operation) {
@@ -424,7 +442,7 @@ async function registeredPlacementWorkspace(cwd) {
 
 async function tryOrchestrationPlacement(args, cwd, id, { hold, runLocal }) {
   const { placeMeshOrchestration } = await import('./src/mesh-orchestration.mjs');
-  const placed = await placeMeshOrchestration(args, cwd);
+  const placed = await runInOrchestratorContext(() => placeMeshOrchestration(args, cwd));
   if (!placed.fallbackSafe) return placed;
   const reservation = await reserveCapacity(process.env.TR_METAHARNESS_JOB);
   if (!reservation.release) {
@@ -453,7 +471,7 @@ function commandControls(value) {
 
 function readDispatchBody(args) {
   if (!args.includes('--stdin')) throw new Error('Task requests must arrive through stdin: pass --stdin with JSON {agent, cwd, prompt}');
-  const input = fs.readFileSync(0, 'utf8');
+  const input = peerInput.getStore() ?? fs.readFileSync(0, 'utf8');
   if (Buffer.byteLength(input) > 65536) throw new Error('Task request too large');
   return JSON.parse(input);
 }
@@ -1171,8 +1189,8 @@ async function runOperation(argv, { background = false, preparedDispatch, origin
       // Refuse a brief that names missing files here, so the caller reads it without opening the job log.
       const refusal = briefPathRefusal(dispatchRequest(body, controls(), value('--model'), { background: true }));
       if (refusal) { process.exitCode = 1; return refusal; }
-      return launchBackgroundDispatch(body, { controls: controls(), model: value('--model'),
-        submission: submissionProvenance({ args, env: process.env }) });
+      const provenance = submissionProvenance({ args, env: process.env, operation });
+      return runInOrchestratorContext(() => launchBackgroundDispatch(body, { controls: controls(), model: value('--model'), submission: provenance }), provenance);
     }
     else {
     const request = preparedDispatch || dispatchRequest(readDispatchBody(args), controls(), value('--model'), { background });

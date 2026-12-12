@@ -1090,7 +1090,19 @@ export async function runWorker(request) {
     if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 3600000) throw new Error('Direct operation timeout must be between 1 ms and one hour');
     const input = request.input ?? '';
     if (typeof input !== 'string' || Buffer.byteLength(input) > 65536) throw new Error('Direct operation input is too large or invalid');
-    const result = await runProcess(binary, request.argv.slice(1), { cwd, input, timeoutMs, maxBytes: 16 * 1024 * 1024 });
+    const argv = request.argv.slice(1);
+    const peerPacket = request.peerAdmission;
+    // A peer must prove the installed owner knows the protocol before receiving an executable command.
+    if (peerPacket) {
+      const status = await runProcess(binary, ['meta-harness', 'peer-admission-status', '--json'], { cwd, timeoutMs: 10000 });
+      let report; try { report = JSON.parse(status.stdout); } catch { /* unsupported peer */ }
+      if (status.exitCode !== 0 || report?.ok !== true || report.protocol !== 1 || argv[0] !== 'meta-harness') {
+        const error = 'The destination does not support verified Mesh orchestration admission.';
+        return { ok: false, error, output: JSON.stringify({ ok: false, failureKind: 'not-ready', launchPrevented: true, error }), exitCode: 1 };
+      }
+      argv.push('--peer-admission');
+    }
+    const result = await runProcess(binary, argv, { cwd, input: peerPacket ? JSON.stringify(peerPacket) : input, timeoutMs, maxBytes: 16 * 1024 * 1024 });
     return { ok: result.exitCode === 0 && !result.reason, output: result.stdout, error: result.reason || (result.exitCode ? 'CLI command failed' : undefined), exitCode: result.exitCode, commandExecutionVerified: result.exitCode === 0 && !result.reason };
   }
   throw new Error('Unknown meta-harness worker operation');

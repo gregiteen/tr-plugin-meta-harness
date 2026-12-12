@@ -10,20 +10,14 @@
  * AsyncLocalStorage carries ownership only along the issuing execution tree. A settled execution revokes
  * its marker, including callbacks that outlive it; concurrent unrelated requests never inherit authority.
  *
- * Three authorizations cross a process boundary, and all three are explicit, named and recorded:
+ * A verified detached handoff or signed Mesh request enters a fresh owner scope and records
+ * `submission: "orchestrator-issued"`. The old bare flag/environment declaration grants no authority.
  *
- * - `--orchestrator-issued` (or `TR_META_HARNESS_ORCHESTRATOR_ISSUED=1`) is issued by the orchestrator to a
- *   child process it spawns or a mesh peer it drives. Only code that already holds the private marker can
- *   issue it. A child that uses it is recorded in its job receipt as `submission: "orchestrator-issued"`,
- *   so a forged claim is always visible in the receipt, never silent.
  * - `--operator-direct` and `TR_METAHARNESS_OPERATOR_DIRECT=1` are retired and refused. The orchestrator is
  *   the single entry point (Greg, 2026-12-08): no operator, agent or calling harness submits a job outside
  *   it. A command that still passes either spelling is refuted with SUBMISSION_BYPASS and launches nothing.
- * - `TR_METAHARNESS_MIGRATION_PENDING=<producer>` is the temporary channel for a producer that the release
- *   gate still lists as migration-pending. It admits the call only when `<producer>` appears in the
- *   reviewed `MIGRATION_PENDING_PRODUCERS` table and this invocation is that producer's own arm. The job
- *   receipt records `submission: "migration-pending"` with the producer id, and the admission is announced
- *   on stderr. No other caller and no other arm is admitted by it.
+ * - Producer names in the retired migration environment variable are not credentials.
+ *   The Skill Manager now uses a bounded native research owner entry.
  *
  * A managed worker may not use any of these channels: `TR_META_HARNESS_RUN` stays an absolute refusal.
  */
@@ -45,32 +39,21 @@ export const ORCHESTRATION_COMMAND = 'total-recall meta-harness orchestrate "<ta
 export const OPERATOR_DIRECT_FLAG = '--operator-direct';
 export const OPERATOR_DIRECT_ENV = 'TR_METAHARNESS_OPERATOR_DIRECT';
 
-/** The context the orchestrator issues to an orchestrator-owned child process or mesh peer. */
+/** Legacy spellings, retained solely for refusal/compatibility recognition. */
 export const ORCHESTRATOR_ISSUED_FLAG = '--orchestrator-issued';
 export const ORCHESTRATOR_ISSUED_ENV = 'TR_META_HARNESS_ORCHESTRATOR_ISSUED';
 
-/**
- * The temporary channel for producers the release gate still lists as migration-pending. The producer
- * declares itself by name; the guard admits only a name in this reviewed table, and only for that
- * producer's own arm. Delete a row once its owner has migrated to `orchestrate` and its own suite plus one
- * real path pass. Source of record: docs/ORCHESTRATOR_MIGRATION_INVENTORY_2026-12.md.
- */
+// Historical receipt vocabulary remains readable. No caller-declared producer is admitted.
 export const MIGRATION_PENDING_ENV = 'TR_METAHARNESS_MIGRATION_PENDING';
-export const MIGRATION_PENDING_PRODUCERS = Object.freeze({
-  'skill-manager-gap-fix': Object.freeze({
-    arm: 'dispatch',
-    owner: 'tr-plugin-skill-manager',
-    blocker: 'Needs a synchronous structured answer with internalReasoning: true and maxTurns 1; orchestrate cannot express internalReasoning and is async.',
-  }),
-});
+export const MIGRATION_PENDING_PRODUCERS = Object.freeze({});
 
 /** How an admitted submission was authorized. Only the in-process orchestrator stays out of the receipt. */
 export const SUBMISSION = { ORCHESTRATOR: 'orchestrator', ORCHESTRATOR_ISSUED: 'orchestrator-issued', MIGRATION_PENDING: 'migration-pending' };
 
 /** Run an internal operation within its owning execution. Nested calls reuse the active owner. */
-export function runInOrchestratorContext(fn) {
+export function runInOrchestratorContext(fn, provenance = SUBMISSION.ORCHESTRATOR) {
   if (isOrchestratorContext()) return fn();
-  const scope = { marker: Symbol('meta-harness.operator-submission'), active: true };
+  const scope = { marker: Symbol('meta-harness.operator-submission'), active: true, provenance };
   const release = () => { scope.active = false; };
   let outcome;
   try {
@@ -119,8 +102,8 @@ export function migrationPendingProducer({ operation, env = process.env } = {}) 
 
 /** The submission authorization of this invocation, or null when nothing authorizes a direct submission. */
 export function submissionProvenance({ args = [], env = process.env, operation } = {}) {
-  if (isOrchestratorContext()) return SUBMISSION.ORCHESTRATOR;
-  if (flagPresent(args, ORCHESTRATOR_ISSUED_FLAG) || envOn(env, ORCHESTRATOR_ISSUED_ENV)) return SUBMISSION.ORCHESTRATOR_ISSUED;
+  if (isOrchestratorContext()) return store.getStore().provenance;
+  // Legacy claims are not authorization. A verified handoff enters an explicit owner scope.
   // The retired operator hatch deliberately falls through to the refusal below: naming it no longer admits.
   if (migrationPendingProducer({ operation, env })) return SUBMISSION.MIGRATION_PENDING;
   return null;
@@ -145,14 +128,14 @@ export function submissionDetail({ args = [], env = process.env, operation } = {
   return submissionRecord(provenance, { producer });
 }
 
-/** The environment an orchestrator-owned parent hands to a child process it spawns. */
+/** Remove the legacy environment declaration rather than forwarding it. */
 export function submissionEnvironment(provenance, env = process.env) {
-  return provenance === SUBMISSION.ORCHESTRATOR_ISSUED ? { ...env, [ORCHESTRATOR_ISSUED_ENV]: '1' } : env;
+  const clean = { ...env }; delete clean[ORCHESTRATOR_ISSUED_ENV]; return clean;
 }
 
-/** Append the orchestrator-issued flag to a child or peer command only while the private marker is held. */
+/** Remove the retired unauthenticated flag from a child command. */
 export function issueOrchestratorContext(args = []) {
-  return isOrchestratorContext() && !args.includes(ORCHESTRATOR_ISSUED_FLAG) ? [...args, ORCHESTRATOR_ISSUED_FLAG] : args;
+  return args.filter(arg => arg !== ORCHESTRATOR_ISSUED_FLAG);
 }
 
 /**

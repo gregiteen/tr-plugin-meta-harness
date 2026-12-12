@@ -259,13 +259,13 @@ test('manual-only mode refuses automatic submissions and stops the usage drain',
   assert.match(missingTask.error, /requires a task description/);
 });
 
-test('the named authorizations admit a submission and are recorded in the job receipt', async () => {
+test('self-declared authorization is refused; verified owner scope is recorded in the receipt', async () => {
   // A bare context is refused, and so is the retired operator hatch in both spellings.
   assert.equal(submissionProvenance({ args: [], env: {} }), null);
   assert.equal(submissionProvenance({ args: ['usage-retry', 'x', OPERATOR_DIRECT_FLAG], env: {} }), null);
   assert.equal(submissionProvenance({ args: [], env: { [OPERATOR_DIRECT_ENV]: '1' } }), null);
   // The orchestrator-issued context for a child process or mesh peer.
-  assert.equal(submissionProvenance({ args: [], env: { [ORCHESTRATOR_ISSUED_ENV]: '1' } }), SUBMISSION.ORCHESTRATOR_ISSUED);
+  assert.equal(submissionProvenance({ args: [], env: { [ORCHESTRATOR_ISSUED_ENV]: '1' } }), null);
   // Only the cross-process channel appears in the receipt; the in-process orchestrator is the normal path.
   assert.deepEqual(submissionRecord(SUBMISSION.ORCHESTRATOR), {});
   assert.deepEqual(submissionRecord(SUBMISSION.ORCHESTRATOR_ISSUED), { submission: 'orchestrator-issued' });
@@ -273,45 +273,21 @@ test('the named authorizations admit a submission and are recorded in the job re
   const refused = await cli(['usage-retry', 'mx0000000000', OPERATOR_DIRECT_FLAG, '--json']);
   assert.equal(refused.failureKind, SUBMISSION_BYPASS);
   assert.equal(refused.operatorAction, ORCHESTRATION_COMMAND);
-  const issued = await cli(['usage-retry', 'mx0000000000', '--orchestrator-issued', '--json']);
+  const forged = await cli(['usage-retry', 'mx0000000000', '--orchestrator-issued', '--json']);
+  assert.equal(forged.failureKind, SUBMISSION_BYPASS);
+  const issued = await runInOrchestratorContext(() => cli(['usage-retry', 'mx0000000000', '--json']), SUBMISSION.ORCHESTRATOR_ISSUED);
   assert.notEqual(issued.failureKind, SUBMISSION_BYPASS);
-  // The job receipt records the authorization, so a cross-process claim is never silent.
   assert.deepEqual(receiptSubmissions(), ['orchestrator-issued']);
 });
 
-test('a reviewed migration-pending producer clears only its own arm and is recorded by name', () => {
+test('retired migration producer declarations cannot authorize dispatch', async () => {
   const env = { [MIGRATION_PENDING_ENV]: 'skill-manager-gap-fix' };
-  // The release gate still lists this producer, so its own arm is admitted.
-  assert.equal(MIGRATION_PENDING_PRODUCERS['skill-manager-gap-fix'].arm, 'dispatch');
-  assert.equal(directSubmissionRefusal('dispatch', ['dispatch', '--stdin'], env), null);
-  // The receipt names the producer, so the still-unmigrated path stays attributable.
-  assert.equal(submissionProvenance({ args: [], env, operation: 'dispatch' }), SUBMISSION.MIGRATION_PENDING);
-  assert.deepEqual(submissionDetail({ env, operation: 'dispatch' }),
-    { submission: 'migration-pending', migrationPending: 'skill-manager-gap-fix' });
-  assert.deepEqual(submissionRecord(SUBMISSION.MIGRATION_PENDING, { producer: 'skill-manager-gap-fix' }),
-    { submission: 'migration-pending', migrationPending: 'skill-manager-gap-fix' });
-  // An undeclared id, another arm and no declaration at all keep the orchestrator requirement.
-  assert.ok(directSubmissionRefusal('dispatch', ['dispatch', '--stdin'], { [MIGRATION_PENDING_ENV]: 'unknown-producer' }));
-  assert.ok(directSubmissionRefusal('fork', ['fork', 'mxabc12345'], env));
-  assert.ok(directSubmissionRefusal('dispatch', ['dispatch', '--stdin'], {}));
-  // The declaration is not a general escape hatch: without a match the provenance stays null.
-  assert.equal(submissionProvenance({ args: [], env: {}, operation: 'dispatch' }), null);
-});
-
-test('the migration-pending announcement names the producer and its owner', async () => {
-  const written = [];
-  const write = process.stderr.write;
-  process.stderr.write = chunk => { written.push(String(chunk)); return true; };
-  try {
-    assert.equal(requireOrchestratorSubmission({ operation: 'dispatch', env: { [MIGRATION_PENDING_ENV]: 'skill-manager-gap-fix' } }), true);
-  } finally {
-    process.stderr.write = write;
-  }
-  const announcement = JSON.parse(written.join('').trim().split('\n').find(Boolean));
-  assert.equal(announcement.warning, 'migration-pending-submission');
-  assert.equal(announcement.producer, 'skill-manager-gap-fix');
-  assert.equal(announcement.owner, 'tr-plugin-skill-manager');
-  assert.match(announcement.message, /orchestrate/);
+  assert.deepEqual(MIGRATION_PENDING_PRODUCERS, {});
+  assert.ok(directSubmissionRefusal('dispatch', ['dispatch', '--stdin'], env));
+  assert.equal(submissionProvenance({ env, operation: 'dispatch' }), null);
+  assert.deepEqual(submissionDetail({ env, operation: 'dispatch' }), {});
+  assert.deepEqual(submissionRecord(SUBMISSION.MIGRATION_PENDING, { producer: 'historical' }),
+    { submission: 'migration-pending', migrationPending: 'historical' });
 });
 
 /** The `submission` field of every job record this test started in the isolated store. */

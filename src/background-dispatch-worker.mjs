@@ -6,27 +6,26 @@ import { stopOnTermination, finishCancellation } from './termination.mjs';
 import { reserveCapacity } from './capacity.mjs';
 import { isLocalExecutionNode } from './pool.mjs';
 import { holdHostJob } from './usage-queue.mjs';
-import { runInOrchestratorContext, submissionDetail } from './submission-guard.mjs';
+import { runInOrchestratorContext, submissionRecord, SUBMISSION } from './submission-guard.mjs';
+import { readDetachedAdmission } from './detached-admission.mjs';
 
-stopOnTermination();
-let payload = null;
-let parseError = null;
+// Refuse an unowned entry before starting a job, reserving capacity, or installing a worker scope.
+let payload, packet;
 try {
   payload = JSON.parse(fs.readFileSync(0, 'utf8'));
+  packet = await readDetachedAdmission({ id: process.argv[2], purpose: 'dispatch', request: payload });
 } catch (error) {
-  parseError = error;
+  console.error(JSON.stringify({ ok: false, failureKind: 'submission-bypass', launchPrevented: true, error: error.message }));
+  process.exit(1);
 }
+stopOnTermination();
+const provenance = packet.provenance === SUBMISSION.ORCHESTRATOR ? SUBMISSION.ORCHESTRATOR_ISSUED : packet.provenance;
 const details = {
-  id: process.argv[2],
-  title: payload?.request?.title,
-  task: payload?.request?.prompt,
-  cwd: payload?.request?.cwd,
-  // A detached child cannot hold the in-process marker, so its admission is recorded, never silent.
-  ...submissionDetail({ env: process.env }),
+  id: process.argv[2], title: payload?.request?.title, task: payload?.request?.prompt, cwd: payload?.request?.cwd,
+  ...submissionRecord(provenance, { producer: packet.producer }),
 };
 let job, result, reservation;
 try {
-  if (parseError) throw parseError;
   const { request, controls, model, selection } = payload;
   const dispatch = dispatchRequest(request, controls, model, { background: true });
   const readOnly = readOnlyDispatch(dispatch);
@@ -35,7 +34,7 @@ try {
     if (readOnly) {
       job = startJob('dispatch', { ...details, observerOnly: true });
       process.env.TR_METAHARNESS_JOB = job.job;
-      const placed = await offloadHeldDispatch(dispatch, job.job);
+      const placed = await runInOrchestratorContext(() => offloadHeldDispatch(dispatch, job.job), provenance);
       if (placed.fallbackSafe) reservation = await reserveCapacity(job.job, { readOnly: true });
       else result = placed;
     } else {
@@ -50,7 +49,7 @@ try {
     process.env.TR_METAHARNESS_JOB = job.job;
     // This worker runs the job the operator already submitted through the orchestrator's dispatch launch.
     // The orchestrator context authorizes the one internal launch; the worker itself cannot submit a new job.
-    result = await runInOrchestratorContext(() => runDispatch(dispatch, { jobId: job.job, selection }));
+    result = await runInOrchestratorContext(() => runDispatch(dispatch, { jobId: job.job, selection }), provenance);
     if (result.execution?.remote && result.job) result.execution = { ...result.execution, remoteJob: result.job };
   }
 } catch (error) {

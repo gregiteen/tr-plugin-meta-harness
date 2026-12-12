@@ -97,6 +97,14 @@
     "handler": "cli.mjs",
     "subcommands": [
       {
+        "name": "peer-admission-status",
+        "description": "Report the supported verified Mesh admission protocol",
+        "effect": "read",
+        "output": "json",
+        "terminal_only": true,
+        "args": []
+      },
+      {
         "name": "profile-study-start",
         "description": "Validate and save a multilingual repeated Lesson Review study plan",
         "effect": "write",

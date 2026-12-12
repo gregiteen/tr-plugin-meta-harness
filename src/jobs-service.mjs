@@ -17,6 +17,8 @@ import { headCommit, isDirty, isGitRepo } from './worktree.mjs';
 import { heldForCapacity } from './capacity.mjs';
 import { meshCheckoutPath, validPlacementRepository } from './mesh-checkout.mjs';
 import { manualOrchestrationRefusal } from './configuration.mjs';
+import { isOrchestratorContext, runInOrchestratorContext, SUBMISSION } from './submission-guard.mjs';
+import { verifyPeerJobAdmission, peerJobActionRequiresAdmission } from './peer-admission.mjs';
 
 export function jobError(status, message) {
   return Object.assign(new Error(message), { status });
@@ -107,9 +109,10 @@ async function createPlacedOrchestration(body) {
   const identity = { projectId, revision, ...(provision ? { repository } : {}) };
   const argv = ['node', 'total-recall', 'meta-harness', ...replayArguments(args, cwd), '--node', 'local'];
   const entry = new URL('../cli.mjs', import.meta.url).href;
-  return launchDetachedJob(id => ['--input-type=module', '-e',
-    `import(${JSON.stringify(entry)}).then(m=>m.run(${JSON.stringify(argv)},${JSON.stringify({ backgroundJobId: id, placementAdmission: identity })}))`],
-  { key });
+  const child = new URL('./detached-admission.mjs', import.meta.url).href;
+  return runInOrchestratorContext(() => launchDetachedJob(id => ['--input-type=module', '-e',
+    `Promise.all([import(${JSON.stringify(entry)}),import(${JSON.stringify(child)})]).then(([m,a])=>a.runDetachedCommand(${JSON.stringify(argv)},${JSON.stringify(id)},${JSON.stringify(identity)},m.run)).catch(e=>{console.error(e.message);process.exitCode=1})`],
+  { key, admission: { purpose: 'placement', request: [argv, identity] } }));
 }
 
 function recoveryReason(recovery) {
@@ -155,7 +158,7 @@ export async function createDispatchJob(body, { launch = launchBackgroundDispatc
     // An invalid request is a refusal the caller can act on, never a server failure.
     throw error.status ? error : jobError(400, error.message);
   }
-  const launchResult = await launch(request, { selection });
+  const launchResult = await runInOrchestratorContext(() => launch(request, { selection }));
   if (!launchResult.held) return { job_id: launchResult.job };
   const recovery = heldForCapacity(launchResult.job, launchResult.capacity);
   return { job_id: launchResult.job, state: 'queued', recovery, hold_reason: recoveryReason(recovery) };
@@ -189,7 +192,8 @@ export async function submitLessonOrchestration(body, {
     return { ok: true, job, reused: true };
   }
   const worker = fileURLToPath(new URL('./lesson-orchestration-worker.mjs', import.meta.url));
-  return launch(id => [worker, id], { key, input: JSON.stringify({ cwd: workdir, goal, lesson: { commandName, fingerprint } }) });
+  const input = JSON.stringify({ cwd: workdir, goal, lesson: { commandName, fingerprint } });
+  return runInOrchestratorContext(() => launch(id => [worker, id], { key, input, admission: { purpose: 'lesson', request: JSON.parse(input) } }));
 }
 
 async function loadJob(id, job = exactJob(id)) {
@@ -305,7 +309,13 @@ function eventBatch(snapshot, cursor) {
 }
 
 /** This exact owner operation runs locally and on a selected Mesh peer. */
+export async function runVerifiedPeerJobAction(action, args, packet) {
+  await verifyPeerJobAdmission(action, args, packet);
+  return runInOrchestratorContext(() => runJobAction(action, args), SUBMISSION.ORCHESTRATOR_ISSUED);
+}
+
 export async function runJobAction(action, args) {
+  if (peerJobActionRequiresAdmission(action) && !isOrchestratorContext()) throw jobError(403, 'Verified orchestration owner required for job creation.');
   if (action === 'create') return createDispatchJob(args);
   if (action === 'orchestrate-placement') return createPlacedOrchestration(args);
   if (action === 'workspace') {

@@ -7,16 +7,18 @@ import { configDir } from './paths.mjs';
 import { exactJob, newJobId } from './jobs.mjs';
 import { readOnlyDispatch, validateDispatchRequest } from './dispatch-request.mjs';
 import { dispatchWithReceipt } from './dispatch.mjs';
-import { runInOrchestratorContext, orchestratorMarker } from './submission-guard.mjs';
+import { runInOrchestratorContext, orchestratorMarker, isOrchestratorContext } from './submission-guard.mjs';
 import { briefPathRefusal } from './brief-paths.mjs';
 import { isLocalExecutionNode } from './pool.mjs';
-import { submissionEnvironment } from './submission-guard.mjs';
+import { submissionProvenance, migrationPendingProducer, SUBMISSION } from './submission-guard.mjs';
+import { detachedEnvelope } from './detached-admission.mjs';
 
 /** Reserve the familiar job log and wait only for the detached owner's PID receipt. */
-export async function launchDetachedJob(args, { input = null, key, env = process.env } = {}) {
+export async function launchDetachedJob(args, { input = null, key, env = process.env, admission } = {}) {
   if (process.env.TR_META_HARNESS_RUN) {
     throw Object.assign(new Error('A managed worker cannot submit Metaharness jobs.'), { status: 403 });
   }
+  if (!admission || !isOrchestratorContext()) throw Object.assign(new Error('Detached jobs require an owning admission.'), { status: 403 });
   if (key !== undefined && (typeof key !== 'string' || !/^[a-f0-9]{32}$/.test(key))) {
     throw new Error('Invalid background job key');
   }
@@ -32,13 +34,15 @@ export async function launchDetachedJob(args, { input = null, key, env = process
   }
   try {
     const child = spawn(process.execPath, args(id), {
-      detached: true, stdio: [input === null ? 'ignore' : 'pipe', output, output], env,
+      detached: true, stdio: [input === null ? 'ignore' : 'pipe', output, output, 'pipe'], env,
     });
     if (input !== null) {
       child.stdin.on('error', () => {});
       child.stdin.end(input);
     }
     await new Promise((resolve, reject) => { child.once('spawn', resolve); child.once('error', reject); });
+    child.stdio[3].on('error', () => {});
+    child.stdio[3].end(JSON.stringify(detachedEnvelope({ ...admission, id, pid: child.pid })));
     for (;;) {
       const owned = exactJob(id);
       if (owned?.record.pid === child.pid) {
@@ -60,10 +64,12 @@ export async function launchDetachedJob(args, { input = null, key, env = process
 export function launchBackgroundDispatch(request, { controls = {}, model, selection, submission } = {}) {
   const input = JSON.stringify({ request, controls, model, selection });
   const worker = fileURLToPath(new URL('./background-dispatch-worker.mjs', import.meta.url));
-  // The detached worker cannot hold the in-process marker: the admission travels as the named context value
-  // and the worker records that provenance in its job receipt.
+  const provenance = submissionProvenance({ operation: 'dispatch' });
+  // HTTP callers enter an explicit owner scope before reaching this launcher; raw options grant nothing.
+  if (!isOrchestratorContext() || !provenance || submission && submission !== provenance) throw Object.assign(new Error('Verified dispatch owner required.'), { status: 403 });
   return launchDetachedJob(id => [worker, id], { input, key: request?.backgroundKey,
-    env: submission ? submissionEnvironment(submission) : undefined });
+    admission: { purpose: 'dispatch', request: JSON.parse(input), provenance,
+      producer: migrationPendingProducer({ operation: 'dispatch' })?.id } });
 }
 
 export function dispatchRequest(body, controls, model, { background } = {}) {
