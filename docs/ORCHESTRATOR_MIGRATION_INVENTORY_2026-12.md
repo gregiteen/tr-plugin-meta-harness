@@ -2,6 +2,11 @@
 
 ## Current boundary update — December 12, 2026
 
+### Native producer migration — December 12, 19:52 UTC
+
+The active direct CLI producers identified in the December 12 audit have now been replaced in source: Core Lesson Fix and CLI Curator use a one-use, workspace/model-bound native selection and keep their deterministic IDs; Google Accounts uses the bounded included-plan research owner and passes its structured schema; Publisher uses the exact local subscription read owner and safely copies only bounded, named input files into a disposable containment checkout; Code Quality uses its persisted reservation owner and verifies an exact retained commit in its reserved worktree, without automatic publication. Skill Manager migrated in the preceding slice. Host-held native maintenance follows the original queue owner, including terminal attempt receipts. The proposed Core paid-fallback flag was unsupported by the dispatch schema and remains a separate billing-policy change; these migrations enforce included-only usage. The native owner APIs are trusted installed-plugin interfaces, not public authorization flags. Source-level tests passed; installed end-to-end smoke, full clean gates, synchronized releases and fleet activation are still open.
+
+
 The prior bare issued-context and migration-pending declarations below are historical; they no longer grant authority.
 The current candidate scopes local ownership, passes detached request identity on an inherited parent channel, and verifies
 Mesh requests against the existing Auth-owned Mesh trust credential, exact destination and request, short expiry, and

@@ -45,6 +45,25 @@ function changedJob({ cwd, git }, filename = 'job.txt') {
   return { cwd, branch, baseCommit, commit, author: 'codex', task: 'fixture work' };
 }
 
+test('a retained quality repair keeps its exact local branch and never runs publication', async t => {
+  const { cwd, git } = repo(t, { remote: false });
+  const initial = git('rev-parse', 'HEAD').trim();
+  const result = await dispatchWithReceipt({ cwd, agent: 'dsh', prompt: 'repair fixture', permissions: { read: true, write: true } }, {
+    manageWrites: true, retainOnly: true, usagePolicy: async () => ({ enabled: false }), record: async () => ({}),
+    dispatchFn: async request => {
+      fs.writeFileSync(path.join(request.cwd, 'repair.txt'), 'fixture repair');
+      return { ok: true };
+    },
+    reviewFn: async () => assert.fail('A retained repair cannot invoke publication closeout'),
+  });
+  assert.equal(result.ok, true);
+  assert.match(result.branch, /^meta-harness\/dispatch-/);
+  assert.equal(result.baseCommit, initial);
+  assert.equal(git('rev-parse','HEAD').trim(), initial);
+  assert.equal(git('rev-parse',result.branch).trim(), result.commit);
+  assert.equal(fs.existsSync(path.join(cwd,'repair.txt')), false);
+});
+
 test('managed dispatch publishes only the reviewed patch to the remote default before deleting its branch', async t => {
   const { cwd, git, remoteGit } = repo(t);
   const initial = remoteGit('rev-parse', 'HEAD').trim();

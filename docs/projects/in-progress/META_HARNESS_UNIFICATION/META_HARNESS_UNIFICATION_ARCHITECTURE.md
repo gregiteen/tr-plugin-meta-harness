@@ -834,3 +834,8 @@ The routing decision records whether a managed turn was prevented. An empty exac
 ## December 11 manual reconciliation
 
 The queue retains explicit review constraints, planner receipts and earlier saved checkpoints across prelaunch quota refusals. Historical route aliases resolve through terminal receipts and fail closed on ambiguity. Worktree removal verifies registration and honors Git refusal. Manual orchestration policy is checked at retry and mesh reservation boundaries. Divergent historical implementations are archived rather than blindly layered onto the current contracts.
+
+
+### December 12 native producer ownership migration
+
+Core Lesson Fix and CLI Curator preserve the exact selected subscription model, existing deterministic job key and durable hold owner using the one-use native selection API. Google Accounts passes its bounded one-turn structured schema to the native research owner. Publisher uses an exact local model and named private scratch files, copied into containment only after validation. Code Quality reads the canonical reserved case, isolates the repair and retains its exact commit for the original independent gate; no automatic publication. No caller-declared authorization flag is accepted. Paid fallback, installed fleet proof and synchronized deployment remain separate acceptance gates.

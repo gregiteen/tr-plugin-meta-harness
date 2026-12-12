@@ -496,6 +496,19 @@ export function inspectBackgroundDispatch(id, { now = Date.now(), isAlive = pidA
   return { state: now - fs.statSync(log).mtimeMs < 15_000 ? 'starting' : 'orphaned' };
 }
 
+/** Native caller observation follows a capacity-held dispatch's durable queue owner, not its initial log. */
+export async function inspectOwnedBackgroundDispatch(id, { inspect = inspectBackgroundDispatch,
+  lookup, outcome, exact = exactJob } = {}) {
+  const observed = inspect(id);
+  if (observed.state !== 'finished' || !observed.result?.held) return observed;
+  const queue = await import('./usage-queue.mjs');
+  const owned = await (lookup || queue.hostAdmissionJob)(id);
+  if (!owned) return { state: 'orphaned' };
+  if (['waiting', 'running'].includes(owned.status)) return { state: 'running' };
+  const terminal = owned.status === 'completed' && owned.attemptJobId ? exact(owned.attemptJobId)?.result : null;
+  return { state: 'finished', result: terminal || (outcome || queue.hostAdmissionResult)(owned) };
+}
+
 function jobRunning(directory, id, files, isAlive) {
   const pids = [];
   if (files.includes(`${id}.pid`)) {

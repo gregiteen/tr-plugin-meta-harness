@@ -1204,3 +1204,8 @@ Metaharness 0.5.61 binds the approved model to the native session request for in
 ## December 11 manual reconciliation
 
 The December 11 manual reconciliation restored 77 original refs into an independent verification repository. Divergent branches include older overlapping implementations and unresolved experiments; they must remain recoverable, not be represented as fully merged. Native non-Codex gate adapters depend on missing Core callbacks; exact planner effort, live model inventory, alternative retained-handoff publication, and intake/performance extensions require separate integration. An unsupported Core paid-fallback field and legacy direct Lesson Fix submission remain outside this release. No provider jobs were launched.
+
+
+### December 12 native producer ownership migration
+
+Core Lesson Fix and CLI Curator preserve the exact selected subscription model, existing deterministic job key and durable hold owner using the one-use native selection API. Google Accounts passes its bounded one-turn structured schema to the native research owner. Publisher uses an exact local model and named private scratch files, copied into containment only after validation. Code Quality reads the canonical reserved case, isolates the repair and retains its exact commit for the original independent gate; no automatic publication. No caller-declared authorization flag is accepted. Paid fallback, installed fleet proof and synchronized deployment remain separate acceptance gates.

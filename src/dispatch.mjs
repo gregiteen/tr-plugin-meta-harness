@@ -18,6 +18,7 @@ import { enforceVelocityCircuitBreaker } from './alerts.mjs';
 import { roleModelRefusal, routingProfileName } from './model-policy.mjs';
 import { readMetaharnessConfiguration, routingProfiles } from './configuration.mjs';
 import { commandPermissions } from './dispatch-request.mjs';
+import { publisherInputs } from './publisher-inputs.mjs';
 import { ORCHESTRATION_COMMAND, SUBMISSION_BYPASS, requireDispatchAdmission } from './submission-guard.mjs';
 
 export function allowsIncludedDispatch(agent, policy) {
@@ -32,7 +33,7 @@ async function findIncludedRoute(request) {
 export async function dispatchWithReceipt(request, { dispatchFn, reviewFn, node = request.node || 'local', role, complexityScore, escalatedFrom, includedUsageOnly = false,
   record = recordRunReceipt, replay, retryId, manageWrites = false, validateModel, usagePolicy = readIncludedPolicy, admit = includedAdmission,
   admitOpenRouter = openRouterAdmission, enforceBreaker = enforceVelocityCircuitBreaker, includedRoute = findIncludedRoute,
-  configuration, selection, exactModel, orchestratorMarker: marker } = {}) {
+  configuration, selection, exactModel, publisherScratch = false, retainOnly = false, orchestratorMarker: marker } = {}) {
   const started = Date.now();
   // Metaharness orchestrates every job. A submission without the module-private orchestrator marker is a
   // direct bypass; the shared guard refuses it at the tool layer with a distinct failureKind and names the command.
@@ -141,12 +142,14 @@ export async function dispatchWithReceipt(request, { dispatchFn, reviewFn, node 
     }
     result = cancellationResult() || result;
     if (!result) {
+      if (publisherScratch) publisherInputs(request.cwd, request.agent);
       if (contain || ownWrites) {
         branch = ownWrites ? `meta-harness/dispatch-${randomUUID()}` : null;
         if (branch) baseCommit = headCommit(request.cwd);
         const prefix = ownWrites ? 'meta-harness-dispatch-' : 'meta-harness-readonly-';
         scratch = gitWorkspace ? createWorktree(request.cwd, { ...(branch ? { branch, ref: baseCommit } : {}), prefix })
           : fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+        if (publisherScratch && contain) publisherInputs(request.cwd, request.agent, scratch);
         effective = { ...effective, ...(branch ? { branch } : {}), cwd: scratch, contextCwd: request.contextCwd || request.cwd, isolated: true };
       }
       result = dispatchFn ? await dispatchFn(effective) : await executeOnNode(node, { ...effective, operation: 'dispatch' });
@@ -186,7 +189,7 @@ export async function dispatchWithReceipt(request, { dispatchFn, reviewFn, node 
       }
     }
   }
-  if (ownWrites && branch && result.ok) {
+  if (ownWrites && branch && result.ok && !retainOnly) {
     const closeout = await closeOutJob({ cwd: request.cwd, branch, baseCommit, commit: result.commit, author: request.agent,
       task: request.contextTask || request.prompt, evidence: { goalCheck: result.goalCheck }, dispatchFn, reviewFn,
       allowUnknownAuth: request.allowUnknownAuth === true, includedUsageOnly: includedUsageOnly || request.includedPlanOnly === true, retryId });

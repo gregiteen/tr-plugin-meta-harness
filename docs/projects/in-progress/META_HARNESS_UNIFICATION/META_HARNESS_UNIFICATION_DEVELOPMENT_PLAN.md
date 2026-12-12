@@ -798,3 +798,8 @@ Reproduce the UUID title with a saved parent and retry. Verify the queue, live a
 ## December 11 manual reconciliation
 
 The recovered changes are committed on main and targeted regressions pass. Run the full local quality gate and package contract checks, verify an independent archive of every remaining remote branch tip, push main without force, then remove only remote refs whose tips still match the verified archive. Keep installation activation and cross-node rollout separate until explicitly resumed. Deferred experiments remain in the recovery inventory.
+
+
+### December 12 native producer ownership migration
+
+Core Lesson Fix and CLI Curator preserve the exact selected subscription model, existing deterministic job key and durable hold owner using the one-use native selection API. Google Accounts passes its bounded one-turn structured schema to the native research owner. Publisher uses an exact local model and named private scratch files, copied into containment only after validation. Code Quality reads the canonical reserved case, isolates the repair and retains its exact commit for the original independent gate; no automatic publication. No caller-declared authorization flag is accepted. Paid fallback, installed fleet proof and synchronized deployment remain separate acceptance gates.

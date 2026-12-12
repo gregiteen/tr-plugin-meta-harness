@@ -12,6 +12,7 @@ import { briefPathRefusal } from './brief-paths.mjs';
 import { isLocalExecutionNode } from './pool.mjs';
 import { submissionProvenance, migrationPendingProducer, SUBMISSION } from './submission-guard.mjs';
 import { detachedEnvelope } from './detached-admission.mjs';
+import { reservedGateRepair, matchesGateRepair } from './gate-repair-owner.mjs';
 
 /** Reserve the familiar job log and wait only for the detached owner's PID receipt. */
 export async function launchDetachedJob(args, { input = null, key, env = process.env, admission } = {}) {
@@ -102,9 +103,19 @@ function dispatchControlsForPeer(request) {
     'questionTimeoutMs', 'resultSchema'].filter(name => request[name] !== undefined).map(name => [name, request[name]]));
 }
 
-export function runDispatch(request, { jobId, selection, retryId } = {}) {
-  const exactModel = selection && request.offloaded === true ? request.model : undefined;
+export async function runDispatch(request, { jobId, selection, retryId, readRepair = reservedGateRepair } = {}) {
+  const exactModel = selection && (request.offloaded === true || selection.exactModel === request.model) ? request.model : undefined;
   const node = isLocalExecutionNode(request.node) ? 'local' : request.node;
+  const gateRepair = selection?.gateRepair;
+  if (gateRepair) {
+    let contract;
+    try { contract = await readRepair(gateRepair.caseId); } catch { /* fail closed */ }
+    if (node !== 'local' || request.cwd !== gateRepair.cwd || request.prompt !== gateRepair.goal ||
+        request.permissions?.write !== true || !request.includedPlanOnly ||
+        !matchesGateRepair(contract, gateRepair, retryId || jobId)) {
+      return { ok: false, failureKind: 'workspace', launchPrevented: true, error: 'The reserved gate repair changed or lost its owner.' };
+    }
+  }
   if (node === 'local') {
     // A read-only brief that names a missing file is refused before any agent starts.
     const refusal = briefPathRefusal(request);
@@ -116,13 +127,13 @@ export function runDispatch(request, { jobId, selection, retryId } = {}) {
   const progressFile = node === 'local'
     ? path.join(configDir(), 'jobs', `${jobId || `dispatch-${Date.now().toString(36)}-${request.agent}`}.events.jsonl`)
     : undefined;
-  const edits = request.permissions?.write === true ? 'reviewed and pushed to the default branch on success'
+  const edits = gateRepair ? 'retained for Code Quality verification, never pushed' : request.permissions?.write === true ? 'reviewed and pushed to the default branch on success'
     : 'discarded; pass permissions {"read":true,"write":true}, or use route --execute, to preserve them';
   if (progressFile) console.error(JSON.stringify({ progress: progressFile, agent: request.agent, edits }));
   // A request's role (repair for System Monitor alerts) sets its model policy; the agent never sees it.
   const { role, ...launch } = request;
   return dispatchWithReceipt({ ...launch, ...(progressFile ? { jobId, progressFile } : {}),
     ...(selection ? { contextCwd: selection.cwd, contextLayer: selection.layer } : {}) },
-  { node, role: role || 'Dispatch', manageWrites: true, includedUsageOnly: Boolean(selection), exactModel, retryId,
+  { node, role: role || 'Dispatch', manageWrites: true, includedUsageOnly: Boolean(selection), exactModel, retryId, publisherScratch: selection?.publisherScratch === true, retainOnly: Boolean(gateRepair),
     orchestratorMarker: orchestratorMarker() });
 }

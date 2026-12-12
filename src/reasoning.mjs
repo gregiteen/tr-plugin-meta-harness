@@ -14,6 +14,7 @@ import { validateDispatchRequest, readOnlyDispatch } from './dispatch-request.mj
 import { manualOrchestrationRefusal } from './configuration.mjs';
 import { launchBackgroundDispatch } from './background-dispatch.mjs';
 import { exactJob } from './jobs.mjs';
+import { publisherInputs } from './publisher-inputs.mjs';
 import { setTimeout as delay } from 'node:timers/promises';
 
 
@@ -28,7 +29,7 @@ export async function submitBoundedResearch(body, { launch = launchBackgroundDis
   if (refusal) return refusal;
   if (process.env.TR_META_HARNESS_RUN) return { ok: false, failureKind: 'worker-submission', launchPrevented: true };
   const fields = new Set(['agent', 'model', 'cwd', 'prompt', 'timeoutMs', 'maxTurns', 'maxTokens', 'internalReasoning',
-    'includedPlanOnly', 'permissions', 'resultSchema']);
+    'includedPlanOnly', 'permissions', 'resultSchema', 'goal']);
   if (!body || Object.keys(body).some(key => !fields.has(key)) || body.internalReasoning !== true ||
       body.includedPlanOnly !== true || body.maxTurns !== 1 || !readOnlyDispatch(body)) {
     return { ok: false, failureKind: 'submission-bypass', launchPrevented: true, error: 'Bounded research requires a single read-only included-plan reasoning turn.' };
@@ -37,8 +38,13 @@ export async function submitBoundedResearch(body, { launch = launchBackgroundDis
   try {
     request = validateDispatchRequest({ ...body, role: 'Reasoning' });
   } catch (error) { return { ok: false, failureKind: 'request', launchPrevented: true, error: error.message }; }
+  return observeBounded(request, { launch, lookup, pause, now });
+}
+
+async function observeBounded(request, { launch = launchBackgroundDispatch, lookup = exactJob,
+  pause = delay, now = Date.now, selection } = {}) {
   return runInOrchestratorContext(async () => {
-    const receipt = await launch(request);
+    const receipt = await launch(request, { selection });
     if (receipt.held || receipt.ok === false) return receipt;
     const deadline = now() + (request.timeoutMs ?? 180_000) + 60_000;
     while (now() < deadline) {
@@ -47,14 +53,37 @@ export async function submitBoundedResearch(body, { launch = launchBackgroundDis
       if (receipt.pid) {
         try { process.kill(receipt.pid, 0); } catch (error) {
           if (error.code !== 'ESRCH') throw error;
-          return lookup(receipt.job)?.result ?? { ok: false, job: receipt.job, failureKind: 'lost', error: 'Research owner stopped without a terminal receipt.' };
+          return lookup(receipt.job)?.result ?? { ok: false, job: receipt.job, failureKind: 'lost', error: 'Read-only owner stopped without a terminal receipt.' };
         }
       }
       await pause(250);
     }
     return { ok: false, job: receipt.job, failureKind: 'observation-timeout', recoverable: true,
-      error: 'Research result remains owned by the recorded job; inspect its receipt before retrying.' };
+      error: 'Result remains owned by the recorded job; inspect its receipt before retrying.' };
   });
+}
+
+/** Publisher text and image inspection: exact local subscription model, bounded turns,
+ * private disposable inputs, no writes/sends/destructive permissions, no quota replay.
+ */
+export async function submitPublisherRead(body, { manualRefusal = manualOrchestrationRefusal, ...dependencies } = {}) {
+  const refusal = await manualRefusal();
+  if (refusal) return refusal;
+  if (process.env.TR_META_HARNESS_RUN) return { ok: false, failureKind: 'worker-submission', launchPrevented: true };
+  const allowed = new Set(['agent','model','cwd','prompt','maxTurns','timeoutMs']);
+  if (!body || Object.keys(body).some(key => !allowed.has(key)) ||
+      !['codex','claude','agy'].includes(body.agent) || typeof body.model !== 'string' || !body.model.trim() ||
+      !Number.isInteger(body.maxTurns) || body.maxTurns < 1 || body.maxTurns > 8 ||
+      !Number.isInteger(body.timeoutMs) || body.timeoutMs < 1 || body.timeoutMs > 420_000) {
+    return { ok: false, failureKind: 'submission-bypass', launchPrevented: true, error: 'Publisher requires a bounded exact local read-only model request.' };
+  }
+  let request;
+  try {
+    const cwd = publisherInputs(body.cwd, body.agent);
+    request = validateDispatchRequest({ ...body, cwd, includedPlanOnly: true, queueIfExhausted: false,
+      permissions: { read: true, write: false, send: false, destructive: false } });
+  } catch (error) { return { ok: false, failureKind: 'request', launchPrevented: true, error: error.message }; }
+  return observeBounded(request, { ...dependencies, selection: { cwd: request.cwd, exactModel: request.model, publisherScratch: true } });
 }
 
 // One reasoning generation is bounded; the reasoning config may lower or raise it.
@@ -334,17 +363,51 @@ export function callIncludedPlanRuntime(prompt, system, config, dependencies) {
 }
 
 /** Select a repair target from the remaining bindings approved by the Lesson Fix caller. */
-export async function selectLessonFixTarget(task, { cwd, approvedPairs, ...constraints } = {}) {
+const selectedMaintenance = new WeakMap();
+const maintenanceRefusal = error => ({ ok: false, failureKind: 'submission-bypass', launchPrevented: true, error });
+
+export async function selectLessonFixTarget(task, { cwd, approvedPairs, ...constraints } = {}, { route = routeTask } = {}) {
   if (!Array.isArray(approvedPairs) || !approvedPairs.length ||
       approvedPairs.some(pair => typeof pair?.harness !== 'string' || !pair.harness || typeof pair.model !== 'string' || !pair.model)) {
     return { ok: false, selected: null, model: null, deferred: null, failureKind: 'not-ready',
       error: 'Lesson Fix requires approved exact harness and model pairs.' };
   }
-  return routeTask(task, {
+  const selection = await route(task, {
     ...constraints, cwd, approvedPairs, agent: undefined, node: 'local', role: 'Lesson Fix',
     availableHarnesses: approvedPairs.map(pair => pair.harness).filter(harness => !constraints.availableHarnesses || constraints.availableHarnesses.includes(harness)),
     includedPlanOnly: true, allowUnknownAuth: false, permissions: { read: true, write: true },
   });
+  if (selection?.ok === true && typeof cwd === 'string' &&
+      approvedPairs.some(pair => pair.harness === selection.selected && pair.model === selection.model)) {
+    selectedMaintenance.set(selection, { cwd: path.resolve(cwd), agent: selection.selected, model: selection.model, expires: Date.now() + 120_000 });
+  }
+  return selection;
+}
+
+/** A trusted installed Core caller may submit a selected maintenance job once.
+ * The exact selector object is process-local authority, not a JSON claim or caller flag.
+ * The original deterministic job key and included-plan billing contract survive detachment.
+ */
+export async function submitSelectedMaintenance(body, selection, { launch = launchBackgroundDispatch,
+  manualRefusal = manualOrchestrationRefusal } = {}) {
+  const refusal = await manualRefusal();
+  if (refusal) return refusal;
+  if (process.env.TR_META_HARNESS_RUN) return maintenanceRefusal('Managed workers cannot submit maintenance jobs.');
+  const owner = selection && selectedMaintenance.get(selection);
+  const allowed = new Set(['agent', 'model', 'cwd', 'prompt', 'backgroundKey', 'includedPlanOnly', 'queueIfExhausted', 'permissions']);
+  if (!owner || owner.expires < Date.now() || !body || Object.keys(body).some(key => !allowed.has(key)) ||
+      typeof body.cwd !== 'string' || !path.isAbsolute(body.cwd) || owner.cwd !== path.resolve(body.cwd) ||
+      owner.agent !== body.agent || owner.model !== body.model || body.includedPlanOnly !== true ||
+      body.queueIfExhausted !== false || !/^[a-f0-9]{32}$/.test(body.backgroundKey || '') ||
+      body.permissions?.read !== true || body.permissions?.write !== true || body.permissions.send || body.permissions.destructive) {
+    return maintenanceRefusal('A fresh exact included-plan maintenance selection and deterministic job key are required.');
+  }
+  let request;
+  try { request = validateDispatchRequest(body, { background: true }); }
+  catch (error) { return maintenanceRefusal(error.message); }
+  // Consume only after request validation, synchronously before handing off to the child.
+  selectedMaintenance.delete(selection);
+  return runInOrchestratorContext(() => launch(request, { selection: { cwd: request.cwd, exactModel: request.model } }));
 }
 
 export async function callLocalRuntimeRaw(messages, config, _tools, dependencies) {

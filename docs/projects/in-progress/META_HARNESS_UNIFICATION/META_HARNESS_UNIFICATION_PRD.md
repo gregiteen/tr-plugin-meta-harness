@@ -720,3 +720,8 @@ An admitted peer must be able to run a read-only job when the other peer cannot 
 ## December 11 manual reconciliation
 
 Release 0.5.68 must preserve retained work and original plan identity, fail closed on uncertain route ownership and worktree removal, and require explicit approval for same-family review. Manual-only mode must reject automatic retries and mesh placement before claiming work. Preserve all old branch and stash objects in independently verified archives; do not silently enable paid fallback or dormant automation.
+
+
+### December 12 native producer ownership migration
+
+Core Lesson Fix and CLI Curator preserve the exact selected subscription model, existing deterministic job key and durable hold owner using the one-use native selection API. Google Accounts passes its bounded one-turn structured schema to the native research owner. Publisher uses an exact local model and named private scratch files, copied into containment only after validation. Code Quality reads the canonical reserved case, isolates the repair and retains its exact commit for the original independent gate; no automatic publication. No caller-declared authorization flag is accepted. Paid fallback, installed fleet proof and synchronized deployment remain separate acceptance gates.

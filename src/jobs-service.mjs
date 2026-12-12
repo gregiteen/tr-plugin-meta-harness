@@ -17,6 +17,7 @@ import { headCommit, isDirty, isGitRepo } from './worktree.mjs';
 import { heldForCapacity } from './capacity.mjs';
 import { meshCheckoutPath, validPlacementRepository } from './mesh-checkout.mjs';
 import { manualOrchestrationRefusal } from './configuration.mjs';
+import { reservedGateRepair } from './gate-repair-owner.mjs';
 import { isOrchestratorContext, runInOrchestratorContext, SUBMISSION } from './submission-guard.mjs';
 import { verifyPeerJobAdmission, peerJobActionRequiresAdmission } from './peer-admission.mjs';
 
@@ -162,6 +163,35 @@ export async function createDispatchJob(body, { launch = launchBackgroundDispatc
   if (!launchResult.held) return { job_id: launchResult.job };
   const recovery = heldForCapacity(launchResult.job, launchResult.capacity);
   return { job_id: launchResult.job, state: 'queued', recovery, hold_reason: recoveryReason(recovery) };
+}
+
+/** Only the canonical Code Quality reservation can launch an isolated, retained repair. */
+export async function submitGateRepair(caseId, { load = reservedGateRepair, launch = launchBackgroundDispatch,
+  lookup = exactJob, manualRefusal = manualOrchestrationRefusal, route } = {}) {
+  const refusal = await manualRefusal();
+  if (refusal) return refusal;
+  if (process.env.TR_META_HARNESS_RUN || !/^[a-f0-9]{24}$/.test(caseId || '')) {
+    return { ok: false, failureKind: 'submission-bypass', launchPrevented: true };
+  }
+  let contract;
+  try { contract = await load(caseId); }
+  catch (error) { return { ok: false, failureKind: 'workspace', launchPrevented: true, error: error.message }; }
+  const { cwd, key, goal, revision, branch } = contract;
+  if (contract.caseId !== caseId || !/^[a-f0-9]{32}$/.test(key || '') ||
+      !/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(revision || '') || branch !== 'codex/quality-' + caseId) {
+    return { ok: false, failureKind: 'workspace', launchPrevented: true, error: 'Invalid canonical repair reservation.' };
+  }
+  const job = 'request-' + key;
+  if (lookup(job)) return { ok: true, job, reused: true };
+  route ??= (await import('./router.mjs')).routeTask;
+  const selected = await route(goal, { cwd, role: 'Repair', node: 'local', includedPlanOnly: true,
+    permissions: { read: true, write: true } });
+  if (!selected?.ok || !selected.selected || !selected.model) return { ...selected, ok: false, launchPrevented: true };
+  const request = validateDispatchRequest({ agent: selected.selected, model: selected.model, cwd, prompt: goal, backgroundKey: key,
+    timeoutMs: 480_000, maxTurns: 20, maxTokens: 24000, includedPlanOnly: true, queueIfExhausted: false, role: 'Repair',
+    permissions: { read: true, write: true, send: false, destructive: false } }, { background: true });
+  return runInOrchestratorContext(() => launch(request, { selection: { cwd, exactModel: request.model,
+    gateRepair: { caseId, cwd, revision, branch, goal } } }));
 }
 
 /** In-process owner operation for durable, scoped Lesson Review follow-ups. */
