@@ -187,6 +187,10 @@ test('manual-only mode refuses automatic submissions and stops the usage drain',
   assert.equal((await cli(['usage-drain', '--json'])).status, 'idle');
   const direct = await orchestrateGoal('automatic in-process work');
   assert.equal(direct.failureKind, 'manual-orchestration-only');
+  const { retryIncludedJob } = await import('../src/usage-queue.mjs');
+  assert.equal((await retryIncludedJob('no-live-retry')).failureKind, 'manual-orchestration-only');
+  const { runJobAction } = await import('../src/jobs-service.mjs');
+  await assert.rejects(runJobAction('orchestrate-placement', {}), { status: 403 });
   const missingTask = await cli(['orchestrate', '--manual', '--json']);
   assert.match(missingTask.error, /requires a task description/);
 });

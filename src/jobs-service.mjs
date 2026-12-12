@@ -91,6 +91,8 @@ async function planPlacementWorkspace({ projectId, revision, repository, key }) 
 }
 
 async function createPlacedOrchestration(body) {
+  const refusal = await manualOrchestrationRefusal();
+  if (refusal) throw jobError(403, refusal.error);
   if (process.env.TR_META_HARNESS_RUN) throw jobError(403, 'A managed worker cannot submit Metaharness jobs.');
   const { args, key, projectId, revision, repository, workspace: expected } =
     jobBody(body, ['args', 'key', 'projectId', 'revision', 'repository', 'workspace']);
