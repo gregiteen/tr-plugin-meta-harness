@@ -183,6 +183,15 @@ export async function run(argv = [], { backgroundJobId, placementAdmission } = {
       return;
     }
   }
+  // Refuse before reservation, receipt creation or child launch on every direct entry path.
+  if (!help) {
+    const bypass = directSubmissionRefusal(command, args);
+    if (bypass) {
+      process.exitCode = 1;
+      console.log(JSON.stringify(bypass));
+      return;
+    }
+  }
   if (!backgroundJobId && executes && !detached && !['fork', 'resume'].includes(command) &&
       !args.some(arg => arg === '--help' || arg === '-h') &&
       (['dispatch', 'review'].includes(command) || parseArguments(args).positional.length > 0)) {

@@ -3,13 +3,12 @@
  *
  * `route --execute`, `coordinate --execute`, `dispatch`, `resume`, `fork` and `usage-retry` drive workers
  * directly. They may run only from inside an orchestration, which holds an explicit non-spoofable marker.
- * A module-private symbol is that marker: it cannot be produced from JSON, argv, environment variables or a
- * stdin request, so a caller cannot forge in-process orchestrator context. Read-only status and control
+ * A unique execution-scoped symbol is that marker: it cannot be produced from JSON, argv, environment
+ * variables or a stdin request, so a caller cannot forge in-process orchestrator context. Read-only status and control
  * commands stay available to the operator, and `orchestrate` is always the sanctioned submission command.
  *
- * A run covered by the marker may live in another async context (usage-drain replay, remote forwarding,
- * closeout dispatch, continuation), so a run-wide counter carries the marker. Only the marked call tree
- * increments it; no caller input can.
+ * AsyncLocalStorage carries ownership only along the issuing execution tree. A settled execution revokes
+ * its marker, including callbacks that outlive it; concurrent unrelated requests never inherit authority.
  *
  * Three authorizations cross a process boundary, and all three are explicit, named and recorded:
  *
@@ -30,8 +29,7 @@
  */
 import { AsyncLocalStorage } from 'node:async_hooks';
 
-// Private to this module: the value never crosses a JSON, argv or environment boundary, so it cannot be spoofed.
-const OPERATOR_OWNED = Symbol('meta-harness.operator-submission');
+// The execution-scoped marker never crosses a JSON, argv or environment boundary.
 const store = new AsyncLocalStorage();
 
 /** The failureKind a bypassing invocation reports at the tool layer. */
@@ -69,53 +67,37 @@ export const MIGRATION_PENDING_PRODUCERS = Object.freeze({
 /** How an admitted submission was authorized. Only the in-process orchestrator stays out of the receipt. */
 export const SUBMISSION = { ORCHESTRATOR: 'orchestrator', ORCHESTRATOR_ISSUED: 'orchestrator-issued', MIGRATION_PENDING: 'migration-pending' };
 
-let activeRuns = 0;
-
-/**
- * Run `fn` as orchestrator-owned internal work. Every submission performed inside the callback is allowed.
- * The marker is the module-private symbol; nothing supplied by a caller can set it.
- */
+/** Run an internal operation within its owning execution. Nested calls reuse the active owner. */
 export function runInOrchestratorContext(fn) {
-  activeRuns += 1;
-  let released = false;
-  const release = () => {
-    if (!released) {
-      released = true;
-      activeRuns -= 1;
-    }
-  };
+  if (isOrchestratorContext()) return fn();
+  const scope = { marker: Symbol('meta-harness.operator-submission'), active: true };
+  const release = () => { scope.active = false; };
   let outcome;
   try {
-    outcome = store.run({ marker: OPERATOR_OWNED }, fn);
+    outcome = store.run(scope, fn);
+    if (outcome && typeof outcome.then === 'function') return Promise.resolve(outcome).finally(release);
   } catch (error) {
     release();
     throw error;
   }
-  if (outcome && typeof outcome.then === 'function') return Promise.resolve(outcome).finally(release);
   release();
   return outcome;
 }
 
-/** True inside an orchestration or an internal run it owns, including across asynchronous continuations. */
+/** True only in the active owning asynchronous execution. */
 export function isOrchestratorContext() {
-  return store.getStore()?.marker === OPERATOR_OWNED || activeRuns > 0;
+  return store.getStore()?.active === true;
 }
 
-/**
- * The explicit marker handed to dispatchWithReceipt and the internal launch pipeline. It is derived only
- * from the private symbol and the call tree, never from caller input.
- */
+/** The unique, revocable marker for the current execution. */
 export function orchestratorMarker() {
-  return isOrchestratorContext() ? OPERATOR_OWNED : null;
+  return isOrchestratorContext() ? store.getStore().marker : null;
 }
 
-/**
- * dispatchWithReceipt calls this before it launches anything. The marker is either the explicit private symbol
- * threaded through the launch pipeline or an active orchestrator run on this call tree. A caller cannot supply
- * either one; anything else is a bypass and fails with SUBMISSION_BYPASS.
- */
+/** A marker is not transferable authority: the caller must still belong to its active owning scope. */
 export function requireDispatchAdmission(marker) {
-  return marker === OPERATOR_OWNED || activeRuns > 0;
+  const current = orchestratorMarker();
+  return current !== null && (marker === undefined || marker === current);
 }
 
 function flagPresent(args, flag) {

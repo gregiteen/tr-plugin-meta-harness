@@ -11,7 +11,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { run, directSubmissionRefusal } from '../cli.mjs';
 import { dispatchWithReceipt } from '../src/dispatch.mjs';
-import { runInOrchestratorContext, orchestratorMarker } from '../src/submission-guard.mjs';
+import { runInOrchestratorContext, orchestratorMarker, isOrchestratorContext, requireDispatchAdmission } from '../src/submission-guard.mjs';
 import { requireOrchestratorSubmission, SUBMISSION_BYPASS, ORCHESTRATION_COMMAND } from '../src/submission-guard.mjs';
 import { OPERATOR_DIRECT_FLAG, OPERATOR_DIRECT_ENV, ORCHESTRATOR_ISSUED_ENV, SUBMISSION, submissionProvenance, submissionRecord } from '../src/submission-guard.mjs';
 import { MIGRATION_PENDING_ENV, MIGRATION_PENDING_PRODUCERS, submissionDetail } from '../src/submission-guard.mjs';
@@ -89,6 +89,43 @@ test('the shared guard is one check: route, coordinate and dispatch all read the
   });
 });
 
+test('concurrent independent requests never inherit or exchange orchestration authority', async () => {
+  let release, firstMarker;
+  const first = runInOrchestratorContext(async () => {
+    firstMarker = orchestratorMarker();
+    await new Promise(resolve => { release = resolve; });
+    assert.equal(requireDispatchAdmission(firstMarker), true);
+  });
+  try {
+    assert.equal(isOrchestratorContext(), false);
+    assert.equal(orchestratorMarker(), null);
+    assert.equal(requireDispatchAdmission(firstMarker), false);
+    assert.equal(requireOrchestratorSubmission({ operation: 'dispatch', env: {} }).failureKind, SUBMISSION_BYPASS);
+    await runInOrchestratorContext(async () => {
+      const own = orchestratorMarker();
+      assert.notEqual(own, firstMarker);
+      assert.equal(requireDispatchAdmission(firstMarker), false);
+      await runInOrchestratorContext(async () => assert.equal(requireDispatchAdmission(own), true));
+    });
+  } finally { release(); await first; }
+  assert.equal(requireDispatchAdmission(firstMarker), false);
+});
+
+test('callbacks surviving success or failure cannot reuse a settled owner', async () => {
+  for (const fail of [false, true]) {
+    let finish, late;
+    const trigger = new Promise(resolve => { finish = resolve; });
+    const run = runInOrchestratorContext(async () => {
+      const marker = orchestratorMarker();
+      late = trigger.then(() => ({ active: isOrchestratorContext(), admitted: requireDispatchAdmission(marker), marker: orchestratorMarker() }));
+      if (fail) throw new Error('fixture failure');
+    });
+    if (fail) await assert.rejects(run, /fixture failure/); else await run;
+    finish();
+    assert.deepEqual(await late, { active: false, admitted: false, marker: null });
+  }
+});
+
 test('dispatchWithReceipt refuses a submission that carries no private orchestrator marker', async () => {
   const result = await dispatchWithReceipt({ agent: 'codex', cwd: process.cwd(), prompt: 'do the work' },
     { dispatchFn: async () => { throw new Error('the engine must not launch'); } });
@@ -140,6 +177,23 @@ test('a full orchestration still runs end to end inside the orchestrator context
   assert.equal(out.subtasks.length, 2);
   assert.ok(dispatched.includes('Upgrade DSH'));
   assert.ok(dispatched.includes('Upgrade Alerts'));
+});
+
+test('direct continuations are refused before any local reservation or job record', async () => {
+  const directory = path.join(process.env.AGENT_DIR, 'skills', 'total-recall', 'config', 'meta-harness');
+  const snapshot = () => Object.fromEntries(['jobs', 'capacity'].map(name => {
+    const dir = path.join(directory, name);
+    return [name, fs.existsSync(dir) ? fs.readdirSync(dir).sort() : []];
+  }));
+  const before = snapshot();
+  for (const args of [['resume', 'mxabc12345', 'Continue'], ['fork', 'mxabc12345'], ['usage-retry', 'mxabc12345']]) {
+    for (const extra of [[], ['--background']]) {
+      const result = await cli([...args, ...extra, '--json']);
+      assert.equal(result.failureKind, SUBMISSION_BYPASS);
+      assert.equal(result.launchPrevented, true);
+    }
+  }
+  assert.deepEqual(snapshot(), before);
 });
 
 test('a direct resume, fork or usage-retry is refused from a chat context', async () => {
