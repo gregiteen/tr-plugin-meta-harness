@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { startJob } from '../src/jobs.mjs';
 import { runJobAction } from '../src/jobs-service.mjs';
 import { enforceIncludedUsage } from '../src/included-usage.mjs';
@@ -68,4 +69,46 @@ test('orchestration hold does not advertise failure and terminal caller keeps th
   assert.deepEqual(completed.result.structured,{answer:7});
   assert.equal(completed.result.harness,'codex');
   assert.equal(completed.result.job,parent.job);
+});
+
+const cli = (...args) => {
+  const argv = ['node','total-recall','meta-harness',...args,'--json'];
+  const result = spawnSync(process.execPath,['--input-type=module','-e',
+    `import(${JSON.stringify(new URL('../cli.mjs',import.meta.url).href)}).then(m=>m.run(${JSON.stringify(argv)}))`],
+    {encoding:'utf8',timeout:15000});
+  assert.equal(result.status,0,result.stderr || result.stdout);
+  return JSON.parse(result.stdout);
+};
+test('CLI watch follows a linked quota hold, and cancel keeps the same original caller ID',async()=>{
+  const cwd=process.cwd(),parent=startJob('dispatch',{id:'cli-recovery-cancel',cwd});
+  const queued=await queueIncludedJob({agent:'codex',cwd,prompt:'fixture',permissions:{read:true,write:false}},
+    {failureKind:'quota'},{role:'Dispatch',launchPrevented:true});
+  parent.finish({ok:false,queued:true,queueId:queued.id,failureKind:'quota'});
+  const hold=cli('watch',parent.job,'--result');
+  assert.equal(hold.job.finished,false);
+  assert.equal(hold.status.state,'queued');
+  assert.equal(hold.outcome.job,parent.job);
+  assert.equal(hold.outcome.queueId,queued.id);
+  cli('cancel',parent.job);
+  const end=cli('watch',parent.job,'--result');
+  assert.equal(end.job.finished,true);
+  assert.equal(end.status.state,'cancelled');
+  assert.equal(end.outcome.job,parent.job);
+  assert.equal(end.outcome.cancelled,true);
+});
+test('CLI watch reports the latest structured orchestration result instead of the historical hold',async()=>{
+  const cwd=process.cwd(),parent=startJob('orchestrate',{id:'cli-recovery-orchestration',cwd});
+  await startOrchestrationJob(parent.job,'fixture',cwd,{});
+  await finishOrchestrationJob(parent.job,{ok:false,failureKind:'quota',recoverable:true});
+  parent.finish({ok:false,queued:true,queueId:parent.job,failureKind:'quota'});
+  assert.equal(cli('watch',parent.job,'--result').job.finished,false);
+  await retryIncludedJob(parent.job,{orchestrate:async()=>{
+    await finishOrchestrationJob(parent.job,{ok:true,executed:true,subtasks:[{ok:true,harness:'codex',structured:{answer:9}}]});
+    return {ok:true};
+  }});
+  const report=cli('watch',parent.job,'--result');
+  assert.equal(report.job.finished,true);
+  assert.equal(report.outcome.ok,true);
+  assert.deepEqual(report.outcome.structured,{answer:9});
+  assert.deepEqual(report.outcome,(await runJobAction('get',{id:parent.job})).result);
 });

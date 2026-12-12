@@ -1217,3 +1217,7 @@ Native execution verification and adoption now use successful non-voided local r
 ### A-DEC12-03 HTTP recovery delivery checkpoint
 
 Read-only audit confirmed three original Portfolio Site quota parents are still waiting in the durable queue under the disabled execution policy; the historical parked parent `mxdoqu12-baae58bd` is cancelled in the canonical queue. The old terminal log is a historical hold, not current execution truth. HTTP Jobs now follows an ordinary quota hold's exact queue ID in its initial receipt, checks the retry log's parent identity before exposing its result, preserves the original caller ID through cancellation and terminal streaming, and projects a single orchestration's structured deliverable. The isolated recovery/HTTP/host/terminal suite passed 19/19. CLI observation parity and installed fleet delivery still require verification. Full gate at `9de9aa8` passed 870/872 (two skipped) and SSSS, but the receipt marked dirty source due to concurrent manual changes. Keep execution disabled.
+
+### CLI recovery parity checkpoint
+
+CLI watch, cancel and controls now consume the same durable owner snapshot as the HTTP Jobs API. A held outcome remains explicitly nonterminal for existing Mesh callers, and exact-ID terminal watch returns current recovery evidence instead of the historical hold log. Twenty-seven focused tests passed, including CLI/HTTP structured result equality and original caller cancellation. No live execution or activation; full clean release gate still required.

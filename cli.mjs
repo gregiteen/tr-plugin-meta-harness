@@ -1080,10 +1080,12 @@ async function runOperation(argv, { background = false, preparedDispatch, origin
   }
   else if (operation === 'cancel') {
     const job = resolveJob(positional[0]);
-    const { hostAdmissionJob, cancelIncludedJob } = await import('./src/usage-queue.mjs');
-    const capacity = await hostAdmissionJob(job.id);
-    if (capacity?.status === 'waiting') result = { ok: true, cancelled: true, job: await cancelIncludedJob(job.id) };
-    else result = await cancelJob(capacity?.status === 'running' && capacity.attemptJobId || job.id, { exact: true });
+    const { loadJob } = await import('./src/jobs-service.mjs');
+    const snapshot = await loadJob(job.id, job);
+    const { cancelIncludedJob } = await import('./src/usage-queue.mjs');
+    if (snapshot.state === 'queued') result = { ok: true, cancelled: true, job: await cancelIncludedJob(snapshot.queueId || job.id) };
+    else if (snapshot.result) throw new Error(`Job ${job.id} has finished.`);
+    else result = await cancelJob(snapshot.attemptId || job.id, { exact: true });
   }
   else if (['reply', 'approve', 'interrupt', 'goal'].includes(operation)) {
     if (!positional[0]) throw new Error(`${operation} requires a job ID.`);
@@ -1091,9 +1093,9 @@ async function runOperation(argv, { background = false, preparedDispatch, origin
       throw new Error(`${operation}: supply a job${operation === 'approve' ? ', request ID, and allow or deny' : operation === 'interrupt' ? '' : ' and quoted text'}.`);
     }
     const local = exactJob(positional[0]);
-    const { hostAdmissionJob } = await import('./src/usage-queue.mjs');
-    const capacity = local && await hostAdmissionJob(local.id);
-    const target = capacity?.status === 'running' && capacity.attemptJobId || positional[0];
+    const snapshot = local ? await (await import('./src/jobs-service.mjs')).loadJob(local.id, local) : null;
+    if (snapshot?.result) throw new Error(`Job ${local.id} has finished.`);
+    const target = snapshot?.attemptId && ['running', 'stalled'].includes(snapshot.state) ? snapshot.attemptId : positional[0];
     result = await appendCommand(target, { type: operation,
       ...(operation === 'approve' ? { requestId: positional[1], value: positional[2] } : operation === 'interrupt' ? {} : { text: positional[1] }) },
     { local: has('--local-delivery') });
@@ -1144,45 +1146,32 @@ async function runOperation(argv, { background = false, preparedDispatch, origin
     }
     const { readProgress } = await import('./src/worker.mjs');
     const id = path.basename(file, '.events.jsonl');
-    const { hostAdmissionJob, hostAdmissionResult, includedJobDisplay } = await import('./src/usage-queue.mjs');
-    const receipt = exactJob(id)?.record;
+    const { includedJobDisplay } = await import('./src/usage-queue.mjs');
+    const exact = exactJob(id);
+    const receipt = exact?.record;
     const queued = isProjectManagerTrackingTitle(receipt?.title) || receipt?.operation === 'usage-retry'
       ? await includedJobDisplay(receipt.parentJob || id) : null;
     result = { ok: true, file, job: jobSummary(id, { queued }), ...readProgress(file, Number(value('--tail') || 20)), waiting: waitingRequests(file) };
-    const hostJob = await hostAdmissionJob(result.job.id);
-    if (hostJob) {
-      const state = { waiting: 'queued', completed: 'finished' }[hostJob.status] || hostJob.status;
-      const latest = hostJob.attemptJobId && readProgressStatus(path.join(jobs, `${hostJob.attemptJobId}.events.jsonl`));
-      const status = state === 'running' && latest?.state === 'stalled' ? 'stalled' : state;
-      result = { ...result, hostAdmission: hostJob,
-        job: { ...result.job, ok: hostJob.status === 'completed', finished: ['completed', 'cancelled', 'failed'].includes(hostJob.status) },
-        waiting: hostJob.status === 'running' && hostJob.attemptJobId ? waitingRequests(path.join(jobs, `${hostJob.attemptJobId}.events.jsonl`)) : result.waiting,
-        status: { ...(latest || result.status), state: status,
-          result: state === 'running' ? null : hostAdmissionResult(hostJob) } };
-    }
-    if (result.job.operation === 'orchestrate') {
-      const { orchestrationJob, orchestrationResult } = await import('./src/usage-queue.mjs');
-      const job = await orchestrationJob(result.job.id);
-      if (job) {
-        const finished = ['completed', 'cancelled'].includes(job.status);
-        result.job = { ...result.job, finished, ok: job.status === 'completed' };
-        result.orchestration = job;
-        const state = job.status === 'running' && result.status?.state === 'stalled' ? 'stalled'
-          : { waiting: 'queued', completed: 'finished' }[job.status] || job.status;
-        result.status = { ...result.status, state,
-          result: job.status === 'running' ? null : hostJob ? hostAdmissionResult(hostJob) : orchestrationResult(job) };
-      }
+    const snapshot = exact ? await (await import('./src/jobs-service.mjs')).loadJob(id, exact) : null;
+    if (snapshot) {
+      const finished = ['finished', 'failed', 'cancelled'].includes(snapshot.state);
+      const attemptFile = snapshot.attemptId ? path.join(jobs, `${snapshot.attemptId}.events.jsonl`) : null;
+      const active = ['running','stalled'].includes(snapshot.state);
+      const outcome = snapshot.result || (snapshot.state === 'queued' ? snapshot.recovery : null);
+      result = { ...result, ...(snapshot.hostAdmission ? { hostAdmission: snapshot.hostAdmission } : {}),
+        ...(snapshot.orchestration ? { orchestration: snapshot.orchestration } : {}),
+        ...(snapshot.queueId ? { queueId: snapshot.queueId } : {}),
+        job: { ...result.job, finished, ok: snapshot.state === 'finished' },
+        waiting: finished ? [] : active && attemptFile ? waitingRequests(attemptFile) : result.waiting,
+        status: { ...(snapshot.status || result.status), state: snapshot.state, result: outcome } };
+      if (snapshot.state === 'queued' && snapshot.recovery) result.recovery = snapshot.recovery;
     }
     if (has('--result')) {
-      const exact = exactJob(target);
-      if (!exact || exact.id !== result.job.id) throw new Error('Result observation requires an exact job ID.');
-      if (hostJob) {
-        result.outcome = hostJob.status === 'running' ? null : hostJob.status === 'completed'
-          ? exactJob(hostJob.attemptJobId)?.result ?? hostAdmissionResult(hostJob) : hostAdmissionResult(hostJob);
-      } else {
-        result.outcome = exact.result || (result.status?.result?.failureKind === 'lost' ? result.status.result : null);
-      }
-      if (result.outcome) result.outcome = { ...result.outcome, job: exact.id };
+      if (!exact || target !== exact.id) throw new Error('Result observation requires an exact job ID.');
+      const outcome = snapshot?.result || (snapshot?.state === 'queued' ? snapshot.recovery : null);
+      // Watch historically returns a nonterminal held outcome for Mesh handoff callers.
+      // The explicit state and finished=false distinguish it from the final result.
+      result.outcome = outcome ? { ...outcome, job: exact.id } : null;
     }
   }
   else if(operation==='dispatch') {

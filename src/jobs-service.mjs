@@ -230,7 +230,7 @@ export async function submitLessonOrchestration(body, {
   return runInOrchestratorContext(() => launch(id => [worker, id], { key, input, admission: { purpose: 'lesson', request: JSON.parse(input) } }));
 }
 
-async function loadJob(id, job = exactJob(id)) {
+export async function loadJob(id, job = exactJob(id)) {
   const possibleLesson = /^request-[a-f0-9]{32}$/.test(id);
   const orchestration = job?.record.operation === 'orchestrate' || (!job && possibleLesson)
     ? await orchestrationJob(id) : null;
@@ -262,7 +262,7 @@ async function loadJob(id, job = exactJob(id)) {
       ...(owner.id !== id ? { queueId: owner.id } : {}),
     } : null;
     return { job, status: attempt || status, state: state === 'running' && attempt?.state === 'stalled' ? 'stalled' : state,
-      result, recovery, orchestration, attemptId, queueId: owner.id };
+      result, recovery, orchestration, attemptId, queueId: owner.id, hostAdmission: hostJob || undefined };
   }
   if (orchestration) {
     const state = orchestration.lesson && orchestration.needsReview ? 'failed'
