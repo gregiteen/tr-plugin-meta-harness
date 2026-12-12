@@ -228,6 +228,8 @@ test('dispatch bootstrap keeps mandatory context inline and gives semantic comma
     return { exitCode: 0, stdout: args[0] === 'help' ? `{"level":"info"}\n${JSON.stringify(value, null, 2)}` : JSON.stringify(value) };
   };
   const prompt = await totalRecallBootstrap({ agent: 'codex', cwd: root, prompt: 'Inspect context', bootstrapDirectory: root }, { probe, env: { PATH: root, HOME: root } });
+  assert.match(prompt, /Managed-run policy: leave your commits on the assigned checkout branch/);
+  assert.match(prompt, /Do not create, update, approve, close or merge pull requests/);
   assert.ok(prompt.includes(rules), 'keep the complete operating context before the request');
   assert.ok(prompt.indexOf(rules) < prompt.indexOf('> TASK RELEVANT KNOWLEDGE'));
   assert.ok(prompt.indexOf('> TASK RELEVANT KNOWLEDGE') < prompt.indexOf('Inspect context'));

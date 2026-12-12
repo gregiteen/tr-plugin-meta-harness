@@ -664,6 +664,8 @@ export async function readOpenClawResult(execution, { binary, cwd, env, probe, s
 }
 
 /** Rebuild the instruction payload from the selected node/workspace, never a cached prompt. */
+export const MANAGED_RUN_POLICY = 'Managed-run policy: leave your commits on the assigned checkout branch. Do not create, update, approve, close or merge pull requests or use pull-request APIs for review or landing. The owning closeout process reviews and lands approved work.';
+
 export async function totalRecallBootstrap(request, { probe = runProcess, env = process.env } = {}) {
   const binary = findBinary('total-recall', env);
   if (!binary) throw notReady('Total Recall is not installed on the selected node');
@@ -731,7 +733,7 @@ export async function totalRecallBootstrap(request, { probe = runProcess, env = 
   const documentation = docs.remote ? `Official documentation is served by ${docs.sourceNode}. Read it through total-recall meta-harness docs-search and docs-read.`
     : `Official documentation is cached at ${docs.directory}; read applicable references before changing an integration.`;
   const preflight = 'Metaharness acknowledged Total Recall preflight for this checkout before launch. If the hook asks you to refresh it, run the indicated preflight command and read the complete result before retrying the tool.';
-  const prompt = `Requester: the operator of this Total Recall workspace.\n${preflight}\nUse Total Recall and its owning plugin CLI for this task. Complete this assignment yourself without submitting Metaharness jobs. Context was assembled automatically for this task on this node. ${documentation}${projectWorkflow}\n\nTask context:\n${operatingContext}\n\nCommands:\n${references}`;
+  const prompt = `Requester: the operator of this Total Recall workspace.\n${preflight}\nUse Total Recall and its owning plugin CLI for this task. Complete this assignment yourself without submitting Metaharness jobs. ${MANAGED_RUN_POLICY} Context was assembled automatically for this task on this node. ${documentation}${projectWorkflow}\n\nTask context:\n${operatingContext}\n\nCommands:\n${references}`;
   const requestedTask = `\n\nRequested task:\n${request.prompt}`;
   if (!hasEvidence) return prompt + requestedTask;
 
