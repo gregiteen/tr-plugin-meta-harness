@@ -17,6 +17,8 @@ The previous full gate passed both `test` and `ssss-validate` at `f1afb353` (0.5
 
 **Gate repair follow-up (18:48 UTC):** Run `cec8e329-d7df-438d-ae26-52a2177092cd` passed both configured checks on the modified working tree: 853 passed, 0 failed, 2 skipped; SSSS validation exit 0. The cancellation fixture now uses a UUID instead of a truncated timestamp prefix, and the verifier checks persisted event chains through the store API rather than comparing a sealed record version to a draft. The report is explicitly dirty-source evidence; a clean candidate gate is still required. Add explicit legacy-event regression coverage before candidate verification.
 
+**Clean candidate verification (18:54 UTC):** Both configured gates passed on `8e2c4a5` with clean source, 0 findings and receipt `e89b1a4b-5278-43e7-8bd9-eabbbe9106a9`. The legacy fixture verifies unsealed v1 events independently before checking v2 and tampering. A separate read-only guard probe reproduced unrelated-request admission during an active orchestration and acceptance of an unverified cross-process claim without any active orchestration. MH-ENTRY-01 remains open; no worker was launched or fleet installation changed.
+
 ## Managed session storage audit — December 11, 2026
 
 Baseline on Mac mini: managed Codex home 2.4 GiB; 792 rollout files (~1.5 GiB), thread history DB 648 MiB, state DB 82 MiB, logs database/journal 109 MiB. State DB: 795 threads, 791 named, mean native name 19 chars, mean title and first_user_message 51,656 chars, max 180,116, exact title/message equality 795/795. 760 task-context prefixed titles; 249 orchestration prompts; 485 temp-workspace threads. Dec 3/4: 509 rollouts. thread_items consumes 594.5 MiB. The maximum-length title also appears verbatim in its rollout.
