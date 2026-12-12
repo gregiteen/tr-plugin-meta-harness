@@ -28,8 +28,17 @@ const REPO_DISPLAY_NAMES = {
   'total-recall': 'Total Recall',
 };
 
-export function humanizeRepo(repo) {
+// Detached placements and private scratch directories are not repository identities.
+function displayRepo(repo) {
   if (typeof repo !== 'string' || !repo.trim()) return null;
+  const name = repo.trim();
+  if (/^request-[a-f0-9]{32}$/i.test(name) ||
+      /^(?:application-inference-mh-|publisher-(?:codex|claude|agy)-mh-|meta-harness-(?:readonly|dispatch)-)[A-Za-z0-9]{6}$/.test(name)) return null;
+  return name;
+}
+
+export function humanizeRepo(repo) {
+  if (!displayRepo(repo)) return null;
   const clean = repo.trim().replace(/^tr-plugin-/, '');
   if (REPO_DISPLAY_NAMES[clean]) return REPO_DISPLAY_NAMES[clean];
   return clean
@@ -92,7 +101,7 @@ export function repoLabel(cwd) {
   if (typeof cwd !== 'string' || !cwd.trim()) return null;
   const base = path.basename(path.resolve(cwd));
   if (!base || base === '/' || base === process.env.USER) return null;
-  return base;
+  return displayRepo(base);
 }
 
 // Project Manager uses this exact receipt title to recover an interrupted submission.
@@ -109,14 +118,14 @@ function projectManagerTitle(task, repo) {
 }
 
 export function jobDisplay(record, { queued, task, threadTitle } = {}) {
-  const repo = record?.repo ?? queued?.repo ?? null;
+  const repo = displayRepo(record?.repo) ?? displayRepo(queued?.repo);
   const operation = record?.operation || 'task';
   const title = record?.title || task;
   if (isProjectManagerTrackingTitle(title)) {
     const display = queued?.title || threadTitle || record?.displayTitle || projectManagerTitle(task, repo);
     return { title: summarizeTaskTitle(display, { repo, operation, explicit: true }), repo };
   }
-  if (operation === 'usage-retry' && queued) return { title: queued.title, repo: queued.repo };
+  if (operation === 'usage-retry' && queued) return { title: queued.title, repo: displayRepo(queued.repo) };
   if (operation === 'usage-retry' && !record.explicitTitle) {
     // Older retry receipts stored the parent ID as task text, sometimes with a project prefix.
     const parent = record.parentJob?.toLowerCase();

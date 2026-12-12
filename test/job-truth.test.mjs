@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { readProgress } from '../src/worker.mjs';
-import { summarizeTaskTitle, activeSessions, exactJob, humanizeRepo, jobSummary, recordHeldJob, resolveJob, startJob } from '../src/jobs.mjs';
+import { summarizeTaskTitle, activeSessions, exactJob, humanizeRepo, repoLabel, jobDisplay, jobSummary, recordHeldJob, resolveJob, startJob } from '../src/jobs.mjs';
 import { checkpointOrchestrationJob, finishOrchestrationJob, includedJobDisplay, startOrchestrationJob } from '../src/usage-queue.mjs';
 import { runJobAction } from '../src/jobs-service.mjs';
 import { codexModelRefusal } from '../src/codex-models.mjs';
@@ -19,6 +19,15 @@ const tmp = t => { const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mh-truth-'
 test('repository labels preserve generic acronyms and declared plugin names', () => {
   assert.equal(humanizeRepo('example-crm'), 'Example CRM');
   assert.equal(humanizeRepo('tr-plugin-meta-harness'), 'Metaharness');
+  const receipt = 'request-' + 'a'.repeat(32);
+  assert.equal(repoLabel('/fixture/' + receipt), null);
+  assert.equal(repoLabel('/fixture/application-inference-mh-AbCd12'), null);
+  assert.equal(repoLabel('/fixture/publisher-codex-mh-AbCd12'), null);
+  assert.equal(humanizeRepo(receipt), null);
+  assert.equal(jobDisplay({repo:receipt, title:'Verify the original task', operation:'orchestrate'}).repo,null);
+  assert.equal(jobDisplay({repo:receipt, title:'Verify the original task', operation:'orchestrate'},
+    {queued:{repo:'portfolio-site'}}).repo,'portfolio-site');
+  assert.equal(repoLabel('/fixture/request-parser'), 'request-parser');
 });
 
 test('a job whose process is gone reads as failed, and a live one as running', t => {

@@ -33,3 +33,28 @@ test('native detached application owner refuses disabled billing and cleans only
   for(let i=0;i<100&&fs.existsSync(cwd);i++)await delay(20);
   assert.equal(fs.existsSync(cwd),false,'detached owner releases private evidence on refusal');
 });
+
+
+test('private application input copy is exact, bounded, and rejects links and oversized evidence', async t => {
+  const {stageApplicationInputs,applicationInputs}=await import('../src/application-inputs.mjs');
+  const {default:os}=await import('node:os');
+  const cwd=stageApplicationInputs(body.messages);
+  const dest=fs.mkdtempSync(path.join(os.tmpdir(),'application-fixture-copy-'));
+  t.after(()=>{fs.rmSync(cwd,{recursive:true,force:true});fs.rmSync(dest,{recursive:true,force:true});});
+  const source=path.join(cwd,'application-request.json'), copy=path.join(dest,'application-request.json');
+  applicationInputs(cwd,dest);
+  assert.deepEqual(fs.readFileSync(copy),fs.readFileSync(source));
+  assert.equal(fs.statSync(copy).mode&0o777,0o600);
+  assert.throws(()=>applicationInputs(cwd,dest),/EEXIST/);
+  fs.unlinkSync(copy);
+  fs.linkSync(source,copy);
+  assert.throws(()=>applicationInputs(cwd),/Invalid application inference evidence/);
+  fs.unlinkSync(copy);
+  fs.unlinkSync(source);
+  fs.symlinkSync(path.join(dest,'missing'),source);
+  assert.throws(()=>applicationInputs(cwd),/ELOOP/);
+  fs.unlinkSync(source);
+  fs.writeFileSync(source,Buffer.alloc(2*1024*1024+1),{mode:0o600});
+  assert.throws(()=>applicationInputs(cwd),/Invalid application inference evidence/);
+  assert.equal(fs.existsSync(copy),false);
+});

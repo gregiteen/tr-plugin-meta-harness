@@ -20,10 +20,24 @@ export function applicationInputs(cwd,destination) {
   const fd=fs.openSync(path.join(real,name),fs.constants.O_RDONLY|fs.constants.O_NOFOLLOW|fs.constants.O_NONBLOCK);
   try {
     const stat=fs.fstatSync(fd);
-    if (!stat.isFile() || stat.nlink!==1 || stat.size<1 || stat.size>maxBytes || (stat.mode&0o077)!==0) throw new Error('Invalid application inference evidence');
+    if (!stat.isFile() || stat.nlink!==1 || stat.size<1 || stat.size>maxBytes ||
+        (stat.mode&0o077)!==0 || (process.getuid && stat.uid!==process.getuid())) {
+      throw new Error('Invalid application inference evidence');
+    }
     if(destination) {
-      const bytes=fs.readFileSync(fd);
-      if(bytes.length!==stat.size || fs.fstatSync(fd).size!==stat.size) throw new Error('Application inference evidence changed');
+      // Bound the allocation and read even if a concurrent writer grows the file.
+      const bytes=Buffer.alloc(stat.size);
+      let offset=0;
+      while(offset<bytes.length) {
+        const read=fs.readSync(fd,bytes,offset,bytes.length-offset,null);
+        if(!read) break;
+        offset+=read;
+      }
+      const after=fs.fstatSync(fd);
+      if(offset!==stat.size || after.size!==stat.size || after.mtimeMs!==stat.mtimeMs ||
+          after.ctimeMs!==stat.ctimeMs || after.nlink!==1 || (after.mode&0o077)!==0) {
+        throw new Error('Application inference evidence changed');
+      }
       fs.writeFileSync(path.join(destination,name),bytes,{flag:'wx',mode:0o600});
     }
   } finally {fs.closeSync(fd);}
