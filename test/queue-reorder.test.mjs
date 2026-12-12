@@ -8,6 +8,7 @@ import { createRequire } from 'node:module';
 import {
   holdHostJob,
   readQueueSnapshot,
+  readQueueSummary,
   reorderIncludedJob,
   eligibleRetries,
   cancelIncludedJob,
@@ -43,6 +44,15 @@ test('reorderIncludedJob persists queueRank, respects priority tiers, and govern
   const before = await readQueueSnapshot();
   assert.deepEqual(before.waiting.map(j => j.id), ['q-a', 'q-b', 'q-c']);
   assert.ok(before.revision);
+  const summary = await readQueueSummary({ active: [{ job: 'active-1', title: 'Running task', prompt: 'private' }] });
+  assert.equal(summary.revision, before.revision);
+  assert.equal(summary.running, 1);
+  assert.equal(summary.waiting, 3);
+  assert.equal(summary.recent, 0);
+  assert.ok(Number.isFinite(Date.parse(summary.observedAt)));
+  assert.deepEqual(summary.preview.map(job => job.id), ['q-a', 'q-b', 'q-c']);
+  assert.ok(summary.preview.every(job => Object.keys(job).sort().join(',') === 'id,priority,title'));
+  assert.doesNotMatch(JSON.stringify(summary), /private|workspace|replay/);
 
   // Move q-c before q-a with matching expectedRevision
   const moved = await reorderIncludedJob('q-c', { beforeJobId: 'q-a', expectedRevision: before.revision });

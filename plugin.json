@@ -911,10 +911,12 @@
       },
       {
         "name": "usage-queue",
-        "description": "List jobs waiting for included usage and their reset evidence",
+        "description": "List jobs waiting for included usage and their reset evidence, or read a compact queue summary",
         "effect": "read",
         "output": "json",
-        "args": []
+        "args": [
+          { "name": "summary", "flag": "--summary", "type": "boolean", "label": "Compact queue summary" }
+        ]
       },
       {
         "name": "usage-reset-report",

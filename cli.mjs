@@ -709,7 +709,12 @@ async function runOperation(argv, { background = false, preparedDispatch, origin
       if (bypass) { process.exitCode = 1; result = bypass; }
     }
     if (!result) {
-    if (operation === 'usage-queue') result = { ok: true, jobs: await queue.listIncludedJobs() };
+    if (operation === 'usage-queue') {
+      if (args.includes('--summary')) {
+        const { activeSessions } = await import('./src/jobs.mjs');
+        result = await queue.readQueueSummary({ active: activeSessions().sessions || [] });
+      } else result = { ok: true, jobs: await queue.listIncludedJobs() };
+    }
     else if (operation === 'usage-allow-same-family') {
       if (positional.length !== 1 || args.slice(1).some(arg => arg.startsWith('--') && arg !== '--json')) {
         throw new Error('Use usage-allow-same-family <job> [--json].');

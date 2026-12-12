@@ -591,6 +591,18 @@ export async function readQueueSnapshot({ recentLimit = 20, active = [] } = {}) 
   return buildQueueSnapshot(jobs, { recentLimit, active });
 }
 
+/** Return a bounded, explicitly redacted queue projection for operator dashboards. */
+export async function readQueueSummary({ active = [] } = {}) {
+  const snapshot = await readQueueSnapshot({ active, recentLimit: 20 });
+  return {
+    ok: true, observedAt: snapshot.observedAt, revision: snapshot.revision,
+    running: snapshot.running.length, waiting: snapshot.waiting.length, recent: snapshot.recent.length,
+    preview: snapshot.waiting.slice(0, 5).map(job => ({
+      id: job.id, title: job.title || job.id, priority: job.priority,
+    })),
+  };
+}
+
 /**
  * Atomically reorder a waiting job and/or update its priority tier with optional optimistic concurrency.
  * Persists dense queueRank values so drain order honors the exact operator arrangement.

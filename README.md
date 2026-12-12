@@ -204,7 +204,7 @@ For Claude Max, sign in on the execution host with `claude auth login --claudeai
 
 Before using `included-bind-claude --stdin`, verify the Max credit grant, key hint and organization in Claude Console. Supply `keyName` (the Total Recall Auth entry), `organization`, the masked `keyHint`, `expiresAt`, `creditSource: "claude-max"`, `paidBalanceCents: 0` and false values for `autoReload`, `paymentMethod` and `invoiced`. The binding expires with the observed grant. Reverify after a key or billing change.
 
-`usage-queue --json` lists deferred jobs. Use `usage-retry <id>` after the reported reset to run a replayable job through the same policy, or `usage-cancel <id>` to cancel it. Review a job marked `needsReview` in the original workspace before resubmitting it. A queued result has `queued: true` and a `queueId` and has not succeeded.
+`usage-queue --json` lists deferred jobs. Use `usage-queue --summary --json` for a bounded, timestamped count and waiting-job preview. Use `usage-retry <id>` after the reported reset to run a replayable job through the same policy, or `usage-cancel <id>` to cancel it. Review a job marked `needsReview` in the original workspace before resubmitting it. A queued result has `queued: true` and a `queueId` and has not succeeded.
 
 The `lessonQueueMaxAgeHours` setting defaults to six hours from submission. Expired waiting jobs record `lesson-expired`. Active attempts may finish. Managed worker tool approvals are automatic alongside the installed harness hooks.
 
