@@ -496,17 +496,57 @@ export function inspectBackgroundDispatch(id, { now = Date.now(), isAlive = pidA
   return { state: now - fs.statSync(log).mtimeMs < 15_000 ? 'starting' : 'orphaned' };
 }
 
-/** Native caller observation follows a capacity-held dispatch's durable queue owner, not its initial log. */
+/** A settled queue row and its exact worker receipt are separate durable records.
+ * Never accept a result from an unrelated attempt or report success during the receipt-write gap.
+ */
+export function observeRecoveryAttempt(owner, { exact = exactJob, live = job => {
+  try {
+    const pid = Number(fs.readFileSync(path.join(jobsDir(), job.id + '.pid'), 'utf8').trim());
+    return pid === job.record.pid && processOwnsReceipt(pid, job.record.startedAt, { exact: true });
+  } catch { return false; }
+} } = {}) {
+  const settled = ['completed', 'failed'].includes(owner.status);
+  if (owner.status === 'cancelled' || owner.attemptJobId == null) return { attemptId: null, result: null };
+  if (!validJobId(owner.attemptJobId)) return { attemptId: null, result: null, ...(settled ? { missing: true } : {}) };
+  const owns = job => job?.id === owner.attemptJobId && job.record?.parentJob === owner.id &&
+    job.record?.operation === 'usage-retry';
+  const matches = job => owns(job) && job.result && !job.result.cancelled && !job.result.queued && !job.result.held &&
+    job.result.ok === (owner.status === 'completed');
+  const job = exact(owner.attemptJobId);
+  const attemptId = owns(job) ? job.id : null;
+  if (!settled) return { attemptId, result: null };
+  if (matches(job)) return { attemptId, result: job.result };
+  if (attemptId && !job.result && live(job)) return { attemptId, result: null, finalizing: true };
+  // The worker appends the result before removing its PID file. A reader can
+  // see the old log, then the removed PID; re-read before declaring it lost.
+  const final = exact(owner.attemptJobId);
+  if (matches(final)) return { attemptId: final.id, result: final.result };
+  return { attemptId: null, result: null, missing: true };
+}
+
+export function missingRecoveryReceipt(id, queueId) {
+  return { ok: false, job: id, queueId, failureKind: 'missing-result',
+    error: 'The settled recovery has no matching terminal worker receipt. Inspect the retained original work; do not retry blindly.',
+    needsReview: true };
+}
+
+/** Native callers follow the exact linked queue owner, not its initial hold log. */
 export async function inspectOwnedBackgroundDispatch(id, { inspect = inspectBackgroundDispatch,
   lookup, outcome, exact = exactJob } = {}) {
   const observed = inspect(id);
-  if (observed.state !== 'finished' || !observed.result?.held) return observed;
+  if (observed.state !== 'finished' || (!observed.result?.held && observed.result?.queued !== true)) return observed;
   const queue = await import('./usage-queue.mjs');
-  const owned = await (lookup || queue.hostAdmissionJob)(id);
+  const linked = observed.result.queued === true && validJobId(observed.result.queueId) ? observed.result.queueId : null;
+  const owned = await (lookup ? lookup(linked || id) : observed.result.held
+    ? queue.hostAdmissionJob(id) : linked ? queue.includedJob(linked) : null);
   if (!owned) return { state: 'orphaned' };
   if (['waiting', 'running'].includes(owned.status)) return { state: 'running' };
-  const terminal = owned.status === 'completed' && owned.attemptJobId ? exact(owned.attemptJobId)?.result : null;
-  return { state: 'finished', result: terminal || (outcome || queue.hostAdmissionResult)(owned) };
+  const attempt = observeRecoveryAttempt(owned, { exact });
+  if (attempt.finalizing) return { state: 'running' };
+  if (attempt.missing) return { state: 'finished', result: missingRecoveryReceipt(id, owned.id) };
+  const result = { ...(attempt.result || {}), ...(outcome || queue.hostAdmissionResult)(owned), job: id,
+    ...(owned.id !== id ? { queueId: owned.id } : {}) };
+  return { state: 'finished', result };
 }
 
 function jobRunning(directory, id, files, isAlive) {

@@ -1087,6 +1087,7 @@ async function runOperation(argv, { background = false, preparedDispatch, origin
     const { loadJob } = await import('./src/jobs-service.mjs');
     const snapshot = await loadJob(job.id, job);
     const { cancelIncludedJob } = await import('./src/usage-queue.mjs');
+    if (snapshot.finalizing) throw new Error('The recovery is finalizing its terminal receipt.');
     if (snapshot.state === 'queued') result = { ok: true, cancelled: true, job: await cancelIncludedJob(snapshot.queueId || job.id) };
     else if (snapshot.result) throw new Error(`Job ${job.id} has finished.`);
     else result = await cancelJob(snapshot.attemptId || job.id, { exact: true });
@@ -1098,6 +1099,7 @@ async function runOperation(argv, { background = false, preparedDispatch, origin
     }
     const local = exactJob(positional[0]);
     const snapshot = local ? await (await import('./src/jobs-service.mjs')).loadJob(local.id, local) : null;
+    if (snapshot?.finalizing) throw new Error('The recovery is finalizing its terminal receipt.');
     if (snapshot?.result) throw new Error(`Job ${local.id} has finished.`);
     const target = snapshot?.attemptId && ['running', 'stalled'].includes(snapshot.state) ? snapshot.attemptId : positional[0];
     result = await appendCommand(target, { type: operation,
@@ -1166,7 +1168,8 @@ async function runOperation(argv, { background = false, preparedDispatch, origin
         ...(snapshot.orchestration ? { orchestration: snapshot.orchestration } : {}),
         ...(snapshot.queueId ? { queueId: snapshot.queueId } : {}),
         job: { ...result.job, finished, ok: snapshot.state === 'finished' },
-        waiting: finished ? [] : active && attemptFile ? waitingRequests(attemptFile) : result.waiting,
+        waiting: finished || snapshot.finalizing ? [] : active && attemptFile ? waitingRequests(attemptFile) : result.waiting,
+        ...(snapshot.finalizing ? { finalizing: true } : {}),
         status: { ...(snapshot.status || result.status), state: snapshot.state, result: outcome } };
       if (snapshot.state === 'queued' && snapshot.recovery) result.recovery = snapshot.recovery;
     }

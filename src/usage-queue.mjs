@@ -424,6 +424,12 @@ export async function queueIncludedJob(request, result, { role, replay, launchPr
   });
 }
 
+export async function includedJob(id) {
+  if (!validJobId(id)) return null;
+  const row = readRows(await queueStore()).find(job => job.id === id);
+  return row ? publicJob(row) : null;
+}
+
 export async function listIncludedJobs() {
   const jobs = readRows(await queueStore());
   return jobs.map(publicJob);
@@ -878,7 +884,7 @@ export async function retryIncludedJob(id, { dispatch, route, coordinate, orches
         ? { ...outcome, launchPrevented: true, recoverable: true } : outcome) },
     } : job.replay;
     return { ...job, replay, status: 'running', needsReview: false, ownerPid: process.pid, attempts: job.attempts + 1, hostCapacityPending: false,
-      ...(retryJobId ? { attemptJobId: retryJobId } : {}),
+      attemptJobId: retryJobId || null,
       startedAt: new Date(now).toISOString() };
   }));
   if (claimed.status === 'cancelled') return expiredLessonResult(claimed);

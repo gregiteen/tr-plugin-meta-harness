@@ -10,9 +10,9 @@ import { allowsIncludedDispatch } from './dispatch.mjs';
 import { validateDispatchRequest } from './dispatch-request.mjs';
 import { hostModule } from './executor.mjs';
 import { readIncludedPolicy } from './included-usage.mjs';
-import { cancelJob, exactJob, jobDisplay, jobPage, validJobId } from './jobs.mjs';
+import { cancelJob, exactJob, jobDisplay, jobPage, validJobId, observeRecoveryAttempt, missingRecoveryReceipt } from './jobs.mjs';
 import { readProgressStatus } from './worker.mjs';
-import { cancelIncludedJob, hostAdmissionJob, hostAdmissionResult, includedJobDisplay, listIncludedJobs, orchestrationJob, orchestrationResult } from './usage-queue.mjs';
+import { cancelIncludedJob, hostAdmissionJob, hostAdmissionResult, includedJobDisplay, includedJob, orchestrationJob, orchestrationResult } from './usage-queue.mjs';
 import { headCommit, isDirty, isGitRepo } from './worktree.mjs';
 import { heldForCapacity } from './capacity.mjs';
 import { meshCheckoutPath, validPlacementRepository } from './mesh-checkout.mjs';
@@ -245,23 +245,23 @@ export async function loadJob(id, job = exactJob(id)) {
   // holds may have a separate durable queue ID; follow only the exact link in that receipt.
   const linked = !orchestration && job.result?.queued === true && validJobId(job.result.queueId)
     ? job.result.queueId : null;
-  const owner = hostJob || (linked ? (await listIncludedJobs()).find(row => row.id === linked) : null);
+  const owner = hostJob || (linked ? await includedJob(linked) : null);
   if (owner) {
     const recovery = { ...hostAdmissionResult(owner), ...(owner.status === 'waiting' ? {
       queued: true, queueId: owner.id, needsReview: owner.needsReview === true, canRetry: owner.canRetry === true,
     } : {}) };
     const state = { waiting: 'queued', completed: 'finished' }[owner.status] || owner.status;
-    const attemptJob = owner.attemptJobId && exactJob(owner.attemptJobId);
-    // Do not project another parent's attempt merely because its ID appears in a queue row.
-    const attemptId = attemptJob?.record.parentJob === owner.id ? attemptJob.id : null;
+    const receipt = observeRecoveryAttempt(owner);
+    const attemptId = receipt.attemptId;
     const attempt = attemptId && readProgressStatus(jobPaths(attemptId).events);
-    const attemptResult = attemptId && attemptJob.result;
     const terminal = ['finished', 'cancelled', 'failed'].includes(state);
-    const result = terminal ? {
-      ...(attemptResult || {}), ...recovery, job: id,
+    const result = receipt.missing ? missingRecoveryReceipt(id, owner.id) : terminal && !receipt.finalizing ? {
+      ...(receipt.result || {}), ...recovery, job: id,
       ...(owner.id !== id ? { queueId: owner.id } : {}),
     } : null;
-    return { job, status: attempt || status, state: state === 'running' && attempt?.state === 'stalled' ? 'stalled' : state,
+    const observedState = receipt.missing ? 'failed' : receipt.finalizing ? 'running'
+      : state === 'running' && attempt?.state === 'stalled' ? 'stalled' : state;
+    return { job, status: attempt || status, state: observedState, finalizing: receipt.finalizing === true,
       result, recovery, orchestration, attemptId, queueId: owner.id, hostAdmission: hostJob || undefined };
   }
   if (orchestration) {
@@ -392,7 +392,8 @@ export async function runJobAction(action, args) {
   const snapshot = await loadJob(args.id);
   switch (action) {
     case 'get':
-      return { ...summary(snapshot), ...jobSnapshot(snapshot), result: snapshot.result, waiting: snapshot.result ? [] : waitingRequests(snapshot.attemptId || args.id),
+      return { ...summary(snapshot), ...jobSnapshot(snapshot), result: snapshot.result, waiting: snapshot.result || snapshot.finalizing ? [] : waitingRequests(snapshot.attemptId || args.id),
+        ...(snapshot.finalizing ? { finalizing: true } : {}),
         ...(snapshot.state === 'queued' ? { recovery: snapshot.recovery || orchestrationResult(snapshot.orchestration) } : {}) };
     case 'events': {
       // A short destination-side wait avoids opening an SSH session on every idle tick.
@@ -409,6 +410,7 @@ export async function runJobAction(action, args) {
     case 'reply':
     case 'approve':
     case 'cancel':
+      if (snapshot.finalizing) throw jobError(409, 'The recovery is finalizing its terminal receipt.');
       if (snapshot.result) throw jobError(409, 'The job has finished.');
       try {
         if (action === 'cancel') {

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { startJob } from '../src/jobs.mjs';
+import { startJob, observeRecoveryAttempt, inspectOwnedBackgroundDispatch } from '../src/jobs.mjs';
 import { runJobAction } from '../src/jobs-service.mjs';
 import { enforceIncludedUsage } from '../src/included-usage.mjs';
 import { queueIncludedJob, retryIncludedJob, startOrchestrationJob, finishOrchestrationJob, listIncludedJobs } from '../src/usage-queue.mjs';
@@ -23,6 +23,14 @@ test('a quota-held dispatch follows the exact durable retry and reconnect emits 
   const cursor = before.frames.at(-1)?.data.seq ?? 0;
   const attempt = startJob('usage-retry',{id:'recovery-delivery-attempt',parentJob:queued.id,cwd});
   const result = await retryIncludedJob(queued.id,{retryJobId:attempt.job,dispatch:async()=>({ok:true,structured:{answer:42},sessionId:'fixture-session'})});
+  const gap = await runJobAction('get',{id:parent.job});
+  assert.equal(gap.state,'running');
+  assert.equal(gap.finalizing,true);
+  assert.equal(gap.result,null);
+  const gapEvents = await runJobAction('events',{id:parent.job,cursor});
+  assert.equal(gapEvents.done,false);
+  assert.equal(gapEvents.frames.some(frame=>frame.type==='result'),false);
+  await assert.rejects(runJobAction('cancel',{id:parent.job}),/finalizing/);
   attempt.finish(result);
   const completed = await runJobAction('get',{id:parent.job});
   assert.equal(completed.state,'finished');
@@ -111,4 +119,45 @@ test('CLI watch reports the latest structured orchestration result instead of th
   assert.equal(report.outcome.ok,true);
   assert.deepEqual(report.outcome.structured,{answer:9});
   assert.deepEqual(report.outcome,(await runJobAction('get',{id:parent.job})).result);
+});
+
+test('a settled queue cannot adopt a different parent worker receipt',async()=>{
+  const cwd=process.cwd(), parent=startJob('dispatch',{id:'recovery-foreign-parent',cwd});
+  const queued=await queueIncludedJob({agent:'codex',cwd,prompt:'fixture',permissions:{read:true,write:false}},
+    {failureKind:'quota'},{role:'Dispatch',launchPrevented:true});
+  parent.finish({ok:false,queued:true,queueId:queued.id,failureKind:'quota'});
+  const foreign=startJob('usage-retry',{id:'recovery-foreign-worker',parentJob:'another-parent',cwd});
+  await retryIncludedJob(queued.id,{retryJobId:foreign.job,dispatch:async()=>({ok:true})});
+  foreign.finish({ok:true,structured:{unrelated:true}});
+  const snapshot=await runJobAction('get',{id:parent.job});
+  assert.equal(snapshot.state,'failed');
+  assert.equal(snapshot.result.failureKind,'missing-result');
+  assert.equal(snapshot.result.needsReview,true);
+  assert.equal(snapshot.result.structured,undefined);
+});
+
+test('a final receipt written between log and process reads is recovered',()=>{
+  const owner={id:'queue-fixture',status:'completed',attemptJobId:'exact-attempt'};
+  const attempt={id:owner.attemptJobId,record:{parentJob:owner.id,operation:'usage-retry'}};
+  const result={ok:true,structured:{answer:42}};
+  let reads=0;
+  assert.deepEqual(observeRecoveryAttempt(owner,{exact:()=>++reads===1?attempt:{...attempt,result},live:()=>false}),
+    {attemptId:attempt.id,result});
+  assert.equal(reads,2);
+  assert.deepEqual(observeRecoveryAttempt({...owner,status:'cancelled'},{exact:()=>assert.fail('cancelled owner never reads stale payload')}),
+    {attemptId:null,result:null});
+});
+test('linked background recovery refuses a foreign or missing terminal receipt',async()=>{
+  const id='request-'+'b'.repeat(32),queueId='linked-fixture';
+  const inspect=()=>({state:'finished',result:{ok:false,queued:true,queueId}});
+  const owner={id:queueId,status:'completed',attemptJobId:'retry-fixture'};
+  const lookup=async observed=>{assert.equal(observed,queueId);return owner;};
+  const missing=await inspectOwnedBackgroundDispatch(id,{inspect,lookup,exact:()=>null});
+  assert.equal(missing.result.failureKind,'missing-result');
+  assert.equal(missing.result.ok,false);
+  const valid=await inspectOwnedBackgroundDispatch(id,{inspect,lookup,exact:()=>({id:owner.attemptJobId,
+    record:{parentJob:queueId,operation:'usage-retry'},result:{ok:true,structured:{answer:7}}})});
+  assert.equal(valid.result.job,id);
+  assert.equal(valid.result.queueId,queueId);
+  assert.deepEqual(valid.result.structured,{answer:7});
 });
