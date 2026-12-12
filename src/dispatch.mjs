@@ -225,6 +225,7 @@ export async function dispatchWithReceipt(request, { dispatchFn, reviewFn, node 
   try {
     receipt = await record({
     harness: request.agent, role, node, task: request.contextTask || request.prompt, complexityScore,
+    sessionId: result.sessionId, jobId: request.jobId ?? retryId,
       billingMode,
     model: result.model ?? request.model ?? null, exitCode: result.exitCode ?? null, finishedReason: result.finishedReason ?? null,
     ...(selected ? { selection: selected } : {}),

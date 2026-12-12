@@ -1209,3 +1209,7 @@ The December 11 manual reconciliation restored 77 original refs into an independ
 ### December 12 native producer ownership migration
 
 Core Lesson Fix and CLI Curator preserve the exact selected subscription model, existing deterministic job key and durable hold owner using the one-use native selection API. Google Accounts passes its bounded one-turn structured schema to the native research owner. Publisher uses an exact local model and named private scratch files, copied into containment only after validation. Code Quality reads the canonical reserved case, isolates the repair and retains its exact commit for the original independent gate; no automatic publication. No caller-declared authorization flag is accepted. Paid fallback, installed fleet proof and synchronized deployment remain separate acceptance gates.
+
+### A-DEC12-06 source verification checkpoint
+
+Native execution verification and adoption now use successful non-voided local receipts with explicit zero exit, exclude planner/route/gate-only records and never infer execution from parent success or ambiguous legacy logs. New dispatch receipts retain the available session and job IDs; coordinator and routed attempt projections preserve node, exit and session evidence. Focused fixtures passed 82/82 and final updated subset 45/45. Actual installed fleet proof and clean full-gate verification remain open. Project Manager confirmed disabled dispatch with zero running, waiting or dispatching jobs; the operator requires the hold to remain in place.
