@@ -10,9 +10,9 @@ import { allowsIncludedDispatch } from './dispatch.mjs';
 import { validateDispatchRequest } from './dispatch-request.mjs';
 import { hostModule } from './executor.mjs';
 import { readIncludedPolicy } from './included-usage.mjs';
-import { cancelJob, exactJob, jobDisplay, jobPage } from './jobs.mjs';
+import { cancelJob, exactJob, jobDisplay, jobPage, validJobId } from './jobs.mjs';
 import { readProgressStatus } from './worker.mjs';
-import { cancelIncludedJob, hostAdmissionJob, hostAdmissionResult, includedJobDisplay, orchestrationJob, orchestrationResult } from './usage-queue.mjs';
+import { cancelIncludedJob, hostAdmissionJob, hostAdmissionResult, includedJobDisplay, listIncludedJobs, orchestrationJob, orchestrationResult } from './usage-queue.mjs';
 import { headCommit, isDirty, isGitRepo } from './worktree.mjs';
 import { heldForCapacity } from './capacity.mjs';
 import { meshCheckoutPath, validPlacementRepository } from './mesh-checkout.mjs';
@@ -117,7 +117,11 @@ async function createPlacedOrchestration(body) {
 }
 
 function recoveryReason(recovery) {
-  if (recovery?.failureKind !== 'host-capacity') return null;
+  if (recovery?.needsReview && recovery?.canRetry === false) return 'The original job requires an owner review before it can resume.';
+  if (['quota', 'included-usage-exhausted'].includes(recovery?.failureKind)) return 'The original job is waiting for included provider usage.';
+  if (recovery?.failureKind === 'billing-policy') return 'The original job is waiting for an eligible billing policy.';
+  if (recovery?.failureKind === 'auth') return 'The original job is waiting for provider authentication.';
+  if (recovery?.failureKind !== 'host-capacity') return recovery?.queued ? 'The original job is retained in the recovery queue.' : null;
   const reasons = recovery.capacity?.reasons ?? [];
   const descriptions = [];
   if (reasons.includes('load-per-core-limit')) descriptions.push('The selected node is under heavy load.');
@@ -237,21 +241,38 @@ async function loadJob(id, job = exactJob(id)) {
   if (!job) throw jobError(404, 'Job not found.');
   const status = readProgressStatus(jobPaths(id).events);
   const hostJob = job.result?.held || orchestration?.hostCapacity ? await hostAdmissionJob(id) : null;
-  if (hostJob) {
-    const recovery = hostAdmissionResult(hostJob);
-    const state = { waiting: 'queued', completed: 'finished' }[hostJob.status] || hostJob.status;
-    const attempt = hostJob.attemptJobId && readProgressStatus(jobPaths(hostJob.attemptJobId).events);
-    const attemptResult = hostJob.attemptJobId && exactJob(hostJob.attemptJobId)?.result;
-    const result = ['finished', 'cancelled', 'failed'].includes(state)
-      ? { ...(attemptResult || {}), ...recovery } : null;
+  // The submitting job's initial result is a handoff, not a terminal failure. Ordinary quota
+  // holds may have a separate durable queue ID; follow only the exact link in that receipt.
+  const linked = !orchestration && job.result?.queued === true && validJobId(job.result.queueId)
+    ? job.result.queueId : null;
+  const owner = hostJob || (linked ? (await listIncludedJobs()).find(row => row.id === linked) : null);
+  if (owner) {
+    const recovery = { ...hostAdmissionResult(owner), ...(owner.status === 'waiting' ? {
+      queued: true, queueId: owner.id, needsReview: owner.needsReview === true, canRetry: owner.canRetry === true,
+    } : {}) };
+    const state = { waiting: 'queued', completed: 'finished' }[owner.status] || owner.status;
+    const attemptJob = owner.attemptJobId && exactJob(owner.attemptJobId);
+    // Do not project another parent's attempt merely because its ID appears in a queue row.
+    const attemptId = attemptJob?.record.parentJob === owner.id ? attemptJob.id : null;
+    const attempt = attemptId && readProgressStatus(jobPaths(attemptId).events);
+    const attemptResult = attemptId && attemptJob.result;
+    const terminal = ['finished', 'cancelled', 'failed'].includes(state);
+    const result = terminal ? {
+      ...(attemptResult || {}), ...recovery, job: id,
+      ...(owner.id !== id ? { queueId: owner.id } : {}),
+    } : null;
     return { job, status: attempt || status, state: state === 'running' && attempt?.state === 'stalled' ? 'stalled' : state,
-      result, recovery, orchestration, attemptId: hostJob.attemptJobId };
+      result, recovery, orchestration, attemptId, queueId: owner.id };
   }
   if (orchestration) {
     const state = orchestration.lesson && orchestration.needsReview ? 'failed'
       : { waiting: 'queued', completed: 'finished' }[orchestration.status] || orchestration.status;
-    const result = ['finished', 'cancelled', 'failed'].includes(state) ? orchestrationResult(orchestration) : null;
-    return { job, status, state, result, orchestration };
+    const recovery = { ...orchestrationResult(orchestration), canRetry: orchestration.canRetry === true };
+    const single = orchestration.subtasks?.length === 1 ? orchestration.subtasks[0] : null;
+    const deliverable = single ? Object.fromEntries(['branch', 'commit', 'harness', 'structured', 'attempts']
+      .filter(key => single[key] !== undefined).map(key => [key, single[key]])) : {};
+    const result = ['finished', 'cancelled', 'failed'].includes(state) ? { ...recovery, ...deliverable } : null;
+    return { job, status, state, result, recovery, orchestration, queueId: orchestration.id };
   }
   const result = job.result || (status?.result?.failureKind === 'lost' ? status.result : null);
   const state = result ? (result.cancelled ? 'cancelled' : result.ok ? 'finished' : 'failed')
@@ -391,7 +412,7 @@ export async function runJobAction(action, args) {
       if (snapshot.result) throw jobError(409, 'The job has finished.');
       try {
         if (action === 'cancel') {
-          if (snapshot.state === 'queued') await cancelIncludedJob(args.id);
+          if (snapshot.state === 'queued') await cancelIncludedJob(snapshot.queueId || args.id);
           else await cancelJob(snapshot.attemptId || args.id, { exact: true });
           return { ok: true, state: 'cancelled' };
         }
