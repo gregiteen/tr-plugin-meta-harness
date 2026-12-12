@@ -910,6 +910,15 @@
         ]
       },
       {
+        "name": "storage-inventory",
+        "description": "Read-only managed Codex session ownership and protection inventory; never archive or delete",
+        "effect": "read",
+        "output": "json",
+        "terminal_only": true,
+        "timeout_ms": 120000,
+        "args": [{ "name": "details", "flag": "--details", "type": "boolean", "label": "Exact session and owner IDs" }]
+      },
+      {
         "name": "usage-queue",
         "description": "List jobs waiting for included usage and their reset evidence, or read a compact queue summary",
         "effect": "read",

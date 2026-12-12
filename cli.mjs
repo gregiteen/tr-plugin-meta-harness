@@ -591,6 +591,10 @@ async function runOperation(argv, { background = false, preparedDispatch, origin
       maxUsagePercent: percent === undefined ? undefined : Number(percent) });
   }
   else if (operation === 'nodes') result = await listTargets();
+  else if (operation === 'storage-inventory') {
+    const { inventoryNativeStorage } = await import('./src/storage-inventory.mjs');
+    result = await inventoryNativeStorage({ details: has('--details') });
+  }
   else if (operation === 'capacity-status') {
     const scopes = ['--count-only', '--all', '--cloudroom'];
     if (args.slice(1).some(arg => ![...scopes, '--json'].includes(arg)) || scopes.filter(has).length > 1) {

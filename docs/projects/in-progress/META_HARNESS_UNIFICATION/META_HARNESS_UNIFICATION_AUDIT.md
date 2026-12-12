@@ -1221,3 +1221,7 @@ Read-only audit confirmed three original Portfolio Site quota parents are still 
 ### CLI recovery parity checkpoint
 
 CLI watch, cancel and controls now consume the same durable owner snapshot as the HTTP Jobs API. A held outcome remains explicitly nonterminal for existing Mesh callers, and exact-ID terminal watch returns current recovery evidence instead of the historical hold log. Twenty-seven focused tests passed, including CLI/HTTP structured result equality and original caller cancellation. No live execution or activation; full clean release gate still required.
+
+### MH-STORAGE-06 read-only inventory checkpoint (December 12)
+
+The dedicated storage-inventory command joins the canonical local receipt ledger, job/session metadata, exact queue rows and retained subtask sessions; classifies managed Codex rollouts without inspecting their message content, and compares both compressed and uncompressed interactive history. Mixed operation/harness metadata is ambiguous, not proof of a native owner. On the Mac mini 792 files totalled 1,646,300,364 bytes; all remain protected, including one overlapping interactive ID. Three focused tests passed. This command never archives, restores, deletes, or launches work. Other native providers and a verified archive/restore contract are outstanding. The 76 original Decision Auth parents were separately reconciled: 76 cancelled, zero missing and zero eligible; 74 changed since the saved readback.
