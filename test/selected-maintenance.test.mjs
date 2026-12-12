@@ -6,7 +6,7 @@ import { inspectOwnedBackgroundDispatch } from '../src/jobs.mjs';
 const cwd = process.cwd(), pairs = [{ harness: 'codex', model: 'fixture-model' }];
 const body = { agent: 'codex', model: 'fixture-model', cwd, prompt: 'fixture', backgroundKey: 'a'.repeat(32),
   includedPlanOnly: true, queueIfExhausted: false, permissions: { read: true, write: true } };
-const issue = () => selectLessonFixTarget('fixture', { cwd, approvedPairs: pairs }, { route: async () => ({ ok: true, selected: 'codex', model: 'fixture-model' }) });
+const issue = () => selectLessonFixTarget('fixture', { cwd, approvedPairs: pairs }, { manualRefusal: async () => null, route: async () => ({ ok: true, selected: 'codex', model: 'fixture-model' }) });
 const deps = { manualRefusal: async () => null, launch: async (request, options) => {
   assert.equal(isOrchestratorContext(), true);
   assert.equal(request.backgroundKey, body.backgroundKey);
@@ -38,4 +38,10 @@ test('initial held log follows the same durable owner to terminal state', async 
   for (const status of ['waiting','running']) assert.deepEqual(await inspectOwnedBackgroundDispatch('id', { inspect, lookup: async () => ({status}) }), {state:'running'});
   assert.deepEqual(await inspectOwnedBackgroundDispatch('id', { inspect, lookup: async () => null }), {state:'orphaned'});
   assert.deepEqual(await inspectOwnedBackgroundDispatch('id', { inspect, lookup: async () => ({id:'id',status:'completed'}) }), {state:'finished',result:{ok:true,job:'id',error:null,failureKind:null}});
+});
+
+test('manual hold refuses maintenance selection before routing or provider probes', async () => {
+  const hold = { ok: false, failureKind: 'manual-orchestration-only', launchPrevented: true };
+  const result = await selectLessonFixTarget('fixture', { cwd, approvedPairs: pairs }, { manualRefusal: async () => hold, route: () => assert.fail('routing must not occur on hold') });
+  assert.deepEqual(result, { ...hold, selected: null, model: null, deferred: null });
 });

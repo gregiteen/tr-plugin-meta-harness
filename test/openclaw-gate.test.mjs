@@ -514,12 +514,14 @@ const hasRealApp = realApp.status === 0 && /\b\d{4}\.\d+\.\d+\b/.test(realApp.st
 
 test('the real OpenClaw installs, loads, keeps and removes the plugin, without touching the live state', { skip: hasRealApp ? false : 'no OpenClaw app here', timeout: 120000 }, (t) => {
   const box = installHome(t);
+  // The mock node used by installer unit tests must not shadow the real OpenClaw shebang.
+  fs.unlinkSync(path.join(box.bin, 'node'));
   const env = { ...process.env, PATH: `${box.bin}${path.delimiter}${process.env.PATH}` };
   const liveConfig = path.join(os.homedir(), '.openclaw', 'openclaw.json');
   const liveBefore = fs.existsSync(liveConfig) ? fs.statSync(liveConfig).mtimeMs : null;
 
   const first = install('openclaw', { home: box.home, env });
-  assert.deepStrictEqual(first.added, ['managed before_tool_call plugin']);
+  assert.deepStrictEqual(first.added, ['managed before_tool_call plugin'], first.unsupported || first.note);
   const v = verify('openclaw', { home: box.home, env });
   assert.strictEqual(v.installed, true, v.note);
 
