@@ -19,6 +19,7 @@ import { roleModelRefusal, routingProfileName } from './model-policy.mjs';
 import { readMetaharnessConfiguration, routingProfiles } from './configuration.mjs';
 import { commandPermissions } from './dispatch-request.mjs';
 import { publisherInputs } from './publisher-inputs.mjs';
+import { applicationInputs } from './application-inputs.mjs';
 import { ORCHESTRATION_COMMAND, SUBMISSION_BYPASS, requireDispatchAdmission } from './submission-guard.mjs';
 
 export function allowsIncludedDispatch(agent, policy) {
@@ -33,7 +34,7 @@ async function findIncludedRoute(request) {
 export async function dispatchWithReceipt(request, { dispatchFn, reviewFn, node = request.node || 'local', role, complexityScore, escalatedFrom, includedUsageOnly = false,
   record = recordRunReceipt, replay, retryId, manageWrites = false, validateModel, usagePolicy = readIncludedPolicy, admit = includedAdmission,
   admitOpenRouter = openRouterAdmission, enforceBreaker = enforceVelocityCircuitBreaker, includedRoute = findIncludedRoute,
-  configuration, selection, exactModel, publisherScratch = false, retainOnly = false, expectedBase, verifyReservation, orchestratorMarker: marker } = {}) {
+  configuration, selection, exactModel, publisherScratch = false, applicationScratch = false, retainOnly = false, expectedBase, verifyReservation, orchestratorMarker: marker } = {}) {
   const started = Date.now();
   // Metaharness orchestrates every job. A submission without the module-private orchestrator marker is a
   // direct bypass; the shared guard refuses it at the tool layer with a distinct failureKind and names the command.
@@ -160,6 +161,7 @@ export async function dispatchWithReceipt(request, { dispatchFn, reviewFn, node 
     }
     if (!result) {
       if (publisherScratch) publisherInputs(request.cwd, request.agent);
+      if (applicationScratch) applicationInputs(request.cwd);
       if (contain || ownWrites) {
         branch = ownWrites ? `meta-harness/dispatch-${randomUUID()}` : null;
         if (branch) baseCommit = expectedBase ?? headCommit(request.cwd);
@@ -167,6 +169,7 @@ export async function dispatchWithReceipt(request, { dispatchFn, reviewFn, node 
         scratch = gitWorkspace ? createWorktree(request.cwd, { ...(branch ? { branch, ref: baseCommit } : {}), prefix })
           : fs.mkdtempSync(path.join(os.tmpdir(), prefix));
         if (publisherScratch && contain) publisherInputs(request.cwd, request.agent, scratch);
+        if (applicationScratch && contain) applicationInputs(request.cwd, scratch);
         effective = { ...effective, ...(branch ? { branch } : {}), cwd: scratch, contextCwd: request.contextCwd || request.cwd, isolated: true };
       }
       if (expectedBase !== undefined && !await checkReservation(scratch)) {

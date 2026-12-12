@@ -10,6 +10,7 @@ import { holdHostJob } from './usage-queue.mjs';
 import { runInOrchestratorContext, submissionRecord, SUBMISSION } from './submission-guard.mjs';
 import { readDetachedAdmission } from './detached-admission.mjs';
 import { publisherWorkspace, releasePublisherInputs } from './publisher-inputs.mjs';
+import { applicationInputs, releaseApplicationInputs } from './application-inputs.mjs';
 
 // Refuse an unowned entry before starting a job, reserving capacity, or installing a worker scope.
 let payload, packet;
@@ -26,7 +27,7 @@ const details = {
   id: process.argv[2], title: payload?.request?.title, task: payload?.request?.prompt, cwd: payload?.request?.cwd,
   ...submissionRecord(provenance, { producer: packet.producer }),
 };
-let job, result, reservation, publisherSnapshot;
+let job, result, reservation, publisherSnapshot, applicationSnapshot;
 try {
   const { request, controls, model, selection } = payload;
   const dispatch = dispatchRequest(request, controls, model, { background: true });
@@ -40,9 +41,18 @@ try {
     }
     publisherSnapshot = { cwd, agent: dispatch.agent };
   }
+  if (selection?.applicationOwnedScratch) {
+    const cwd=applicationInputs(dispatch.cwd);
+    if(selection.applicationScratch!==true || selection.cwd!==cwd || selection.exactModel!==dispatch.model || !readOnly || !isLocalExecutionNode(dispatch.node) || dispatch.includedPlanOnly!==true || dispatch.queueIfExhausted!==false) throw new Error('Invalid transferred application inference input.');
+    applicationSnapshot=cwd;
+  }
   if (isLocalExecutionNode(dispatch.node)) reservation = await reserveCapacity(details.id, { readOnly: readOnly && dispatch.offloaded });
   if (reservation && !reservation.release) {
-    if (readOnly) {
+    if (applicationSnapshot) {
+      // Private synchronous evidence must never be offloaded or queued for replay.
+      job=startJob('dispatch',{...details,observerOnly:true});
+      result={ok:false,failureKind:'capacity',launchPrevented:true,error:'Local application inference capacity is unavailable.'};
+    } else if (readOnly) {
       job = startJob('dispatch', { ...details, observerOnly: true });
       process.env.TR_METAHARNESS_JOB = job.job;
       const placed = await runInOrchestratorContext(() => offloadHeldDispatch(dispatch, job.job), provenance);
@@ -72,6 +82,9 @@ try {
 } finally {
   try { await reservation?.release?.(); }
   finally {
+    if (applicationSnapshot) {
+      try {releaseApplicationInputs(applicationSnapshot);} catch {console.error(JSON.stringify({applicationSnapshotCleanup:'review-required'}));}
+    }
     if (publisherSnapshot) {
       try { releasePublisherInputs(publisherSnapshot.cwd, publisherSnapshot.agent); }
       catch (error) { console.error(JSON.stringify({ publisherSnapshotCleanup: 'review-required', error: error.message })); }
