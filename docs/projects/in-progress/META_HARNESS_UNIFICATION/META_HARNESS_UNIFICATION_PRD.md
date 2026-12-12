@@ -701,3 +701,7 @@ Show a descriptive thread or assignment title for Project Manager jobs in active
 ## Peer and model-admission recovery
 
 An admitted peer must be able to run a read-only job when the other peer cannot take it. Record the placement and terminal receipt. A saved orchestration blocked before its first subtask starts must be able to recheck eligible exact models under the original parent ID and saved plan. Retain the job's independent verifier, workspace, and billing requirements.
+
+## December 11 manual reconciliation
+
+Release 0.5.68 must preserve retained work and original plan identity, fail closed on uncertain route ownership and worktree removal, and require explicit approval for same-family review. Manual-only mode must reject automatic retries and mesh placement before claiming work. Preserve all old branch and stash objects in independently verified archives; do not silently enable paid fallback or dormant automation.

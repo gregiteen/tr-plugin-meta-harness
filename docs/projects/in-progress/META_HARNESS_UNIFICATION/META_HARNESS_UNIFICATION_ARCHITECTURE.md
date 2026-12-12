@@ -816,3 +816,7 @@ The Metaharness job display projection resolves a Project Manager tracking title
 ## Model admission and saved queue checkpoints
 
 The routing decision records whether a managed turn was prevented. An empty exact-model candidate list occurs before dispatch. The queue can also recognize the specific legacy refusal at a settled checkpoint when no subtask work or native session was retained. Its atomic retry uses the original plan and controls. Shared routing preferences are reconciled through the installed plugin configuration on each node.
+
+## December 11 manual reconciliation
+
+The queue retains explicit review constraints, planner receipts and earlier saved checkpoints across prelaunch quota refusals. Historical route aliases resolve through terminal receipts and fail closed on ambiguity. Worktree removal verifies registration and honors Git refusal. Manual orchestration policy is checked at retry and mesh reservation boundaries. Divergent historical implementations are archived rather than blindly layered onto the current contracts.

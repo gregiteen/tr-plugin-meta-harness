@@ -780,3 +780,7 @@ Reproduce the UUID title with a saved parent and retry. Verify the queue, live a
 3. Run the focused tests and Mac mini release gates. Verify a native subtask start on `mxblp3re-2c29916f` and a separate live read-only failover with destination evidence.
 
 4. Use the admitted model as an exact native request on included-use peer dispatches. Verify that a mismatched model on a peer receipt triggers the existing read-only recovery path. Repeat the cloud terminal smoke against the corrected installed package.
+
+## December 11 manual reconciliation
+
+The recovered changes are committed on main and targeted regressions pass. Run the full local quality gate and package contract checks, verify an independent archive of every remaining remote branch tip, push main without force, then remove only remote refs whose tips still match the verified archive. Keep installation activation and cross-node rollout separate until explicitly resumed. Deferred experiments remain in the recovery inventory.
