@@ -1,5 +1,21 @@
 # META_HARNESS_UNIFICATION — Project Tracker
 
+## Managed session storage and instruction efficiency — December 11, 2026
+
+- [x] MH-STORAGE-01 Audit real session counts, file sizes, title/message duplication and source path.
+- [x] MH-STORAGE-02 Inventory registered worktrees, physical Codex checkouts and relevant unmerged branches; preserve dirty working trees.
+- [x] MH-STORAGE-03 Reconcile and verify Core same-session acknowledgement work before new implementation.
+- [x] MH-STORAGE-04 Enable verified ephemeral Codex planning without changing worker resumability, budgets or goal checks.
+- [ ] MH-STORAGE-05 Separate and deduplicate instruction delivery, with native delivery and trust-boundary verification.
+- [ ] MH-STORAGE-06 Add managed storage inventory, retention dry-run, safe archival and compaction policy.
+- [ ] MH-STORAGE-07 Verify targeted and full gates, record controlled smoke test and approved release.
+
+Action log: Baseline captured directly with du, SQLite read-only aggregate queries and source inspection. Metaharness HEAD 0a93b3a, Core HEAD 14d553e3; both have pre-existing local modifications. Core rescue 526d65db trial-merge conflicts resolved in separate integration worktree; tests pending. No historic sessions have been removed. No unrelated branches merged.
+
+Action log: Core retained branch 526d65db merged into main at 44207dd7; 339 targeted Vitest tests across eight files passed. Packed Core 3.52.24 (SHA256 12d7a14dec882a1c19de47499f4669309764a8b63d936eb2815acbfb87b9cd03) and ran scripts/verify-codex-package.mjs against installed Codex and loopback fixture; native acknowledgment, compaction and receipt checks passed, exit 0. Main's pre-existing diff SHA256 remained fe2480825592d9176f1f938aafaeb2695e6916b17de4dba7824a68d0eb906794. Temporary worktree removed. No package publication.
+
+Action log: Codex planner dispatch now requests ephemeral storage, with original goal as the retrieval query. Explicit ephemeral requests are read-only; native fork/resume blocked, saved receipts mark ephemeral, goal-check and budget logic retained. Initial targeted Metaharness run (internal-reasoning, orchestrator, session-codex, session-dispatch) passed 99/99; focused rerun with end-to-end dispatch fixture and live fork refusal passed 10/10. No live provider dispatch or release performed. Context transport redesign, managed-history inventory/retention, full gates and installed-runtime verification remain open.
+
 > **Project status**: On hold for Project Manager dispatch. Development and verification continue directly under the Total Recall rule `metaharness-work-direct-only`.
 
 ## Operator-approved same-family reviews

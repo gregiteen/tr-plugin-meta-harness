@@ -398,7 +398,7 @@ export function recentJobs({ directory = jobsDir(), limit = 8, activeIds = new S
         branch,
         commit,
         error: errorText,
-        canResume: status !== 'completed' && Boolean(sessionId || hasSessionFile),
+        canResume: status !== 'completed' && result.ephemeral !== true && lastAttempt?.ephemeral !== true && Boolean(sessionId || hasSessionFile),
         startedAt: record?.startedAt || null,
         finishedAt: new Date(mtimeMs).toISOString(),
       });

@@ -584,8 +584,10 @@ async function runOrchestration(goal, options, save = async () => {}) {
       }
       planResult = await dispatchWithReceipt({
         agent: planner.selected, ...(planner.model !== null ? { model: planner.model } : {}),
-        node, cwd, contextCwd: cwd, contextTask: prompt, prompt, goal: PLAN_GOAL,
+        node, cwd, contextCwd: cwd, contextTask: goal, prompt, goal: PLAN_GOAL,
         ...limits, ...(currentLimits || {}), trackTurns: true,
+        // The durable orchestration checkpoint owns the plan, not a resumable native planning thread.
+        ...(planner.selected === 'codex' ? { ephemeral: true } : {}),
         permissions, timeoutMs, allowUnknownAuth: options.allowUnknownAuth === true,
       }, { node, role: 'Orchestrator', manageWrites: false, dispatchFn: options.dispatchFn, validateModel: options.modelValidator,
         usagePolicy: options.policy ? async () => options.policy : undefined, admit: options.admit, retryId: options.orchestrationId,

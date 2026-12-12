@@ -1,3 +1,11 @@
+## Managed Codex storage lifecycle
+
+Keep orchestration job receipts and checkpointed plans authoritative. A planner is a read-only disposable native session: use the existing verified Codex ephemeral contract where applicable, and retain explicit budget accounting and plan/goal verification. Workers retain their native session only when continuation/recovery needs it; owner receipts bind the session to the job, workspace and branch.
+
+Context delivery is a separate layer: use compiled instruction generation hashes and same-session acknowledgement, preserving the difference between trusted operating rules and untrusted retrieved evidence. Do not replace full context with pointers until native receipt tests demonstrate correct delivery across new sessions, resume, fork and compaction. A native name is metadata; Codex stores the first user message separately as title and first_user_message. Avoid editing native SQLite internals as a title workaround.
+
+Storage maintenance should use an inventory of managed Codex sessions, owning terminal/held/active job receipts, configurable retention, dry-run report, and supported native archival or deletion. Keep source transcripts and DB indexes consistent. Do not delete history based solely on mtime or filename.
+
 ## Operator-approved same-family reviews
 
 Store explicit approval with the queued orchestration controls. Carry it through routing, continuation, and closeout to the read-only review snapshot. Record same-family review provenance separately from different-family review. A pre-dispatch admission refusal can retry after approval. An uncertain write keeps its existing review hold.

@@ -1,3 +1,11 @@
+## Managed session storage and instruction efficiency plan
+
+1. Inventory registered and physical checkouts, unique branch changes and current dirty main work. Integrate directly relevant prior work first; validate core incremental delivery in an isolated checkout, then fast-forward only if safe.
+2. Enable disposable Codex planner sessions through the existing ephemeral driver without altering worker persistence, goal checks, included-plan policy or operator budgets. Test wire contract and quota failover; record receipts.
+3. Verify native context separation and same-session acknowledgments using installed protocol and Core integration tests. Measure context by component; avoid duplicate compiled rules and query the original goal rather than boilerplate. Keep required rules and evidence available and correctly scoped.
+4. Implement managed-session inventory and receipt-aware dry-run retention with documented native deletion/archival semantics and reversible backup. Prove active and resumable session protection; measure filesystem savings separately from logical bytes.
+5. Run isolated focused tests, full project gates and a controlled live smoke test; record actual results and only then release through the existing approved workflow.
+
 ## Verify operator-approved same-family reviews
 
 Exercise an authorized Codex reviewer in a fresh read-only snapshot and retain the default family exclusion. Replay a pre-dispatch hold with its original checkpoint and verify that uncertain work retains its hold. Confirm manifest and skill coverage, then verify the installed operation against the existing owned jobs.

@@ -1000,7 +1000,7 @@ async function dispatchAgentInWorkspace(request, adapter, { probe = runProcess, 
   const liveProgress = ownerProgress ? { event: frame => { progress.event(frame); ownerProgress.event(frame); } } : progress;
   const { runSession, sessionOptions } = await import('./session/run.mjs');
   const savedRequest = Object.fromEntries(['agent', 'model', 'allowedTools', 'permissions', 'allowUnknownAuth',
-    'goal', 'maxTurns', 'maxTokens', 'maxBudgetUsd', 'resultSchema', 'questionTimeoutMs', 'effort', 'fallbackModel', 'internalReasoning', 'includedPlanOnly', 'strictPlanner', 'exactModel', 'timeoutMs'].filter(key => request[key] !== undefined).map(key => [key, request[key]]));
+    'goal', 'maxTurns', 'maxTokens', 'maxBudgetUsd', 'resultSchema', 'questionTimeoutMs', 'effort', 'fallbackModel', 'internalReasoning', 'ephemeral', 'includedPlanOnly', 'strictPlanner', 'exactModel', 'timeoutMs'].filter(key => request[key] !== undefined).map(key => [key, request[key]]));
   if (savedRequest.resultSchema !== undefined) savedRequest.resultSchema = sessionOptions(request).resultSchema;
   const snapshot = JSON.stringify({ workspace: request.contextCwd || request.cwd, branch: request.branch, request: savedRequest });
   fs.writeFileSync(progressFile.replace('.events.jsonl', '.session.json'), snapshot, { mode: 0o600 });
@@ -1048,6 +1048,7 @@ async function dispatchAgentInWorkspace(request, adapter, { probe = runProcess, 
   } catch (error) { parsed = { ok: false, error: error.message, failureKind: error.failureKind || 'agent' }; }
   finally { progress.close(parsed); ownerProgress?.close(parsed); }
   return { agent: adapter.id, ...parsed, progressFile, statusFile: progress.statusFile,
+    ...(request.ephemeral === true ? { ephemeral: true } : {}),
     sessionId: parsed.sessionId || progress.status().session_id,
     exitCode: parsed.ok ? 0 : parsed.exitCode ?? null };
   } finally { fs.rmSync(temporary, { recursive: true, force: true }); }

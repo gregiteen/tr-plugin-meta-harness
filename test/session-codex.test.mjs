@@ -486,6 +486,8 @@ test('an ephemeral Codex thread starts with ephemeral: true and skips thread nam
   assert.deepEqual(messages[2].params, { ephemeral: true, cwd: messages[2].params.cwd, sandbox: 'danger-full-access', approvalPolicy: 'never' });
   assert.equal(launches[0].config.env.CODEX_HOME, codexHome);
   assert.equal(fs.existsSync(codexHome), false);
+  await assert.rejects(driver.fork(), /ephemeral Codex thread cannot fork/);
+  assert.equal(wire().some(message => message.method === 'thread/fork'), false);
 });
 
 test('a Codex server that ignores ephemeral is refused before any turn starts', { timeout: 8000 }, async t => {

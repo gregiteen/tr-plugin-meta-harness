@@ -69,7 +69,7 @@ lines.on('line', line => {
  if(m.method === 'initialize') out({id:m.id,result:{userAgent:'fixture'}});
  else if(['thread/start','thread/resume','thread/fork'].includes(m.method)) {
    if (m.method !== 'thread/fork') session = m.params.threadId || session;
-   out({id:m.id,result:{thread:{id:m.method === 'thread/fork' ? randomUUID() : session}}});
+   out({id:m.id,result:{thread:{id:m.method === 'thread/fork' ? randomUUID() : session, ...(m.params.ephemeral ? {ephemeral:true} : {})}}});
  } else if(m.method === 'turn/start' || m.method === 'review/start') {
    session = m.params.threadId;
    turn++; current=m.params.input?.[0]?.text || m.params.target.instructions;
@@ -266,6 +266,21 @@ for (const agent of ['claude', 'codex']) {
    assert.equal(git('worktree', 'list').trim().split('\n').length, 1);
  });
 }
+
+test('disposable Codex planning checks its goal but rejects native resumption', { timeout: 10000 }, async t => {
+  const f = fixture(t, 'codex');
+  const job = startJob('dispatch', { id: f.request.jobId });
+  const result = await f.run({ ephemeral: true, permissions: { read: true, write: false }, goal: 'verify plan' });
+  job.finish(result);
+  assert.equal(result.ok, true, result.error);
+  assert.equal(result.ephemeral, true);
+  assert.equal(result.goalCheck.met, true);
+  const wire = f.calls();
+  assert.equal(wire.find(c => c.method === 'thread/start').params.ephemeral, true);
+  assert.equal(wire.filter(c => c.method === 'turn/start').length, 2);
+  assert.equal(wire.some(c => c.method === 'thread/goal/set' || c.method === 'thread/name/set'), false);
+  await assert.rejects(continueJob(job.job, 'continue plan'), /ephemeral planning session/);
+});
 
 test('resume continues a branch-less dispatch job in its own folder with the same session (A-123)', { timeout: 20000 }, async t => {
   const f = fixture(t, 'claude');

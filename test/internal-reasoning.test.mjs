@@ -57,6 +57,25 @@ test('ordinary sessions keep their goal, native goal option and goal check', asy
   assert.deepEqual(result.goalCheck, { met: true, evidence: ['done'], remaining: [] });
 });
 
+test('ephemeral planning preserves the ordinary goal check but never opens a durable native thread', async t => {
+  const { result, record } = await run(t, { ephemeral: true, permissions: { read: true, write: false } });
+  assert.equal(result.ok, true);
+  assert.equal(record.options.ephemeral, true);
+  assert.equal(record.nexts.length, 1);
+  assert.equal(result.goalCheck.met, true);
+});
+
+test('explicit ephemeral dispatch remains read-only and cannot resume, fork or use another harness', () => {
+  const request = { agent: 'codex', cwd: '/tmp', prompt: 'Plan', ephemeral: true };
+  assert.equal(validateDispatchRequest(request).ephemeral, true);
+  assert.equal(destinationDispatchRequest(request).ephemeral, true);
+  assert.throws(() => validateDispatchRequest({ ...request, agent: 'claude' }), /require Codex/);
+  assert.throws(() => validateDispatchRequest({ ...request, permissions: { write: true } }), /read-only/);
+  assert.throws(() => sessionOptions({ ...request, sessionId: 'old' }), /cannot resume/);
+  assert.throws(() => sessionOptions({ ...request, forkSession: true }), /cannot resume/);
+  assert.throws(() => sessionOptions({ ...request, ephemeral: 'yes' }), /boolean/);
+});
+
 test('bounded reasoning accounts for the full bootstrap on either billing route', async t => {
   const bootstrapPrefix = 'Required rule text.\n'.repeat(8000);
   const request = { internalReasoning: true, maxTurns: 1, maxTokens: 64000, bootstrapPrefix };

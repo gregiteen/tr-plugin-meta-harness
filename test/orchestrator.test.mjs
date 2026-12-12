@@ -268,16 +268,21 @@ test('orchestrateGoal decomposes, executes waves in parallel, and recovers faile
     notify: false,
     ...decisionFixture(['codex', 'agy']),
     modelValidator: () => ({ ok: true, source: 'catalog' }),
-    dispatchFn: async () => ({
-      ok: true,
-      response: JSON.stringify({
-        title: 'Upgrade DSH and Alerts Homes',
-        subtasks: [
-          { id: 't1', title: 'DSH: Upgrade Home', cwd: dir, task: 'Upgrade DSH', dependsOn: [] },
-          { id: 't2', title: 'Alerts: Upgrade Home', cwd: dir, task: 'Upgrade Alerts', dependsOn: [] },
-        ],
-      }),
-    }),
+    dispatchFn: async request => {
+      assert.equal(request.agent, 'codex');
+      assert.equal(request.ephemeral, true);
+      assert.equal(request.contextTask, 'Upgrade two plugins in parallel');
+      return {
+        ok: true,
+        response: JSON.stringify({
+          title: 'Upgrade DSH and Alerts Homes',
+          subtasks: [
+            { id: 't1', title: 'DSH: Upgrade Home', cwd: dir, task: 'Upgrade DSH', dependsOn: [] },
+            { id: 't2', title: 'Alerts: Upgrade Home', cwd: dir, task: 'Upgrade Alerts', dependsOn: [] },
+          ],
+        }),
+      };
+    },
     routeFn: async (task, opts) => {
       executed.push({ task, excluded: opts.excludeHarnesses || [] });
       if (task === 'Upgrade Alerts' && !opts.excludeHarnesses?.length) {
@@ -416,12 +421,14 @@ test('planner quota failover preserves explicit caps using measured usage', asyn
       plannerCalls += 1;
       if (plannerCalls === 1) {
         assert.equal(request.agent, 'codex');
+        assert.equal(request.ephemeral, true);
         assert.equal(request.maxBudgetUsd, 10);
         assert.equal(request.maxTokens, 1000);
         return { ok: false, failureKind: 'quota', error: 'Session limit', resetsAt: '2026-12-04T05:00:00Z',
           usage: { costUsd: 2, inputTokens: 100, outputTokens: 50 } };
       }
       assert.equal(request.agent, 'claude');
+      assert.equal(request.ephemeral, undefined);
       assert.equal(request.maxBudgetUsd, 8);
       assert.equal(request.maxTokens, 850);
       return { ok: true, response: JSON.stringify({ subtasks: [{ id: 't1', task: 'Bounded implementation' }] }),

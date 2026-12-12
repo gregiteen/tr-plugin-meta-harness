@@ -1,3 +1,11 @@
+## Managed session storage and instruction efficiency — requirements
+
+- Disposable Codex orchestration planning must not create durable resumable threads, while planner results, receipts, routing decisions, explicit usage limits and goal validation remain durable and verified.
+- Persist native sessions only when required for actual execution, review, or safe continuation; never resume unrelated jobs in a shared thread. Maintain owner/branch identity.
+- Separate concise user assignment, trusted operating rules and retrieved evidence using verified native delivery; unchanged rules should not be resent in the same session. Never mark a receipt acknowledged before delivery, and never promote retrieved evidence to privileged instructions. Preserve all mandatory rules and demand retrieval when applicable.
+- Add owner-aware storage measurement and dry-run retention for managed native history; never touch interactive history, active work, held/recoverable jobs or databases without a supported consistency/backup procedure.
+- Report actual native session counts, sizes, bytes reclaimed and token use; tests must prove no regression to routing, approval, verification or budget handling.
+
 ## Operator-approved same-family reviews
 
 Permit a separate same-family review when the operator explicitly approves it. Keep the current review verdict, exact diff, usage, model, and release gate requirements. Give a waiting orchestration the same approval without replacing its ID or discarding saved progress.
