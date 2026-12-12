@@ -440,3 +440,25 @@ test('a verifier at its usage limit does not stop the other family from doing th
   assert.match(result.branch, /^meta-harness\//);
   assert.ok(result.commit && result.baseCommit);
 });
+
+
+test('quota fallback refused before launch retains the earlier saved session and branch', async t => {
+  const { cwd, git } = repo(t);
+  const result = await executeRoutedTask('task', { cwd, route, pool: ['dsh', 'codex'], retryId: 'original-hold',
+    dispatchFn: async ({ agent, cwd }) => {
+      if (agent === 'dsh') {
+        fs.writeFileSync(path.join(cwd, 'work.txt'), 'retained');
+        return { ok: false, failureKind: 'goal', error: 'verification pending', sessionId: 'saved-session' };
+      }
+      assert.equal(fs.readFileSync(path.join(cwd, 'work.txt'), 'utf8'), 'retained');
+      return { ok: false, failureKind: 'quota', error: 'quota', launchPrevented: true };
+    },
+  });
+  const [saved, fallback] = result.attempts;
+  assert.equal(fallback.branch, null);
+  assert.equal(result.queueId, 'original-hold');
+  assert.equal(result.branch, saved.branch);
+  assert.equal(result.sessionId, saved.sessionId);
+  assert.equal(result.progressFile, saved.progressFile);
+  assert.equal(git('show', `${result.commit}:work.txt`), 'retained');
+});

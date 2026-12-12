@@ -12,7 +12,7 @@ import { decisionAuthRecoveryPreview, inspectDecisionAuthParent, safeDecisionPla
 import { classifyFailure } from './failure-classification.mjs';
 import { exactJob, isProjectManagerTrackingTitle, jobDisplay, jobSuccessors, repoLabel, summarizeTaskTitle, validJobId } from './jobs.mjs';
 import { readProgress } from './worker.mjs';
-import { lessonQueueMaxAgeMs, readMetaharnessConfiguration, retryPolicy } from './configuration.mjs';
+import { lessonQueueMaxAgeMs, manualOrchestrationRefusal, readMetaharnessConfiguration, retryPolicy } from './configuration.mjs';
 import { runInOrchestratorContext } from './submission-guard.mjs';
 
 // Quota and capacity holds wait in the durable queue and retry automatically. Every other failure is bounded.
@@ -836,8 +836,10 @@ export async function addQueuedFollowUp(id, { type, text }) {
 /** Claim atomically before retry, so two callers cannot start the same job. */
 export async function retryIncludedJob(id, { dispatch, route, coordinate, orchestrate, resume,
   replayHostCommand, replayHostDispatch, recoverDispatch, retryJobId, notify, now = Date.now() } = {}) {
-  const included = (await readIncludedPolicy()).enabled;
   const configuration = await readMetaharnessConfiguration();
+  const refusal = await manualOrchestrationRefusal(false, configuration);
+  if (refusal) return refusal;
+  const included = (await readIncludedPolicy()).enabled;
   const maxAgeMs = lessonQueueMaxAgeMs(configuration);
   const policy = retryPolicy(configuration);
   const claimed = await mutateQueue(jobs => updateJob(jobs, id, job => {
