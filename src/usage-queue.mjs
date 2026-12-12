@@ -275,6 +275,8 @@ export async function finishOrchestrationJob(id, result, { notify, now = Date.no
       lastError: terminalResult.ok ? null : terminalResult.error || null,
       resetsAt: result.resetsAt || null,
       ...(result.executed === true ? { executed: true } : {}),
+      reviewConstraint: result.reviewConstraint || null,
+      plannerReceipt: result.plannerReceipt || job.replay?.checkpoint?.plannerReceipt || job.plannerReceipt || null,
       ...(recoveryBlocked ? { recoveryBlocked: true } : {}),
       decisionAuth: decisionAuthDiagnostic(result.decisionAuth) ||
         (result.failureKind === 'decision' ? decisionAuthDiagnostic(result.subtasks?.find(task => task.failureKind === 'decision')?.decisionAuth) : null),
@@ -320,6 +322,8 @@ export function orchestrationResult(job) {
     ...(job.recoveryBlocked ? { recoveryBlocked: true } : {}),
     error: job.lastError || null, failureKind: job.reason || null, subtasks: job.subtasks || [],
     ...(retained.length ? { retainedWork: retained } : {}),
+    ...(job.reviewConstraint ? { reviewConstraint: job.reviewConstraint } : {}),
+    ...(job.plannerReceipt ? { plannerReceipt: job.plannerReceipt } : {}),
     ...(job.lesson && job.status === 'completed' && job.subtasks?.[0]?.lessonOutcome ? { lessonOutcome: job.subtasks[0].lessonOutcome } : {}),
     ...(job.decisionAuth ? { decisionAuth: job.decisionAuth } : {}) };
 }

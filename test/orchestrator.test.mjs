@@ -13,7 +13,7 @@ import {
   orchestrateGoal,
 } from '../src/orchestrator.mjs';
 import { activeSessions, recentJobs } from '../src/jobs.mjs';
-import { cancelIncludedJob, eligibleRetries, nextPipelineRetry, orchestrationJob, recordDrainLaunchFailure, retryIncludedJob } from '../src/usage-queue.mjs';
+import { allowSameFamilyReview, cancelIncludedJob, eligibleRetries, nextPipelineRetry, orchestrationJob, recordDrainLaunchFailure, retryIncludedJob } from '../src/usage-queue.mjs';
 import { enforceIncludedUsage } from '../src/included-usage.mjs';
 import { configDir } from '../src/paths.mjs';
 import { PluginStateStore } from '../src/ssss-store.mjs';
@@ -671,4 +671,28 @@ test('held in-place jobs recheck live admission one per workspace; isolated orch
   const next = await eligibleRetries(now);
   assert.ok(next.includes('hold-c') && next.includes('hold-b'));
   assert.ok(!next.includes('hold-a'));
+});
+
+
+test('missing independent verifier holds original parent for explicit approval and retains planner evidence', async () => {
+  const id = 'independent-review-approval-fixture';
+  const reviewConstraint = { required: true, status: 'unavailable', approval: { option: '--allow-same-family' } };
+  let plannerCalls = 0, routes = 0;
+  const result = await orchestrateGoal('Implement the guarded change', {
+    cwd: process.cwd(), execute: true, orchestrationId: id, notify: false,
+    ...decisionFixture(['codex']), policy: { enabled: false }, modelValidator: () => ({ ok: true, source: 'catalog' }),
+    dispatchFn: async () => { plannerCalls++; return { ok: true, response: JSON.stringify({ subtasks: [{ id: 'worker', task: 'Implement one change' }] }) }; },
+    routeFn: async () => { routes++; return { ok: false, failureKind: 'not-ready', launchPrevented: true, error: 'Independent reviewer unavailable.', reviewConstraint }; },
+  });
+  assert.equal(plannerCalls, 1);
+  assert.equal(routes, 1);
+  assert.equal(result.needsReview, true);
+  assert.match(result.error, /no worker launched/);
+  assert.deepEqual(result.reviewConstraint, reviewConstraint);
+  const job = await orchestrationJob(id);
+  assert.equal(job.canRetry, false);
+  assert.deepEqual(job.reviewConstraint, reviewConstraint);
+  assert.deepEqual(job.plannerReceipt, result.plannerReceipt);
+  assert.equal((await allowSameFamilyReview(id)).canRetry, true);
+  await cancelIncludedJob(id);
 });

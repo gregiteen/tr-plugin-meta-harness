@@ -360,3 +360,15 @@ test('dispatch refuses a substituted or newly inadmissible pair before native la
   assert.equal(limit.launchPrevented, true);
   assert.equal(limit.resetsAt, reset);
 });
+
+
+test('unavailable independent reviewer produces explicit scoped approval evidence without launching', async () => {
+  const result = await requestRoutingSelection({ constraints: { requireIndependentVerifier: true }, harnesses: [{
+    harness: 'codex', family: 'openai', eligibleModels: [],
+    exclusion: { reason: 'no admitted independent verifier has an exact model' },
+  }] }, { requestDecision: () => assert.fail('no eligible models must not call Decision') });
+  assert.equal(result.launchPrevented, true);
+  assert.equal(result.failureKind, 'not-ready');
+  assert.equal(result.reviewConstraint.approval.option, '--allow-same-family');
+  assert.equal(result.reviewConstraint.excluded[0].harness, 'codex');
+});
