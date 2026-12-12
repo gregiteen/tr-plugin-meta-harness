@@ -1261,3 +1261,7 @@ The clean e4e58a9 gate found one legacy quota recovery regression: valid complet
 ### Consolidated 0.5.71 release
 
 Exact revision 96e0ef8 passed full clean gate b3e8d7eb-8a87-4511-9b54-1c534a90660e with 891 passing, two skipped and zero findings. The 139-file audited tarball was accepted for npm publication; GitHub main was verified. Independent readbacks of the inactive Git installations on MacBook and cloud matched the linked Mini source across every release file (aggregate SHA-256 51c20eb7dbd8937ed4f9c2cc2f5735869054aeadc9c705dfa190a0a45414b398). Registry availability and final remote installer completion receipts remain separate checks. No activation or production job was authorized.
+
+### 0.5.71 publication and installed read-only acceptance
+
+The npm registry returned the exact audited SHA-512 for 0.5.71. Both installer transport commands timed out after their verified installations; the independent byte and inactive-policy readbacks stand. Exact release queue and jobs modules were inspected on all three nodes without activation. All 24 sampled recent job titles were nonempty and distinct from their IDs; 23 had repository fields, not necessarily verified repo identities. All four waiting records had original exact receipts. The MacBook auth-held parent request-3538121bb100cb1f24649552afea5a8f has no retry authority, zero attempts, and a request-shaped repo field. It remains protected for owner review. Active display was not exercised because all nodes are inactive. Parallel application-inference source changes were preserved.
