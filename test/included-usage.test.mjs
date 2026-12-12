@@ -32,6 +32,9 @@ test('legacy native quota evidence queues the original job once and resumes its 
   writeEvents();
   const resetsAt = '2026-12-03T22:10:00.000Z';
   await assert.rejects(recoverLegacyQuota(job.job, { resetsAt: '2026-12-03T17:10:00.000Z' }), /explicit UTC reset/);
+  fs.appendFileSync(file, '\n{interrupted');
+  await assert.rejects(recoverLegacyQuota(job.job, { resetsAt, apply: true }), /incomplete journal evidence/);
+  writeEvents();
   events.splice(1, 0, { kind: 'step-start', tool: 'Bash' });
   writeEvents();
   assert.match((await recoverLegacyQuota(job.job, { resetsAt, apply: true })).error, /Prior tool use/);

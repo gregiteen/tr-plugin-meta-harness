@@ -46,7 +46,7 @@ test('known terminal native file is only an archive-verification candidate and u
   for(const n of [1,2])fs.writeFileSync(path.join(homes.managed,'sessions','rollout-'+id(n)+'.jsonl'),'data');
   fs.writeFileSync(path.join(directory,'job.session.json'),JSON.stringify({workspace:root,request:{agent:'codex'}}));
   fs.writeFileSync(path.join(directory,'job.status.json'),JSON.stringify({harness:'codex',session_id:id(1),state:'finished'}));
-  const report=await inventoryNativeStorage({directory,homes,queue:async()=>[],receipts:async()=>[],active:()=>[],lookup:()=>({result:{ok:true}})});
+  const report=await inventoryNativeStorage({directory,homes,queue:async()=>[],receipts:async()=>[],active:()=>[],lookup:job=>({id:job,record:{job},result:{ok:true,sessionId:id(1)}})});
   assert.equal(report.classification['terminal-owner-needs-archive-verification'].files,1);
   assert.equal(report.classification['unknown-owner'].files,1);
   assert.equal(report.archiveAuthorized,false);
@@ -63,4 +63,54 @@ test('unverified alias metadata protects the native ID without claiming ownershi
   const report=await inventoryNativeStorage({directory,homes,queue:async()=>[],receipts:async()=>[],active:()=>[],lookup:()=>({result:{ok:true}})});
   assert.equal(report.incompleteMetadata,1);
   assert.equal(report.classification['ambiguous-owner-metadata'].files,1);
+});
+
+
+test('parent queues, checkpoint continuations and archived duplicates protect exact native sessions', async t => {
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'mh-inventory-'));
+  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+  const directory=path.join(root,'jobs'), homes={managed:path.join(root,'managed'),interactive:path.join(root,'interactive')};
+  fs.mkdirSync(directory,{recursive:true});
+  for(const sub of ['sessions','archived_sessions'])fs.mkdirSync(path.join(homes.managed,sub),{recursive:true});
+  for(const n of [1,2,3,4,5,6,7]) {
+    fs.writeFileSync(path.join(homes.managed,'sessions','rollout-'+id(n)+'.jsonl'),'fixture');
+    fs.writeFileSync(path.join(directory,'job-'+n+'.session.json'),JSON.stringify({workspace:root,request:{agent:'codex'}}));
+    fs.writeFileSync(path.join(directory,'job-'+n+'.status.json'),JSON.stringify({harness:'codex',session_id:id(n),state:'finished'}));
+  }
+  fs.writeFileSync(path.join(homes.managed,'archived_sessions','rollout-'+id(4)+'.jsonl.zst'),'archived duplicate');
+  const queue=async()=>[
+    {id:'parent',status:'waiting',attemptJobId:'job-1'},
+    {id:'other-parent',status:'failed',needsReview:true,recoverySessions:[{sessionId:id(2),harness:'codex'}]},
+    {id:'old-parent',status:'running'},
+  ];
+  const lookup=job=>{
+    const n=Number(job.split('-').at(-1));
+    return {id:job,record:{job,...(n===3?{parentJob:'old-parent'}:{})},
+      result:{ok:true,sessionId:id(n===5?999:n),...(n===6?{continuation:{sessionId:id(6)}}:{})}};
+  };
+  const report=await inventoryNativeStorage({directory,homes,queue,receipts:async()=>[],active:()=>[],lookup,details:true});
+  assert.deepEqual(report.records.map(row=>row.reason),[
+    'retained-or-recoverable','retained-or-recoverable','active-or-unresolved','duplicate-native-id',
+    'incomplete-receipt','retained-or-recoverable','terminal-owner-needs-archive-verification',
+  ]);
+  assert.equal(report.archiveAuthorized,false);
+});
+
+
+test('native queue storage projection preserves checkpoint identity without exposing replay contents', async () => {
+  const { PluginStateStore } = await import('../src/ssss-store.mjs');
+  const { configDir } = await import('../src/paths.mjs');
+  const { storageOwnershipRows } = await import('../src/usage-queue.mjs');
+  const store = new PluginStateStore(path.join(configDir(), 'usage-queue.json'), 'meta-harness');
+  const prior = store.read([]);
+  try {
+    store.write([{id:'storage-fixture-parent', status:'waiting', workspace:process.cwd(), task:'private fixture task',
+      agent:'codex', recovery:{sessionId:id(8),workspace:'/fixture/private'},
+      attemptJobId:'fixture-attempt', replay:{kind:'orchestrate', controls:{prompt:'private fixture prompt'},
+        checkpoint:{outcomes:[{harness:'codex',continuation:{sessionId:id(9),workspace:'/fixture/private'}}]}}}]);
+    const rows = await storageOwnershipRows();
+    assert.deepEqual(rows,[{id:'storage-fixture-parent',status:'waiting',needsReview:false,attemptJobId:'fixture-attempt',
+      recoverySessions:[{sessionId:id(8),harness:'codex'},{sessionId:id(9),harness:'codex'}]}]);
+    assert.doesNotMatch(JSON.stringify(rows), /private fixture|fixture\/private/);
+  } finally { store.read([]); store.write(prior); }
 });

@@ -424,6 +424,22 @@ export async function queueIncludedJob(request, result, { role, replay, launchPr
   });
 }
 
+/** Minimal native storage ownership projection, including retained checkpoint evidence.
+ * Never expose replay prompts, credentials, or arbitrary continuation content.
+ */
+export async function storageOwnershipRows() {
+  return readRows(await queueStore()).map(row => ({
+    id: row.id, status: row.status, needsReview: row.needsReview === true,
+    attemptJobId: row.attemptJobId,
+    recoverySessions: [...(row.recovery?.sessionId ? [{ sessionId: row.recovery.sessionId, harness: row.agent }] : []),
+      ...(Array.isArray(row.subtasks) ? row.subtasks : []),
+      ...(Array.isArray(row.replay?.checkpoint?.outcomes) ? row.replay.checkpoint.outcomes : [])]
+      .flatMap(outcome => [outcome, outcome?.continuation, ...(Array.isArray(outcome?.attempts) ? outcome.attempts : [])]
+        .filter(item => typeof item?.sessionId === 'string')
+        .map(item => ({ sessionId: item.sessionId, harness: item.harness || outcome?.harness }))),
+  }));
+}
+
 export async function includedJob(id) {
   if (!validJobId(id)) return null;
   const row = readRows(await queueStore()).find(job => job.id === id);
@@ -473,7 +489,8 @@ export async function recoverLegacyQuota(id, { resetsAt, apply = false } = {}) {
     throw new Error('Recovery requires an exact local terminal Claude dispatch with a quota failure.');
   }
   const file = original.log.replace(/\.log$/, '.events.jsonl');
-  const { status, events } = readProgress(file, 0);
+  const { status, events, journalIncomplete } = readProgress(file, 0);
+  if (journalIncomplete) throw new Error('The saved run has incomplete journal evidence; verify the original receipt before recovery.');
   const native = events.findLast(event => event.kind === 'session' && event.sessionId === status?.session_id &&
     event.text === `Claude session ${status.session_id}`);
   const finish = events.findLast(event => event.kind === 'finish' && event.ok === false);

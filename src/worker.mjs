@@ -1281,7 +1281,13 @@ export function readProgress(file, tail = 20) {
   try {
     const raw = fs.readFileSync(file, 'utf8');
     const lines = raw.split('\n');
-    journalIncomplete = Boolean(lines.pop());
+    const trailing = lines.pop();
+    if (trailing) {
+      // Older completed journals may have a valid final JSON record without
+      // a newline. Never treat an unterminated live append as committed.
+      if (['finished', 'failed', 'cancelled'].includes(status?.state)) lines.push(trailing);
+      else journalIncomplete = true;
+    }
     for (const line of lines.filter(Boolean).slice(-tail)) {
       try {
         const event = JSON.parse(line);
