@@ -1,0 +1,662 @@
+{
+  "checkedAt": "2026-12-12T22:13:58.888Z",
+  "readOnly": true,
+  "source": "native included usage queue",
+  "historicalSource": "decision-auth-recovery-readback-2026-12-04.json",
+  "historical": {
+    "count": 76,
+    "waitingSubset": 74,
+    "cancelled": 76,
+    "missing": 0,
+    "eligible": 0,
+    "rows": [
+      {
+        "id": "mx8fm4e0-56d9e117",
+        "originalStatus": "cancelled",
+        "originalAttempts": 0,
+        "currentStatus": "cancelled",
+        "currentAttempts": 0,
+        "needsReview": false
+      },
+      {
+        "id": "mx8fr68o-10bff9b8",
+        "originalStatus": "waiting",
+        "originalAttempts": 0,
+        "currentStatus": "cancelled",
+        "currentAttempts": 1,
+        "needsReview": false
+      },
+      {
+        "id": "mx8fsghb-75c8d46b",
+        "originalStatus": "waiting",
+        "originalAttempts": 0,
+        "currentStatus": "cancelled",
+        "currentAttempts": 1,
+        "needsReview": false
+      },
+      {
+        "id": "mx8ftqul-004cb923",
+        "originalStatus": "waiting",
+        "originalAttempts": 0,
+        "currentStatus": "cancelled",
+        "currentAttempts": 1,
+        "needsReview": false
+      },
+      {
+        "id": "mx8fuh03-284617d8",
+        "originalStatus": "cancelled",
+        "originalAttempts": 0,
+        "currentStatus": "cancelled",
+        "currentAttempts": 0,
+        "needsReview": false
+      },
+      {
+        "id": "mx8fv84s-ae203cb5",
+        "originalStatus": "waiting",
+        "originalAttempts": 0,
+        "currentStatus": "cancelled",
+        "currentAttempts": 2,
+        "needsReview": false
+      },
+      {
+        "id": "mx8fwc1o-a03255c8",
+        "originalStatus": "waiting",
+        "originalAttempts": 0,
+        "currentStatus": "cancelled",
+        "currentAttempts": 1,
+        "needsReview": false
+      },
+      {
+        "id": "mx8fwf8g-f86f3e76",
+        "originalStatus": "waiting",
+        "originalAttempts": 0,
+        "currentStatus": "cancelled",
+        "currentAttempts": 7,
+        "needsReview": false
+      },
+      {
+        "id": "mx8fxmwq-1772caf0",
+        "originalStatus": "waiting",
+        "originalAttempts": 0,
+        "currentStatus": "cancelled",
+        "currentAttempts": 15,
+        "needsReview": false
+      },
+      {
+        "id": "mx8fyxhh-7fc20b7f",
+        "originalStatus": "waiting",
+        "originalAttempts": 0,
+        "currentStatus": "cancelled",
+        "currentAttempts": 2,
+        "needsReview": false
+      },
+      {
+        "id": "mx8g07e5-e034dc0c",
+        "originalStatus": "waiting",
+        "originalAttempts": 0,
+        "currentStatus": "cancelled",
+        "currentAttempts": 1,
+        "needsReview": false
+      },
+      {
+        "id": "mx8g1hvv-fcbbd3f5",
+        "originalStatus": "waiting",
+        "originalAttempts": 0,
+        "currentStatus": "cancelled",
+        "currentAttempts": 10,
+        "needsReview": false
+      },
+      {
+        "id": "mx8g2sfd-33ac7e37",
+        "originalStatus": "waiting",
+        "originalAttempts": 0,
+        "currentStatus": "cancelled",
+        "currentAttempts": 16,
+        "needsReview": false
+      },
+      {
+        "id": "mx8g43yn-55a7a92f",
+        "originalStatus": "waiting",
+        "originalAttempts": 0,
+        "currentStatus": "cancelled",
+        "currentAttempts": 4,
+        "needsReview": false
+      },
+      {
+        "id": "mx8g5elu-5d6982a7",
+        "originalStatus": "waiting",
+        "originalAttempts": 0,
+        "currentStatus": "cancelled",
+        "currentAttempts": 1,
+        "needsReview": false
+      },
+      {
+        "id": "mx8g6ovn-fc536d61",
+        "originalStatus": "waiting",
+        "originalAttempts": 0,
+        "currentStatus": "cancelled",
+        "currentAttempts": 3,
+        "needsReview": false
+      },
+      {
+        "id": "mx8g7zbv-103ee7fc",
+        "originalStatus": "waiting",
+        "originalAttempts": 0,
+        "currentStatus": "cancelled",
+        "currentAttempts": 1,
+        "needsReview": false
+      },
+      {
+        "id": "mx8g99gs-f5877f08",
+        "originalStatus": "waiting",
+        "originalAttempts": 0,
+        "currentStatus": "cancelled",
+        "currentAttempts": 2,
+        "needsReview": false
+      },
+      {
+        "id": "mx8gakc2-c0ccfc23",
+        "originalStatus": "waiting",
+        "originalAttempts": 0,
+        "currentStatus": "cancelled",
+        "currentAttempts": 2,
+        "needsReview": false
+      },
+      {
+        "id": "mx8gbxcn-dafca6d9",
+        "originalStatus": "waiting",
+        "originalAttempts": 0,
+        "currentStatus": "cancelled",
+        "currentAttempts": 1,
+        "needsReview": false
+      },
+      {
+        "id": "mx8gd7ye-b9ca1279",
+        "originalStatus": "waiting",
+        "originalAttempts": 0,
+        "currentStatus": "cancelled",
+        "currentAttempts": 2,
+        "needsReview": false
+      },
+      {
+        "id": "mx8gei73-2cdf0564",
+        "originalStatus": "waiting",
+        "originalAttempts": 0,
+        "currentStatus": "cancelled",
+        "currentAttempts": 2,
+        "needsReview": false
+      },
+      {
+        "id": "mx8gfsre-3518cec1",
+        "originalStatus": "waiting",
+        "originalAttempts": 0,
+        "currentStatus": "cancelled",
+        "currentAttempts": 3,
+        "needsReview": false
+      },
+      {
+        "id": "mx8gh3vw-70762d44",
+        "originalStatus": "waiting",
+        "originalAttempts": 0,
+        "currentStatus": "cancelled",
+        "currentAttempts": 2,
+        "needsReview": false
+      },
+      {
+        "id": "mx8gikmz-430e8f63",
+        "originalStatus": "waiting",
+        "originalAttempts": 0,
+        "currentStatus": "cancelled",
+        "currentAttempts": 1,
+        "needsReview": false
+      },
+      {
+        "id": "mx8gjt3c-1f36fc84",
+        "originalStatus": "waiting",
+        "originalAttempts": 0,
+        "currentStatus": "cancelled",
+        "currentAttempts": 2,
+        "needsReview": false
+      },
+      {
+        "id": "mx8gl758-85e72c04",
+        "originalStatus": "waiting",
+        "originalAttempts": 0,
+        "currentStatus": "cancelled",
+        "currentAttempts": 1,
+        "needsReview": false
+      },
+      {
+        "id": "mx8gmdty-610a5854",
+        "originalStatus": "waiting",
+        "originalAttempts": 0,
+        "currentStatus": "cancelled",
+        "currentAttempts": 1,
+        "needsReview": false
+      },
+      {
+        "id": "mx8gnnub-663d1f26",
+        "originalStatus": "waiting",
+        "originalAttempts": 0,
+        "currentStatus": "cancelled",
+        "currentAttempts": 3,
+        "needsReview": false
+      },
+      {
+        "id": "mx8gp9yh-287ea7c1",
+        "originalStatus": "waiting",
+        "originalAttempts": 0,
+        "currentStatus": "cancelled",
+        "currentAttempts": 3,
+        "needsReview": false
+      },
+      {
+        "id": "mx8gqdrs-6fb68c04",
+        "originalStatus": "waiting",
+        "originalAttempts": 0,
+        "currentStatus": "cancelled",
+        "currentAttempts": 1,
+        "needsReview": false
+      },
+      {
+        "id": "mx8grp28-e78ac554",
+        "originalStatus": "waiting",
+        "originalAttempts": 0,
+        "currentStatus": "cancelled",
+        "currentAttempts": 1,
+        "needsReview": false
+      },
+      {
+        "id": "mx8gszcd-47decbb5",
+        "originalStatus": "waiting",
+        "originalAttempts": 0,
+        "currentStatus": "cancelled",
+        "currentAttempts": 1,
+        "needsReview": false
+      },
+      {
+        "id": "mx8guo22-e35d0047",
+        "originalStatus": "waiting",
+        "originalAttempts": 0,
+        "currentStatus": "cancelled",
+        "currentAttempts": 1,
+        "needsReview": false
+      },
+      {
+        "id": "mx8gvoc5-44e6ac50",
+        "originalStatus": "waiting",
+        "originalAttempts": 0,
+        "currentStatus": "cancelled",
+        "currentAttempts": 4,
+        "needsReview": false
+      },
+      {
+        "id": "mx8gwzzn-de87d7ad",
+        "originalStatus": "waiting",
+        "originalAttempts": 0,
+        "currentStatus": "cancelled",
+        "currentAttempts": 1,
+        "needsReview": false
+      },
+      {
+        "id": "mx8gy9f2-1a077ea0",
+        "originalStatus": "waiting",
+        "originalAttempts": 0,
+        "currentStatus": "cancelled",
+        "currentAttempts": 1,
+        "needsReview": false
+      },
+      {
+        "id": "mx8gyrps-5f556f3c",
+        "originalStatus": "waiting",
+        "originalAttempts": 0,
+        "currentStatus": "cancelled",
+        "currentAttempts": 3,
+        "needsReview": false
+      },
+      {
+        "id": "mx8gznvj-34256bc6",
+        "originalStatus": "waiting",
+        "originalAttempts": 0,
+        "currentStatus": "cancelled",
+        "currentAttempts": 1,
+        "needsReview": false
+      },
+      {
+        "id": "mx8h0z8r-f8e862d2",
+        "originalStatus": "waiting",
+        "originalAttempts": 0,
+        "currentStatus": "cancelled",
+        "currentAttempts": 5,
+        "needsReview": false
+      },
+      {
+        "id": "mx8h28lw-3068cd0d",
+        "originalStatus": "waiting",
+        "originalAttempts": 0,
+        "currentStatus": "cancelled",
+        "currentAttempts": 7,
+        "needsReview": false
+      },
+      {
+        "id": "mx8h3it9-0506925d",
+        "originalStatus": "waiting",
+        "originalAttempts": 0,
+        "currentStatus": "cancelled",
+        "currentAttempts": 1,
+        "needsReview": false
+      },
+      {
+        "id": "mx8h4tqv-879d24bb",
+        "originalStatus": "waiting",
+        "originalAttempts": 0,
+        "currentStatus": "cancelled",
+        "currentAttempts": 4,
+        "needsReview": false
+      },
+      {
+        "id": "mx8h63w0-3ed72582",
+        "originalStatus": "waiting",
+        "originalAttempts": 0,
+        "currentStatus": "cancelled",
+        "currentAttempts": 2,
+        "needsReview": false
+      },
+      {
+        "id": "mx8h7eeh-4ef8fa5e",
+        "originalStatus": "waiting",
+        "originalAttempts": 0,
+        "currentStatus": "cancelled",
+        "currentAttempts": 2,
+        "needsReview": false
+      },
+      {
+        "id": "mx8h8oyy-c40a72b1",
+        "originalStatus": "waiting",
+        "originalAttempts": 0,
+        "currentStatus": "cancelled",
+        "currentAttempts": 1,
+        "needsReview": false
+      },
+      {
+        "id": "mx8h9z3w-10577e72",
+        "originalStatus": "waiting",
+        "originalAttempts": 0,
+        "currentStatus": "cancelled",
+        "currentAttempts": 2,
+        "needsReview": false
+      },
+      {
+        "id": "mx8hbetn-c29f3e20",
+        "originalStatus": "waiting",
+        "originalAttempts": 0,
+        "currentStatus": "cancelled",
+        "currentAttempts": 2,
+        "needsReview": false
+      },
+      {
+        "id": "mx8hckno-1cc17c05",
+        "originalStatus": "waiting",
+        "originalAttempts": 0,
+        "currentStatus": "cancelled",
+        "currentAttempts": 1,
+        "needsReview": false
+      },
+      {
+        "id": "mx8he04m-2bba5cdb",
+        "originalStatus": "waiting",
+        "originalAttempts": 0,
+        "currentStatus": "cancelled",
+        "currentAttempts": 6,
+        "needsReview": false
+      },
+      {
+        "id": "mx8hf962-519ac444",
+        "originalStatus": "waiting",
+        "originalAttempts": 0,
+        "currentStatus": "cancelled",
+        "currentAttempts": 5,
+        "needsReview": false
+      },
+      {
+        "id": "mx8hgkvx-b07223d8",
+        "originalStatus": "waiting",
+        "originalAttempts": 0,
+        "currentStatus": "cancelled",
+        "currentAttempts": 18,
+        "needsReview": false
+      },
+      {
+        "id": "mx8hhtbe-7fc3599b",
+        "originalStatus": "waiting",
+        "originalAttempts": 0,
+        "currentStatus": "cancelled",
+        "currentAttempts": 3,
+        "needsReview": false
+      },
+      {
+        "id": "mx8hj4lm-0a376981",
+        "originalStatus": "waiting",
+        "originalAttempts": 0,
+        "currentStatus": "cancelled",
+        "currentAttempts": 1,
+        "needsReview": false
+      },
+      {
+        "id": "mx8hkfbh-aac7d008",
+        "originalStatus": "waiting",
+        "originalAttempts": 0,
+        "currentStatus": "cancelled",
+        "currentAttempts": 1,
+        "needsReview": false
+      },
+      {
+        "id": "mx8hn6sv-f08afd60",
+        "originalStatus": "waiting",
+        "originalAttempts": 0,
+        "currentStatus": "cancelled",
+        "currentAttempts": 0,
+        "needsReview": false
+      },
+      {
+        "id": "mx8homqq-4d051983",
+        "originalStatus": "waiting",
+        "originalAttempts": 0,
+        "currentStatus": "cancelled",
+        "currentAttempts": 0,
+        "needsReview": false
+      },
+      {
+        "id": "mx8hr07d-c477f653",
+        "originalStatus": "waiting",
+        "originalAttempts": 0,
+        "currentStatus": "cancelled",
+        "currentAttempts": 3,
+        "needsReview": false
+      },
+      {
+        "id": "mx8hs98e-eed03ec9",
+        "originalStatus": "waiting",
+        "originalAttempts": 0,
+        "currentStatus": "cancelled",
+        "currentAttempts": 3,
+        "needsReview": false
+      },
+      {
+        "id": "mx8hthsm-ff004489",
+        "originalStatus": "waiting",
+        "originalAttempts": 0,
+        "currentStatus": "cancelled",
+        "currentAttempts": 1,
+        "needsReview": false
+      },
+      {
+        "id": "mx8hut7o-03db3a45",
+        "originalStatus": "waiting",
+        "originalAttempts": 0,
+        "currentStatus": "cancelled",
+        "currentAttempts": 0,
+        "needsReview": false
+      },
+      {
+        "id": "mx8hw3qn-d8b90095",
+        "originalStatus": "waiting",
+        "originalAttempts": 0,
+        "currentStatus": "cancelled",
+        "currentAttempts": 3,
+        "needsReview": false
+      },
+      {
+        "id": "mx8hxccw-8640ec37",
+        "originalStatus": "waiting",
+        "originalAttempts": 0,
+        "currentStatus": "cancelled",
+        "currentAttempts": 4,
+        "needsReview": false
+      },
+      {
+        "id": "mx8hymfl-dd4a6cb2",
+        "originalStatus": "waiting",
+        "originalAttempts": 0,
+        "currentStatus": "cancelled",
+        "currentAttempts": 1,
+        "needsReview": false
+      },
+      {
+        "id": "mx8i2kd4-98d519f8",
+        "originalStatus": "waiting",
+        "originalAttempts": 0,
+        "currentStatus": "cancelled",
+        "currentAttempts": 2,
+        "needsReview": false
+      },
+      {
+        "id": "mx8i3sqp-e81a9890",
+        "originalStatus": "waiting",
+        "originalAttempts": 0,
+        "currentStatus": "cancelled",
+        "currentAttempts": 4,
+        "needsReview": false
+      },
+      {
+        "id": "mx8i523u-b26d550c",
+        "originalStatus": "waiting",
+        "originalAttempts": 0,
+        "currentStatus": "cancelled",
+        "currentAttempts": 32,
+        "needsReview": false
+      },
+      {
+        "id": "mx8i6hxx-be5bd1cf",
+        "originalStatus": "waiting",
+        "originalAttempts": 0,
+        "currentStatus": "cancelled",
+        "currentAttempts": 2,
+        "needsReview": false
+      },
+      {
+        "id": "mx8i7nl2-3f115c22",
+        "originalStatus": "waiting",
+        "originalAttempts": 0,
+        "currentStatus": "cancelled",
+        "currentAttempts": 1,
+        "needsReview": false
+      },
+      {
+        "id": "mx8i8yai-4e91c345",
+        "originalStatus": "waiting",
+        "originalAttempts": 0,
+        "currentStatus": "cancelled",
+        "currentAttempts": 1,
+        "needsReview": false
+      },
+      {
+        "id": "mx8ia866-0c9939b1",
+        "originalStatus": "waiting",
+        "originalAttempts": 0,
+        "currentStatus": "cancelled",
+        "currentAttempts": 3,
+        "needsReview": false
+      },
+      {
+        "id": "mx8ibjfo-df797ca4",
+        "originalStatus": "waiting",
+        "originalAttempts": 0,
+        "currentStatus": "cancelled",
+        "currentAttempts": 1,
+        "needsReview": false
+      },
+      {
+        "id": "mx8icsap-c9206228",
+        "originalStatus": "waiting",
+        "originalAttempts": 0,
+        "currentStatus": "cancelled",
+        "currentAttempts": 2,
+        "needsReview": false
+      },
+      {
+        "id": "mx8ie2j7-e74fe435",
+        "originalStatus": "waiting",
+        "originalAttempts": 0,
+        "currentStatus": "cancelled",
+        "currentAttempts": 0,
+        "needsReview": false
+      },
+      {
+        "id": "mx8iff4m-773877f9",
+        "originalStatus": "waiting",
+        "originalAttempts": 0,
+        "currentStatus": "cancelled",
+        "currentAttempts": 2,
+        "needsReview": false
+      },
+      {
+        "id": "mx8ign7i-7ff2c054",
+        "originalStatus": "waiting",
+        "originalAttempts": 0,
+        "currentStatus": "cancelled",
+        "currentAttempts": 1,
+        "needsReview": false
+      }
+    ]
+  },
+  "currentQueue": {
+    "counts": {
+      "failed": 168,
+      "cancelled": 580,
+      "completed": 34,
+      "waiting": 3
+    },
+    "waitingReview": 0,
+    "waiting": [
+      {
+        "id": "mxi2q15q-62f93d58",
+        "reason": "quota",
+        "canRetry": true,
+        "needsReview": false
+      },
+      {
+        "id": "mxi2qhaj-d408a395",
+        "reason": "quota",
+        "canRetry": true,
+        "needsReview": false
+      },
+      {
+        "id": "mxi2tsm5-13003201",
+        "reason": "quota",
+        "canRetry": true,
+        "needsReview": false
+      }
+    ]
+  },
+  "unresolvedCohorts": [
+    {
+      "historicalCount": 14,
+      "reason": "76 attempt logs with 32 distinct parents in the recorded time window; no exact original ID roster located"
+    },
+    {
+      "historicalCount": 41,
+      "reason": "No exact original review ID roster located; current waiting review count is not historical identity"
+    }
+  ]
+}
