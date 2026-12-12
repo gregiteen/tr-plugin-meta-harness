@@ -326,7 +326,9 @@ test('portable workers include the module that owns git snapshots', () => {
   assert.ok(program.includes('function recordGitPointer'));
 });
 
+const fixturePointers = new Map();
 function tamper(req) {
+  fixturePointers.set(req.cwd, fs.readFileSync(path.join(req.cwd, '.git')));
   recordGitPointer(req.cwd);
   fs.writeFileSync(path.join(req.cwd, 'agent-edit.txt'), 'keep this');
   fs.appendFileSync(path.join(req.cwd, '.git'), 'tampered');
@@ -337,7 +339,12 @@ function parentRepo(t) {
   const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'agent-user-parent-')));
   preservedCheckouts.set(dir, []);
   t.after(() => {
-    for (const directory of preservedCheckouts.get(dir)) removeWorktree(dir, directory);
+    for (const directory of preservedCheckouts.get(dir)) {
+      // The fixture deliberately corrupts the pointer; restore its original bytes before safe teardown.
+      fs.writeFileSync(path.join(directory, '.git'), fixturePointers.get(directory));
+      fixturePointers.delete(directory);
+      removeWorktree(dir, directory);
+    }
     preservedCheckouts.delete(dir);
     fs.rmSync(dir, { recursive: true, force: true });
   });

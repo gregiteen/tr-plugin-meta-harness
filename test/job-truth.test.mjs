@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { readProgress } from '../src/worker.mjs';
-import { summarizeTaskTitle, activeSessions, exactJob, humanizeRepo, jobSummary, recordHeldJob, startJob } from '../src/jobs.mjs';
+import { summarizeTaskTitle, activeSessions, exactJob, humanizeRepo, jobSummary, recordHeldJob, resolveJob, startJob } from '../src/jobs.mjs';
 import { checkpointOrchestrationJob, finishOrchestrationJob, includedJobDisplay, startOrchestrationJob } from '../src/usage-queue.mjs';
 import { runJobAction } from '../src/jobs-service.mjs';
 import { codexModelRefusal } from '../src/codex-models.mjs';
@@ -181,4 +181,17 @@ test('Project Manager receipts and their retries display the assignment or recor
   });
   assert.equal(jobSummary(consolidation.job).title, 'Consolidate Inventory project plans');
   consolidation.finish({ ok: true });
+});
+
+
+test('historical shared route aliases fail closed even without attempt files', t => {
+  const alias = 'route-legacy-shared-1-codex';
+  const progressFile = path.join(tmp(t), `${alias}.events.jsonl`);
+  const jobs = ['route-owner-a', 'route-owner-b'].map(id => startJob('route', { id, cwd: tmp(t) }));
+  for (const job of jobs) job.finish({ ok: false, attempts: [{ harness: 'codex', progressFile, branch: `meta-harness/${alias}` }] });
+  assert.throws(() => resolveJob(alias), error => /More than one job/.test(error.message) && jobs.every(job => error.message.includes(job.job)));
+  for (const job of jobs) assert.equal(resolveJob(job.job).id, job.job);
+  const single = startJob('route', { id: 'route-owner-single', cwd: tmp(t) });
+  single.finish({ ok: true, attempts: [{ harness: 'codex', progressFile: path.join(tmp(t), 'route-unshared-1-codex.events.jsonl') }] });
+  assert.equal(resolveJob('route-unshared-1-codex').id, single.job);
 });

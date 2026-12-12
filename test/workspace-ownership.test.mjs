@@ -126,3 +126,26 @@ test('System Monitor discovers the linked owner and protects its claimed checkou
     assert.ok(fs.existsSync(modules));
   } finally { release(); }
 });
+
+
+test('worktree cleanup preserves locked and unrelated directories when Git refuses removal', t => {
+  const source = fixture(t);
+  const git = (...args) => execFileSync('git', args, { cwd: source, stdio: 'pipe' });
+  git('init');
+  git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.test', 'commit', '--allow-empty', '-m', 'Fixture');
+  const worktree = createWorktree(source);
+  const unrelated = fixture(t);
+  fs.writeFileSync(path.join(worktree, 'retained.txt'), 'keep');
+  fs.writeFileSync(path.join(unrelated, 'retained.txt'), 'keep');
+  git('worktree', 'lock', worktree);
+  try {
+    assert.throws(() => removeWorktree(source, worktree), /Removing a worktree failed/);
+    assert.equal(fs.readFileSync(path.join(worktree, 'retained.txt'), 'utf8'), 'keep');
+    assert.throws(() => removeWorktree(source, unrelated), /unregistered or primary/);
+    assert.equal(fs.readFileSync(path.join(unrelated, 'retained.txt'), 'utf8'), 'keep');
+    assert.throws(() => removeWorktree(source, source), /unregistered or primary/);
+  } finally {
+    git('worktree', 'unlock', worktree);
+    removeWorktree(source, worktree);
+  }
+});
