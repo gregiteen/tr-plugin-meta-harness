@@ -181,16 +181,26 @@ test('a full orchestration still runs end to end inside the orchestrator context
 
 test('direct continuations are refused before any local reservation or job record', async () => {
   const directory = path.join(process.env.AGENT_DIR, 'skills', 'total-recall', 'config', 'meta-harness');
-  const snapshot = () => Object.fromEntries(['jobs', 'capacity'].map(name => {
-    const dir = path.join(directory, name);
-    return [name, fs.existsSync(dir) ? fs.readdirSync(dir).sort() : []];
-  }));
+  const { PluginStateStore } = await import('../src/ssss-store.mjs');
+  const snapshot = () => {
+    const store = new PluginStateStore(path.join(directory, 'host-admission.json'), 'meta-harness');
+    const reservations = store.read([]);
+    const jobs = path.join(directory, 'jobs');
+    return { reservations, version: store.version, jobs: fs.existsSync(jobs) ? fs.readdirSync(jobs).sort() : [] };
+  };
   const before = snapshot();
   for (const args of [['resume', 'mxabc12345', 'Continue'], ['fork', 'mxabc12345'], ['usage-retry', 'mxabc12345']]) {
     for (const extra of [[], ['--background']]) {
       const result = await cli([...args, ...extra, '--json']);
       assert.equal(result.failureKind, SUBMISSION_BYPASS);
       assert.equal(result.launchPrevented, true);
+    }
+  }
+  for (const operation of ['route', 'coordinate']) {
+    for (const extra of [[], ['--background']]) {
+      const result = await cli([operation, '--execute', ...extra, '--json']);
+      assert.equal(result.failureKind, SUBMISSION_BYPASS);
+      assert.equal(result.job, undefined);
     }
   }
   assert.deepEqual(snapshot(), before);
