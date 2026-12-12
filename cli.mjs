@@ -32,6 +32,7 @@ import { appendCommand, waitingRequests } from './src/control.mjs';
 import { sessionOptions } from './src/session/run.mjs';
 import { placementOptions, workspaceProjectId } from './src/fleet-placement.mjs';
 import { continueJob } from './src/session-jobs.mjs';
+import { manualOrchestrationRefusal } from './src/configuration.mjs';
 import { ORCHESTRATOR_ISSUED_FLAG, SUBMISSION, requireOrchestratorSubmission, runInOrchestratorContext, submissionDetail, submissionProvenance } from './src/submission-guard.mjs';
 
 import { chatTarget, setChatDefault } from './src/chat.mjs';
@@ -86,6 +87,7 @@ export function parseArguments(args) {
 const TASK_OPERATIONS = ['dispatch', 'fork', 'resume', 'usage-retry', 'review'];
 const PLAN_OPERATIONS = ['route', 'coordinate', 'orchestrate'];
 const WORKER_BLOCKED_OPERATIONS = new Set(['usage-drain', 'evaluation-run', 'profile-evaluation-run', 'profile-study-round']);
+const AUTOMATIC_JOB_OPERATIONS = new Set([...WORKER_BLOCKED_OPERATIONS, 'profile-study-regrade']);
 
 // A configuration write carries its values as repeatable `--set key=value`, so it can also run
 // through the peer transport, which has no stdin.
@@ -168,6 +170,18 @@ export async function run(argv = [], { backgroundJobId, placementAdmission } = {
     console.log(JSON.stringify({ ok: false, failureKind: 'worker-submission',
       error: 'A managed worker cannot submit Metaharness jobs. Continue the current assignment.' }));
     return;
+  }
+  if (!help && (executes || command === 'orchestrate' || AUTOMATIC_JOB_OPERATIONS.has(command) ||
+      (command === 'process' && parseArguments(args).positional[0] === 'spawn'))) {
+    const refusal = await manualOrchestrationRefusal(command === 'orchestrate' && flagOn(args, '--manual'));
+    if (refusal) {
+      if (command === 'usage-drain') console.log(JSON.stringify({ ok: true, status: 'idle', reason: refusal.failureKind }));
+      else {
+        process.exitCode = 1;
+        console.log(JSON.stringify(refusal));
+      }
+      return;
+    }
   }
   if (!backgroundJobId && executes && !detached && !['fork', 'resume'].includes(command) &&
       !args.some(arg => arg === '--help' || arg === '-h') &&
@@ -362,6 +376,7 @@ async function observeManagedJob(launch, operation) {
 
 export function orchestrationOptions(value, has) {
   return { ...commandControls(value), execute: has('--execute'), orchestrator: value('--orchestrator'),
+    ...(has('--manual') ? { manual: true } : {}),
     autoReview: has('--auto-review'), gate: has('--gate'), gateOptions: { tier: value('--tier') || 'fast' },
     allowSameFamily: has('--allow-same-family'), node: value('--node') || 'local', cwd: value('--cwd'),
     allowUnknownAuth: has('--allow-unknown-auth'), model: value('--model'),

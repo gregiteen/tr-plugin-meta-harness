@@ -174,6 +174,23 @@ test('the sanctioned arms are never refused: orchestrate, planning reads and rev
   assert.ok(directSubmissionRefusal('fork', ['fork', 'mxabc12345']));
 });
 
+test('manual-only mode refuses automatic submissions and stops the usage drain', async t => {
+  const prior = process.env.TR_PLUGIN_CONFIG;
+  process.env.TR_PLUGIN_CONFIG = JSON.stringify({ manualOrchestrationOnly: true });
+  t.after(() => {
+    if (prior === undefined) delete process.env.TR_PLUGIN_CONFIG;
+    else process.env.TR_PLUGIN_CONFIG = prior;
+  });
+  const automatic = await cli(['orchestrate', 'scheduled work', '--execute', '--background', '--json']);
+  assert.equal(automatic.failureKind, 'manual-orchestration-only');
+  assert.equal(automatic.launchPrevented, true);
+  assert.equal((await cli(['usage-drain', '--json'])).status, 'idle');
+  const direct = await orchestrateGoal('automatic in-process work');
+  assert.equal(direct.failureKind, 'manual-orchestration-only');
+  const missingTask = await cli(['orchestrate', '--manual', '--json']);
+  assert.match(missingTask.error, /requires a task description/);
+});
+
 test('the named authorizations admit a submission and are recorded in the job receipt', async () => {
   // A bare context is refused, and so is the retired operator hatch in both spellings.
   assert.equal(submissionProvenance({ args: [], env: {} }), null);

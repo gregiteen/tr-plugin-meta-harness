@@ -16,6 +16,7 @@ import { cancelIncludedJob, hostAdmissionJob, hostAdmissionResult, includedJobDi
 import { headCommit, isDirty, isGitRepo } from './worktree.mjs';
 import { heldForCapacity } from './capacity.mjs';
 import { meshCheckoutPath, validPlacementRepository } from './mesh-checkout.mjs';
+import { manualOrchestrationRefusal } from './configuration.mjs';
 
 export function jobError(status, message) {
   return Object.assign(new Error(message), { status });
@@ -120,6 +121,8 @@ function recoveryReason(recovery) {
 }
 
 export async function createDispatchJob(body, { launch = launchBackgroundDispatch, resolve = resolveSelection, usagePolicy = readIncludedPolicy } = {}) {
+  const refusal = await manualOrchestrationRefusal();
+  if (refusal) throw jobError(403, refusal.error);
   if (process.env.TR_META_HARNESS_RUN) throw jobError(403, 'A managed worker cannot submit Metaharness jobs.');
   // A held dispatch offloaded from a saturated origin keeps its structured result contract and model role.
   const { prompt, brain, agent = 'codex', model, cwd, role, offloaded, ...controls } =
@@ -160,6 +163,8 @@ export async function createDispatchJob(body, { launch = launchBackgroundDispatc
 export async function submitLessonOrchestration(body, {
   launch = launchDetachedJob, lookup = orchestrationJob,
 } = {}) {
+  const refusal = await manualOrchestrationRefusal();
+  if (refusal) throw jobError(403, refusal.error);
   if (process.env.TR_META_HARNESS_RUN) throw jobError(403, 'A managed worker cannot submit Metaharness jobs.');
   const { key, cwd, goal, commandName, includedPlanOnly, autoLand, permissions } =
     jobBody(body, ['key', 'cwd', 'goal', 'commandName', 'includedPlanOnly', 'autoLand', 'permissions', 'approvalPolicy']);

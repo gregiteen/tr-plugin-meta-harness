@@ -28,7 +28,7 @@ import { configDir } from './paths.mjs';
 import { sessionOptions } from './session/run.mjs';
 import { readOnlyDispatch } from './dispatch-request.mjs';
 import { allowedOpenRouterBinding, authValue, readIncludedPolicy } from './included-usage.mjs';
-import { readMetaharnessConfiguration } from './configuration.mjs';
+import { manualOrchestrationRefusal, readMetaharnessConfiguration } from './configuration.mjs';
 import { requestRoutingSelection } from './routing-decision.mjs';
 import { startOrchestrationJob, checkpointOrchestrationJob, finishOrchestrationJob,
   canInspectContinuation, retryableDecisionOutcome, retainedAttempts } from './usage-queue.mjs';
@@ -407,6 +407,8 @@ function buildPlannerPrompt(goal, cwd) {
  * 3. Runs event-driven recovery on failed subtasks and optional safe branch landing.
  */
 export async function orchestrateGoal(goal, options = {}) {
+  const refusal = await manualOrchestrationRefusal(options.manual === true && !options.retry && !options.lesson);
+  if (refusal) return { ...refusal, mode: 'orchestrate' };
   const targetCwd = path.resolve(options.cwd || process.cwd());
   if (options.execute === true && options.allowSelfRepo !== true && !options.dispatchFn && !options.routeFn && isMetaharnessSelfRepo(targetCwd)) {
     return {

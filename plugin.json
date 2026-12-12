@@ -7,6 +7,7 @@
     "fields": [
       { "name": "maxLoadPerCore", "label": "Maximum one-minute load per core (0 = no limit)", "type": "number", "default": 0 },
       { "name": "maxManagedJobs", "label": "Maximum active managed jobs (0 = no limit)", "type": "number", "default": 0 },
+      { "name": "manualOrchestrationOnly", "label": "Require an explicit manual orchestration and suspend automatic job retries", "type": "boolean", "default": false },
       { "name": "lessonQueueMaxAgeHours", "label": "Maximum Lesson queue age in hours", "type": "number", "default": 6 },
       { "name": "retryMaxAttempts", "label": "Maximum consecutive non-quota failures before a queued job stops retrying", "type": "number", "default": 5 },
       { "name": "retryBackoffBaseMinutes", "label": "First retry delay after a non-quota failure, in minutes (doubles each failure)", "type": "number", "default": 5 },
@@ -1684,6 +1685,12 @@
             "flag": "--execute",
             "type": "boolean",
             "label": "Execute live stages and return their final outcome"
+          },
+          {
+            "name": "manual",
+            "flag": "--manual",
+            "type": "boolean",
+            "label": "Start this orchestration explicitly on the operator's request"
           },
           {
             "name": "node",
