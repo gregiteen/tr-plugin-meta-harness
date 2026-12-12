@@ -1,10 +1,25 @@
+## Current release and recovery requirements — December 12, 2026
+
+These requirements follow [the current-state audit](META_HARNESS_UNIFICATION_AUDIT.md#current-state-audit--december-12-2026). The scope is the Metaharness owner plugin and the contracts it shares with Core, Mesh and its callers. The operator's automated-dispatch hold stays in force during direct maintenance.
+
+| Requirement | Acceptance |
+| --- | --- |
+| R-DEC12-01 — Verify releases by revision and node | Record the owner commit and passing configured gates, published version and package identity, then each approved node's installed source, digest, activation and policy. Record unreachable hosts and outstanding authorization. A linked checkout and an npm package each establish only their respective release step. |
+| R-DEC12-02 — Require attributable orchestration admission | Allow authorized operator submissions through orchestration and bind child and peer work to verified ownership of the intended job, node and operation. An unrelated request, unverified claim or replay cannot create a reservation or launch a worker. Specify and test each supported Jobs API caller and temporary migration exception before removing compatibility. |
+| R-DEC12-03 — Give callers a reliable recovery outcome | Keep the parent ID, completed subtasks, branch/commit, usage limits and review policy through recovery. A hold has a reason, owner and re-evaluation trigger, or records the operator decision needed. The submitting client can retrieve the reason and eventual terminal outcome after reconnecting. A stale receipt or uncertain write cannot cause duplicate work or publication. |
+| R-DEC12-04 — Deliver instructions by native trust boundary | On a verified native transport, send the task separately from trusted operating rules and quoted evidence. Acknowledge the exact delivered instruction revision before relying on reuse. Resume, fork, compaction or changed authority must re-establish delivery when the prior proof no longer applies. Keep the full required capsule on any path lacking that proof. Track task, rule and evidence bytes for equivalent cases. |
+| R-DEC12-05 — Protect recoverable history | Start with a read-only inventory that joins managed native sessions, owner receipts, queue and retained branches. Interactive, active, held, recoverable and unknown-ownership records are ineligible for cleanup. Report logical sizes and observed disk use separately. Require a demonstrated restore and explicit approval before destructive retention. |
+| R-DEC12-06 — Attribute execution proof to the harness that ran | A verified execution status has a successful native attempt for that exact harness. Cover a direct success, a failed/refused provider followed by a successful alternate, and a receipt missing the identity needed to prove execution. Expose the last evidence separately from current admission or authentication. |
+| R-DEC12-07 — Keep operational acceptance actionable | Show queued work by its task name and stable ID, current priority and actual hold reason. Repeat release and adoption checks on current approved installations. Close old checkboxes with matching evidence or link them to the owner, decision and acceptance still pending. |
+| R-DEC12-08 — Make the gate validate the supported host contract | The default Mac mini gate verifies the actual sealed SSSS event chain plus the event's operation, subject and resulting document hash. Verify supported legacy events independently. Cancellation retains work and returns the matching terminal receipt under full-suite conditions. Record both passing gate exits on the reviewed release revision before fleet propagation. |
+
 ## Managed session storage and instruction efficiency — requirements
 
 - Disposable Codex orchestration planning must not create durable resumable threads, while planner results, receipts, routing decisions, explicit usage limits and goal validation remain durable and verified.
 - Persist native sessions only when required for actual execution, review, or safe continuation; never resume unrelated jobs in a shared thread. Maintain owner/branch identity.
 - Separate concise user assignment, trusted operating rules and retrieved evidence using verified native delivery; unchanged rules should not be resent in the same session. Never mark a receipt acknowledged before delivery, and never promote retrieved evidence to privileged instructions. Preserve all mandatory rules and demand retrieval when applicable.
 - Add owner-aware storage measurement and dry-run retention for managed native history; never touch interactive history, active work, held/recoverable jobs or databases without a supported consistency/backup procedure.
-- Report actual native session counts, sizes, bytes reclaimed and token use; tests must prove no regression to routing, approval, verification or budget handling.
+- Report actual native session counts, sizes and token use. Report bytes reclaimed only after approved cleanup. Tests must prove no regression to routing, approval, verification or budget handling.
 
 ## Operator-approved same-family reviews
 

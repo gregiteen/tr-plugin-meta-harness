@@ -1,22 +1,52 @@
 # META_HARNESS_UNIFICATION — Project Tracker
 
+> **Project status**: On hold for Project Manager dispatch. Development and verification continue directly under the Total Recall rule `metaharness-work-direct-only`.
+
+## Current priorities — December 12, 2026
+
+`698c1bb` (0.5.69) is on remote main and reported by npm and the Mini's linked install. The MacBook and cloud remain on 0.5.63. The MacBook status call succeeded with zero active sessions. The Mini and cloud report the plugin inactive. Project Manager shows zero tracked runs and the last parent cancelled. The baseline full Mac mini gate failed; the repaired working tree passed both checks. Clean candidate verification remains open. See [current evidence](META_HARNESS_UNIFICATION_AUDIT.md#current-state-audit--december-12-2026) and [execution order](META_HARNESS_UNIFICATION_DEVELOPMENT_PLAN.md#execution-order--december-12-2026).
+
+- [x] **MH-VERIFY-01 — Baseline the current release.** Record the gate outcomes, remote and package version, install gaps, activation, and tracked parent. Evidence appears in the final Action Log.
+- [ ] **MH-GATE-01 — Restore the Mac mini release gate (P0, Metaharness with Core/SSSS as needed).** Validate committed schema-v2 event chains through the supported SSSS store API, retaining document and operation checks and an explicit legacy-host contract. Instrument the cancellation fixture to retain the refused result and fix the demonstrated full-suite failure. Both configured gates must exit 0 on the exact reviewed revision before rollout. See A-DEC12-08.
+- [ ] **MH-ENTRY-01 — Verify orchestrator ownership at every submission boundary (P0, Metaharness and Mesh).** Align in-process, detached and peer checks. An unrelated request, unverified owner claim or stale authorization must fail before reservation or dispatch. Legitimate parent/child and peer operations must preserve identity. Coordinate compatibility with MH-INTAKE-01. See A-DEC12-02.
+- [ ] **MH-INTAKE-01 — Resolve remaining direct producers and Jobs API creation (P1, Metaharness and caller owners).** Inventory current callers, including direct API create, the named Skill Manager exception and the historical Lesson Fix path. Confirm each owner's required result schema, reserved ID, permission and timing. Remove an exception only after the owner's contract tests and a real authorized path pass.
+- [ ] **MH-RECOVERY-01 — Verify holds, retained work and caller delivery end to end (P1, Metaharness and Project Manager).** With fixtures first, cover prelaunch quota refusal, review-only recovery, gate failure, ambiguous writes and one terminal response after reconnect. Keep the same ID, plan, work and limits. Give each remaining hold an owner and trigger. Reconcile historical IDs read-only before any approved rearm. See A-DEC12-03.
+- [ ] **MH-ADOPTION-01 — Attribute execution verification to the successful native attempt (P1, Metaharness).** Cover direct completion, a refused provider followed by an alternate success and legacy or planning-only evidence. The first provider never inherits the alternate's success. Record the node, session and receipt proving the status where available. See A-DEC12-06.
+- [ ] **MH-STORAGE-05 — Separate and deduplicate native instruction delivery (P1, Metaharness and Core).** Report task, rule and evidence bytes for equivalent inputs. Prove native acknowledgment and content parity for start, resume, fork, compaction and a changed rule revision. Reuse rules only when the native delivery receipt still applies. Keep a full-capsule fallback and test that retrieved excerpts never become trusted instructions.
+- [ ] **MH-STORAGE-06 — Inventory owner receipts and managed native sessions (P1, Metaharness).** Join job, session, queue and branch ownership, with explicit skip reasons for active, recoverable, interactive and unknown records. Produce a repeatable dry-run report. Verify the supported native archival/restore contract before proposing any applied retention.
+- [ ] **MH-OPS-01 — Reconcile release adoption and runtime placement (P1, Metaharness, Mesh and Automations).** After MH-GATE-01 and the relevant admission checks, compare the pinned candidate, installed digest, policy and recent scheduled receipts by node. Stage an authorized peer update and verify recovery of the previous install in case of failure. Keep plugin activation and the Project Manager hold as separate decisions.
+- [ ] **MH-STORAGE-07 — Verify the storage and delivery changes against the approved release (P2, Metaharness).** After MH-STORAGE-05 and MH-STORAGE-06, record exact focused and full gate results, before/after storage measurements and an authorized native smoke. Record reviewed, published and installed identities separately.
+- [ ] **MH-HISTORY-01 — Close stale duplicates and external dependencies (P2, Metaharness and named owners).** Use the crosswalk below. Match each closure to its revision, original job or owner receipt. Keep unverified live paths and operator decisions open.
+
+## Historical backlog crosswalk
+
+Project Manager counted 98 open checklist items before this review. The rows below group older milestones by the action now needed. The original checklists and action history remain below. Dated backlog sizes, provider resets and old package targets need a current readback before they are used for a decision.
+
+| Historical work | Current disposition and deciding evidence |
+| --- | --- |
+| Storage, worktree ownership, retained refs and the December 11 archive | Ephemeral planning and registered worktree removal have source and fixture coverage. Continue with MH-STORAGE-05 and MH-STORAGE-06. Before branch or session cleanup, match each object to its owner and prove both archive and restore. Existing branch/stash archives do not prove every experiment is integrated. |
+| Read-only admission, dispatch timeout, peer progress, capacity and priority (AH-01–04, AH-08, AH-18, A-105, A-108 and A-158–160) | Source and fixtures cover job-title projection, PID ownership, safe placement refusal, remote observation and the mission/critical tiers. Treat old implementation tasks as code-backed where noted below. Current acceptance is a receipt for the original held ID and exact peer model, without a second launch on ambiguous transport. Compare attached and remote timeouts against the current contract before changing either. Code Quality and System Monitor own external capacity inputs. |
+| Saved sessions, same-family review, quota walls, Decision Auth and the 14/41/74/76-row cohorts (R55–R57, A-146–148) | Fixtures cover portions of checkpoint replay, retry and review-only closeout. Current status of the original parents needs readback. Use MH-RECOVERY-01 to prove recovery on representative cases and then classify each historical ID before action. Avoid treating past cohort counts as a current queue. |
+| Lesson Review, alert follow-up, caller wake, Cline/OpenHands completion and live thread projection (R34 and R43) | Confirm the original event, caller, node and terminal receipt. Test reconnect, retry and a stale or missing destination. Use MH-RECOVERY-01 for owner delivery, MH-INTAKE-01 for external producers and MH-ADOPTION-01 for harness status. Core owns native caller hooks and Operator Alerts owns delivery and sender identity. |
+| Owner/core identity, enforced gates, deployment and old release checklist items (A-032/033, A-100, A-117, A-119, A-149, PSM-052 and PSM-060) | Refresh each installed boundary through MH-GATE-01, MH-ENTRY-01, MH-ADOPTION-01 and MH-OPS-01. Core owns scaffold and native callback behavior. Code Quality owns gate input requirements. An old pin or a host-specific approval does not establish current fleet readiness. |
+| Documentation crawl, maintenance, host load and earlier propagation (AH-10, AH-12, AH-14/14V and MH-MAINT-02) | Maintenance and cache fixes have source and historical receipt evidence. Identify current placement and last successful run, verify the requested page and native install on the selected node, and take any reproducible failure to its owner through MH-OPS-01. |
+| Hosted Cloudroom, authorization, billing and exact peer smoke (A-047, AH-09, AH-13 and AH-15) | Keep missing account, approved routes, sender identity and rollout authorization explicit. Refresh provider admission read-only. Verify exact model and terminal destination only in an authorized job. Keep Cloudroom and Operator Alerts work with their owners. |
+| Card/browser parity, vendoring, default Chat and old fixture cleanup (MH-B01–03, R34, R36 and R45) | Record current installed coverage in MH-ADOPTION-01 and MH-OPS-01. Use separate evidence for native job execution, browser state, packaged bootstrap and any fixture disposal. Keep legacy release and tooling references in their dated history. |
+| Historical owner gates, branches, approvals and vault-rule handoffs | Use MH-HISTORY-01 to match current evidence with each remaining item. Reconfirm original release scope or retained change before crediting closure. Core owns vault rule changes and scaffold gates. No branch deletion, queue replay, provider call or automation activation is implied by this tracker update. |
+
 ## Managed session storage and instruction efficiency — December 11, 2026
 
 - [x] MH-STORAGE-01 Audit real session counts, file sizes, title/message duplication and source path.
 - [x] MH-STORAGE-02 Inventory registered worktrees, physical Codex checkouts and relevant unmerged branches; preserve dirty working trees.
 - [x] MH-STORAGE-03 Reconcile and verify Core same-session acknowledgement work before new implementation.
 - [x] MH-STORAGE-04 Enable verified ephemeral Codex planning without changing worker resumability, budgets or goal checks.
-- [ ] MH-STORAGE-05 Separate and deduplicate instruction delivery, with native delivery and trust-boundary verification.
-- [ ] MH-STORAGE-06 Add managed storage inventory, retention dry-run, safe archival and compaction policy.
-- [ ] MH-STORAGE-07 Verify targeted and full gates, record controlled smoke test and approved release.
+MH-STORAGE-05 through MH-STORAGE-07 continue in [current priorities](#current-priorities--december-12-2026).
 
 Action log: Baseline captured directly with du, SQLite read-only aggregate queries and source inspection. Metaharness HEAD 0a93b3a, Core HEAD 14d553e3; both have pre-existing local modifications. Core rescue 526d65db trial-merge conflicts resolved in separate integration worktree; tests pending. No historic sessions have been removed. No unrelated branches merged.
 
 Action log: Core retained branch 526d65db merged into main at 44207dd7; 339 targeted Vitest tests across eight files passed. Packed Core 3.52.24 (SHA256 12d7a14dec882a1c19de47499f4669309764a8b63d936eb2815acbfb87b9cd03) and ran scripts/verify-codex-package.mjs against installed Codex and loopback fixture; native acknowledgment, compaction and receipt checks passed, exit 0. Main's pre-existing diff SHA256 remained fe2480825592d9176f1f938aafaeb2695e6916b17de4dba7824a68d0eb906794. Temporary worktree removed. No package publication.
 
 Action log: Codex planner dispatch now requests ephemeral storage, with original goal as the retrieval query. Explicit ephemeral requests are read-only; native fork/resume blocked, saved receipts mark ephemeral, goal-check and budget logic retained. Initial targeted Metaharness run (internal-reasoning, orchestrator, session-codex, session-dispatch) passed 99/99; focused rerun with end-to-end dispatch fixture and live fork refusal passed 10/10. No live provider dispatch or release performed. Context transport redesign, managed-history inventory/retention, full gates and installed-runtime verification remain open.
-
-> **Project status**: On hold for Project Manager dispatch. Development and verification continue directly under the Total Recall rule `metaharness-work-direct-only`.
 
 ## Operator-approved same-family reviews
 
@@ -25,7 +55,7 @@ Action log: Codex planner dispatch now requests ephemeral storage, with original
 
 ## Human-readable queued job names
 
-- [ ] Replace retry job IDs in titles with the original task name and verify existing queue rows.
+- [ ] Verify current active, waiting and recent displays preserve a readable task title and repository while the original ID stays addressable. Queue display and HTTP fixtures now cover the source change. Record installed verification under MH-OPS-01.
 - 2026-12-05 5:46 PM Mountain — Codex confirmed ID-shaped titles in the active job list and an absent title field on the queue rows.
 - 2026-12-05 5:54 PM Mountain — The first full gate passed SSSS validation and the queue-and-retry regression. A cancellation test exited 1. Live queue preview exposed repeated OpenWiki titles after shortening, so title shortening now keeps the repository visible.
 
@@ -39,7 +69,8 @@ The Mac mini passed 65 existing alert, cascade, coordinator, and orchestrator te
 ## Routing and release closeout
 
 - [x] Published and verified 0.5.46 at `5199371` after the full Mac mini gate, run `37321e77-14d1-4582-9ce8-524ec246c037`. All three online nodes reported 0.5.46.
-- [ ] Correct the reused-PID admission count and integrate relevant retained work before removing its side checkouts.
+- [x] Correct reused-PID admission. The current capacity code checks receipt/process ownership and the reused-PID regression passed in the December 12 suite.
+- [ ] Resolve still-retained worktree and branch assets against the recorded archive under MH-STORAGE-06 and MH-HISTORY-01 before any approved removal.
 
 - [x] Restrict OpenRouter use to the DSH DeepSeek V4.1 Flash route after subscription admission.
 - [x] Make the full gate, push, and applicable release part of automatic write-job closeout.
@@ -51,13 +82,13 @@ The Mac mini passed 65 existing alert, cascade, coordinator, and orchestrator te
 - [x] Record the live admission conditions and existing fallback paths before changes.
 - [ ] Start contained read-only work through normal dispatch when no available peer accepts it. Preserve admission for work with side effects.
 - [ ] Verify initial launch, retry, remote placement and gates on the Mac mini.
-- [ ] Verify the 14 legacy holds are eligible and receive shared brain context and CLI access.
+- [ ] Reconcile the 14 historical read-only IDs under MH-RECOVERY-01. The recorded attempts reached quota refusal before native launch. Verify the current disposition and use an eligible representative installed run to prove shared brain context and CLI access.
 
 - [x] December 4, 5:29 PM Mountain. Verified the npm artifact for 0.5.45 at `ffe45ff` and the installed version on the Mac mini, MacBook and cloud node. The full gate passed before push. All 14 legacy holds received a retry. Codex quota blocked those attempts before a native launch.
 - [ ] Have the orchestrator continue eligible read-only quota retries with the original job controls and approved billing policy.
 - [ ] December 4, 5:50 PM Mountain. Live local retries exposed preflight timeouts and token accounting that included the mandatory bootstrap. Preserve the original replay on startup refusal, apply the existing bootstrap allowance to all bounded reasoning, and pace automatic retries to avoid queue state contention.
 - [ ] Refuse nested Metaharness submission from managed workers and verify actual hooks, search and browser access.
-- [ ] Reconcile the four registered Metaharness side checkouts and the unmerged branch inventory against the default branch before cleanup.
+- [ ] Read back the current worktree and retained-ref inventory under MH-HISTORY-01. Four side checkouts was the historical count. Establish each current asset's owner and retained work before removal.
 
 - 2026-12-04T23:50Z — Codex. Added the local read-only fallback after a confirmed safe mesh refusal and kept verified busy destinations eligible for explicitly placed read-only work. At fixture load 2.0, a new read-only request and a saved read-only request both executed, with the saved request completing under the original queue ID. A dispatch requested with send permission still held until load recovered. The 29 focused host, fleet, HTTP and drain tests passed. The separate orchestration suite passed its Lesson follow-up and retained-branch recovery cases.
 
@@ -145,13 +176,13 @@ Automatic placement completed job `mx8n0zj8-d4fc2e57` on the MacBook with destin
 - [x] Repair the Jobs HTTP stream fixture and verify the Metaharness candidate against the current remote default. Send R55 the tested patch and receipt.
 - [x] Verify the original 76 IDs through installed queue readback and the candidate recovery preview.
 - [ ] Record reviewed owner commits, the coordinator's clean full gate and the installed Mini provider and planner receipt.
-- [ ] Rearm the 74 approved original IDs in capacity-safe batches and record final readback for all 76.
+- [ ] Reconcile the historical 76 Decision Auth IDs read-only under MH-RECOVERY-01. Record terminal, waiting, missing and drifted rows. Rearm only still-eligible original IDs under current authorization and available capacity.
 
 ## Release gate fixture repair
 
 - [x] Record clean failed gate `5f28ccdf-5ec0-4aa1-8dd5-1b696ce90563` for `5211436` and reproduce both failures in a serial two-case run.
 - [x] The two previously failing cases passed in isolation. All 46 tests in `test/cancellation.test.mjs` and `test/session-dispatch.test.mjs` passed on the Mini with the fixes. Manifest validation and `git diff --check` passed.
-- [ ] Obtain release-gate rerun approval, verify the full gate for the clean revision and verify the cloud installation.
+- [ ] Close the current release gate and verify the sanctioned cloud install under MH-GATE-01 and MH-OPS-01. Preserve the earlier incident and its evidence below.
 
 ## Account model discovery and Decision provenance (R57)
 
@@ -258,7 +289,7 @@ Documentation verification: owner `openwiki ingest openwiki/architecture --proje
 - [x] Update `ui/card.js` with dedicated Threads & Code Review screen and interactive actions.
 - [x] Author test suites `test/threads.test.mjs`, `test/review.test.mjs`, and update `test/coordinator.test.mjs`.
 - [x] Synchronize to scaffold, compile instruction surfaces, and verify all quality gates.
-- [ ] Await operator authorization for git push and npm package publication.
+- [ ] Verify the release and installation for the intended candidate under MH-OPS-01. Use the recorded publication and approval evidence for that revision.
 
 ## 🏗️ Phase 8: Re-audit remediation (A-014–A-034, R18–R23)
 - [x] Isolate tests from live state, purge fixture rows, restore a truthful green suite (A-015, A-016).
@@ -267,7 +298,7 @@ Documentation verification: owner `openwiki ingest openwiki/architecture --proje
 - [x] Rebuild pipeline, race and council on worktree isolation and explicit verdicts (A-022–A-025, A-034). All three verified live in a scratch repo, 2026-11-05.
 - [x] Fix review target selection and verdict semantics (A-026).
 - [x] Implement `route --execute --gate`, `--jev`, SSSS receipts, `learn --emit`, `alerts` (A-027–A-029, A-031). Code and tests done; receipts and `alerts --dry-run` verified live; gated route verified live with a passing gate; all verified live 2026-11-05: `--jev` and `--emit` (A-056, A-057) and gate-failure escalation (see the action log).
-- [ ] Finish plugin identity: alias, stale copy, `harness` delegation, server routes, maintenance split (A-032, A-033). Done in the core checkout; reaches the global CLI only on a release.
+- [ ] Verify A-032/A-033 against each current installed owner boundary under MH-OPS-01, including alias, Core delegation, server routes and maintenance placement. Keep source and installed evidence distinct.
 - [ ] Update the card and inspect it in a real browser at 360, 768, 1280px. Inspected at 375, 768, 1280px against the live CLI before later card edits; A-045 controls and the 60-per-minute dashboard limit (A-038) remain.
 - [ ] Verify every operation live; run plugin tests, `record.mjs --scaffold`, core specs, compile.
 
@@ -325,7 +356,7 @@ Documentation verification: owner `openwiki ingest openwiki/architecture --proje
   - [x] Source and fixture specs: setup assigns every selected-node task by full command; all stale harness docs receive an attempt; setup, gate and docs failures are reported. Full `npm test`: 344/344.
   - [ ] Apply placement and verify live scheduled runs after this checkout-only job.
 - [x] A-113: a job whose gate passes pushes its `meta-harness/...` branch to origin; no other branch is ever pushed (spec in test/cancellation.test.mjs).
-- [ ] A-108: stream remote dispatch progress back to the dispatching node (progress file on the destination plus `watch --node`).
+- [ ] A-108: verify current peer progress continuity from start to terminal result under MH-RECOVERY-01. Exercise a transient read interruption, cursor reconnect and the original peer ID. The source already has remote observation and recovery paths.
 - [x] A-106: completion uses a validated goal check with evidence. Operational tasks can pass without changing repository files. R45 S6 fixture specs pass.
 
 ## Verification Log
@@ -781,7 +812,7 @@ Plan:
 - [x] Found during the full suite: `dispatchAgent` derived the job-record path from the agent env, so tests passing `env: { PATH }` wrote 10 job records per run into the operator's live store (612 older ones remain from earlier runs). A bare env now falls back to the process store (`src/worker.mjs`). This run's 10 records were moved out of the live store.
 - [x] Priority-cache checkouts no longer affect the breaker: no interactive session counts. The `priority-cache` command still stores its list.
 - [x] Focused tests, full owner suite, apply to the installed plugin, verify the live check.
-- [ ] Commit, and ship through the normal plugin install once the other in-progress 0.5.6 work is ready (the installed plugin is still 0.5.4 plus these two files).
+- [ ] Verify the current installed behavior for this historical change under MH-OPS-01 using the effective version and the original expected behavior.
 
 - `2026-11-24T07:25Z` | Claude Opus 5.5 (Claude Desktop session), Mac mini | Changed `src/alerts.mjs`, `src/telemetry.mjs`, `src/worker.mjs` (job-record path only), `test/telemetry-window.test.mjs`. Focused 7/7 exit 0, full `npm test` 488/488 exit 0; no live job files created during the run. Copied only `src/alerts.mjs` and `src/telemetry.mjs` into the installed plugin (both matched HEAD beforehand; the rest of the uncommitted 0.5.6 tree was not installed). Live `meta-harness alerts check --dry-run`: tripped false, interactiveTokens1h 24,585,783 (the old check would have tripped), background tokens 41,135 from 1 internal job. `ai-models monitor --dry-run`: velocity finding gone; queue-depth warning remains (118 pending > 100). Not committed or pushed.
 - `2026-11-25T07:30:00Z` | Claude Code (Opus 5.5) | On Gregory's "FIX THE METAHARNESS FIRST", recorded A-130 to A-135 / R-60 to R-65 before coding. Work is in worktree `tr-plugin-meta-harness-fix` (branch `fix/job-truth-and-limits`, from `b37254d`); other sessions' uncommitted documents are untouched.
@@ -793,13 +824,13 @@ Plan:
 
 - [x] `validateDispatchRequest(request, { background })`: local background jobs up to 5400000 ms; foreground and remote stay at 540000 (`src/dispatch-request.mjs`, `cli.mjs`)
 - [x] `test/dispatch-timeout.test.mjs` 4/4; the background case fails on the old limit
-- [ ] Full owner suite, commit with the pending 0.5.6 work, install, push, propagate
+- [ ] Verify the current candidate passes the background-dispatch length case and check installed behavior under MH-GATE-01 and MH-OPS-01.
 - `2026-11-29T19:55:00Z` | Claude Code (Opus 5.5) | 0.5.11: replayed `75d03da` (local background dispatches up to 90 minutes), committed at 12:19 on a Nov 17 base in the main checkout and installed from there as 0.5.6 (which replaced 0.5.9), onto main after 0.5.10. Its alerts, telemetry, Codex gate and router changes were already on main; the new part is `cli.mjs`, `src/dispatch-request.mjs` and `test/dispatch-timeout.test.mjs`. Docs conflicts kept both sides.
 
 ## MH-CODEX-STRICT-SCHEMA — 2026-11-29
 
 - [x] `strictOutputSchema` in the Codex driver; tests for the goal schema and nested caller schemas (`test/dispatch-timeout.test.mjs`); `npm test` 515/515
-- [ ] Release 0.5.12, install, prove with a real Codex OpenWiki job
+- [ ] Verify the structured schema path with one authorized installed Codex OpenWiki receipt. Confirm the requested schema, terminal structured result and routed model under MH-OPS-01.
 
 ### 2026-11-30 runaway incident notification
 
@@ -1239,8 +1270,8 @@ R55 coordination boundary: the continuation owner retains native quota classific
 
 - [ ] **AH-01:** Code Quality gates register with Metaharness admission and count as managed jobs.
 - [ ] **AH-02:** Isolated orchestrations retry in parallel in one workspace; in-place jobs stay serialized.
-- [ ] **AH-03:** The capacity queue drains by priority (Lesson Review and high, normal, background).
-- [ ] **AH-04:** Report the 41 `needsReview` waiting rows to their owners.
+- [ ] **AH-03:** Verify the installed drain honors mission, critical, then high (including Lesson Review), normal and background. Source ordering and fixtures are in place. Record the chosen parent and competing priority tiers under MH-RECOVERY-01.
+- [ ] **AH-04:** Classify the original review cohort read-only before contacting owners. The historical count of 41 can change. Use the current parent IDs and holding reasons under MH-RECOVERY-01.
 - [ ] **AH-V:** Focused tests and fast gate on the Mac mini, landed on `main`, live drain verified.
 
 - 2026-12-04T20:30Z — Claude (Opus 5.5, Chat session). Recorded AH-01–AH-04 from the live Mac mini queue and capacity reads before any source change.
@@ -1272,7 +1303,7 @@ R55 coordination boundary: the continuation owner retains native quota classific
 
 - 2026-12-04T21:32Z — Claude (Opus 5.5, Chat session, at Greg's direction: "DID YOU FIX THE CACHE", "THE MESH OWNS AUTH AND ALL THE SECRETS"). Recorded AH-14 from the live cache miss and corrected AH-09 before any source change.
 
-- [ ] **AH-16:** `mission` priority drains ahead of operator alerts, for work Greg names mission-critical; Lesson Review keeps its place after alerts.
+- [x] **AH-16:** Source and fixtures put mission ahead of operator alerts and keep Lesson Review in high. Installed live drain remains covered by AH-03.
 - [ ] **AH-15:** Hosted Cloudroom account and Claude and Codex cloud runs as offload destinations.
 
 - 2026-12-04T21:50Z — Claude (Opus 5.5, Chat session, at Greg's direction: "WHAT WE ARE DOING IS MISSION CRITICAL FUCKIGN WORK RIGHT NOW", "NOT AL JOBS IN THE CHAT ARE"). Recorded AH-15 and AH-16 and the AH-08 placement findings. Implemented AH-08 and AH-16 in source. Moved eight Lesson Review rows and eleven older alert rows to `critical` with `usage-priority`; four of the Lesson rows are `needsReview` and need an owner decision. On Gregorys-Mac-mini.local with the isolate loader: `drain-order` 7/7, `fleet-placement` 9/9, the new `jobs-http` offload test 1/1. The refused-create test fails with the fix removed.
@@ -1366,23 +1397,9 @@ submitting agent the status it can establish**. No one else may submit a job.
   `test/single-entry-submission.test.mjs` now asserts both spellings are refused with `SUBMISSION_BYPASS`
   and that only `orchestrator-issued` reaches a receipt; `test/host-admission.test.mjs` presents the
   orchestrator-issued context.
-- [ ] **Harden `--orchestrator-issued` against forgery.** `submissionProvenance` still admits the flag or
-  `TR_META_HARNESS_ORCHESTRATOR_ISSUED=1` from any caller that names it; the receipt records the claim but
-  does not prove it. Acceptance: the claim is admitted only with a run-scoped capability the orchestrator
-  mints, a bare flag or environment variable is refused, and a regression covers the forged claim.
-- [ ] **A gate hold must be re-evaluated by intelligence, not parked.** `mxdoqu12-baae58bd` was held on a
-  gate failure with `needsReview: true`, `canRetry: false` and a queue notice claiming it "resumes
-  automatically" while nothing could ever move it. `usage-queue.mjs` clears `needsReview` only through
-  `hasOwnedRecovery(job)`, which covers usage and continuation holds and never a gate hold. Acceptance: a
-  gate hold re-checks its gate at the current revision and either resumes, lands, or closes with a truthful
-  verdict reported to the submitting agent.
-- [ ] **Report the terminal status back to the submitting agent.** Acceptance: a finished, held, cancelled or
-  failed job delivers its status, the evidence it gathered and any blocker to the agent that submitted it,
-  without that agent having to poll.
-- [ ] **Ship the owner-checkout fixes.** A-032 (plugin identity: alias, stale copy, `harness` delegation,
-  server routes, maintenance split with A-033) is done in this checkout and reaches the installed CLI only
-  through a release, as do PSM-060's `executionVerified` change and PSM-052's DSH gate adapter. Acceptance:
-  a published release whose installed digests across Mac mini, MacBook and cloud all report it.
+- **Submission ownership** continues under MH-ENTRY-01 and MH-INTAKE-01. The original CLI guard work retired the old operator override. The current audit identifies the remaining cross-process, in-process and Jobs API boundaries.
+- **Gate holds and caller delivery** continue under MH-RECOVERY-01. Historical job `mxdoqu12-baae58bd` was held with `needsReview: true` and `canRetry: false` while its message promised automatic resumption. The December 8 Action Log records its eventual cancellation and retained evidence.
+- **Installed follow-through** continues under MH-ADOPTION-01 and MH-OPS-01 for A-032/A-033, the PSM-060 status evidence, and the PSM-052 DSH gate adapter.
 
 ## Action Log
 
@@ -1429,3 +1446,16 @@ submitting agent the status it can establish**. No one else may submit a job.
 ## December 11 manual reconciliation
 
 December 11, 2026 — manual recovery on Mac mini: `71480cd` ownership/removal (68 passed, 1 skipped); `d40d8b5` review holds/planner receipts (50 passed, 1 skipped); `527bd6c` quota handoff/direct retry guard (48 passed); `9a4652d` manual-mode mesh/claim guard (15 passed). The earlier runtime assertion was corrected in `6948b2b` and its integration suite passed 17/17. Consolidated 0.5.68 candidate awaits full gate and remote verification. Local archive preserves divergent history and four original stashes; unrelated Core changes and three waiting Portfolio Site jobs are untouched.
+
+## Action Log — December 12, 2026
+
+| UTC | Actor | Action | Outcome | Evidence |
+| --- | --- | --- | --- | --- |
+| 2026-12-12T18:31Z | Codex, Mac mini | Read Project Manager status, remote main and npm release evidence. | Unification is on hold for Project Manager, with 310/408 historical checkboxes complete, zero running tracked jobs and parent `mx8mt7ud-a82b169d` cancelled. Remote main is `698c1bb`. The npm registry reports 0.5.69. The generic release verifier found zero npm dependency consumers. | `project-manager status`, `git ls-remote origin refs/heads/main`, `release verify tr-plugin-meta-harness --version 0.5.69`. |
+| 2026-12-12T18:36Z | Codex, Mac mini | Ran the configured full owner gate at `698c1bb`. | Both checks exited 1 and the gate exited 2. Tests reported 851 passed, 1 failed, 2 skipped. The failing cancellation-prefix fixture got CLI exit 1. The SSSS gate reported schema 2 against draft schema 1. The working tree contained the documentation edits during the run. The report found no changed tracked source files. | Gate receipt `feef8e4f-cd14-40b5-906a-9d5c1b7f2fa6`, `total-recall code-quality-check --tier full --json` and `code-quality report`. |
+| 2026-12-12T18:37Z | Codex, Mac mini | Read Git-managed peer installations and rechecked the failed cases. | MacBook and cloud installed 0.5.63 with matching digest `8eb96b5e…`. MacBook status was available with zero active sessions. Mini and cloud status refused because the plugin was inactive. The cancellation case passed in isolation and all 12 tests in the file passed. Default-host SSSS validation reproduced the failure. Selecting the pinned development host passed and narrows the difference to the host contract. | `plugin info meta-harness`, `meta-harness active-sessions`, focused cancellation reruns, `npm run ssss:validate` with default and pinned development hosts. |
+| 2026-12-12T18:40Z | Codex, Mac mini | Reconciled Audit, PRD, Architecture, Development Plan and Project Tracker with source and current receipts. | Release gates and admission precede rollout. Storage, recovery and status attribution have acceptance criteria. Historical scope and IDs remain available. Runtime, provider, queue and release state were read-only. | [Audit](META_HARNESS_UNIFICATION_AUDIT.md#current-state-audit--december-12-2026) · [Plan](META_HARNESS_UNIFICATION_DEVELOPMENT_PLAN.md#execution-order--december-12-2026) · [Current priorities](#current-priorities--december-12-2026). |
+| 2026-12-12T18:41Z | Codex, Mac mini | Verified the five-document update. | The diff contains only the five project Markdown files. Whitespace checks passed, all 42 added local links resolve, and Project Manager recognizes all five documents, preserves the dispatch hold and reports MH-GATE-01 as the next task. | `git diff --check`, local file and heading check, `project-manager status --repo tr-plugin-meta-harness --project META_HARNESS_UNIFICATION --json`. |
+| 2026-12-12T18:43Z | Codex, Mac mini | Started MH-GATE-01 directly in the owner checkout. | SSSS 0.15.0 documents verification of both legacy and sealed events through the store API. The cancellation test's truncated time-based prefix can match the prior case's finished job. Capture the CLI response to confirm the failure before changing fixture identity. | SSSS 0.15.0 spec §8.2, prior full gate and the cancellation fixture. |
+
+| 2026-12-12T18:51Z | ChatGPT, Mac mini | Recovered the interrupted Codex session and inspected the completed full-gate receipt and three source/test changes. | Both gates exit 0; 853 passed, 0 failed, 2 skipped. Dirty source is not a clean release receipt. Add explicit legacy-event coverage before candidate verification. | Gate `cec8e329-d7df-438d-ae26-52a2177092cd`; Codex session `01a26b85-5e4a-7eb0-861d-d3f6bf1998dd`. |

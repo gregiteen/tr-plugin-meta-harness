@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn, execFileSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { configDir } from '../src/paths.mjs';
 import { cancelJob, startJob } from '../src/jobs.mjs';
@@ -35,7 +36,7 @@ async function runningJob(t, mode = 'route') {
   const ready = path.join(cwd, 'ready.json');
   const calls = path.join(cwd, 'calls.jsonl');
   const script = path.join(cwd, 'job.mjs');
-  const id = `cancel-${mode}-${Date.now().toString(36)}`;
+  const id = `cancel-${mode}-${randomUUID()}`;
   fs.writeFileSync(script, `
     import fs from 'node:fs';
     import path from 'node:path';
@@ -122,12 +123,13 @@ test('cancel CLI resolves a live fake job prefix and returns its cancelled resul
   assert.equal(Number(fs.readFileSync(job.log.replace('.log', '.pid'), 'utf8')), job.child.pid);
   const execution = await runProcess(process.execPath, ['--input-type=module', '-e',
     `import {run} from ${JSON.stringify(cli)}; await run(['node','total-recall','meta-harness','cancel',${JSON.stringify(job.id.slice(0, -2))},'--json']);`], { env: process.env });
-  assert.equal(execution.exitCode, 0, execution.stderr);
+  assert.equal(execution.exitCode, 0, [execution.stderr, execution.stdout].filter(Boolean).join('\n'));
   const result = JSON.parse(execution.stdout);
   assert.equal(result.job, job.id);
   assert.equal(result.cancelled, true);
   assert.equal(result.ok, false);
   assert.equal((await job.exited)[0], 143);
+  assert.equal(job.git('show', `${result.branch}:partial.txt`), 'keep this work');
   assert.equal(fs.existsSync(job.agent.directory), false);
 });
 
