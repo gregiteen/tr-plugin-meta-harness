@@ -1277,9 +1277,23 @@ export function readProgressStatus(file) {
 
 export function readProgress(file, tail = 20) {
   const status = readProgressStatus(file);
-  let events = [];
-  try { events = fs.readFileSync(file, 'utf8').trim().split('\n').filter(Boolean).slice(-tail).map(line => JSON.parse(line)); } catch { /* none yet */ }
-  return { status, events };
+  let events = [], journalIncomplete = false;
+  try {
+    const raw = fs.readFileSync(file, 'utf8');
+    const lines = raw.split('\n');
+    journalIncomplete = Boolean(lines.pop());
+    for (const line of lines.filter(Boolean).slice(-tail)) {
+      try {
+        const event = JSON.parse(line);
+        if (!event || typeof event !== 'object' || Array.isArray(event) || typeof event.kind !== 'string') throw new Error('Invalid event');
+        events.push(event);
+      } catch {
+        journalIncomplete = true;
+        events.push({ kind: 'journal-warning', text: 'An unreadable journal record was omitted.', journalIncomplete: true });
+      }
+    }
+  } catch { /* none yet */ }
+  return { status, events, ...(journalIncomplete ? { journalIncomplete: true } : {}) };
 }
 
 

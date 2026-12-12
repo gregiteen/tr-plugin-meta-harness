@@ -319,3 +319,42 @@ test('an offloaded dispatch keeps its result contract and role, and an unregiste
   assert.ok(path.isAbsolute(global.cwd));
   await assert.rejects(runJobAction('workspace', { brain: 'project:other' }), /registered project ID|Unsupported|Invalid/);
 });
+
+
+test('journal replay waits on incomplete writes, reports corrupt records and preserves exact terminal reconnect', async () => {
+  const { jobPaths } = await import('../src/control.mjs');
+  const { readProgress } = await import('../src/worker.mjs');
+  const job = startJob('dispatch', { id: 'partial-journal-fixture' });
+  const file = jobPaths(job.job).events;
+  try {
+    const first = await runJobAction('events', { id: job.job, cursor: 0 });
+    let cursor = first.frames.at(-1).data.seq;
+    const next = JSON.stringify({ kind: 'message', text: 'completed write' });
+    fs.appendFileSync(file, next.slice(0, 12));
+    const pending = await runJobAction('events', { id: job.job, cursor });
+    assert.equal(pending.frames.length, 0);
+    assert.equal(pending.done, false);
+    assert.equal(pending.more, false);
+    assert.equal(readProgress(file).journalIncomplete, true);
+    assert.ok(readProgress(file).events.some(e => e.kind === 'start'));
+    fs.appendFileSync(file, next.slice(12) + '\n');
+    fs.appendFileSync(file, '{corrupt fixture}\n');
+    appendEvent(job.job, { kind: 'message', text: 'after corruption' });
+    const replay = await runJobAction('events', { id: job.job, cursor });
+    assert.deepEqual(replay.frames.map(f => f.data.kind), ['message','journal-warning','message']);
+    assert.equal(replay.frames[1].data.journalIncomplete, true);
+    cursor = replay.frames.at(-1).data.seq;
+    assert.equal(readProgress(file).events.at(-1).text, 'after corruption');
+    job.finish({ ok: true, structured: { verified: true } });
+    fs.appendFileSync(file, '{"kind":"interrupted fixture');
+    const terminal = await runJobAction('events', { id: job.job, cursor });
+    assert.equal(terminal.done, true);
+    assert.equal(terminal.frames.at(-2).data.journalIncomplete, true);
+    assert.equal(terminal.frames.at(-1).data.result.structured.verified, true);
+    const reconnect = await runJobAction('events', { id: job.job, cursor: terminal.frames.at(-2).data.seq });
+    assert.deepEqual(reconnect.frames, terminal.frames.slice(-1));
+    assert.equal(reconnect.done, true);
+  } finally {
+    if (!exactJob(job.job)?.result) job.finish({ ok: false });
+  }
+});

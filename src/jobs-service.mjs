@@ -325,16 +325,28 @@ function readJournal(file, cursor) {
     const events = [];
     for (let from = 0; from <= end;) {
       const to = data.indexOf(10, from);
-      if (to > from) events.push({ seq: cursor + to + 1, entry: JSON.parse(data.toString('utf8', from, to)) });
+      if (to > from) {
+        let entry;
+        try {
+          entry = JSON.parse(data.toString('utf8', from, to));
+          if (!entry || typeof entry !== 'object' || Array.isArray(entry) || typeof entry.kind !== 'string') throw new Error('Invalid event');
+        } catch {
+          // A failed append can be followed by another writer. Report the corrupt
+          // complete record explicitly and advance only across its newline.
+          entry = { kind: 'journal-warning', text: 'An unreadable journal record was omitted.', journalIncomplete: true };
+        }
+        events.push({ seq: cursor + to + 1, entry });
+      }
       from = to + 1;
     }
-    return { events, end: cursor + bytes >= size, size };
+    const atEnd = cursor + bytes >= size;
+    return { events, end: atEnd, size, incompleteTail: atEnd && bytes > end + 1 };
   } finally { fs.closeSync(fd); }
 }
 
 function eventBatch(snapshot, cursor) {
   const { job, status, result, state } = snapshot;
-  const { events, end, size = 0 } = readJournal(jobPaths(job.id).events, cursor);
+  const { events, end, size = 0, incompleteTail } = readJournal(jobPaths(job.id).events, cursor);
   if (cursor > size + (result ? 2 : 0)) throw jobError(400, 'Invalid job event cursor.');
   const timestamp = status?.last_event_at || job.record.startedAt;
   const frame = (type, seq, data, at = timestamp) => ({
@@ -353,7 +365,8 @@ function eventBatch(snapshot, cursor) {
     }
   });
   if (end && result) {
-    if (cursor < size + 1) frames.push(frame('status', size + 1, { state }));
+    if (cursor < size + 1) frames.push(frame('status', size + 1, { state,
+      ...(incompleteTail ? { journalIncomplete: true, journalWarning: 'The terminal journal contains an incomplete final record.' } : {}) }));
     if (cursor < size + 2) frames.push(frame('result', size + 2, { result }));
   }
   return { frames, more: !end, done: end && Boolean(result), snapshot: jobSnapshot(snapshot) };
