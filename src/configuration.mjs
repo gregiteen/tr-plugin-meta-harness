@@ -92,6 +92,7 @@ export async function saveMetaharnessConfiguration(overrides) {
   if (!Number.isFinite(values.maxLoadPerCore) || values.maxLoadPerCore < 0 || !Number.isSafeInteger(values.maxManagedJobs) || values.maxManagedJobs < 0) {
     throw new Error('Host admission requires a non-negative load threshold and a non-negative whole managed-job limit; zero removes that limit.');
   }
+  if (!Number.isSafeInteger(values.minDiskFreeBytes) || values.minDiskFreeBytes <= 0) throw new Error('Disk admission requires a positive whole byte floor.');
   if (values.openRouterManagementCredential && !/^[A-Z][A-Z0-9_]{1,100}$/.test(values.openRouterManagementCredential)) {
     throw new Error('Use a credential name from Total Recall Auth.');
   }

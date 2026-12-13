@@ -95,7 +95,7 @@ test('branch maintenance previews exact changes and preserves work without a mat
   assert.equal(fs.existsSync(path.join(cwd, 'unique.txt')), false);
 });
 
-test('sweepJobBranches prunes stale unfinished-attempt branches while keeping fresh ones', () => {
+test('sweepJobBranches preserves unique unfinished work regardless of age', () => {
   const cwd = repository();
   try {
     git(cwd, 'checkout', '-q', '-B', 'meta-harness/route-stale-1-codex', 'main');
@@ -114,8 +114,8 @@ test('sweepJobBranches prunes stale unfinished-attempt branches while keeping fr
     git(cwd, 'checkout', '-q', 'main');
 
     const swept = sweepJobBranches(cwd);
-    assert.deepEqual(names(swept.deleted), ['meta-harness/route-stale-1-codex']);
-    assert.equal(swept.deleted[0].reason, 'stale unfinished attempt');
-    assert.deepEqual(names(swept.kept), ['meta-harness/route-fresh-1-codex']);
+    assert.deepEqual(names(swept.deleted), []);
+    assert.deepEqual(names(swept.kept), ['meta-harness/route-fresh-1-codex', 'meta-harness/route-stale-1-codex']);
+    assert.equal(git(cwd, 'show', 'meta-harness/route-stale-1-codex:stale.txt'), 'abandoned');
   } finally { fs.rmSync(cwd, { recursive: true, force: true }); }
 });

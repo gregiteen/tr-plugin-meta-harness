@@ -1,12 +1,13 @@
 {
   "id": "meta-harness",
   "name": "Metaharness",
-  "version": "0.5.71",
+  "version": "0.5.72",
   "description": "Discover, configure, document, track, and run coding agent harnesses through Total Recall across mesh nodes.",
   "configuration": {
     "fields": [
       { "name": "maxLoadPerCore", "label": "Maximum one-minute load per core (0 = no limit)", "type": "number", "default": 0 },
       { "name": "maxManagedJobs", "label": "Maximum active managed jobs (0 = no limit)", "type": "number", "default": 0 },
+      { "name": "minDiskFreeBytes", "label": "Minimum available bytes on workspace and scratch filesystems", "type": "number", "default": 5368709120 },
       { "name": "manualOrchestrationOnly", "label": "Require an explicit manual orchestration and suspend automatic job retries", "type": "boolean", "default": false },
       { "name": "lessonQueueMaxAgeHours", "label": "Maximum Lesson queue age in hours", "type": "number", "default": 6 },
       { "name": "retryMaxAttempts", "label": "Maximum consecutive non-quota failures before a queued job stops retrying", "type": "number", "default": 5 },

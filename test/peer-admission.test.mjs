@@ -6,6 +6,7 @@ import { launchDetachedJob } from '../src/background-dispatch.mjs';
 import { spawnSync } from 'node:child_process';
 import { exactJob } from '../src/jobs.mjs';
 import { fileURLToPath } from 'node:url';
+import { run } from '../cli.mjs';
 
 const cwd = process.cwd(), argv = ['total-recall', 'meta-harness', 'dispatch', '--stdin', '--json'];
 const input = JSON.stringify({ agent: 'codex', cwd, prompt: 'fixture' });
@@ -14,6 +15,21 @@ const source = async () => ({ secret: 'fixture-only', self: 'origin', known: n =
 const target = async () => ({ secret: 'fixture-only', self: 'peer', known: n => n === 'origin' });
 const issue = () => runInOrchestratorContext(() => issuePeerAdmission(request, { trust: source }));
 const verify = (packet, changes = {}, extra = {}) => verifyPeerAdmission({ argv, cwd, packet, ...changes }, { trust: target, ...extra });
+
+test('peer admission status shows help and preserves the protocol response', async (t) => {
+  const stdout = t.mock.method(console, 'log', () => {});
+  const status = ['node', 'total-recall', 'meta-harness', 'peer-admission-status'];
+  for (const flag of ['--help', '-h']) {
+    stdout.mock.resetCalls();
+    await run([...status, flag]);
+    assert.match(stdout.mock.calls[0].arguments[0], /^Usage: total-recall meta-harness/);
+    assert.ok(stdout.mock.calls.some(({ arguments: [line] }) => line.includes('peer-admission-status')));
+  }
+
+  stdout.mock.resetCalls();
+  await run(status);
+  assert.deepEqual(JSON.parse(stdout.mock.calls[0].arguments[0]), { ok: true, protocol: 1 });
+});
 
 test('a Mesh proof cannot be issued outside an active owning scope', async () => {
   await assert.rejects(issuePeerAdmission(request, { trust: source }), { status: 403 });

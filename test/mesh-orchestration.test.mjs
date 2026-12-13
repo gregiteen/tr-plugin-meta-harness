@@ -18,11 +18,14 @@ import { orchestrationJob, orchestrationResult, hostAdmissionJob } from '../src/
 import { orchestrateGoal } from '../src/orchestrator.mjs';
 import { discardUnusedMeshCheckout, meshCheckoutPath, provisionMeshCheckout, validPlacementRepository } from '../src/mesh-checkout.mjs';
 
+const healthyDisk = () => ({ limits: { minDiskFreeBytes: 5 * 1024**3 }, disk: { version: 1,
+  observedAt: new Date().toISOString(), workspaceFreeBytes: 40 * 1024**3, scratchFreeBytes: 40 * 1024**3 } });
+
 const projectId = '6426db71-e695-4edc-a325-4b711a490920';
 const revision = 'a'.repeat(40);
 const args = ['orchestrate', 'Implement the approved change.', '--execute', '--priority', 'mission'];
 const capacity = (loadPerCore, overrides) => ({
-  ok: true, loadObservedAt: new Date().toISOString(), loadPerCore,
+  ok: true, ...healthyDisk(), loadObservedAt: new Date().toISOString(), loadPerCore,
   runningManagedJobs: 0, saturated: false, verdict: 'admit', ...overrides,
 });
 const fixture = (nodes, transport) => ({

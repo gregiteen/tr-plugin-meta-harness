@@ -240,10 +240,14 @@ test('the sanctioned arms are never refused: orchestrate, planning reads and rev
 
 test('manual-only mode refuses automatic submissions and stops the usage drain', async t => {
   const prior = process.env.TR_PLUGIN_CONFIG;
+  const priorPlugin = process.env.TR_PLUGIN_ID;
+  process.env.TR_PLUGIN_ID = 'meta-harness';
   process.env.TR_PLUGIN_CONFIG = JSON.stringify({ manualOrchestrationOnly: true });
   t.after(() => {
     if (prior === undefined) delete process.env.TR_PLUGIN_CONFIG;
     else process.env.TR_PLUGIN_CONFIG = prior;
+    if (priorPlugin === undefined) delete process.env.TR_PLUGIN_ID;
+    else process.env.TR_PLUGIN_ID = priorPlugin;
   });
   const automatic = await cli(['orchestrate', 'scheduled work', '--execute', '--background', '--json']);
   assert.equal(automatic.failureKind, 'manual-orchestration-only');

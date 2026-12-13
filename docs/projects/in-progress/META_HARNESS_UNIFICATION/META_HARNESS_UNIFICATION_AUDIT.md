@@ -1273,3 +1273,7 @@ Preserved concurrent owner-routed application inference commit ec75c6e. Focused 
 ### Application snapshot bounds and truthful workspace labels
 
 The exact f862240 application integration passed the clean full gate (894 pass, zero fail, two skips, SSSS pass), run 77c0afe5-ed34-4da7-88ba-a9c439275bb2, and GitHub readback matched. Private evidence copying is now allocation-bounded by the checked file size, verifies file owner and stable metadata, and rejects hard links, symlinks and oversized input. Job display excludes known detached request IDs and generated private workspace names from repository labels, using a real queued label when present. Thirty-two focused tests passed in an isolated Git fixture and main checkout. The initial archive-only fixture lacked Git metadata and was corrected before its passing run. A-120 remains open: current disk headroom was 22 GiB and provisionDependencies can fall back to full frozen installation without a disk floor. No activation or queue mutation occurred.
+
+## Peer admission status help
+
+Total Recall’s isolated release audit found that `peer-admission-status --help` returns the protocol JSON instead of help. Its early dispatcher branch bypasses the normal help handler.

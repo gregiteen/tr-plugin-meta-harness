@@ -6,7 +6,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import { spawnSync } from 'node:child_process';
-import { spawnAgent, executeProcessTask, loadAgentState, updateAgentRecord, getAgentLogs, killAgent, buildRemoteSpawnCommand } from '../src/process-manager.mjs';
+import { spawnAgent, executeProcessTask, loadAgentState, updateAgentRecord, getAgentLogs, killAgent, recordStoppedAgent, buildRemoteSpawnCommand } from '../src/process-manager.mjs';
 import { attachTestRemote, approveReview } from './git-remote-fixture.mjs';
 
 function git(cwd, args) {
@@ -84,17 +84,52 @@ test('remote completion logs reconcile status without storing tool output in loc
   assert.equal(state.toolResults, undefined);
 });
 
-test('a failed writing process removes its checkout and branch', async () => {
-  const job = fixture(true);
-  let directory;
-  try {
-    const result = await executeProcessTask(job, { dispatch: async request => { directory = request.cwd; fs.writeFileSync(path.join(directory, 'source.txt'), 'discard'); return { ok: false, error: 'fixture gate failed' }; } });
-    assert.equal(result.status, 'failed');
-    assert.equal(result.branch, null);
-    assert.equal(fs.existsSync(directory), false);
-    assert.equal(git(job.cwd, ['branch', '--list', 'meta-harness/*']), '');
-  } finally { fs.rmSync(job.cwd, { recursive: true, force: true }); }
-});
+for (const failure of ['refusal', 'exception', 'checkpoint']) {
+  test('preserves writing checkout after ' + failure, async () => {
+    const job = fixture(true);
+    let directory;
+    try {
+      const base = git(job.cwd, ['rev-parse', 'HEAD']);
+      const result = await executeProcessTask(job, {
+        dispatch: async request => {
+          directory = request.cwd;
+          fs.writeFileSync(path.join(directory, 'source.txt'), 'retained');
+          fs.mkdirSync(path.join(directory, '.agent', 'scratch'), { recursive: true });
+          fs.writeFileSync(path.join(directory, '.agent', 'scratch', 'fixture.txt'), 'unique fixture');
+          if (failure === 'exception') throw new Error('fixture dispatch failure');
+          return failure === 'refusal' ? { ok: false, error: 'fixture gate failed', sessionId: 'fixture-session' } : { ok: true };
+        },
+        commitAll: () => { throw new Error('fixture checkpoint failure'); },
+        removeWorktree: () => assert.fail('failed work must not be removed'),
+        deleteBranch: () => assert.fail('failed branch must not be deleted'),
+        reviewFn: () => assert.fail('failed work must not be published'),
+      });
+      assert.equal(result.status, 'failed');
+      assert.equal(result.needsRecovery, true);
+      assert.equal(result.worktreePath, directory);
+      assert.equal(result.baseCommit, base);
+      assert.equal(result.branch, 'meta-harness/' + job.id);
+      assert.equal(git(job.cwd, ['rev-parse', result.branch]), base);
+      assert.equal(fs.readFileSync(path.join(directory, 'source.txt'), 'utf8'), 'retained');
+      assert.equal(fs.readFileSync(path.join(directory, '.agent', 'scratch', 'fixture.txt'), 'utf8'), 'unique fixture');
+      if (failure === 'refusal') assert.equal(result.sessionId, 'fixture-session');
+      const state = loadAgentState().find(record => record.id === job.id);
+      assert.equal(state.needsRecovery, true);
+      const cancelled = recordStoppedAgent(state);
+      assert.equal(cancelled.status, 'killed');
+      assert.equal(cancelled.cancelled, true);
+      assert.equal(cancelled.needsRecovery, true);
+      assert.equal(cancelled.worktreePath, directory);
+      assert.equal(cancelled.branch, result.branch);
+      assert.equal(fs.readFileSync(path.join(directory, 'source.txt'), 'utf8'), 'retained');
+    } finally {
+      const { removeWorktree, deleteBranch } = await import('../src/worktree.mjs');
+      if (directory && fs.existsSync(directory)) removeWorktree(job.cwd, directory);
+      deleteBranch(job.cwd, 'meta-harness/' + job.id);
+      fs.rmSync(job.cwd, { recursive: true, force: true });
+    }
+  });
+}
 
 test('cleanup failure retains the checkout identity and cannot report completion', async () => {
   const job = fixture(true);

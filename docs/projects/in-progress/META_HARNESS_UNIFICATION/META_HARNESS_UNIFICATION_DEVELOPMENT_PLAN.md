@@ -803,3 +803,7 @@ The recovered changes are committed on main and targeted regressions pass. Run t
 ### December 12 native producer ownership migration
 
 Core Lesson Fix and CLI Curator preserve the exact selected subscription model, existing deterministic job key and durable hold owner using the one-use native selection API. Google Accounts passes its bounded one-turn structured schema to the native research owner. Publisher uses an exact local model and named private scratch files, copied into containment only after validation. Code Quality reads the canonical reserved case, isolates the repair and retains its exact commit for the original independent gate; no automatic publication. No caller-declared authorization flag is accepted. Paid fallback, installed fleet proof and synchronized deployment remain separate acceptance gates.
+
+## Peer admission status help
+
+Cover both flags and the unchanged protocol response in an isolated fixture. Carry only the help patch into the Core release candidate.

@@ -725,3 +725,7 @@ Release 0.5.68 must preserve retained work and original plan identity, fail clos
 ### December 12 native producer ownership migration
 
 Core Lesson Fix and CLI Curator preserve the exact selected subscription model, existing deterministic job key and durable hold owner using the one-use native selection API. Google Accounts passes its bounded one-turn structured schema to the native research owner. Publisher uses an exact local model and named private scratch files, copied into containment only after validation. Code Quality reads the canonical reserved case, isolates the repair and retains its exact commit for the original independent gate; no automatic publication. No caller-declared authorization flag is accepted. Paid fallback, installed fleet proof and synchronized deployment remain separate acceptance gates.
+
+## Peer admission status help
+
+`peer-admission-status` must show usage for either help flag and continue returning the existing protocol JSON for a status request.

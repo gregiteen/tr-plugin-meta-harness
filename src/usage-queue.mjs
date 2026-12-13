@@ -111,6 +111,17 @@ export async function includedJobDisplay(id) {
   }) : null;
 }
 
+/** Measure the persisted execution workspace, not the retry CLI's current directory. */
+export async function includedJobAdmissionWorkspace(id) {
+  if (!validJobId(id)) throw new Error('Invalid queued job ID.');
+  const job = readRows(await queueStore()).find(row => row.id === id);
+  if (!job) throw new Error('No exact queued job matches this retry.');
+  const cwd = ['dispatch', 'host-dispatch'].includes(job.replay?.kind)
+    ? job.replay.request?.cwd : job.workspace;
+  if (typeof cwd !== 'string' || !path.isAbsolute(cwd)) throw new Error('Queued execution workspace is unavailable.');
+  return cwd;
+}
+
 function publicJob({ replay, task, ...job }) {
   return { ...job, ...(job.status === 'cancelled' ? { needsReview: false } : {}),
     ...queuedJobDisplay({ ...job, task, replay }), task: task.slice(0, 160), canRetry: mayRetry({ ...job, replay }) };

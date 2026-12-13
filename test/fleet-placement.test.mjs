@@ -4,6 +4,9 @@ import test from 'node:test';
 import { placementOptions, placeFleetJob } from '../src/fleet-placement.mjs';
 import { placeSandboxJob } from '../src/sandbox-placement.mjs';
 
+const healthyDisk = () => ({ limits: { minDiskFreeBytes: 5 * 1024**3 }, disk: { version: 1,
+  observedAt: new Date().toISOString(), workspaceFreeBytes: 40 * 1024**3, scratchFreeBytes: 40 * 1024**3 } });
+
 test('offload requires an explicit read-only job, with separate peer and sandbox workspaces', () => {
   const source = { '--node': 'auto', '--peer-workspaces': '{"macbook":"/build/repo","cloud":"/srv/repo"}' };
   const options = { value: name => source[name], has: name => ['--execute', '--read-only'].includes(name), controls: {} };
@@ -39,7 +42,7 @@ test('automatic discovery uses the destination registration for the exact projec
       return projectId;
     },
     readCapacity: async target => ({ ok: true, verdict: target.self ? 'hold' : 'admit', saturated: target.self === true,
-      loadObservedAt: new Date().toISOString(), loadPerCore: target.self ? 1.5 : 0.2, runningManagedJobs: 0 }),
+      ...healthyDisk(), loadObservedAt: new Date().toISOString(), loadPerCore: target.self ? 1.5 : 0.2, runningManagedJobs: 0 }),
     chooseRoute: async (_operation, _task, { node, cwd }) => {
       assert.equal(node, 'peer');
       assert.equal(cwd, '/peer/registered/repo');
@@ -64,7 +67,7 @@ test('automatic fleet routing filters held destinations, ranks fresh load, and f
     entries: [['busy', '/repo1'], ['idle', '/repo2'], ['loaded', '/repo3'], ['stale', '/repo4']] }, {
     loadMesh: async () => ({ findMeshNode: host => ({ hostname: host, ip: host, online: true, access: { ssh_user: 'reader' } }) }),
     readCapacity: async ({ hostname }) => ({ ok: true, verdict: hostname === 'busy' ? 'hold' : 'admit',
-      loadObservedAt: new Date(Date.now() - (hostname === 'stale' ? 300_000 : 0)).toISOString(),
+      ...healthyDisk(), loadObservedAt: new Date(Date.now() - (hostname === 'stale' ? 300_000 : 0)).toISOString(),
       loadPerCore: { busy: 1.4, idle: 0.2, loaded: 0.7, stale: 0.01 }[hostname],
       saturated: hostname === 'busy', runningManagedJobs: hostname === 'idle' ? 2 : 0 }),
     chooseRoute: async (_operation, _task, { node }) => {
@@ -86,7 +89,7 @@ test('automatic fleet routing filters held destinations, ranks fresh load, and f
 test('an unanswered peer create stops failover and retains the destination', async () => {
   const result = await placeFleetJob('Review notes.', { node: 'auto', entries: [['peer', '/repo']] }, {
     loadMesh: async () => ({ findMeshNode: hostname => ({ hostname, ip: hostname, online: true, access: { ssh_user: 'reader' } }) }),
-    readCapacity: async () => ({ ok: true, verdict: 'admit', saturated: false, loadObservedAt: new Date().toISOString(),
+    readCapacity: async () => ({ ok: true, verdict: 'admit', saturated: false, ...healthyDisk(), loadObservedAt: new Date().toISOString(),
       loadPerCore: 0.1, runningManagedJobs: 0 }),
     chooseRoute: async () => ({ ok: true, selected: 'codex', model: 'account-model', requiresIncludedUsage: true }),
     transport: async () => { throw new Error('Connection interrupted'); },
@@ -178,7 +181,7 @@ test('work from the origin home workspace runs from the peer global brain and ke
     ] }),
     projectIdFor: async () => null,
     readCapacity: async target => ({ ok: true, verdict: target.self ? 'hold' : 'admit', saturated: target.self === true,
-      loadObservedAt: new Date().toISOString(), loadPerCore: 0.2, runningManagedJobs: 0 }),
+      ...healthyDisk(), loadObservedAt: new Date().toISOString(), loadPerCore: 0.2, runningManagedJobs: 0 }),
     chooseRoute: async (_operation, _task, options) => {
       assert.deepEqual(options, { node: 'peer', cwd: '/peer/global', role: 'Reviewer' });
       return { ok: true, selected: 'codex', model: 'account-model', requiresIncludedUsage: true };
@@ -209,7 +212,7 @@ test('any other unregistered workspace stays on the origin', async () => {
     ] }),
     projectIdFor: async () => null,
     readCapacity: async target => ({ ok: true, verdict: target.self ? 'hold' : 'admit', saturated: target.self === true,
-      loadObservedAt: new Date().toISOString(), loadPerCore: 0.2, runningManagedJobs: 0 }),
+      ...healthyDisk(), loadObservedAt: new Date().toISOString(), loadPerCore: 0.2, runningManagedJobs: 0 }),
     chooseRoute: async () => assert.fail('must not route'),
     transport: async () => assert.fail('must not reach the peer'),
   });
@@ -221,7 +224,7 @@ test('a destination that refuses the create passes the job to the next admitted 
   const created = [];
   const result = await placeFleetJob('Review notes.', { node: 'auto', entries: [['first', '/repo1'], ['second', '/repo2']] }, {
     loadMesh: async () => ({ findMeshNode: hostname => ({ hostname, ip: hostname, online: true, access: { ssh_user: 'reader' } }) }),
-    readCapacity: async ({ hostname }) => ({ ok: true, verdict: 'admit', saturated: false, loadObservedAt: new Date().toISOString(),
+    readCapacity: async ({ hostname }) => ({ ok: true, verdict: 'admit', saturated: false, ...healthyDisk(), loadObservedAt: new Date().toISOString(),
       loadPerCore: hostname === 'first' ? 0.1 : 0.5, runningManagedJobs: 0 }),
     chooseRoute: async () => ({ ok: true, selected: 'codex', model: 'account-model', requiresIncludedUsage: true }),
     transport: async (action, _data, node) => {
@@ -263,7 +266,7 @@ test('explicit read-only placement can use a busy peer with a verified workspace
   const result = await placeFleetJob('Review notes.', { node: 'busy', entries: [['busy', '/repo']] }, {
     request: { allowBusy: true, offloaded: true },
     loadMesh: async () => ({ findMeshNode: hostname => ({ hostname, ip: hostname, online: true, access: { ssh_user: 'reader' } }) }),
-    readCapacity: () => ({ ok: true, verdict: 'hold', saturated: true, loadObservedAt: new Date().toISOString(),
+    readCapacity: () => ({ ok: true, verdict: 'hold', saturated: true, ...healthyDisk(), loadObservedAt: new Date().toISOString(),
       loadPerCore: 1.4, runningManagedJobs: 4 }),
     chooseRoute: async (_operation, _task, options) => {
       assert.deepEqual(options, { node: 'busy', cwd: '/repo' });
@@ -289,7 +292,7 @@ test('peer failover records native admission refusals and reroutes past a refuse
   }, {
     loadMesh: async () => ({ findMeshNode: hostname => ({ hostname, ip: hostname, online: true, access: { ssh_user: 'reader' } }) }),
     readCapacity: async ({ hostname }) => ({ ok: true, verdict: 'admit', saturated: false,
-      loadObservedAt: new Date().toISOString(), loadPerCore: hostname === 'macbook' ? 0.3 : 0.5, runningManagedJobs: 0 }),
+      ...healthyDisk(), loadObservedAt: new Date().toISOString(), loadPerCore: hostname === 'macbook' ? 0.3 : 0.5, runningManagedJobs: 0 }),
     chooseRoute: async (_operation, _task, { node, excludeHarnesses }) => {
       routes.push([node, excludeHarnesses]);
       return { ok: true, selected: excludeHarnesses?.includes('claude') ? 'codex' : 'claude',
@@ -321,7 +324,7 @@ test('a legacy peer cannot complete a routed job on a substituted native model',
   }, {
     loadMesh: async () => ({ findMeshNode: hostname => ({ hostname, ip: hostname, online: true, access: { ssh_user: 'reader' } }) }),
     readCapacity: async () => ({ ok: true, verdict: 'admit', saturated: false,
-      loadObservedAt: new Date().toISOString(), loadPerCore: 0.3, runningManagedJobs: 0 }),
+      ...healthyDisk(), loadObservedAt: new Date().toISOString(), loadPerCore: 0.3, runningManagedJobs: 0 }),
     chooseRoute: async (_operation, _task, { excludeHarnesses }) => excludeHarnesses?.includes('codex')
       ? { ok: false, failureKind: 'not-ready' }
       : { ok: true, selected: 'codex', model: 'account-exact', requiresIncludedUsage: true },
@@ -332,4 +335,20 @@ test('a legacy peer cannot complete a routed job on a substituted native model',
   assert.equal(result.ok, false);
   assert.equal(result.failureKind, 'model');
   assert.equal(result.reports[0].remoteJob, 'legacy-peer');
+});
+
+test('busy-node placement never bypasses missing or low disk evidence', async () => {
+  for (const disk of [undefined, { ...healthyDisk().disk, scratchFreeBytes: 0 },
+    { ...healthyDisk().disk, observedAt: new Date(Date.now() - 300_000).toISOString() }]) {
+    const result = await placeFleetJob('Fixture', { node: 'busy', entries: [['busy', '/repo']] }, {
+      request: { allowBusy: true },
+      loadMesh: async () => ({ findMeshNode: hostname => ({ hostname, ip: hostname, online: true, access: { ssh_user: 'fixture' } }) }),
+      readCapacity: async () => ({ ...healthyDisk(), disk, ok: true, verdict: 'hold', saturated: true,
+        loadObservedAt: new Date().toISOString(), loadPerCore: 2, runningManagedJobs: 4 }),
+      chooseRoute: async () => assert.fail('disk-held node must not route'),
+      transport: async () => assert.fail('disk-held node must not dispatch'),
+    });
+    assert.equal(result.ok, false);
+    assert.equal(result.launchPrevented, true);
+  }
 });
