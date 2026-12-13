@@ -1277,3 +1277,29 @@ The exact f862240 application integration passed the clean full gate (894 pass, 
 ## Peer admission status help
 
 Total Recall’s isolated release audit found that `peer-admission-status --help` returns the protocol JSON instead of help. Its early dispatcher branch bypasses the normal help handler.
+
+## December 13 UTC — 0.5.72 release closeout reconciliation
+
+The exact MetaHarness revision `a4eb4df5906f01c9052281ee90bc021ed59a6d88` passed both configured full gates (test and ssss-validate), clean source, exit 0, zero blocking findings, receipt `85453785-9d1a-4241-8bbc-396a0c934b66`, completed 06:31:47 UTC. This supersedes the earlier failed dirty-candidate receipt `21ede28a-f655-48ea-ac35-1b92f593549a`. System Monitor 1.8.8 revision `3ca5c49a16becb79c5b78384e4565f9d1af12cb2` passed its two configured full gates (plugin-compliance and test), clean source, exit 0, zero blocking findings, receipt `a8cc0dd3-798b-41c9-9d45-8f72390368fd`, completed 06:33:28 UTC. The package and cloud installer outcomes are reported separately by the release operator; neither is established by these receipts.
+
+Source review confirms `src/alert-response-owner.mjs` validates and binds reservation identity, but the sibling Operator Alerts checkout still calls the retired direct dispatch interface in `responder-run.mjs`. The binding is inspection evidence only and does not prove execution, destination verification or producer migration. That owner checkout has concurrent uncommitted changes. The scoped Project Manager status reports one project on hold and a cancelled parent. No activation or mutation of historical jobs was performed.
+
+## December 13 UTC — bounded alert reservation identity
+
+The persisted decision-reply token limit is present in the legacy dispatch request but absent from the native reservation descriptor and its fingerprint. The owner does not currently validate that decision_reply matches the incident or that the decision-specific turn/token limits survive reservation inspection. This is a source contract defect, not an observed live execution.
+
+## December 13 UTC — exact alert request verification
+
+The native alert reservation binds an owner and task digest but has no independent verifier for the complete proposed dispatch payload. In particular, schema, permissions, transport, and extra request options must not be inferred from the presence of a reservation.
+
+## December 13 UTC — atomic alert intake claim
+
+The existing owner request verifier and binding operation independently read owner state. Combining their outputs without a shared verified snapshot can bind different evidence than the request that was checked. An existing binding is observation evidence and cannot by itself distinguish the first claimant from later callers.
+
+## December 13 UTC — detached alert claim consumption
+
+The generic detached dispatch worker checks its inherited parent envelope but does not consume the alert-specific claim or revalidate owner scope. Generic capacity handling can offload or queue the request without destination-specific alert evidence.
+
+## December 13 UTC — native local alert submission migration
+
+The responder still invokes retired direct dispatch after saving its deterministic attempt. The existing generic launch-reuse result alone cannot establish that a preexisting job belongs to the alert. A missing receipt after an uncertain launch must not trigger a new attempt.

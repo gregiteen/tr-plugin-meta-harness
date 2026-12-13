@@ -11,6 +11,7 @@ import { runInOrchestratorContext, submissionRecord, SUBMISSION } from './submis
 import { readDetachedAdmission } from './detached-admission.mjs';
 import { publisherWorkspace, releasePublisherInputs } from './publisher-inputs.mjs';
 import { applicationInputs, releaseApplicationInputs } from './application-inputs.mjs';
+import { consumeDetachedAlertIntake } from './alert-response-owner.mjs';
 
 // Refuse an unowned entry before starting a job, reserving capacity, or installing a worker scope.
 let payload, packet;
@@ -21,16 +22,25 @@ try {
   console.error(JSON.stringify({ ok: false, failureKind: 'submission-bypass', launchPrevented: true, error: error.message }));
   process.exit(1);
 }
+let alertIntake;
+if (payload?.selection?.alertResponse !== undefined) {
+  alertIntake = await consumeDetachedAlertIntake(payload, process.argv[2]);
+  if (!alertIntake.ok) {
+    console.error(JSON.stringify(alertIntake));
+    process.exit(1);
+  }
+}
 stopOnTermination();
 const provenance = packet.provenance === SUBMISSION.ORCHESTRATOR ? SUBMISSION.ORCHESTRATOR_ISSUED : packet.provenance;
 const details = {
-  id: process.argv[2], title: payload?.request?.title, task: payload?.request?.prompt, cwd: payload?.request?.cwd,
+  id: process.argv[2], title: alertIntake ? 'Operator alert response' : payload?.request?.title, task: alertIntake ? undefined : payload?.request?.prompt, cwd: payload?.request?.cwd,
+  ...(alertIntake ? { alertIntakeDigest: payload.selection.alertResponse.digest } : {}),
   ...submissionRecord(provenance, { producer: packet.producer }),
 };
 let job, result, reservation, publisherSnapshot, applicationSnapshot;
 try {
   const { request, controls, model, selection } = payload;
-  const dispatch = dispatchRequest(request, controls, model, { background: true });
+  const dispatch = alertIntake?.dispatch ?? dispatchRequest(request, controls, model, { background: true });
   const readOnly = readOnlyDispatch(dispatch);
   if (selection?.publisherOwnedScratch) {
     const cwd = publisherWorkspace(dispatch.cwd, dispatch.agent);
@@ -48,7 +58,10 @@ try {
   }
   if (isLocalExecutionNode(dispatch.node)) reservation = await reserveCapacity(details.id, { readOnly: readOnly && dispatch.offloaded, cwd: dispatch.cwd });
   if (reservation && !reservation.release) {
-    if (applicationSnapshot || publisherSnapshot) {
+    if (alertIntake) {
+      job = startJob('dispatch', { ...details, observerOnly: true });
+      result = { ok: false, failureKind: 'host-capacity', launchPrevented: true, error: 'Local alert response capacity is unavailable.' };
+    } else if (applicationSnapshot || publisherSnapshot) {
       // Private synchronous evidence must never be offloaded or queued for replay.
       job=startJob('dispatch',{...details,observerOnly:true});
       result={ok:false,failureKind:'capacity',launchPrevented:true,error:'Local application inference capacity is unavailable.'};
@@ -72,7 +85,7 @@ try {
     process.env.TR_METAHARNESS_JOB = job.job;
     // This worker runs the job the operator already submitted through the orchestrator's dispatch launch.
     // The orchestrator context authorizes the one internal launch; the worker itself cannot submit a new job.
-    result = await runInOrchestratorContext(() => runDispatch(dispatch, { jobId: job.job, selection }), provenance);
+    result = await runInOrchestratorContext(() => runDispatch(dispatch, { jobId: job.job, selection, alertIntake: alertIntake?.receipt }), provenance);
     if (result.execution?.remote && result.job) result.execution = { ...result.execution, remoteJob: result.job };
   }
 } catch (error) {

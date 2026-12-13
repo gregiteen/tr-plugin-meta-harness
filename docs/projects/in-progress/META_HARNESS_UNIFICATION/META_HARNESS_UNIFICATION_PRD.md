@@ -729,3 +729,27 @@ Core Lesson Fix and CLI Curator preserve the exact selected subscription model, 
 ## Peer admission status help
 
 `peer-admission-status` must show usage for either help flag and continue returning the existing protocol JSON for a status request.
+
+## December 13 UTC — 0.5.72 release closeout reconciliation
+
+Acceptance distinguishes source gates, packaged bytes, publication, installation and authorized runtime behavior. The clean 0.5.72 gate and the System Monitor 1.8.8 prerequisite gate have passed. MH-INTAKE-01 still requires a supported owner-bound Operator Alerts contract without direct-dispatch bypass, duplicate launch or disclosure of private alert content. MH-OPS-01 requires verified compatible installed versions and digests per intended node, with existing linked checkout changes preserved. No checklist closure or activation follows solely from a green gate.
+
+## December 13 UTC — bounded alert reservation identity
+
+Preserve the decision-reply response mode, eight-turn ceiling and bounded 96,000-token cap in the owner descriptor and immutable binding. Reject inconsistent incident mode, malformed or unexpected token limits, and invalid reservation fields before persistence. Existing v1 evidence must not be treated as v2 evidence or overwritten automatically.
+
+## December 13 UTC — exact alert request verification
+
+Validate an exact local candidate request against verified owner evidence before any later intake or worker handoff. Reject changed task, agent, model, workspace, limits, permissions, result schema, or unexpected options. Return only sanitized observation evidence and preserve the manual hold.
+
+## December 13 UTC — atomic alert intake claim
+
+Compare the complete local request and persist the one-time intake claim using the same verified owner snapshot. Concurrent identical claims must have exactly one first claimant; subsequent calls return observation-only evidence. Changed requests, existing unclaimed jobs, corrupt evidence, storage failure and manual hold must refuse. An intake claim alone must never authorize execution.
+
+## December 13 UTC — detached alert claim consumption
+
+A local alert worker must verify the exact inherited payload and current owner against the stored claim before capacity admission. Consume the claim once with compare-and-swap; deny stale, changed, missing or already consumed claims. Preserve manual hold, included-plan-only billing and the exact model. No automatic offload, queue replay or publication through this initial local contract.
+
+## December 13 UTC — native local alert submission migration
+
+Replace the retired local submission with the native jobs-service owner API. Pass only the exact incident/attempt/harness identity; resolve task and controls from the owner record. Require an exact selected model, reject remote owners until destination verification exists, match the job receipt to the claim fingerprint, and hold uncertain launches for review. Preserve manual-only mode, local included usage and retained write review.

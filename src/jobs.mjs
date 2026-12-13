@@ -139,7 +139,7 @@ export function jobDisplay(record, { queued, task, threadTitle } = {}) {
   return { title: summarizeTaskTitle(title, { repo, operation, explicit: record?.explicitTitle || formatted }), repo };
 }
 
-function jobRecord(operation, { id = newJobId(), title, task, cwd, repo = repoLabel(cwd), parentJob, observerOnly, submission, migrationPending } = {}) {
+function jobRecord(operation, { id = newJobId(), title, task, cwd, repo = repoLabel(cwd), parentJob, observerOnly, submission, migrationPending, alertIntakeDigest } = {}) {
   if (!/^[a-z0-9-]+$/.test(id)) throw new Error('Invalid job ID.');
   const explicitTitle = typeof title === 'string' && title.trim().length > 0;
   const resolvedTitle = summarizeTaskTitle(explicitTitle ? title : task, { repo, operation, explicit: explicitTitle });
@@ -155,6 +155,7 @@ function jobRecord(operation, { id = newJobId(), title, task, cwd, repo = repoLa
     ...(repo ? { repo } : {}),
     ...(validJobId(parentJob) ? { parentJob } : {}),
     ...(observerOnly ? { observerOnly: true } : {}),
+    ...(/^[a-f0-9]{64}$/.test(alertIntakeDigest || '') ? { alertIntakeDigest } : {}),
     // How a cross-process or migration-pending submission was authorized. The in-process
     // orchestrator adds nothing; a migration-pending row also names the producer that must still migrate.
     ...(['orchestrator-issued', 'migration-pending'].includes(submission) ? { submission } : {}),

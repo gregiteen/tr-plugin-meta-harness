@@ -807,3 +807,30 @@ Core Lesson Fix and CLI Curator preserve the exact selected subscription model, 
 ## Peer admission status help
 
 Cover both flags and the unchanged protocol response in an isolated fixture. Carry only the help patch into the Core release candidate.
+
+## December 13 UTC — 0.5.72 release closeout reconciliation
+
+1. Retain the verified clean release receipts; do not rerun the superseded failed candidate as if it were current.
+2. Reconcile the package and per-node install evidence through the owning Plugin Manager. Inspect linked-checkout differences before any approved replacement; do not discard dependency changes.
+3. Finish the native Operator Alerts owner contract and migration with synthetic acceptance and negative cases, coordinated with its existing owner edits. Keep manual hold enforced.
+4. Reconcile the current priority checklist and historical crosswalk against exact source and installed receipts. Record unresolved external-owner and live acceptance work explicitly. Keep the project open until its acceptance criteria are satisfied.
+
+## December 13 UTC — bounded alert reservation identity
+
+Add source and synthetic tests for decision-reply limits, unexpected mode changes, token-cap fingerprint conflicts, and legacy binding refusal. Keep the actual launch migration and installed acceptance separate.
+
+## December 13 UTC — exact alert request verification
+
+Implement and test exact candidate verification and rejection paths, with no provider or mesh execution. Actual owner intake, atomic consumption, detached handoff and remote acceptance remain separate.
+
+## December 13 UTC — atomic alert intake claim
+
+Implement the internal one-shot intake claim and test identical concurrent requests, changed owner evidence, existing unclaimed jobs, legacy or corrupt claims, and manual hold. Do not connect a launch path until detached worker and destination checks are verified.
+
+## December 13 UTC — detached alert claim consumption
+
+Implement and test claim consumption, worker handoff shape, one-time use, changed owner evidence, manual hold and local-only policy. Run focused regressions. Integrate the native producer only after the local handoff contract is verified.
+
+## December 13 UTC — native local alert submission migration
+
+Migrate the local responder and its reconciliation rules, verify the native owner service and caller fixtures, and document the explicit remote and installed acceptance gaps. Do not activate or deploy the candidate.

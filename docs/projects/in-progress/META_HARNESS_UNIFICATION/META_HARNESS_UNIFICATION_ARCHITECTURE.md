@@ -843,3 +843,27 @@ Core Lesson Fix and CLI Curator preserve the exact selected subscription model, 
 ## Peer admission status help
 
 The peer status branch delegates help to the existing usage renderer before returning a protocol response.
+
+## December 13 UTC — 0.5.72 release closeout reconciliation
+
+System Monitor owns disk evidence; MetaHarness consumes the versioned capacity contract at admission. Install and verify the compatible monitor before advancing the dependent plugin, preserving linked source ownership and local dependency changes. Alert reservation inspection and compare-and-swap evidence binding are not execution authority; any future owner intake and worker acceptance must independently preserve exact identity, permission limits, idempotency and destination validation. Do not add a generic submission override. Maintain the separate manual hold.
+
+## December 13 UTC — bounded alert reservation identity
+
+Operator Alerts derives the decision mode from the original incident, validates the persisted scope against current configuration, and exports the token cap without private text. MetaHarness independently validates the bounded fields and fingerprints the token cap with a versioned schema. Legacy or conflicting evidence fails closed; inspection remains non-executable.
+
+## December 13 UTC — exact alert request verification
+
+The verifier compares a fixed allowlist of request fields against the owner descriptor and hashes the private task in memory. It checks the exact resolution schema (or its absence for decision replies) and uses the existing dispatch validator only after the exact comparison. This does not enter an execution scope, start a worker or persist a task.
+
+## December 13 UTC — atomic alert intake claim
+
+Share the pure request verifier and reservation fingerprint, and use the native state store compare-and-swap to record the optional intake claim on the schema-v2 binding. No prompt or caller-supplied authority is persisted. An unclaimed binding may advance only if the job log does not already exist. Existing claimed records are observational and are not automatically reset. The independent job log is not part of this transaction; future worker integration must verify it separately.
+
+## December 13 UTC — detached alert claim consumption
+
+The alert-specific worker branch uses the existing private detached-parent envelope, then validates the exact request and consumes the durable schema-v2 claim. A process-local receipt binds this consumption to the exact job and selection. Local capacity refusal is terminal for the attempt; owner reconciliation remains responsible for any subsequent attempt. Alert write results are retained for review, not automatically published. The native caller remains separate; no generic execution bypass is added.
+
+## December 13 UTC — native local alert submission migration
+
+The responder checkpoints its deterministic ID and intake version before calling the native owner operation. MetaHarness independently rebuilds and validates the request, claims once, and transfers the bounded payload through the existing detached envelope. The accepted worker records the fingerprint in the job receipt; only matching evidence can be reused. No generic direct-dispatch or caller-declared authority path is introduced.

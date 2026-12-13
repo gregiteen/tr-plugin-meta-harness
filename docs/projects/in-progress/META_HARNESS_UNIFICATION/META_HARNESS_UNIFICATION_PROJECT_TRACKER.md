@@ -4,6 +4,8 @@
 
 ## Current priorities — December 12, 2026
 
+**Latest gate reconciliation (December 13 UTC):** MetaHarness 0.5.72 and System Monitor 1.8.8 passed clean full gates on exact commits. See the appended reconciliation Action Log for receipt IDs. Fleet acceptance and producer migration remain open. The earlier 0.5.71 baseline below is historical.
+
 The 0.5.71 source release at `96e0ef8` passed a clean full gate (891 passed, zero failed, two skipped, SSSS passed). GitHub main was verified, npm accepted the audited 139-file package, and the inactive Mini, MacBook and cloud matched all 139 release files. npm registry readback now matches the exact audited SHA-512. Both peer installer commands timed out, but independent file and inactive-state verification confirmed successful installation. The project remains held for managed dispatch; manual maintenance and verification continue. Historical cohort reconciliation, live acceptance under explicit activation authority, and remaining checklist work are still open.
 
 - [x] **MH-VERIFY-01 — Baseline the current release.** Record the gate outcomes, remote and package version, install gaps, activation, and tracked parent. Evidence appears in the final Action Log.
@@ -1540,3 +1542,44 @@ Action log (December 12, local alert owner contract): implemented native read-on
 Action log (December 12, atomic alert reservation evidence): native owner model/task fingerprint and immutable per-job CAS binding implemented. Five MetaHarness and three Operator Alerts focused tests passed (PIDs 79986, 80388), including three new tests. Existing job collisions refuse; identical evidence reuses without execution. MH-INTAKE-01 remains open for actual intake/worker consumption and destination acceptance. See [manual evidence](evidence/manual-release-capacity-2026-12-12.md). No activation or deployment.
 - 2026-12-13 06:19 UTC · Codex repaired the peer admission status help branch directly. Its isolated regression passed. The Core projection retained its existing release source and received only the help patch. No job was submitted.
 - 2026-12-13 06:26 UTC · Codex ran the 0.5.72 working candidate through the full Mac mini gate, receipt `21ede28a-f655-48ea-ac35-1b92f593549a`. Tests reported 907 passed, 1 failed and 2 skipped. SSSS passed. The manual-hold fixture set Metaharness configuration but inherited the gate runner's Code Quality plugin identity. Scope the fixture to Metaharness and rerun both gates. The cloud reports System Monitor 1.8.5, which lacks the new disk evidence. Fleet installation and live acceptance remain open.
+
+## December 13 UTC — 0.5.72 release closeout reconciliation
+
+Action log (December 13 UTC, direct repository reconciliation): read canonical project documents, inspected release commit and alert reservation source, and read scoped Project Manager status plus both Code Quality receipts. MetaHarness 0.5.72 `a4eb4df5906f01c9052281ee90bc021ed59a6d88`: full gate `85453785-9d1a-4241-8bbc-396a0c934b66`, two gates, exit 0, clean source, zero blockers. System Monitor 1.8.8 `3ca5c49a16becb79c5b78384e4565f9d1af12cb2`: full gate `a8cc0dd3-798b-41c9-9d45-8f72390368fd`, two gates, exit 0, clean source, zero blockers. Earlier candidate failure superseded. MH-INTAKE-01 remains open: the owner checkout still calls retired direct dispatch, and the reservation binding is inspection-only. MH-OPS-01 remains open: cloud linked-checkout update and fleet installed acceptance not independently verified. Project Manager reports one project on hold, MetaHarness disabled. No source, live jobs, deployments or automation changed. Updated all five canonical documents without closing historical checkboxes.
+
+Cloudroom source correction (December 13 UTC): corrected the stale route guidance and exact-prefix migration in the existing Cloudroom checkout. Focused CLI tests 4/4 and complete owner tests 24/24 passed, exit 0 (PIDs 11755 and 11803); diff check passed. Cloudroom five-file project documentation updated. Installed prompt acceptance and generated wiki refresh remain open; Operator Alerts migration remains separate. No live session, dispatch or deployment.
+
+## December 13 UTC — bounded alert reservation identity
+
+- [x] Validate bounded decision-reply reservation identity and versioned binding in isolated source tests.
+- [ ] Verify actual intake/worker integration and installed acceptance.
+
+Action log (December 13 UTC): preserved the decision-reply token ceiling and eight-turn limit in the native owner descriptor and schema-v2 binding. Mismatched incident modes, malformed token limits, invalid budgets and legacy bindings fail closed; prior evidence is retained. Operator Alerts 2/2 focused and MetaHarness 6/6 focused passed (PID 12977). Both diff checks passed. These are inspection-only contracts; no live job or deployment. Existing concurrent changes preserved.
+
+Full responder regression: 28/28 passed, zero failures, exit 0 (PID 13055); includes the two previously reported owner tests. MetaHarness focused binding suite: 6/6. No full MetaHarness release gate on the new revision yet.
+
+## December 13 UTC — exact alert request verification
+
+- [x] Verify the complete local alert request against the native reservation, including the result schema and unexpected fields (synthetic source tests).
+
+Exact-request source verification (December 13 UTC): MetaHarness checks the complete local payload against current owner evidence, including the bounded task digest, exact model, workspace, permission booleans, fixed response schema and limits. Operator Alerts builds the matching request from one persisted snapshot and current owner configuration. Focused MetaHarness 8/8 passed (PID 14037); owner 2/2 passed (PID 14367); direct synthetic cross-plugin probe accepted 2 exact requests and refused 4 tampered requests (PID 14556). No live task, queue mutation, remote execution or activation. The helper does not enter an execution scope. Actual replacement of legacy dispatch and detached consumption remain open.
+
+## December 13 UTC — atomic alert intake claim
+
+- [x] Verify the atomic local intake claim and concurrent refusal behavior in isolated fixtures.
+
+Action log (December 13 UTC): combined exact request verification and schema-v2 reservation fingerprint persistence using one owner snapshot. Added a one-time compare-and-swap intake claim; identical later claims return observation-only evidence, tampered requests, invalid claim records and existing unclaimed jobs refuse, and the manual hold is checked again before persistence. Focused suite 12/12 passed, zero failures (PID 17100), including three simultaneous calls against the isolated native store with exactly one first claimant and two observational receipts. Earlier 11/11 run PID 16950. Git diff --check passed. The claim is not launch authority and does not atomically reserve the separate job log. Detached-worker consumption and actual caller migration remain open. No real alerts, jobs, deployments or activation.
+
+## December 13 UTC — detached alert claim consumption
+
+- [x] Verify the local detached-worker claim consumption and containment contract in isolated source fixtures.
+
+## December 13 UTC — native local alert submission migration
+
+- [x] Migrate the local responder to the verified native intake and test receipt reconciliation (synthetic source verification).
+- [ ] Complete installed detached-worker acceptance and the remote destination contract.
+
+Action log (December 13 UTC): replaced the local responder retired direct-dispatch call with the native jobs-service owner operation, passing identity only. MetaHarness rebuilds the bounded request, verifies current owner evidence and consumes a one-time claim in the existing detached-worker boundary. Exact receipt fingerprint is required for reuse. Uncertain native submissions retain the original ID; missing or postlaunch-uncertain receipts are held for review rather than replayed. Remote owners explicitly refuse until destination verification is implemented. Local execution is included-plan-only, no generic offload/queue replay; automatic write closeout is disabled for this path. Source tests: 46/46 MetaHarness admission/owner regressions and one cross-plugin fixture passed (PID 20318); 31/31 Operator Alerts responder tests passed (PID 19920). The cross-plugin fixture used the real owner builder and native store with an injected launch; actual detached provider execution and installed acceptance are not established. No production launch, activation or deployment.
+
+
+Release scope: 0.5.73 contains the tested local Operator Alerts owner migration. Remote alert destination support, installed acceptance, fleet rollout and the other open milestone criteria remain tracked; do not claim project closure or activation from publication. The package version advances because 0.5.72 already exists in the npm registry.
