@@ -1,5 +1,6 @@
 import test from 'node:test';
 import { readReceipts } from '../src/learner.mjs';
+import { latestNativeCompletions } from '../src/execution-proof.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -147,12 +148,25 @@ test('an implementer quota can fall back while preserving separate-family verifi
         return { ok: false, failureKind: 'quota', error: 'subscription limit' };
       }
       if (req.prompt.startsWith('[ROLE: IMPLEMENTER]')) assert.equal(fs.readFileSync(path.join(req.cwd, 'partial.txt'), 'utf8'), 'kept');
-      return scripted('PASS')(req);
+      const completed = await scripted('PASS')(req);
+      return { ...completed, exitCode: 0, sessionId: 'native-' + req.agent };
     },
   });
   assert.equal(result.ok, true);
   assert.deepEqual(result.stages[2].attempts.map(({ harness }) => harness), ['claude', 'agy']);
   assert.equal(result.stages[3].harness, 'codex');
+  const attempts = result.stages[2].attempts;
+  const receipts = await readReceipts();
+  const implementerReceipts = attempts.map(attempt => receipts.find(row => row.id === attempt.receiptId));
+  assert.ok(implementerReceipts.every(Boolean), 'both attempts retain their own receipt');
+  assert.equal(implementerReceipts[0].harness, 'claude');
+  assert.equal(implementerReceipts[0].success, false);
+  assert.equal(implementerReceipts[0].failureKind, 'quota');
+  const verified = latestNativeCompletions(implementerReceipts);
+  assert.deepEqual([...verified.keys()], ['agy']);
+  assert.equal(verified.get('agy').id, attempts[1].receiptId);
+  assert.equal(verified.get('agy').sessionId, 'native-agy');
+  assert.equal(verified.get('agy').node, 'local');
   assert.match(git('log', '-1', '--format=%B', result.commit), /Implementer: agy/);
 });
 
