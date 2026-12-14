@@ -89,7 +89,7 @@ test('the real runner holds at high load and drains the same request after load 
   fs.mkdirSync(meshFixture);
   fs.writeFileSync(path.join(meshFixture, 'plugin.json'), JSON.stringify({ id: 'mesh', name: 'Mesh fixture', version: '1.0.0', description: 'Isolated Mesh trust fixture', runtime: { modules: { mesh: 'mesh.mjs', 'mesh-auth': 'auth.mjs' } }, ui: { home: 'home', design_tokens: 'DESIGN.md', elements: [{ id: 'home', kind: 'panel', tag: 'mh-mesh-fixture', module: 'mesh.mjs', description: 'Fixture' }] } }));
   fs.writeFileSync(path.join(meshFixture, 'DESIGN.md'), '# Fixture');
-  fs.writeFileSync(path.join(meshFixture, 'mesh.mjs'), "export const ensureMeshStatus=async()=>true; export const getMeshSelf=()=>({hostname:'fixture-peer'}); export const findMeshNode=()=>({hostname:'fixture-origin'});");
+  fs.writeFileSync(path.join(meshFixture, 'mesh.mjs'), "export const ensureMeshStatus=async()=>true; export const getMeshSelf=()=>({hostname:'fixture-peer'}); export const findMeshNode=()=>({hostname:'fixture-origin'}); export const listEnrichedMeshNodes=()=>[];");
   fs.writeFileSync(path.join(meshFixture, 'auth.mjs'), "export const getMeshSyncToken=async()=> 'fixture-only';");
 
   const load = path.join(cwd, 'load');

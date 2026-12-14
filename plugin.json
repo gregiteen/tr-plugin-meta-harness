@@ -9,13 +9,13 @@
         "name": "maxLoadPerCore",
         "label": "Maximum one-minute load per core (0 = no limit)",
         "type": "number",
-        "default": 0
+        "default": 0.85
       },
       {
         "name": "maxManagedJobs",
         "label": "Maximum active managed jobs (0 = no limit)",
         "type": "number",
-        "default": 0
+        "default": 2
       },
       {
         "name": "minDiskFreeBytes",
