@@ -354,6 +354,7 @@ export function findBinary(name, env = process.env) {
 }
 
 export const HARNESS_VERSION_TIMEOUT_MS = 15_000;
+export const AGY_VERSION_TIMEOUT_MS = 30_000;
 
 const VERSION_CACHE = new Map();
 
@@ -438,16 +439,10 @@ export async function probeInstalledVersion(id, binary, {
   if (id !== 'agy' || timeoutMs <= 6_000) {
     observed = await read(timeoutMs);
   } else {
-    const deadline = now() + timeoutMs;
-    const first = await read(6_000);
-    const remaining = deadline - now();
-    if (remaining < 1 || !['timeout', 'no version in output'].includes(first.failure)) {
-      observed = first;
-    } else {
-      const retry = await read(remaining);
-      if (retry.failure) retry.failure = `${first.failure}; retry: ${retry.failure}`;
-      observed = retry;
-    }
+    // Cold `agy --version` can take ~20s under load; give it one uninterrupted window
+    // instead of killing it at 6s+9s before it can populate the version cache.
+    const agyLimit = Math.max(timeoutMs, AGY_VERSION_TIMEOUT_MS);
+    observed = await read(agyLimit);
   }
   if (useCache && observed.version && !observed.failure) writeCachedVersion(id, fingerprint, observed, env);
   return observed;

@@ -1,7 +1,7 @@
 ---
 name: meta-harness
 description: Discover, route, coordinate, review and run coding agent harnesses through Total Recall across mesh nodes.
-version: 0.5.75
+version: 0.5.76
 repo_scoped: false
 ---
 
