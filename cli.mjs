@@ -417,7 +417,7 @@ export function orchestrationOptions(value, has) {
     ...(has('--manual') ? { manual: true } : {}),
     ...(has('--direct') || has('--no-plan') ? { direct: true } : {}),
     autoReview: has('--auto-review'), gate: has('--gate'), gateOptions: { tier: value('--tier') || 'fast' },
-    allowSameFamily: has('--allow-same-family'), node: value('--node') || 'local', cwd: value('--cwd'),
+    allowSameFamily: !has('--require-cross-family'), node: value('--node') || 'local', cwd: value('--cwd'),
     allowUnknownAuth: has('--allow-unknown-auth'), model: value('--model'),
     ...(priorityOption(value) ? { priority: priorityOption(value) } : {}),
     ...timeoutOption(value) };
@@ -867,7 +867,7 @@ async function runOperation(argv, { background = false, preparedDispatch, origin
     else {
     result = await coordinateTask(task, {
       ...controls(), mode: value('--mode') || 'pipeline', execute: has('--execute'), retryId: originalJobId, orchestrator: value('--orchestrator'), explorer: value('--explorer'), architect: value('--architect'), implementer: value('--implementer'), verifier: value('--verifier'),
-      branch: value('--branch'), subagents: !has('--no-subagents'), autoReview: has('--auto-review'), gate: has('--gate'), gateOptions: { tier: value('--tier') || 'fast' }, allowSameFamily: has('--allow-same-family'), reviewer: value('--reviewer'),
+      branch: value('--branch'), subagents: !has('--no-subagents'), autoReview: has('--auto-review'), gate: has('--gate'), gateOptions: { tier: value('--tier') || 'fast' }, allowSameFamily: !has('--require-cross-family'), reviewer: value('--reviewer'),
       node: value('--node') || 'local', cwd: value('--cwd'), allowUnknownAuth: has('--allow-unknown-auth'), ...modelOption(), ...remoteTimeout(),
     });
     }
@@ -932,7 +932,7 @@ async function runOperation(argv, { background = false, preparedDispatch, origin
     // The operator-facing review of a diff is an internal reviewer launch, not a new job submission.
     result = await runInOrchestratorContext(() => executeCodeReview({ target: positional[0] || null, reviewer: value('--reviewer'), author: value('--author'),
       threadId: value('--thread'), staged: has('--staged'), node: value('--node') || 'local', cwd: value('--cwd'),
-      allowUnknownAuth: has('--allow-unknown-auth'), allowSameFamily: has('--allow-same-family'), ...remoteTimeout() }));
+      allowUnknownAuth: has('--allow-unknown-auth'), allowSameFamily: !has('--require-cross-family'), ...remoteTimeout() }));
     if (!result.ok) process.exitCode = 1;
   }
   else if (operation === 'learn') {
