@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { closeOutJob, npmRelease } from '../src/closeout.mjs';
+import { runQualityGate } from '../src/gate.mjs';
 import { dispatchWithReceipt } from './orchestrator-context.mjs';
 import { sweepJobBranches } from '../src/job-branches.mjs';
 import { attachTestRemote, approveReview, gitAt } from './git-remote-fixture.mjs';
@@ -382,4 +383,30 @@ test('verified pinned repair launches only from its exact revision and retains c
   assert.notEqual(result.commit, base);
   assert.equal(git('rev-parse', 'HEAD').trim(), base);
   assert.equal(git('rev-parse', result.branch).trim(), result.commit);
+});
+
+test('runQualityGate waits and retries on code-quality machine-wide lock contention (exit_code 3)', async () => {
+  let calls = 0;
+  let sleeps = 0;
+  const result = await runQualityGate(process.cwd(), {
+    tier: 'fast',
+    lockWaitMs: 5000,
+    lockPollMs: 1,
+    sleep: async () => { sleeps += 1; },
+    runner: async () => {
+      calls += 1;
+      if (calls < 3) {
+        return {
+          status: 3,
+          stdout: JSON.stringify({ ok: false, exit_code: 3 }),
+          stderr: '[code-quality] A check is already running (machine-wide lock, pid 6201, state=alive).',
+        };
+      }
+      return { status: 0, stdout: JSON.stringify({ ok: true, exit_code: 0 }), stderr: '' };
+    },
+  });
+  assert.equal(result.passed, true);
+  assert.equal(result.status, 'passed');
+  assert.equal(calls, 3);
+  assert.equal(sleeps, 2);
 });
