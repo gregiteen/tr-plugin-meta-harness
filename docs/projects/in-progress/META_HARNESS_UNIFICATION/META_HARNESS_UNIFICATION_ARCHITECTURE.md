@@ -14,7 +14,12 @@
    - Distinguish non-repairable policy blocks from repairable landing gate failures (e.g., `dist-freshness` / `memory-package` / fixable test failures) so the orchestrator routes a bounded repair attempt on the retained branch instead of discarding completed work with `recoverable: false`.
 5. **Rule & Project Manager governance (Total Recall vault + `tr-plugin-project-manager`)**:
    - Supersede the blanket "Chat must never edit source directly" rule with a tiered policy: direct execution for small/in-context/single-file/landing tasks; Metaharness for genuinely isolated/heavy single-repo work (max 1 repo / 1 bounded objective per job).
-   - Enforce Project Manager tracker + Action Log updates across all non-trivial tasks.
+   - Enforce Project Manager tracker + Action Log updates across all non-trivial tasks via `total-recall project-manager log`.
+6. **Pre-Resume System Optimizations (Context, Preflight, Hooks & Metaharness — `MH-OPT-01`..`06`)**:
+   - **Shared Fleet Quota & Pre-Spawn Guard (`src/included-usage.mjs`, `src/alerts.mjs`, `src/router.mjs`)**: Persist a timestamped fleet quota snapshot (Codex weekly/5h windows) readable across Mesh nodes; cache `quota` probes for `60s` and skip `blocked`/`not_installed` harnesses unless `--all`; fail fast before spawning when no eligible harness is authenticated and under the 60% weekly cap.
+   - **Active/Recent Dedup, Sizing & Retry Cap (`src/usage-queue.mjs`, `src/orchestrator.mjs`)**: Enforce 1-repo / 1-objective sizing unless `--cross-repo`; check active + 30m-recent completed jobs in `normalizedTaskKey()`; cap `usage-retry` at 2 attempts.
+   - **One-Shot CLI & Preflight Speed (`total-recall/src/core/vault-cache.mjs`, `preflight-receipt.mjs`, `rule-contradiction.mjs`)**: Start `fs.watch` only when `TR_LONG_LIVED=1`; raise `CALLER_WINDOW_MS` to `60s` and `DEFAULT_MAX_AGE_MS` to `2h` (invalidating on `rules_hash` / compaction / new task); allow deterministic local contradiction check when included-plan breaker is tripped; action-scope universal rules (`<1,800` tokens for `read,edit,test`).
+   - **Hook Accuracy & Plugin Runner Timeouts (`total-recall/src/core/preflight-gate.mjs`, `plugin-runner`, `tr-plugin-deploy`)**: Honor `-C <repo>` in `total-recall git grep` and quoted remote `mesh exec` strings; scope Rule 7 skill gates to skill-owned commands; match plugin subcommand `timeout_ms` past leading flags (e.g. `-C <repo> push` → `600000ms`); set deploy release timeout to `1200000ms`.
 
 ## Per-harness plugin contract & dynamic discovery — December 14, 2026
 

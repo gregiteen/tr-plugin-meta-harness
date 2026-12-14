@@ -197,11 +197,20 @@ function expiredLessonResult(job) {
 }
 
 const BLOCKED_WORKSPACES = new Set(['moogie_crm']);
+const RECENT_COMPLETE_DEDUP_MS = 30 * 60 * 1000;
 
 export function assertWorkspaceAllowed(workspace) {
   const base = path.basename(path.resolve(String(workspace || ''))).toLowerCase();
   if (BLOCKED_WORKSPACES.has(base)) {
     throw new Error(`Workspace ${base} is permanently excluded by operator policy (no-work-on-moogie-crm).`);
+  }
+}
+
+export function assertSingleRepoScope(task, controls = {}) {
+  if (controls?.crossRepo || (Array.isArray(controls?.peerWorkspaces) && controls.peerWorkspaces.length > 0)) return;
+  const mentioned = new Set((String(task || '').match(/\btr-plugin-[a-z0-9-]+\b/gi) || []).map(s => s.toLowerCase()));
+  if (mentioned.size >= 3) {
+    throw new Error(`Multi-repo batch rejected (${[...mentioned].join(', ')}): Metaharness jobs are capped at 1 repo / 1 bounded objective per job (pass --peer-workspaces for an explicit cross-repo integration).`);
   }
 }
 
@@ -211,10 +220,19 @@ export function normalizedTaskKey(workspace, task) {
   return `${resolved}::${normalized}`;
 }
 
+function isDuplicateJob(job, key, now = Date.now()) {
+  if (normalizedTaskKey(job.workspace, job.task) !== key) return false;
+  if (job.status === 'waiting' || job.status === 'running') return true;
+  if (job.status === 'completed' && job.finishedAt && now - Date.parse(job.finishedAt) < RECENT_COMPLETE_DEDUP_MS) return true;
+  return false;
+}
+
 export async function startOrchestrationJob(id, task, workspace, controls) {
   assertWorkspaceAllowed(workspace);
+  assertSingleRepoScope(task, controls);
   const receipt = exactJob(id)?.record;
   const title = receipt?.explicitTitle ? receipt.title : undefined;
+  const key = normalizedTaskKey(workspace, task);
   return mutateQueue(jobs => {
     const prior = jobs.find(job => job.id === id);
     const replay = { kind: 'orchestrate', controls, checkpoint: { phase: 'planning' } };
@@ -225,6 +243,10 @@ export async function startOrchestrationJob(id, task, workspace, controls) {
       }
       Object.assign(prior, { role: 'Orchestrator', replay, ...(title ? { title } : {}) });
       return;
+    }
+    const duplicate = jobs.find(job => job.id !== id && isDuplicateJob(job, key));
+    if (duplicate) {
+      throw new Error(`Duplicate job rejected: ${duplicate.id} (${duplicate.status}) already covers this workspace and task.`);
     }
     jobs.push({ id, task, workspace, role: 'Orchestrator', status: 'running', attempts: 0,
       ...(title ? { title } : {}),
@@ -241,7 +263,7 @@ export async function holdHostJob({ id, task, title, workspace, replay, lesson, 
   const key = normalizedTaskKey(workspace, task);
   return mutateQueue(jobs => {
     if (jobs.some(job => job.id === id)) throw new Error('The held job already exists.');
-    const duplicate = jobs.find(job => (job.status === 'waiting' || job.status === 'running') && normalizedTaskKey(job.workspace, job.task) === key);
+    const duplicate = jobs.find(job => isDuplicateJob(job, key));
     if (duplicate) {
       return { ...heldForCapacity(duplicate.id, capacity), deduplicated: true, existingJob: duplicate.id };
     }
