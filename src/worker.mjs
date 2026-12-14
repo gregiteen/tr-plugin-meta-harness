@@ -792,15 +792,19 @@ export async function totalRecallBootstrap(request, { probe = runProcess, env = 
     }
   };
   // Run independent Total Recall bootstrap subprocesses in parallel to avoid 12-18s of serial startup latency.
-  const [capsuleRaw, , , docsRaw, found] = await Promise.all([
-    invoke(['context', task, '--action', actions, '--format', 'json', ...ruleArgs, ...layerArgs]),
+  const loadCapsule = async () => {
+    const raw = await invoke(['context', task, '--action', actions, '--format', 'json', ...ruleArgs, ...layerArgs]);
+    const parsed = JSON.parse(raw);
+    if (parsed.ready !== true || typeof parsed.context !== 'string') throw notReady('Required Total Recall context is not ready');
+    return parsed;
+  };
+  const [capsule, , , docsRaw, found] = await Promise.all([
+    loadCapsule(),
     acknowledge(cwd),
     request.cwd !== cwd ? acknowledge(request.cwd) : Promise.resolve(),
     invoke(['meta-harness', 'docs-ensure', '--agent', request.agent, '--json']),
     findCommands(),
   ]);
-  const capsule = JSON.parse(capsuleRaw);
-  if (capsule.ready !== true || typeof capsule.context !== 'string') throw notReady('Required Total Recall context is not ready');
   const evidenceStart = capsule.evidence_start;
   const hasEvidence = evidenceStart !== undefined;
   if (hasEvidence && (!Number.isInteger(evidenceStart) || evidenceStart < 0 ||

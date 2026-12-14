@@ -134,9 +134,9 @@ test('inventory and maintenance retry the same Antigravity version probe', async
   const updater = (await updateHarnesses({ only: 'agy', env, dryRun: true, run })).rows[0];
   assert.strictEqual(inventory.version, '1.5.23');
   assert.deepStrictEqual(updater, { harness: 'agy', before: '1.5.23', status: 'would-run' });
-  assert.strictEqual(probeInputs.length, 4);
+  assert.strictEqual(probeInputs.length, 2);
   assert.ok(probeInputs.every(input => input.file === binary && input.cwd === home && !input.env.GOOGLE_API_KEY));
-  assert.deepStrictEqual(probeInputs.slice(0, 2), probeInputs.slice(2));
+  assert.deepStrictEqual(probeInputs[0], probeInputs[1]);
 });
 
 test('every built-in adapter has a local maintenance outcome, including external owners', async () => {

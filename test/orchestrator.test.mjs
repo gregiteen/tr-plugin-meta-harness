@@ -8,6 +8,8 @@ import { gitAt } from './git-remote-fixture.mjs';
 import {
   parseOrchestrationPlan,
   buildExecutionWaves,
+  buildPlannerPrompt,
+  mapWithConcurrency,
   recoverSubtask,
   landReviewedBranch,
   orchestrateGoal,
@@ -229,6 +231,20 @@ test('recoverSubtask resumes saved session first and fails over on quota without
   assert.equal(res2.recovered, true);
   assert.equal(res2.strategy, 'failover');
   assert.deepEqual(routed[0].excluded, ['claude']);
+
+  const failoverAfterResume = [];
+  const res3 = await recoverSubtask(
+    { id: 't3', title: 'Plugin Manager: Audit', cwd: '/tmp', task: 'Add lifecycle audit' },
+    { ok: false, job: 'job-3', sessionId: 'sess-3', branch: null, commit: null, failureKind: 'agent', error: 'Agent step failed', attempts: [{ harness: 'agy', sessionId: 'sess-3', branch: null, commit: null }] },
+    {
+      resumeFn: async () => ({ ok: false, failureKind: 'agent', error: 'Agent returned no completed result.' }),
+      routeFn: async (task, opts) => { failoverAfterResume.push({ task, excluded: opts.excludeHarnesses }); return { ok: true, harness: 'codex', branch: 'b3' }; },
+    },
+  );
+  assert.equal(res3.recovered, true);
+  assert.equal(res3.strategy, 'failover');
+  assert.equal(res3.harness, 'codex');
+  assert.deepEqual(failoverAfterResume[0].excluded, ['agy']);
 });
 
 test('landReviewedBranch refuses dirty checkouts and blocking reviews, and merges clean branches', () => {
@@ -695,4 +711,63 @@ test('missing independent verifier holds original parent for explicit approval a
   assert.deepEqual(job.plannerReceipt, result.plannerReceipt);
   assert.equal((await allowSameFamilyReview(id)).canRetry, true);
   await cancelIncludedJob(id);
+});
+
+test('orchestrator bounds wave concurrency to maxManagedJobs and injects system-monitor capacity into planner prompt', async () => {
+  const prompt = buildPlannerPrompt('Build plugins', '/repo', [
+    '- Local host: verdict=admit, loadPerCore=0.45 (limit=0.85, saturated=false), runningManagedJobs=1 (limit=2), diskFree=36.0 GiB',
+    '- Mesh peer cloud.mesh.ultrachat.app: verdict=admit, loadPerCore=0.20, runningManagedJobs=0',
+  ]);
+  assert.match(prompt, /Host & Fleet Capacity \(system-monitor\):/);
+  assert.match(prompt, /loadPerCore=0\.45 \(limit=0\.85, saturated=false\)/);
+  assert.match(prompt, /cloud\.mesh\.ultrachat\.app: verdict=admit/);
+
+  let active = 0;
+  let peak = 0;
+  const order = await mapWithConcurrency([1, 2, 3, 4, 5], 2, async n => {
+    active += 1;
+    peak = Math.max(peak, active);
+    await new Promise(r => setTimeout(r, 15));
+    active -= 1;
+    return n * 10;
+  });
+  assert.equal(peak, 2);
+  assert.deepEqual(order, [10, 20, 30, 40, 50]);
+
+  let waveActive = 0;
+  let wavePeak = 0;
+  const fixture = decisionFixture(['codex']);
+  const result = await orchestrateGoal('Build 4 independent plugins', {
+    cwd: process.cwd(), execute: true, notify: false,
+    ...fixture,
+    configuration: { ...fixture.configuration, maxManagedJobs: 2, maxLoadPerCore: 0.85, minDiskFreeBytes: 5368709120 },
+    policy: { enabled: false }, modelValidator: () => ({ ok: true, source: 'catalog' }),
+    readCapacity: async () => ({
+      ok: true, verdict: 'admit', loadPerCore: 0.3, saturated: false, runningManagedJobs: 0,
+      limits: { maxLoadPerCore: 0.85, maxManagedJobs: 2 },
+      disk: { workspaceFreeBytes: 40 * 1024 ** 3 },
+    }),
+    readFleet: async () => ({ nodes: [{ node: 'local', self: true }, { node: 'peer-a', capacity: { ok: true, verdict: 'admit', loadPerCore: 0.1, runningManagedJobs: 0 } }] }),
+    dispatchFn: async req => {
+      assert.match(req.prompt, /Host & Fleet Capacity \(system-monitor\):/);
+      assert.match(req.prompt, /peer-a: verdict=admit/);
+      return {
+        ok: true,
+        response: JSON.stringify({
+          title: 'Build 4 plugins',
+          subtasks: ['a', 'b', 'c', 'd'].map(k => ({ id: k, title: `Plugin ${k}`, task: `Build ${k}`, dependsOn: [] })),
+        }),
+      };
+    },
+    routeFn: async () => {
+      waveActive += 1;
+      wavePeak = Math.max(wavePeak, waveActive);
+      await new Promise(r => setTimeout(r, 20));
+      waveActive -= 1;
+      return { ok: true, harness: 'codex' };
+    },
+  });
+  assert.equal(result.ok, true);
+  assert.equal(result.subtasks.length, 4);
+  assert.equal(wavePeak, 2);
 });

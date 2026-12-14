@@ -116,6 +116,7 @@ test('a rejected or absent verdict preserves the recoverable job branch and remo
   const before = fixture.remoteGit('rev-parse', 'HEAD').trim();
   for (const [review, failureKind] of [
     [{ ok: true, review: { verdict: 'REQUEST_CHANGES', findings: [] } }, 'review'],
+    [{ ok: false, failureKind: 'goal', error: 'Fix silent fail-open in checkBrainAndSsss.' }, 'review'],
     [{ ok: true }, 'review-unavailable'],
     [{ ok: false, review: { verdict: 'APPROVE' }, reviewStoreError: 'Review receipt was not saved.' }, 'review-unavailable'],
   ]) {

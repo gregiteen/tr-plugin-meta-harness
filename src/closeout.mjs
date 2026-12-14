@@ -150,6 +150,9 @@ export async function closeOutJob({ cwd, branch, baseCommit, commit = baseCommit
     review = await (reviewFn || executeCodeReview)({ cwd, author, task, evidence, threadId,
       target, dispatchFn, reviewer, availableHarnesses, allowUnknownAuth, includedUsageOnly, retryId });
     if (review?.ok !== true || reviewUnavailable(review)) {
+      if (review?.ok !== true && review?.failureKind === 'goal' && review?.error) {
+        phase = 'review';
+      }
       throw new Error(review?.error || review?.reviewStoreError || review?.review?.summary || 'The reviewer gave no verdict.');
     }
     phase = 'review';
