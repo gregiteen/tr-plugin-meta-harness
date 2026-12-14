@@ -1,4 +1,5 @@
 /** Local admission owned by Metaharness and measured by System Monitor. */
+import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { randomUUID } from 'node:crypto';
@@ -60,9 +61,24 @@ export function canReserveCapacity(capacity, { readOnly = false } = {}) {
     (capacity.verdict === 'admit' || (readOnly && capacity.verdict === 'hold'));
 }
 
-async function admissionSource({ cwd = process.cwd(), scratch = os.tmpdir() } = {}) {
+function defaultScratchDir(minDiskFreeBytes) {
+  const tmp = os.tmpdir();
+  if (process.env.TMPDIR || process.platform !== 'linux' || tmp !== '/tmp') return tmp;
+  try {
+    const tmpStat = fs.statfsSync(tmp, { bigint: true });
+    const tmpTotal = tmpStat.blocks * tmpStat.bsize;
+    if (tmpTotal >= BigInt(minDiskFreeBytes)) return tmp;
+    fs.accessSync('/var/tmp', fs.constants.W_OK);
+    const varTmpStat = fs.statfsSync('/var/tmp', { bigint: true });
+    if (varTmpStat.blocks * varTmpStat.bsize > tmpTotal) return '/var/tmp';
+  } catch { /* Fall back to os.tmpdir(). */ }
+  return tmp;
+}
+
+async function admissionSource({ cwd = process.cwd(), scratch } = {}) {
   const { hostModule } = await import('./executor.mjs');
   const { maxLoadPerCore, maxManagedJobs, minDiskFreeBytes } = await readMetaharnessConfiguration();
+  const resolvedScratch = scratch ?? defaultScratchDir(minDiskFreeBytes);
   const limits = { maxLoadPerCore, maxManagedJobs, minDiskFreeBytes };
   if (!Number.isSafeInteger(minDiskFreeBytes) || minDiskFreeBytes <= 0) throw new Error('Disk admission requires a positive whole byte floor.');
   if (!Number.isFinite(maxLoadPerCore) || maxLoadPerCore < 0 || !Number.isSafeInteger(maxManagedJobs) || maxManagedJobs < 0) {
@@ -75,7 +91,7 @@ async function admissionSource({ cwd = process.cwd(), scratch = os.tmpdir() } = 
   } catch { /* Missing capacity evidence holds a new launch. */ }
   return runningManagedJobs => {
     if (typeof read === 'function') {
-      const result = read({ runningManagedJobs, limits, diskPaths: { workspace: cwd, scratch } });
+      const result = read({ runningManagedJobs, limits, diskPaths: { workspace: cwd, scratch: resolvedScratch } });
       const reasons = [...new Set([...(result.reasons || []), ...diskHoldReasons({ ...result, limits })])];
       return { ...result, limits, reasons, verdict: reasons.length ? 'hold' : result.verdict };
     }
