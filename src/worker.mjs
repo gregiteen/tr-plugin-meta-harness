@@ -354,7 +354,7 @@ export function findBinary(name, env = process.env) {
 }
 
 export const HARNESS_VERSION_TIMEOUT_MS = 15_000;
-export const AGY_VERSION_TIMEOUT_MS = 30_000;
+export const AGY_VERSION_TIMEOUT_MS = 45_000;
 
 const VERSION_CACHE = new Map();
 
