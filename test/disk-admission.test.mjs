@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { configDir } from '../src/paths.mjs';
+import { configDir, resolveScratchDir } from '../src/paths.mjs';
 import { PluginStateStore } from '../src/ssss-store.mjs';
 import { includedJobAdmissionWorkspace } from '../src/usage-queue.mjs';
 import { meshCheckoutDiskPath, meshCheckoutPath } from '../src/mesh-checkout.mjs';
@@ -69,4 +69,29 @@ test('new managed checkout admission measures its existing parent without creati
   assert.equal(meshCheckoutDiskPath(id, checkout), parent);
   assert.throws(() => meshCheckoutDiskPath(id, path.join(parent, 'different')), /Invalid managed checkout/);
   assert.throws(() => meshCheckoutDiskPath('invalid', checkout), /Invalid managed checkout/);
+});
+
+test('resolveScratchDir falls back to /var/tmp on Linux when /tmp tmpfs is smaller than the disk floor', () => {
+  const gib = 1024 ** 3;
+  const statfsSmallTmp = target => target === '/tmp'
+    ? { blocks: 3900, bsize: 1024 * 1024 }
+    : { blocks: 155 * 1024, bsize: 1024 * 1024 };
+  assert.equal(resolveScratchDir({
+    minDiskFreeBytes: 5 * gib, env: {}, platform: 'linux', tmpdir: '/tmp',
+    statfsSync: statfsSmallTmp, accessSync: () => {},
+  }), '/var/tmp');
+  // Respects explicit TMPDIR or non-Linux platforms
+  assert.equal(resolveScratchDir({
+    minDiskFreeBytes: 5 * gib, env: { TMPDIR: '/custom/tmp' }, platform: 'linux', tmpdir: '/custom/tmp',
+    statfsSync: statfsSmallTmp, accessSync: () => {},
+  }), '/custom/tmp');
+  assert.equal(resolveScratchDir({
+    minDiskFreeBytes: 5 * gib, env: {}, platform: 'darwin', tmpdir: '/tmp',
+    statfsSync: statfsSmallTmp, accessSync: () => {},
+  }), '/tmp');
+  // Keeps /tmp when /tmp itself is large enough
+  assert.equal(resolveScratchDir({
+    minDiskFreeBytes: 5 * gib, env: {}, platform: 'linux', tmpdir: '/tmp',
+    statfsSync: () => ({ blocks: 20 * 1024, bsize: 1024 * 1024 }), accessSync: () => {},
+  }), '/tmp');
 });

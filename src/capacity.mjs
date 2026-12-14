@@ -1,10 +1,8 @@
 /** Local admission owned by Metaharness and measured by System Monitor. */
-import fs from 'node:fs';
 import path from 'node:path';
-import os from 'node:os';
 import { randomUUID } from 'node:crypto';
 import { activeManagedJobIds, processOwnsReceipt } from './jobs.mjs';
-import { configDir } from './paths.mjs';
+import { configDir, resolveScratchDir } from './paths.mjs';
 import { readMetaharnessConfiguration } from './configuration.mjs';
 
 const ownerAlive = ({ pid, recordedAt }) => processOwnsReceipt(pid, recordedAt);
@@ -61,24 +59,10 @@ export function canReserveCapacity(capacity, { readOnly = false } = {}) {
     (capacity.verdict === 'admit' || (readOnly && capacity.verdict === 'hold'));
 }
 
-function defaultScratchDir(minDiskFreeBytes) {
-  const tmp = os.tmpdir();
-  if (process.env.TMPDIR || process.platform !== 'linux' || tmp !== '/tmp') return tmp;
-  try {
-    const tmpStat = fs.statfsSync(tmp, { bigint: true });
-    const tmpTotal = tmpStat.blocks * tmpStat.bsize;
-    if (tmpTotal >= BigInt(minDiskFreeBytes)) return tmp;
-    fs.accessSync('/var/tmp', fs.constants.W_OK);
-    const varTmpStat = fs.statfsSync('/var/tmp', { bigint: true });
-    if (varTmpStat.blocks * varTmpStat.bsize > tmpTotal) return '/var/tmp';
-  } catch { /* Fall back to os.tmpdir(). */ }
-  return tmp;
-}
-
 async function admissionSource({ cwd = process.cwd(), scratch } = {}) {
   const { hostModule } = await import('./executor.mjs');
   const { maxLoadPerCore, maxManagedJobs, minDiskFreeBytes } = await readMetaharnessConfiguration();
-  const resolvedScratch = scratch ?? defaultScratchDir(minDiskFreeBytes);
+  const resolvedScratch = scratch ?? resolveScratchDir({ minDiskFreeBytes });
   const limits = { maxLoadPerCore, maxManagedJobs, minDiskFreeBytes };
   if (!Number.isSafeInteger(minDiskFreeBytes) || minDiskFreeBytes <= 0) throw new Error('Disk admission requires a positive whole byte floor.');
   if (!Number.isFinite(maxLoadPerCore) || maxLoadPerCore < 0 || !Number.isSafeInteger(maxManagedJobs) || maxManagedJobs < 0) {

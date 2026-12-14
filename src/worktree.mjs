@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { claimWorkspaces } from './workspace-ownership.mjs';
+import { resolveScratchDir } from './paths.mjs';
 
 const SECRET_FILE = /^(\.env(\..*)?|.*\.(pem|key|p12|pfx)|secrets\.enc|id_(rsa|ed25519|ecdsa)|credentials(\.json)?)$/i;
 const git = (cwd, args, timeout = 30000, options) => {
@@ -45,7 +46,7 @@ const WORKTREE_REMOVAL = { recursive: true, force: true, maxRetries: 5 };
 
 /** `branch` creates a new branch from `ref`. Without it, the checkout is detached at `ref` (read-only use). */
 export function createWorktree(cwd, { branch, ref = 'HEAD', prefix = 'meta-harness-', existingBranch = false } = {}) {
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+  const directory = fs.mkdtempSync(path.join(resolveScratchDir(), prefix));
   let release;
   try { release = claimWorkspaces([cwd, directory]); }
   catch (error) {
