@@ -5,6 +5,7 @@ import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { configDir } from './paths.mjs';
 import { createProgress } from './worker.mjs';
+import { captureCallerContext } from './caller-context.mjs';
 
 const jobsDir = () => path.join(configDir(), 'jobs');
 export const newJobId = () => `${Date.now().toString(36)}-${randomUUID().slice(0, 8)}`;
@@ -183,6 +184,7 @@ export function startJob(operation, details) {
   fs.writeFileSync(pidFile, `${process.pid}\n`, { mode: 0o600, flag: 'wx' });
   // The worker mirrors its live events into this file and owns the watchdog.
   const progress = createProgress({ file: path.join(directory, `${id}.events.jsonl`), harness: operation, watchdog: false, startFields: { record: 'job' } });
+  try { captureCallerContext(id, { cwd: details?.cwd, parentJob: details?.parentJob }); } catch { /* caller context is best-effort */ }
   fs.appendFileSync(log, `${JSON.stringify(record)}\n`, { mode: 0o600 });
   return { ...record, log, finish(result) {
     progress.close(result);

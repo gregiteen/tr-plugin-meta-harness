@@ -355,10 +355,68 @@ export function findBinary(name, env = process.env) {
 
 export const HARNESS_VERSION_TIMEOUT_MS = 15_000;
 
+const VERSION_CACHE = new Map();
+
+function versionCacheFile(env = process.env) {
+  return path.join(brainDir(env), 'memory-derived', 'meta-harness', 'version-cache.json');
+}
+
+function binaryFingerprint(binary) {
+  try {
+    const realPath = fs.realpathSync(binary);
+    const stat = fs.statSync(realPath);
+    if (!stat.isFile()) return null;
+    return { realPath, mtimeMs: Math.trunc(stat.mtimeMs), size: stat.size };
+  } catch {
+    return null;
+  }
+}
+
+function readCachedVersion(id, fingerprint, env) {
+  if (!fingerprint) return null;
+  const key = `${id}:${fingerprint.realPath}:${fingerprint.mtimeMs}:${fingerprint.size}`;
+  const mem = VERSION_CACHE.get(key);
+  if (mem) return { ...mem, cached: true };
+  try {
+    const raw = JSON.parse(fs.readFileSync(versionCacheFile(env), 'utf8'));
+    const entry = raw?.[id];
+    if (entry && entry.realPath === fingerprint.realPath && entry.mtimeMs === fingerprint.mtimeMs &&
+        entry.size === fingerprint.size && typeof entry.version === 'string' && entry.version) {
+      const hit = { line: entry.line || entry.version, version: entry.version, failure: null };
+      VERSION_CACHE.set(key, hit);
+      return { ...hit, cached: true };
+    }
+  } catch { /* cache miss */ }
+  return null;
+}
+
+function writeCachedVersion(id, fingerprint, observed, env) {
+  if (!fingerprint || !observed?.version || observed.failure) return;
+  const key = `${id}:${fingerprint.realPath}:${fingerprint.mtimeMs}:${fingerprint.size}`;
+  const value = { line: observed.line, version: observed.version, failure: null };
+  VERSION_CACHE.set(key, value);
+  try {
+    const file = versionCacheFile(env);
+    fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
+    let data = {};
+    try { data = JSON.parse(fs.readFileSync(file, 'utf8')) || {}; } catch { data = {}; }
+    data[id] = { ...fingerprint, line: observed.line, version: observed.version, checkedAt: new Date().toISOString() };
+    const tmp = `${file}.${process.pid}.tmp`;
+    fs.writeFileSync(tmp, JSON.stringify(data, null, 2), { mode: 0o600 });
+    fs.renameSync(tmp, file);
+  } catch { /* cache write is best-effort */ }
+}
+
 /** Read the executable's version without launching a session or triggering the Muse launcher update. */
 export async function probeInstalledVersion(id, binary, {
-  run = runProcess, env = process.env, timeoutMs = HARNESS_VERSION_TIMEOUT_MS, now = Date.now,
+  run = runProcess, env = process.env, timeoutMs = HARNESS_VERSION_TIMEOUT_MS, now = Date.now, noCache = false,
 } = {}) {
+  const useCache = !noCache && run === runProcess;
+  const fingerprint = useCache ? binaryFingerprint(binary) : null;
+  if (useCache) {
+    const cached = readCachedVersion(id, fingerprint, env);
+    if (cached) return cached;
+  }
   const versionEnv = harnessEnvironment(env);
   if (id === 'muse') versionEnv.MUSE_NO_AUTO_UPDATE = '1';
   if (id === 'openhands') {
@@ -376,14 +434,23 @@ export async function probeInstalledVersion(id, binary, {
       : (!line ? 'no version in output' : null));
     return { line: failure ? null : line, version: failure ? null : line.match(pattern)[1], failure };
   };
-  if (id !== 'agy' || timeoutMs <= 6_000) return read(timeoutMs);
-  const deadline = now() + timeoutMs;
-  const first = await read(6_000);
-  const remaining = deadline - now();
-  if (remaining < 1 || !['timeout', 'no version in output'].includes(first.failure)) return first;
-  const retry = await read(remaining);
-  if (retry.failure) retry.failure = `${first.failure}; retry: ${retry.failure}`;
-  return retry;
+  let observed;
+  if (id !== 'agy' || timeoutMs <= 6_000) {
+    observed = await read(timeoutMs);
+  } else {
+    const deadline = now() + timeoutMs;
+    const first = await read(6_000);
+    const remaining = deadline - now();
+    if (remaining < 1 || !['timeout', 'no version in output'].includes(first.failure)) {
+      observed = first;
+    } else {
+      const retry = await read(remaining);
+      if (retry.failure) retry.failure = `${first.failure}; retry: ${retry.failure}`;
+      observed = retry;
+    }
+  }
+  if (useCache && observed.version && !observed.failure) writeCachedVersion(id, fingerprint, observed, env);
+  return observed;
 }
 
 /** Process groups this process started and has not finished, so termination can stop them. */

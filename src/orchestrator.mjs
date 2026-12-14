@@ -726,8 +726,8 @@ async function runOrchestration(goal, options, save = async () => {}) {
         retryId: options.orchestrationId,
         allowUnknownAuth: options.allowUnknownAuth === true,
         availableHarnesses: options.availableHarnesses, role: 'Subtask Implementer',
-        requireIndependentVerifier: options.allowSameFamily !== true,
-        allowSameFamily: options.allowSameFamily === true,
+        requireIndependentVerifier: options.allowSameFamily === false,
+        allowSameFamily: options.allowSameFamily !== false,
         stageContext: { parentGoal: goal, title: subtask.title, dependencies: subtask.dependsOn },
         orchestratorMarker: options.orchestratorMarker ?? orchestratorMarker(),
       };
@@ -749,7 +749,7 @@ async function runOrchestration(goal, options, save = async () => {}) {
             evidence: { goalCheck: saved.goalCheck ?? null, gate: saved.gate ?? null }, dispatchFn: options.dispatchFn,
             ...(waitingReview.publishedCommit ? { publishedCommit: waitingReview.publishedCommit } : {}),
             allowUnknownAuth: options.allowUnknownAuth === true, availableHarnesses: options.availableHarnesses,
-            allowSameFamily: options.allowSameFamily === true,
+            allowSameFamily: options.allowSameFamily !== false,
             retryId: options.orchestrationId });
           runResult = { ...closeout, branch: waitingReview.branch, commit: waitingReview.commit,
             baseCommit: waitingReview.baseCommit, harness: waitingReview.author, gate: closeout.gate ?? saved.gate, goalCheck: saved.goalCheck };

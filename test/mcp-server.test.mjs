@@ -92,7 +92,7 @@ test('MCP initializes, lists exact tool schemas, and returns protocol errors wit
   assert.equal(init.result.protocolVersion, '2025-06-18');
   assert.deepEqual(init.result.capabilities, { tools: {} });
   const list = (await wire.request('tools/list').response).result.tools;
-  assert.deepEqual(list.map(tool => tool.name), ['ask', 'approve']);
+  assert.deepEqual(list.map(tool => tool.name), ['ask', 'approve', 'read_caller_context', 'send_message']);
   assert.deepEqual(list[1].inputSchema.required, ['tool_name', 'input']);
   assert.equal((await wire.request('unknown').response).error.code, -32601);
   assert.equal((await wire.request('tools/call', { name: 'unknown', arguments: {} }).response).error.code, -32602);

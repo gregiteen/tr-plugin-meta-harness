@@ -1,7 +1,7 @@
 ---
 name: meta-harness
 description: Discover, route, coordinate, review and run coding agent harnesses through Total Recall across mesh nodes.
-version: 0.5.73
+version: 0.5.75
 repo_scoped: false
 ---
 
@@ -76,6 +76,9 @@ Use `jobs:read` to list, read by exact ID, or subscribe to `/:id/events`. The li
 - `dispatch --stdin [--background]` accepts a JSON request with `agent`, `cwd` and `prompt`. Like any harness session, a dispatched job requires Total Recall task context with `ready: true`. The worker acknowledges preflight for the job and supplies up to 12 matches from `total-recall help "<task>" --json`. To discover more commands, use `total-recall help "<what you need>"` and then `total-recall <namespace> --help` for arguments. Keep whole CLI, plugin and composed-command inventories out of the job's context. Set `includedPlanOnly: true` to require a verified local subscription through dispatch and quota replay. These jobs receive rules-only context and the on-demand help directions and skip the initial command search. Local background callers can supply a unique 32-character lowercase hexadecimal `backgroundKey` to recover the same job receipt after an interrupted handoff. Before a read-only job starts, dispatch checks every repository file path the brief names. When the brief names commits, a tracked path must exist at a named commit or at its first parent; otherwise it must exist in the workspace or at `HEAD`. A missing path refuses the launch with `failureKind: brief` and `missingPaths`, and no agent runs. List the real files first (`total-recall git ls-tree -r --name-only <commit> -- <directory>`) and name only those. Set `allowMissingPaths: true` only when a named file is meant to be absent. A writing job is not checked, because it may create the files it names.
 - `cancel <job>`: stop a running local job by ID prefix or log path. Wait up to 60 seconds for its cancelled result. Finished and unknown jobs return an error. Use `watch <job>` to read progress.
 - `reply <job> "<text>"`: steer the running turn or answer its oldest question. `approve <job> <request> allow|deny` can settle a legacy permission request from an older release.
+- `caller-context [job] [--limit <n>] [--query <text>]`: read recent conversation context from the dispatching chat (live transcript when locally readable, otherwise dispatch-time snapshot).
+- `send-message [job] "<text>" [--kind <update|finding|blocker|request>] [--urgency <normal|high>]`: send a non-blocking message from a worker to the dispatching agent without ending its turn.
+- `messages [job] [--limit <n>]`: read messages sent by a worker to the dispatching agent.
 - `watch <job> [--node <owner>] [--result] --json`: query the active attempt or terminal result locally or across the mesh. Use `--result` with the exact job ID for the saved outcome. If an observation fails, follow the recorded `execution.remoteJob` on its destination node. Use the same job ID for subsequent updates.
 - `usage-queue --json`, `active-sessions --json`, and the Jobs API list show a short, redacted job title. Retries use their queued task's title and project.
 - When a result is held for host capacity, show Chat the operator-facing `message` and the original `queueId`. Report that ID again after replay starts or finishes. The replay's attempt ID identifies the worker, while the original ID identifies the request.

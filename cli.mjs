@@ -30,7 +30,8 @@ import { stopOnTermination, finishCancellation } from './src/termination.mjs';
 import { cancellationResult, readProgressStatus } from './src/worker.mjs';
 import { startJob, recordHeldJob, newJobId, cancelJob, exactJob, isProjectManagerTrackingTitle, resolveJob, jobForBranch, jobSuccessors, jobSummary } from './src/jobs.mjs';
 import { heldForCapacity, readCapacityStatus, readDiskAdmission, readFleetCapacity, readManagedJobCount, reserveCapacity } from './src/capacity.mjs';
-import { appendCommand, waitingRequests } from './src/control.mjs';
+import { appendAgentMessage, appendCommand, readAgentMessages, waitingRequests } from './src/control.mjs';
+import { readCallerContext } from './src/caller-context.mjs';
 import { sessionOptions } from './src/session/run.mjs';
 import { placementOptions, workspaceProjectId } from './src/fleet-placement.mjs';
 import { continueJob } from './src/session-jobs.mjs';
@@ -49,7 +50,7 @@ VALUE_FLAGS.push('--ids', '--fingerprint', '--resets-at');
 VALUE_FLAGS.push('--peer-workspaces', '--sandbox-workspace');
 VALUE_FLAGS.push('--root', '--repo', '--missing', '--land');
 VALUE_FLAGS.push('--set');
-VALUE_FLAGS.push('--priority', '--role', '--exclude-harnesses');
+VALUE_FLAGS.push('--priority', '--role', '--exclude-harnesses', '--limit', '--kind', '--urgency');
 const EVALUATION_FLAGS = ['--baseline', '--candidate', '--node', '--source', '--verify-node', '--verify-source'];
 VALUE_FLAGS.push(...EVALUATION_FLAGS.filter(flag => !VALUE_FLAGS.includes(flag)));
 const BOOLEAN_VALUES = ['true', 'false'];
@@ -1118,6 +1119,50 @@ async function runOperation(argv, { background = false, preparedDispatch, origin
       ...(operation === 'approve' ? { requestId: positional[1], value: positional[2] } : operation === 'interrupt' ? {} : { text: positional[1] }) },
     { local: has('--local-delivery') });
   }
+  else if (operation === 'caller-context') {
+    const target = positional[0] || process.env.TR_METAHARNESS_CALLER_JOB || process.env.TR_METAHARNESS_JOB;
+    const rawLimit = value('--limit');
+    if (rawLimit !== undefined && (!/^\d+$/.test(rawLimit) || Number(rawLimit) < 1 || Number(rawLimit) > 50)) {
+      throw new Error('--limit must be an integer between 1 and 50.');
+    }
+    const query = value('--query');
+    result = readCallerContext(target, {
+      ...(rawLimit !== undefined ? { limit: Number(rawLimit) } : {}),
+      ...(query !== undefined ? { query } : {}),
+    });
+  }
+  else if (operation === 'send-message') {
+    let target;
+    let text;
+    if (positional.length === 1 && process.env.TR_METAHARNESS_JOB) {
+      target = process.env.TR_METAHARNESS_JOB;
+      text = positional[0];
+    } else if (positional.length === 2) {
+      [target, text] = positional;
+    } else {
+      throw new Error('send-message requires [job] and quoted text (job defaults to $TR_METAHARNESS_JOB).');
+    }
+    const kind = value('--kind') || 'update';
+    const urgency = value('--urgency') || 'normal';
+    const entry = appendAgentMessage(target, { text, kind, urgency });
+    const { deliverMcpAlert } = await import('./src/mcp-server.mjs');
+    await deliverMcpAlert({ kind: `message:${entry.category}`, messageId: entry.messageId, urgency: entry.urgency, text: entry.text }, { job: target }).catch(() => {});
+    result = { ok: true, job: target, delivered: true, message: entry };
+  }
+  else if (operation === 'messages') {
+    const target = positional[0] || process.env.TR_METAHARNESS_JOB;
+    if (!target) throw new Error('messages requires a job ID.');
+    const rawLimit = value('--limit');
+    if (rawLimit !== undefined && (!/^\d+$/.test(rawLimit) || Number(rawLimit) < 1 || Number(rawLimit) > 200)) {
+      throw new Error('--limit must be an integer between 1 and 200.');
+    }
+    const local = exactJob(target);
+    const snapshot = local ? await (await import('./src/jobs-service.mjs')).loadJob(local.id, local) : null;
+    const activeAttempt = snapshot?.attemptId && ['running', 'stalled'].includes(snapshot.state) ? snapshot.attemptId : null;
+    const limit = rawLimit !== undefined ? Number(rawLimit) : 50;
+    const messages = activeAttempt ? readAgentMessages(activeAttempt, { limit }) : readAgentMessages(target, { limit });
+    result = { ok: true, job: target, count: messages.length, messages };
+  }
   else if (operation === 'mcp') {
     const { runMcpServer, QUESTION_TIMEOUT_MS } = await import('./src/mcp-server.mjs');
     await runMcpServer({ questionTimeoutMs: value('--question-timeout-ms') === undefined ? QUESTION_TIMEOUT_MS : Number(value('--question-timeout-ms')) });
@@ -1169,7 +1214,7 @@ async function runOperation(argv, { background = false, preparedDispatch, origin
     const receipt = exact?.record;
     const queued = isProjectManagerTrackingTitle(receipt?.title) || receipt?.operation === 'usage-retry'
       ? await includedJobDisplay(receipt.parentJob || id) : null;
-    result = { ok: true, file, job: jobSummary(id, { queued }), ...readProgress(file, Number(value('--tail') || 20)), waiting: waitingRequests(file) };
+    result = { ok: true, file, job: jobSummary(id, { queued }), ...readProgress(file, Number(value('--tail') || 20)), waiting: waitingRequests(file), messages: readAgentMessages(file, { limit: 20 }) };
     const snapshot = exact ? await (await import('./src/jobs-service.mjs')).loadJob(id, exact) : null;
     if (snapshot) {
       const finished = ['finished', 'failed', 'cancelled'].includes(snapshot.state);
@@ -1181,6 +1226,7 @@ async function runOperation(argv, { background = false, preparedDispatch, origin
         ...(snapshot.queueId ? { queueId: snapshot.queueId } : {}),
         job: { ...result.job, finished, ok: snapshot.state === 'finished' },
         waiting: finished || snapshot.finalizing ? [] : active && attemptFile ? waitingRequests(attemptFile) : result.waiting,
+        messages: active && attemptFile ? readAgentMessages(attemptFile, { limit: 20 }) : result.messages,
         ...(snapshot.finalizing ? { finalizing: true } : {}),
         status: { ...(snapshot.status || result.status), state: snapshot.state, result: outcome } };
       if (snapshot.state === 'queued' && snapshot.recovery) result.recovery = snapshot.recovery;
