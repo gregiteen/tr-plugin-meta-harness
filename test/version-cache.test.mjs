@@ -17,6 +17,9 @@ test('probeInstalledVersion caches verified versions by binary fingerprint and i
   assert.equal(first.version, '1.2.3');
   assert.equal(first.cached, undefined);
   assert.equal(fs.readFileSync(counter, 'utf8').trim().split('\n').length, 1);
+  const cacheFile = path.join(tmp, 'brain', 'memory-derived', 'meta-harness', 'version-cache.json');
+  assert.equal(fs.existsSync(cacheFile), true, 'version-cache.json must be persisted to disk');
+  assert.equal(JSON.parse(fs.readFileSync(cacheFile, 'utf8'))['fake-cache-test'].version, '1.2.3');
 
   // Second call hits cache without executing binary
   const second = await probeInstalledVersion('fake-cache-test', bin, { env });

@@ -7,7 +7,7 @@ import { createInterface } from 'node:readline';
 import { randomUUID } from 'node:crypto';
 import { recordTestAlert } from './test-alerts.mjs';
 import { latestNativeCompletions, completionIdentity } from './execution-proof.mjs';
-import { receiptsFile } from './paths.mjs';
+import { brainDir, receiptsFile } from './paths.mjs';
 import { classifyFailure, parseResetTime } from './failure-classification.mjs';
 export { classifyFailure, parseResetTime } from './failure-classification.mjs';
 
