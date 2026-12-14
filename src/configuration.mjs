@@ -72,7 +72,13 @@ export function retryPolicy(configuration) {
   if (!Number.isFinite(baseMs) || baseMs < 0 || !Number.isFinite(maxMs) || maxMs < baseMs) {
     throw new Error('Retry backoff requires a non-negative base delay and a maximum no shorter than the base.');
   }
-  return { maxAttempts, baseMs, maxMs };
+  const policy = { maxAttempts, baseMs, maxMs };
+  if (configuration.retryMaxQuotaHolds !== undefined && configuration.retryMaxQuotaHolds !== null) {
+    const maxQuotaHolds = Number(configuration.retryMaxQuotaHolds);
+    if (!Number.isSafeInteger(maxQuotaHolds) || maxQuotaHolds < 1) throw new Error('Quota hold cap requires a positive whole number of holds.');
+    policy.maxQuotaHolds = maxQuotaHolds;
+  }
+  return policy;
 }
 
 export async function saveMetaharnessConfiguration(overrides) {

@@ -414,6 +414,7 @@ async function observeManagedJob(launch, operation) {
 export function orchestrationOptions(value, has) {
   return { ...commandControls(value), execute: has('--execute'), orchestrator: value('--orchestrator'),
     ...(has('--manual') ? { manual: true } : {}),
+    ...(has('--direct') || has('--no-plan') ? { direct: true } : {}),
     autoReview: has('--auto-review'), gate: has('--gate'), gateOptions: { tier: value('--tier') || 'fast' },
     allowSameFamily: has('--allow-same-family'), node: value('--node') || 'local', cwd: value('--cwd'),
     allowUnknownAuth: has('--allow-unknown-auth'), model: value('--model'),
