@@ -185,8 +185,15 @@ export function createResumeDriver({ harness, binary, args = [], cwd, env, job,
         emit({ kind: 'message', text: stepUpdate.text_delta });
       }
       if (stepUpdate.state === 'ERROR' || stepUpdate.error) {
-        run.error = String(errorText(stepUpdate.error) || stepUpdate.message || 'Agent step failed');
-        emit({ kind: 'error', text: run.error });
+        const stepMsg = String(errorText(stepUpdate.error) || stepUpdate.message || 'Agent step failed');
+        // Intermediate tool-step errors in agy (e.g., a failing test before the agent fixes it)
+        // are recoverable; only treat them as fatal if the session itself fails or yields no response.
+        if (agyPrint && stepType && !['agent_response', 'turn'].includes(stepType)) {
+          run.lastStepError = stepMsg;
+        } else {
+          run.error = stepMsg;
+        }
+        emit({ kind: 'error', text: stepMsg });
       }
     }
     const text = type === 'text' ? value.text : type === 'message_update' ? value.assistantMessageEvent?.delta
@@ -353,8 +360,8 @@ export function createResumeDriver({ harness, binary, args = [], cwd, env, job,
       if (id === 'openclaw') response = (last?.result?.payloads || last?.payload?.payloads || last?.payloads || []).map(p => p.text || '').join('\n') || response;
       if (PLAIN.has(id) || id === 'muse' || !COMMANDS[id] || harness?.custom) response ||= run.stdout.trim();
       const error = run.spawnError || agentError || (run.stopReason ? `Agent stopped: ${run.stopReason}` : null) ||
-        (code !== 0 ? run.stderr.trim() || `Agent process exited ${code ?? signalName}` : null) ||
-        (typeof response !== 'string' || !response.trim() ? 'Agent returned no completed result.' : null);
+        (code !== 0 ? run.stderr.trim() || run.lastStepError || `Agent process exited ${code ?? signalName}` : null) ||
+        (typeof response !== 'string' || !response.trim() ? run.lastStepError || 'Agent returned no completed result.' : null);
       finish({ ok: !error, response: typeof response === 'string' ? response : null, structured: run.structured ?? null,
         ...(options.captureExecution ? { execution: { stdout: run.stdout, stderr: run.stderr, exitCode: code } } : {}),
         error, failureKind: error ? run.spawnError || run.stopReason ? 'process' : failureKind(error) : null });

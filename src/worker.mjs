@@ -707,15 +707,6 @@ export async function totalRecallBootstrap(request, { probe = runProcess, env = 
   const rulesOnly = (request.includedPlanOnly === true && !request.strictPlanner) || request.internalReasoning === true;
   const ruleArgs = rulesOnly ? ['--rules-only'] : [];
   const layerArgs = request.contextLayer === 'global' ? ['--global'] : [];
-  const capsule = JSON.parse(await invoke(['context', task, '--action', actions, '--format', 'json', ...ruleArgs, ...layerArgs]));
-  if (capsule.ready !== true || typeof capsule.context !== 'string') throw notReady('Required Total Recall context is not ready');
-  const evidenceStart = capsule.evidence_start;
-  const hasEvidence = evidenceStart !== undefined;
-  if (hasEvidence && (!Number.isInteger(evidenceStart) || evidenceStart < 0 ||
-      !capsule.context.startsWith('## Task knowledge\nSupporting evidence', evidenceStart) ||
-      (evidenceStart > 0 && capsule.context[evidenceStart - 1] !== '\n'))) {
-    throw notReady('Total Recall context has an invalid evidence boundary');
-  }
   const acknowledge = async directory => {
     let receipt;
     try { receipt = JSON.parse(await invoke(['preflight', 'ack', '--task', task, '--action', actions, '--json', ...ruleArgs], directory)); }
@@ -725,24 +716,40 @@ export async function totalRecallBootstrap(request, { probe = runProcess, env = 
     }
     if (receipt?.ok !== true || typeof receipt.receipt !== 'string' || !receipt.receipt) throw notReady('Total Recall preflight did not issue a receipt');
   };
-  await acknowledge(cwd);
-  // A receipt is per checkout, and the agent's own gate reads the one where it works.
-  if (request.cwd !== cwd) await acknowledge(request.cwd);
-  // A-121: give the agent the commands that match its task from the semantic CLI index, not whole
-  // inventories (the plugin and composed libraries were about 550 KB together). It looks up anything else.
-  const docs = JSON.parse(await invoke(['meta-harness', 'docs-ensure', '--agent', request.agent, '--json']));
-  if (docs.ok !== true) throw notReady('Official agent documentation is unavailable or stale');
-  // Node built-ins only here (this file ships to remote nodes): the result is the pretty-printed JSON after any log lines.
-  let found = null;
-  try {
-    const res = rulesOnly ? { stdout: '' } : await probe(binary, ['help', task, '--json'], { cwd, timeoutMs: 30000, maxBytes: 1024 * 1024, env: agentEnvironment(env) });
-    const out = String(res.stdout || '');
-    const at = out.indexOf('{\n');
-    if (at >= 0 || out.trim().startsWith('{')) found = JSON.parse(at >= 0 ? out.slice(at) : out);
+  const findCommands = async () => {
+    if (rulesOnly) return null;
+    try {
+      const res = await probe(binary, ['help', task, '--json'], { cwd, timeoutMs: 30000, maxBytes: 1024 * 1024, env: agentEnvironment(env) });
+      const out = String(res.stdout || '');
+      const at = out.indexOf('{\n');
+      if (at >= 0 || out.trim().startsWith('{')) return JSON.parse(at >= 0 ? out.slice(at) : out);
+      return null;
+    } catch (error) {
+      if (error.code === 'NOT_READY') throw error;
+      return null;
+    }
+  };
+  // Run independent Total Recall bootstrap subprocesses in parallel to avoid 12-18s of serial startup latency.
+  const [capsuleRaw, , , docsRaw, found] = await Promise.all([
+    invoke(['context', task, '--action', actions, '--format', 'json', ...ruleArgs, ...layerArgs]),
+    acknowledge(cwd),
+    request.cwd !== cwd ? acknowledge(request.cwd) : Promise.resolve(),
+    invoke(['meta-harness', 'docs-ensure', '--agent', request.agent, '--json']),
+    findCommands(),
+  ]);
+  const capsule = JSON.parse(capsuleRaw);
+  if (capsule.ready !== true || typeof capsule.context !== 'string') throw notReady('Required Total Recall context is not ready');
+  const evidenceStart = capsule.evidence_start;
+  const hasEvidence = evidenceStart !== undefined;
+  if (hasEvidence && (!Number.isInteger(evidenceStart) || evidenceStart < 0 ||
+      !capsule.context.startsWith('## Task knowledge\nSupporting evidence', evidenceStart) ||
+      (evidenceStart > 0 && capsule.context[evidenceStart - 1] !== '\n'))) {
+    throw notReady('Total Recall context has an invalid evidence boundary');
   }
-  catch (error) { if (error.code === 'NOT_READY') throw error; found = null; }
+  const docs = JSON.parse(docsRaw);
+  if (docs.ok !== true) throw notReady('Official agent documentation is unavailable or stale');
   const matches = Array.isArray(found?.matches) ? found.matches.slice(0, 12) : [];
-  const references = `${matches.length ? `Commands that match this task (Total Recall semantic command search):\n${matches.map(m => `- ${m.verb} — ${m.description}`).join('\n')}\n` : ''}For anything else, run total-recall help "<what you need>" to find the command, then total-recall <namespace> --help for its arguments. Do not load whole command inventories.`;
+  const references = `${matches.length ? `Commands that match this task (Total Recall semantic command search):\n${matches.map(m => `- ${m.verb} — ${m.description}`).join('\n')}\n` : ''}Core Total Recall CLIs: total-recall openwiki hubs --json, total-recall openwiki context "<question>", total-recall project-manager status, total-recall git, total-recall auth, total-recall flag, total-recall remember, total-recall composable-cli. For anything else, run total-recall help "<what you need>" to find the command, then total-recall <namespace> --help for its arguments. Do not load whole command inventories.`;
   const operatingContext = hasEvidence ? capsule.context.slice(0, evidenceStart).trimEnd() : capsule.context;
   const projectWorkflow = request.internalReasoning === true ? '' : '\nFor project work, load the project-management skill and work from the owning project\'s audit, requirements, architecture, development plan and tracker. Record changes and verification in its tracker.';
   const documentation = docs.remote ? `Official documentation is served by ${docs.sourceNode}. Read it through total-recall meta-harness docs-search and docs-read.`

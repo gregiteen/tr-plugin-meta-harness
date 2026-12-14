@@ -25,19 +25,22 @@ export function exclusionReason(agent, wall, credentialBlock, { allowUnknownAuth
 }
 
 /** An explicit list is the caller's decision and is not filtered. */
-export async function resolvePool({ availableHarnesses, inspect = inspectAgents, receipts = readReceipts, allowUnknownAuth = false, policy, model, codexRefusal = codexModelRefusal, decision = false, cwd } = {}) {
+export async function resolvePool({ availableHarnesses, probeHarnesses, inspect = inspectAgents, receipts = readReceipts, allowUnknownAuth = false, policy, model, codexRefusal = codexModelRefusal, decision = false, cwd } = {}) {
   policy ??= await readIncludedPolicy();
   if (!decision && !policy.enabled && Array.isArray(availableHarnesses) && availableHarnesses.length) return { ready: availableHarnesses.map(id => describe(id)), excluded: [], walls: {} };
   // A token bound from Total Recall Auth stands in for any per-machine login, so no native login is probed.
   const claudeToken = policy.enabled && claudeTokenCurrent(policy);
   const claudePlan = policy.enabled && !claudeToken ? policy.claudePlan?.organization : undefined;
-  // Probe only harnesses that can actually be admitted under the active policy/scope.
-  // Spawning all 15 installed CLIs (including slow Python binaries like aider/openhands)
-  // on every route starves fast CLIs like agy past their version timeout and adds 20-40s latency.
-  const probeIds = policy.enabled
+  // Probe only harnesses that can actually be admitted under the active policy/scope/routing profile.
+  // Spawning all installed CLIs (including claude auth status with a 15s timeout) on every route
+  // starves fast CLIs like agy and adds 15-35s latency per stage handoff.
+  const baseIds = policy.enabled
     ? [...new Set([...INCLUDED_AGENTS, ...Object.keys(policy.openRouter || {})])]
       .filter(id => !Array.isArray(availableHarnesses) || availableHarnesses.includes(id))
     : (Array.isArray(availableHarnesses) && availableHarnesses.length ? [...new Set(availableHarnesses)] : undefined);
+  const probeIds = Array.isArray(probeHarnesses) && probeHarnesses.length
+    ? (baseIds ? baseIds.filter(id => probeHarnesses.includes(id)) : [...new Set(probeHarnesses)])
+    : baseIds;
   const [{ agents = [] }, entries] = await Promise.all([
     inspect({ env: process.env, cwd, claudePlan, ...(probeIds ? { ids: probeIds } : {}) }),
     receipts(),

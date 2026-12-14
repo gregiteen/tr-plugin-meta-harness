@@ -206,7 +206,11 @@ export async function closeOutJob({ cwd, branch, baseCommit, commit = baseCommit
     if (!existing || publishedCommit) {
       phase = 'gate';
       linkDependencies(cwd, directory);
-      gate = await (verifyCandidate || (workspace => runQualityGate(workspace, { tier: 'full' })))(directory);
+      gate = await (verifyCandidate || (async workspace => {
+        const fast = await runQualityGate(workspace, { tier: 'fast' });
+        if (!fast.passed && fast.report && fast.status !== 'unconfigured') return fast;
+        return runQualityGate(workspace, { tier: 'full' });
+      }))(directory);
       if (!gate.passed || isDirty(directory) || checkedGit(directory, ['rev-parse', 'HEAD'], 'Verifying the gated commit').trim() !== candidate) {
         return { ok: false, failureKind: 'gate', needsLanding: true,
           error: gate.passed ? 'Code Quality changed the release checkout.' : gate.summary, gate };

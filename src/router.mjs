@@ -351,8 +351,13 @@ export async function routeTask(taskDescription, options = {}) {
   }
 
   const policy = options.policy ?? await readIncludedPolicy();
+  // Scope harness probes to the active routing profile (+ explicit verifier) so routeTask
+  // does not spawn unrelated CLIs (e.g. claude auth status) on every planner/worker handoff.
+  const probeHarnesses = approvedPairs?.length
+    ? [...new Set([...approvedPairs.map(pair => pair.harness), ...(options.verifierHarness ? [options.verifierHarness] : [])])]
+    : undefined;
   // Each observation is read once, and the same destination inventory backs admission and Decision.
-  const pool = await resolvePool({ ...options, policy, decision: true });
+  const pool = await resolvePool({ ...options, policy, decision: true, probeHarnesses });
   const catalog = options.modelCatalog ? await options.modelCatalog()
     : pool.ready.some(agent => agent.id === 'agy') && !options.excludeHarnesses?.includes('agy')
       ? await (options.ensureAgyCatalog || ensureAgyCatalog)() : getModelCatalog();
