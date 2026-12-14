@@ -198,7 +198,11 @@ export async function run(argv = [], { backgroundJobId, placementAdmission } = {
       (command === 'process' && parseArguments(args).positional[0] === 'spawn'))) {
     const refusal = await manualOrchestrationRefusal(command === 'orchestrate' && flagOn(args, '--manual'));
     if (refusal) {
-      if (command === 'usage-drain') console.log(JSON.stringify({ ok: true, status: 'idle', reason: refusal.failureKind }));
+      if (command === 'usage-drain') {
+        const { reconcileQueueJobs } = await import('./src/usage-queue.mjs');
+        await reconcileQueueJobs();
+        console.log(JSON.stringify({ ok: true, status: 'idle', reason: refusal.failureKind }));
+      }
       else {
         process.exitCode = 1;
         console.log(JSON.stringify(refusal));

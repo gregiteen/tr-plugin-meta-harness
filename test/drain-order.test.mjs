@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { configDir } from '../src/paths.mjs';
 import { PluginStateStore } from '../src/ssss-store.mjs';
-import { eligibleRetries, retryPriority, isolatedReplay, setIncludedJobPriority, offloadableRetries, readOnlyRetries, retryIncludedJob, listIncludedJobs, holdHostRetry } from '../src/usage-queue.mjs';
+import { eligibleRetries, reconcileQueueJobs, retryPriority, isolatedReplay, setIncludedJobPriority, offloadableRetries, readOnlyRetries, retryIncludedJob, listIncludedJobs, holdHostRetry } from '../src/usage-queue.mjs';
 import { readManagedJobCount, registerExternalLoad } from '../src/capacity.mjs';
 import { recoverReadOnlyDispatch } from '../src/orchestrator.mjs';
 
@@ -249,4 +249,21 @@ test('legacy host holds can retry read-only dispatches under their original IDs'
   const row = (await listIncludedJobs()).find(job => job.id === 'reader');
   assert.deepEqual([row.status, row.reason, row.needsReview, row.canRetry], ['completed', null, false, false]);
   assert.equal(row.attempts, 1);
+});
+
+test('reconcileQueueJobs clears dead-PID running jobs while preserving live owners', async () => {
+  const deadPid = 99999999;
+  writeQueue([
+    orchestration('dead-owner', { status: 'running', ownerPid: deadPid }),
+    orchestration('live-owner', { status: 'running', ownerPid: process.pid }),
+  ]);
+  await reconcileQueueJobs();
+  const rows = await listIncludedJobs();
+  const dead = rows.find(job => job.id === 'dead-owner');
+  const live = rows.find(job => job.id === 'live-owner');
+  assert.equal(dead.status, 'waiting');
+  assert.equal(dead.ownerPid, null);
+  assert.equal(dead.reason, 'lost');
+  assert.equal(live.status, 'running');
+  assert.equal(live.ownerPid, process.pid);
 });

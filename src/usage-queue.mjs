@@ -721,9 +721,14 @@ export async function reorderIncludedJob(id, { targetIndex, beforeJobId, afterJo
   });
 }
 
+/** Reconcile dead-PID running rows and expired waiting lessons without launching new retries. */
+export async function reconcileQueueJobs(now = Date.now(), { notify } = {}) {
+  return reconcileRetryJobs(readRows(await queueStore()), now, notify);
+}
+
 /** Recheck every settled replay against live admission; reset times never substitute for route admission. */
 export async function eligibleRetries(now = Date.now(), { notify } = {}) {
-  const jobs = await reconcileRetryJobs(readRows(await queueStore()), now, notify);
+  const jobs = await reconcileQueueJobs(now, { notify });
   const busy = new Set(jobs.filter(job => retryInProgress(job) && !isolatedReplay(job)).map(retryWorkspace));
   const eligible = [];
   for (const job of jobs.toSorted(queueDrainOrder)) {
