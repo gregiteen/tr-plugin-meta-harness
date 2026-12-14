@@ -2,6 +2,14 @@
 
 > **Project status**: On hold for Project Manager dispatch. Development and verification continue directly under the Total Recall rule `metaharness-work-direct-only`.
 
+## Per-harness plugin architecture — December 14, 2026
+
+- [x] **MH-HARNESS-01** — Repair `agy.mjs` fail-open `deny` (exit 0 + strict protojson) and `update_focus`/`update_steps` dialog bug, fix `maintenance.test.mjs` schedule assertion, delete stale remote branch `codex/orchestrator-improvement-intake`, and verify full Mac mini gate.
+- [ ] **MH-HARNESS-02** — Implement `src/harness-providers.mjs` dynamic discovery + `capability/harness-plugin-kit.mjs` in `tr-plugin-meta-harness`, and wire Total Recall `connect.mjs` / `harness-hooks.mjs`.
+- [ ] **MH-HARNESS-03** — Upgrade `tr-plugin-dsh`, `tr-plugin-hermes`, and `tr-plugin-openclaw` to the Harness Plugin Contract with SSSS preferences and workflows.
+- [ ] **MH-HARNESS-04** — Build Tier 1 harness plugins (`tr-plugin-agy`, `tr-plugin-claude`, `tr-plugin-codex`) with full official-doc hook coverage, preferences, workflows, and Home UI.
+- [ ] **MH-HARNESS-05** — Build Tier 2 & Tier 3 harness plugins (`grok`, `cline`, `pi`, `muse`, `goose`, `aider`, `openhands`, `ollama`, `cursor`, `devin`, `replit`, `lovable`) verified against official docs.
+
 ## Current priorities — December 12, 2026
 
 **Latest gate reconciliation (December 13 UTC):** MetaHarness 0.5.72 and System Monitor 1.8.8 passed clean full gates on exact commits. See the appended reconciliation Action Log for receipt IDs. Fleet acceptance and producer migration remain open. The earlier 0.5.71 baseline below is historical.
@@ -1591,3 +1599,4 @@ Release scope: 0.5.73 contains the tested local Operator Alerts owner migration.
 - Operator Alerts 1.1.17 clean commit eafb395ba2ee6f97bb00abf82e2cd83ded1f74e6: full gate 617f60ec-51ca-40f7-9a6e-27901a1fa1c6, two configured checks passed, zero blockers. Separate external-load registration warning: SSSS mutation rejected: internal_error: Commit failed: Invalid event chain tail. Code Quality core/check.mjs registerManagedLoad calls MetaHarness capacity.registerExternalLoad, which writes host-admission.json through the native PluginStateStore. SSSS sealEvent rejects invalid chain tail; specific corruption cause not yet established. Native owner recovery required; do not reset, rewrite or bypass event chains. Release and fleet adoption remain open.
 
 | 2026-12-14T04:52:12.804Z | Antigravity | FinOps Guardrails & Storage Cleanup | Pruned 1.75GB dead jobs/queue; added --direct planner bypass & optional retryMaxQuotaHolds; archived METAHARNESS_QUICKSTART; synced to cloud 100.64.0.1; pushed 16a3bee. Not yet npm-published. | 12/12 targeted + full suite verified |
+| 2026-12-14T05:49:00Z | Antigravity | MH-HARNESS-01 & MH-HARNESS-02 (Metaharness side): fixed `src/gate-adapters/agy.mjs` fail-open `deny` (exit 0 + strict protojson) and `update_focus`/`update_steps` dialog bug; fixed `test/maintenance.test.mjs:41` (`*/30 * * * *`); deleted stale remote branch `codex/orchestrator-improvement-intake`; added `src/harness-providers.mjs` + `capability/harness-plugin-kit.mjs` + `test/harness-providers.test.mjs` and wired dynamic harness plugin discovery into `gate-adapters/index.mjs`, `worker.mjs`, and `documentation.mjs`; recorded global decision `per-harness-plugins-architecture` and universal invariant `never-trigger-command-approval-dialogs`. | Full Mac mini Code Quality gate passed (0 findings, exit 0, `runId: 90054b8b-5580-4db1-9c47-d8f62fabe45e`). Live `agy` hook verified: denied tool calls now genuinely block instead of failing open, and `update_focus`/`update_steps` run with zero blocking dialogs. | Code Quality `90054b8b-5580-4db1-9c47-d8f62fabe45e`, live `agy` PreToolUse denials + zero-dialog `update_focus`/`update_steps`, `total-recall git push --delete codex/orchestrator-improvement-intake` |

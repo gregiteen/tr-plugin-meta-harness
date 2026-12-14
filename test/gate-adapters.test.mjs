@@ -445,7 +445,7 @@ test('a warned allow never approves the call on its own in Claude Code or Codex'
   }
 });
 
-test('Antigravity: the gate never approves a command or edit on its own', async () => {
+test('Antigravity: the gate never approves a command or edit on its own, allows UI/read tools, and denies with exit 0 strict protojson', async () => {
   const agy = get('agy');
   const saved = process.env.TR_META_HARNESS_RUN;
   delete process.env.TR_META_HARNESS_RUN;
@@ -455,8 +455,18 @@ test('Antigravity: the gate never approves a command or edit on its own', async 
     assert.strictEqual(await answer('write_file', { Path: 'a' }), 'ask');
     assert.strictEqual(await answer('some_new_tool', {}), 'ask');
     assert.strictEqual(await answer('read_file', { Path: 'a' }), 'allow');
+    assert.strictEqual(await answer('update_focus', { focus: 'Working' }), 'allow');
+    assert.strictEqual(await answer('update_steps', { steps: [] }), 'allow');
+    assert.strictEqual(await answer('list_plugin_accounts', {}), 'allow');
     process.env.TR_META_HARNESS_RUN = '1';
     assert.strictEqual(await answer('run_command', { CommandLine: 'ls' }), 'allow');
+
+    const denied = agy.emit({ decision: 'deny', reason: 'receipt missing', fix: 'total-recall tr-preflight --ack' }, 'PreToolUse');
+    assert.strictEqual(denied.exitCode, 0, 'Antigravity fails open on non-zero exit codes');
+    const parsedDeny = JSON.parse(denied.stdout);
+    assert.strictEqual(parsedDeny.decision, 'deny');
+    assert.strictEqual(parsedDeny.reason, 'receipt missing');
+    assert.strictEqual(parsedDeny.fix, undefined, 'strict protojson must not emit unknown keys');
   } finally {
     if (saved === undefined) delete process.env.TR_META_HARNESS_RUN; else process.env.TR_META_HARNESS_RUN = saved;
   }
@@ -581,7 +591,7 @@ test('each harness classes its documented tools, so reads and subagents are neve
     devin: { exec: 'shell', read: 'read', grep: 'read', glob: 'read', get_output: 'read', edit: 'write', apply_patch: 'write', webfetch: 'web', run_subagent: 'agent', read_subagent: 'agent', todo_write: 'meta', skill: 'meta', mcp__github__create_issue: 'mcp', kill_shell: 'other' },
     hermes: { terminal: 'shell', read_file: 'read', search_files: 'read', write_file: 'write', patch: 'write', web_search: 'web', delegate_task: 'agent', clarify: 'meta', execute_code: 'other' },
     pi: { bash: 'shell', read: 'read', grep: 'read', find: 'read', ls: 'read', edit: 'write', write: 'write' },
-    agy: { run_command: 'shell', view_file: 'read', read_file: 'read', write_file: 'write', search_web: 'web', invoke_subagent: 'agent', ask_question: 'meta' },
+    agy: { run_command: 'shell', view_file: 'read', read_file: 'read', list_resources: 'read', read_resource: 'read', write_file: 'write', edit_file: 'write', search_web: 'web', update_focus: 'ui', update_steps: 'ui', invoke_subagent: 'agent', swarm: 'agent', run_workflow: 'agent', ask_question: 'meta', list_plugin_accounts: 'meta', search_marketplace: 'meta', call_mcp_tool: 'mcp' },
   };
   const payloadFor = (id, name) => {
     if (id === 'agy') return { toolCall: { name, args: {} } };

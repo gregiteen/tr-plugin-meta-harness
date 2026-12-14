@@ -1,3 +1,13 @@
+## Per-harness plugin & integration audit — December 14, 2026
+
+**Baseline:** `5bf5326` (`main`, 0.5.73). Only one `tr-plugin-meta-harness` checkout exists; stale remote branch `origin/codex/orchestrator-improvement-intake` (`a7d7f81d`, Dec 6, 84 commits behind `main`) was inspected and deleted. Uncommitted `src/pool.mjs` scopes version probing to policy-admissible harnesses so spawning all 15 CLIs does not starve `agy --version`.
+
+| Finding | Current evidence | Remaining work |
+| --- | --- | --- |
+| A-DEC14-01 — Antigravity (`agy`) hook adapter failed open on `deny` and forced blocking dialogs on `update_focus`/`update_steps` | `src/gate-adapters/agy.mjs` exited `2` with an unknown `fix` key on `deny`; per `agy-customizations/docs/hooks.md`, user/workspace `PreToolUse` hooks fail open on non-zero exit codes and fail strict protojson on unknown keys. `parse()` also omitted `update_focus`/`update_steps`, classifying them as `other` (`readOnly: false`) and emitting `{"decision":"ask"}`. | Fixed in `src/gate-adapters/agy.mjs` (`exitCode: 0`, strict protojson `{decision, reason}`, `ui`/`meta`/`read`/`agent`/`mcp` tool classes) and verified live. Move into dedicated `tr-plugin-agy` plugin with `PreInvocation`/`PostToolUse` hooks and preferences/workflows. |
+| A-DEC14-02 — Harness definitions are split across 3–4 locations | Every harness is duplicated across `total-recall/src/cli/connect.mjs`, `tr-plugin-meta-harness/src/worker.mjs`, `tr-plugin-meta-harness/src/gate-adapters/<id>.mjs`, and (for `dsh`, `hermes`, `openclaw`) their own `tr-plugin-*` repos. Users cannot save per-harness preferences or reusable workflows inside each harness's plugin. | Define a single Harness Plugin Contract (`manifest.harness.provider`), add dynamic plugin discovery in Metaharness and Total Recall, migrate `dsh`/`hermes`/`openclaw` into their own plugins, and build dedicated `tr-plugin-<harness>` plugins for every supported harness. |
+| A-DEC14-03 — `maintenance.test.mjs` schedule drift after FinOps commit `01f68ac` | `test/maintenance.test.mjs:41` asserted `'*/5 * * * *'` while `plugin.json` throttled `usage-drain` to `'*/30 * * * *'`. | Fixed `test/maintenance.test.mjs:41` to match `'*/30 * * * *'`. |
+
 ## Current-state audit — December 12, 2026
 
 **Audit status: Complete for source, project documents and read-only installation checks.** The baseline is clean owner commit `698c1bb837ca3504abcd052b5ac6e767bfa9c567` (0.5.69), also observed on `origin/main`. The five project documents contain milestone claims from several older releases. Apply those claims to the dated revision and host they describe. The local OpenWiki result was 203 commits behind its generation marker, so current source and test contracts govern this review.

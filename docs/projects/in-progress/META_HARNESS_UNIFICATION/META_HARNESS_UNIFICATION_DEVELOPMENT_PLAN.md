@@ -1,3 +1,13 @@
+## Per-harness plugin migration plan — December 14, 2026
+
+| Order | Work | Exit evidence |
+| --- | --- | --- |
+| 1 | **MH-HARNESS-01 (Baseline & `agy` fix).** Fix `agy.mjs` fail-open `deny` + `ui`/`meta` tool classes, fix `maintenance.test.mjs` schedule assertion, delete stale remote branch `codex/orchestrator-improvement-intake`, and pass full Mac mini `code-quality` gate. | `test` (922/922) and `ssss-validate` exit 0; live `agy` hook blocks denied calls and allows `update_focus`/`update_steps` with zero dialogs. |
+| 2 | **MH-HARNESS-02 (Contract & Dynamic Discovery).** Ship `src/harness-providers.mjs` and `capability/harness-plugin-kit.mjs` in `tr-plugin-meta-harness`; wire `gate-adapters/index.mjs`, `worker.mjs`, and `documentation.mjs` to discover installed harness plugins first; wire Total Recall `connect.mjs` and `harness-hooks.mjs` to consume plugin-provided surfaces. | Unit & integration tests prove a plugin exporting `manifest.harness.provider` overrides built-in gate, execution, connect, and doc definitions cleanly. |
+| 3 | **MH-HARNESS-03 (Upgrade existing plugins).** Add `manifest.harness` + `src/harness-provider.mjs` + `preferences`/`workflows` to `tr-plugin-dsh`, `tr-plugin-hermes`, and `tr-plugin-openclaw`. | Each plugin passes `record.mjs`, `code-quality`, and dynamic discovery by Metaharness. |
+| 4 | **MH-HARNESS-04 (Tier 1 harness plugins).** Create `tr-plugin-agy`, `tr-plugin-claude`, and `tr-plugin-codex` with full official-doc hook coverage (`PreToolUse`, `PostToolUse`, `SessionStart`, `PreInvocation`/`UserPromptSubmit`, `Stop`), preferences, workflows, Home UI, and `SKILL.md`. | Each plugin passes `record.mjs`, `code-quality`, live hook verification, and global brain registration. |
+| 5 | **MH-HARNESS-05 (Tier 2 & Tier 3 harness plugins).** Create `tr-plugin-grok`, `tr-plugin-cline`, `tr-plugin-pi`, `tr-plugin-muse`, `tr-plugin-goose`, `tr-plugin-aider`, `tr-plugin-openhands`, `tr-plugin-ollama`, `tr-plugin-cursor`, `tr-plugin-devin`, `tr-plugin-replit`, and `tr-plugin-lovable`, verifying each against its cached official docs. | Every supported harness has its own passing plugin and dynamic discovery covers the full fleet. |
+
 ## Execution order — December 12, 2026
 
 Use [the tracker](META_HARNESS_UNIFICATION_PROJECT_TRACKER.md#current-priorities--december-12-2026) to assign each slice and record its evidence. Perform Metaharness maintenance directly in the owner repository. Retain the operator's hold on automated dispatch until explicitly lifted.

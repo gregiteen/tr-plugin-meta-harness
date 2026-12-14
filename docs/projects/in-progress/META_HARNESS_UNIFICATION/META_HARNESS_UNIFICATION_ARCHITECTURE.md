@@ -1,3 +1,12 @@
+## Per-harness plugin contract & dynamic discovery — December 14, 2026
+
+To eliminate the 3–4 way duplication across `total-recall/src/cli/connect.mjs`, `tr-plugin-meta-harness/src/worker.mjs`, `tr-plugin-meta-harness/src/gate-adapters/`, and existing `tr-plugin-*` repos — and to give every harness its own SSSS storage for user preferences and workflows — each harness plugin implements one contract:
+
+1. **Manifest (`plugin.json`)**: declares `"harness": { "id", "name", "aliases": [...], "provider": "./src/harness-provider.mjs", "capabilities": { "gate", "connect", "execute", "preferences", "workflows", "docs" } }` plus standard CLI subcommands (`status`, `setup`, `verify`, `preferences`, `workflows`), bespoke `DESIGN.md`, Home UI, and `SKILL.md`.
+2. **Provider module (`./src/harness-provider.mjs`)**: exports `{ id, name, aliases, gateAdapter, executionAdapter, connectSurface, docSource, preferencesSchema }`.
+3. **Shared kit (`tr-plugin-meta-harness/capability/harness-plugin-kit.mjs`)**: reusable helper for SSSS-backed per-harness `preferences` and `workflows` CRUD, standard `status`/`verify`/`setup` JSON output, and provider validation so every `tr-plugin-<harness>` stays small, consistent, and fail-closed.
+4. **Dynamic discovery (`src/harness-providers.mjs` in Metaharness + `src/core/harness-hooks.mjs` & `src/cli/connect.mjs` in Total Recall)**: discovers installed valid plugins with `manifest.harness.provider`, loads their provider module, and gives plugin-owned providers precedence over built-ins during migration.
+
 ## Runtime boundaries and target design — December 12, 2026
 
 The [audit](META_HARNESS_UNIFICATION_AUDIT.md#current-state-audit--december-12-2026) records behavior at `698c1bb`. The target contracts below implement [R-DEC12-01 through R-DEC12-08](META_HARNESS_UNIFICATION_PRD.md#current-release-and-recovery-requirements--december-12-2026).

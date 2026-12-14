@@ -1,3 +1,13 @@
+## Per-harness plugin requirements — December 14, 2026
+
+These requirements follow [the December 14 audit](META_HARNESS_UNIFICATION_AUDIT.md#per-harness-plugin--integration-audit--december-14-2026) and Greg's architectural decision (`per-harness-plugins-architecture`).
+
+| Requirement | Acceptance |
+| --- | --- |
+| R-DEC14-01 — One plugin per supported harness | Every supported harness has its own `tr-plugin-<harness>` plugin (starting with existing `dsh`/`hermes`/`openclaw` and Tier 1 `agy`/`claude`/`codex`, then Tier 2 & Tier 3 harnesses) so users can enable/disable harnesses cleanly and save harness-specific preferences, profiles, rules, and reusable workflows in SSSS plugin state. |
+| R-DEC14-02 — Single Harness Plugin Contract | Each harness plugin exports one provider module (`manifest.harness.provider`) supplying its `gateAdapter`, `executionAdapter`, `connectSurface`, `docSource`, and `preferences`/`workflows` operations. Metaharness and Total Recall (`connect`, `preflight`) discover installed harness plugins dynamically, with built-ins as fallback during migration. |
+| R-DEC14-03 — Verified official-doc hook & CLI conformance | Every harness plugin's hook adapter, tool classifications, exit codes, and strict JSON output schemas match its current cached official documentation and pass live or synthetic verification (zero fail-open `deny` bugs, zero unintended blocking dialogs). |
+
 ## Current release and recovery requirements — December 12, 2026
 
 These requirements follow [the current-state audit](META_HARNESS_UNIFICATION_AUDIT.md#current-state-audit--december-12-2026). The scope is the Metaharness owner plugin and the contracts it shares with Core, Mesh and its callers. The operator's automated-dispatch hold stays in force during direct maintenance.
