@@ -179,7 +179,11 @@ export function createResumeDriver({ harness, binary, args = [], cwd, env, job,
       const stepType = stepUpdate.step_type || stepUpdate.stepType || '';
       if (stepType && !['user_input', 'agent_response'].includes(stepType)) {
         if (stepUpdate.state === 'ACTIVE') emit({ kind: 'step-start', text: stepUpdate.tool_name || stepType });
-        else if (stepUpdate.state === 'DONE') emit({ kind: 'step-end', text: stepUpdate.tool_name || stepType });
+        else if (stepUpdate.state === 'DONE') {
+          // A subsequent successful tool step proves the session recovered from any earlier step error.
+          if (agyPrint) run.lastStepError = null;
+          emit({ kind: 'step-end', text: stepUpdate.tool_name || stepType });
+        }
       }
       if (typeof stepUpdate.text_delta === 'string' && stepUpdate.text_delta) {
         emit({ kind: 'message', text: stepUpdate.text_delta });
@@ -343,8 +347,9 @@ export function createResumeDriver({ harness, binary, args = [], cwd, env, job,
           typeof (f.result ?? f.response ?? f.text ?? f.result?.response ?? f.result?.text) === 'string');
         const textFrames = frames.filter(f => f.type === 'text' && typeof f.text === 'string').map(f => f.text);
         const stepDeltas = frames
-          .filter(f => f.event === 'step_update' && f.step_update?.step_type === 'agent_response' && typeof f.step_update?.text_delta === 'string')
-          .map(f => f.step_update.text_delta);
+          .filter(f => f.event === 'step_update' && f.step_update?.step_type === 'agent_response')
+          .map(f => f.step_update?.text_delta ?? f.step_update?.text ?? f.step_update?.response ?? '')
+          .filter(text => typeof text === 'string' && text.length > 0);
         const msgFrames = frames.filter(f => (f.type === 'assistant' || f.type === 'message' || f.type === 'message_end') &&
           (typeof f.text === 'string' || f.message?.role === 'assistant')).map(f => typeof f.text === 'string' ? f.text : textOf(f.message?.content)).filter(Boolean);
         response = resultFrame ? (resultFrame.result?.response ?? resultFrame.result?.text ?? resultFrame.result ?? resultFrame.response ?? resultFrame.text)
