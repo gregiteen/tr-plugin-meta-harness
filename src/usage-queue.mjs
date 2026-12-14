@@ -206,13 +206,20 @@ export function assertWorkspaceAllowed(workspace) {
   }
 }
 
-export function assertSingleRepoScope(task, controls = {}) {
+export function assertBoundedDiscreteTask(task, controls = {}) {
   if (controls?.crossRepo || (Array.isArray(controls?.peerWorkspaces) && controls.peerWorkspaces.length > 0)) return;
-  const mentioned = new Set((String(task || '').match(/\btr-plugin-[a-z0-9-]+\b/gi) || []).map(s => s.toLowerCase()));
-  if (mentioned.size >= 3) {
-    throw new Error(`Multi-repo batch rejected (${[...mentioned].join(', ')}): Metaharness jobs are capped at 1 repo / 1 bounded objective per job (pass --peer-workspaces for an explicit cross-repo integration).`);
+  const text = String(task || '');
+  const mentioned = new Set((text.match(/\btr-plugin-[a-z0-9-]+\b/gi) || []).map(s => s.toLowerCase()));
+  if (mentioned.size >= 2) {
+    throw new Error(`Multi-repo batch rejected (${[...mentioned].join(', ')}): Metaharness jobs are capped at 1 repo / 1 bounded discrete objective per job (pass --peer-workspaces for an explicit cross-repo integration).`);
+  }
+  const phases = new Set((text.match(/\b(?:phase|wave)\s+[1-9a-z]\b/gi) || []).map(s => s.toLowerCase()));
+  if (phases.size >= 3 || /\b(?:all\s+\d+\s+plugins|every\s+plugin|all\s+repos(?:itories)?)\b/i.test(text)) {
+    throw new Error('Unbounded multi-phase or fleet-wide batch prompt rejected: split into discrete single-objective tasks before submitting to Metaharness.');
   }
 }
+
+export const assertSingleRepoScope = assertBoundedDiscreteTask;
 
 export function normalizedTaskKey(workspace, task) {
   const resolved = path.resolve(String(workspace || ''));
@@ -227,9 +234,16 @@ function isDuplicateJob(job, key, now = Date.now()) {
   return false;
 }
 
+export async function findMatchingActiveOrRecentJob(workspace, task, { excludeId, now = Date.now() } = {}) {
+  const key = normalizedTaskKey(workspace, task);
+  const jobs = readRows(await queueStore());
+  const match = jobs.find(job => job.id !== excludeId && isDuplicateJob(job, key, now));
+  return match ? publicJob(match) : null;
+}
+
 export async function startOrchestrationJob(id, task, workspace, controls) {
   assertWorkspaceAllowed(workspace);
-  assertSingleRepoScope(task, controls);
+  assertBoundedDiscreteTask(task, controls);
   const receipt = exactJob(id)?.record;
   const title = receipt?.explicitTitle ? receipt.title : undefined;
   const key = normalizedTaskKey(workspace, task);

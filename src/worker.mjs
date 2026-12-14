@@ -354,7 +354,8 @@ export function findBinary(name, env = process.env) {
 }
 
 export const HARNESS_VERSION_TIMEOUT_MS = 15_000;
-export const AGY_VERSION_TIMEOUT_MS = 45_000;
+export const HARNESS_VERSION_FAILURE_TTL_MS = 5 * 60_000;
+export const AGY_VERSION_TIMEOUT_MS = 90_000;
 
 const VERSION_CACHE = new Map();
 
@@ -373,35 +374,57 @@ function binaryFingerprint(binary) {
   }
 }
 
-function readCachedVersion(id, fingerprint, env) {
+function readCachedVersion(id, fingerprint, env, now = Date.now) {
   if (!fingerprint) return null;
   const key = `${id}:${fingerprint.realPath}:${fingerprint.mtimeMs}:${fingerprint.size}`;
+  const current = now();
   const mem = VERSION_CACHE.get(key);
-  if (mem) return { ...mem, cached: true };
+  if (mem) {
+    if (!mem.failure) return { ...mem, cached: true };
+    if (Number.isFinite(mem.expiresAt) && mem.expiresAt > current) {
+      return { line: null, version: null, failure: mem.failure, cached: true };
+    }
+    VERSION_CACHE.delete(key);
+  }
   try {
     const raw = JSON.parse(fs.readFileSync(versionCacheFile(env), 'utf8'));
     const entry = raw?.[id];
     if (entry && entry.realPath === fingerprint.realPath && entry.mtimeMs === fingerprint.mtimeMs &&
-        entry.size === fingerprint.size && typeof entry.version === 'string' && entry.version) {
-      const hit = { line: entry.line || entry.version, version: entry.version, failure: null };
-      VERSION_CACHE.set(key, hit);
-      return { ...hit, cached: true };
+        entry.size === fingerprint.size) {
+      if (typeof entry.version === 'string' && entry.version) {
+        const hit = { line: entry.line || entry.version, version: entry.version, failure: null };
+        VERSION_CACHE.set(key, hit);
+        return { ...hit, cached: true };
+      }
+      if (typeof entry.failure === 'string' && entry.failure && Number.isFinite(entry.expiresAt) && entry.expiresAt > current) {
+        const hit = { line: null, version: null, failure: entry.failure, expiresAt: entry.expiresAt };
+        VERSION_CACHE.set(key, hit);
+        return { line: null, version: null, failure: entry.failure, cached: true };
+      }
     }
   } catch { /* cache miss */ }
   return null;
 }
 
-function writeCachedVersion(id, fingerprint, observed, env) {
-  if (!fingerprint || !observed?.version || observed.failure) return;
+function writeCachedVersion(id, fingerprint, observed, env, now = Date.now) {
+  if (!fingerprint) return;
+  const isSuccess = Boolean(observed?.version && !observed.failure);
+  const isFailure = Boolean(observed?.failure && !observed?.version);
+  if (!isSuccess && !isFailure) return;
   const key = `${id}:${fingerprint.realPath}:${fingerprint.mtimeMs}:${fingerprint.size}`;
-  const value = { line: observed.line, version: observed.version, failure: null };
+  const current = now();
+  const value = isSuccess
+    ? { line: observed.line, version: observed.version, failure: null }
+    : { line: null, version: null, failure: observed.failure, expiresAt: current + HARNESS_VERSION_FAILURE_TTL_MS };
   VERSION_CACHE.set(key, value);
   try {
     const file = versionCacheFile(env);
     fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
     let data = {};
     try { data = JSON.parse(fs.readFileSync(file, 'utf8')) || {}; } catch { data = {}; }
-    data[id] = { ...fingerprint, line: observed.line, version: observed.version, checkedAt: new Date().toISOString() };
+    data[id] = isSuccess
+      ? { ...fingerprint, line: observed.line, version: observed.version, checkedAt: new Date(current).toISOString() }
+      : { ...fingerprint, failure: observed.failure, expiresAt: value.expiresAt, checkedAt: new Date(current).toISOString() };
     const tmp = `${file}.${process.pid}.tmp`;
     fs.writeFileSync(tmp, JSON.stringify(data, null, 2), { mode: 0o600 });
     fs.renameSync(tmp, file);
@@ -415,7 +438,7 @@ export async function probeInstalledVersion(id, binary, {
   const useCache = !noCache && run === runProcess;
   const fingerprint = useCache ? binaryFingerprint(binary) : null;
   if (useCache) {
-    const cached = readCachedVersion(id, fingerprint, env);
+    const cached = readCachedVersion(id, fingerprint, env, now);
     if (cached) return cached;
   }
   const versionEnv = harnessEnvironment(env);
@@ -444,7 +467,7 @@ export async function probeInstalledVersion(id, binary, {
     const agyLimit = Math.max(timeoutMs, AGY_VERSION_TIMEOUT_MS);
     observed = await read(agyLimit);
   }
-  if (useCache && observed.version && !observed.failure) writeCachedVersion(id, fingerprint, observed, env);
+  if (useCache && (observed.version || observed.failure)) writeCachedVersion(id, fingerprint, observed, env, now);
   return observed;
 }
 
@@ -892,7 +915,7 @@ export async function inspectAgents({ probe = runProcess, env = process.env, ids
     }
     return item;
   }));
-  return { agents, evidence: 'Version and login probes only; actual execution requires a completed run' };
+  return { agents, observedAt: new Date().toISOString(), evidence: 'Version and login probes only; actual execution requires a completed run' };
 }
 
 export async function dispatchAgent(request, options) {

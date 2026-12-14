@@ -110,7 +110,7 @@ export const DEFAULT_BREAKER_LIMITS = Object.freeze({
   maxInternalRunsPer15m: 5,
   maxDispatchesPer15m: 8,
   maxHourlyTokenBurn: 1_500_000,
-  maxWeeklyUsagePercent: 60,
+  maxWeeklyUsagePercent: null,
 });
 
 export async function notifyAlert({ title = 'Metaharness', message = '', severity = 'info', eventId, dryRun = false,
@@ -266,7 +266,7 @@ export async function checkAlerts({ quotas = {}, threshold = 70, dryRun = false,
             candidates.push({
               title: `Metaharness: agy (${bucket.label}) is at ${used}%`,
               message: `Measured usage on agy ${bucket.label} is above ${threshold}%.`,
-              severity: 'warning', eventId: `meta-harness-usage-agy-${bucket.key}-${new Date().toISOString().slice(0, 10)}`,
+              severity: used >= 80 ? 'critical' : 'warning', eventId: `meta-harness-usage-agy-${bucket.key}-${new Date().toISOString().slice(0, 10)}`,
             });
           }
         }
@@ -275,7 +275,7 @@ export async function checkAlerts({ quotas = {}, threshold = 70, dryRun = false,
     }
     if (typeof quota?.usagePercent === 'number' && quota.usagePercent > threshold && quota.billingModel !== 'local') candidates.push({
       title: `Metaharness: ${id} is at ${quota.usagePercent}%`, message: `Measured usage on ${id} is above ${threshold}%.`,
-      severity: 'warning', eventId: `meta-harness-usage-${id}-${new Date().toISOString().slice(0, 10)}`,
+      severity: quota.usagePercent >= 80 ? 'critical' : 'warning', eventId: `meta-harness-usage-${id}-${new Date().toISOString().slice(0, 10)}`,
     });
   }
   const breaker = evaluateRunawayBreakers({ analytics: analytics ?? await readBreakerUsage() });

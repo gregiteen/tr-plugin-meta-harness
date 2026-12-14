@@ -1,25 +1,26 @@
 ## Token burn safeguards & execution governance architecture — December 14, 2026
 
-1. **Circuit breaker & weekly quota guard (`src/alerts.mjs`, `src/included-usage.mjs`, `src/usage-queue.mjs`)**:
-   - Tighten `DEFAULT_BREAKER_LIMITS` to `{ maxInternalRunsPer15m: 5, maxDispatchesPer15m: 8, maxHourlyTokenBurn: 1_500_000 }`.
-   - Enforce a weekly quota hard-stop (`maxWeeklyUsagePercent`, default `60%` for automatic/background/retry dispatches) in the admission/drain path so weekly allowance cannot be drained by runaway retries.
-   - Stop suppressing `>= 80%` quota alerts in `checkAlerts()` / alert dispatch.
-2. **Queue deduplication & blocked-workspace guard (`src/usage-queue.mjs`, `src/orchestrator.mjs`)**:
-   - Compute a normalized fingerprint `dedupeKey(workspace, task)` (canonical repo path + normalized task text) on enqueue.
-   - If an active (`running` or `waiting`) job with the same `dedupeKey` already exists, coalesce/return the existing job ID instead of appending a duplicate queue row.
+1. **Circuit breaker, harness enable/disable & live quota guard (`src/alerts.mjs`, `src/included-usage.mjs`, `src/usage-queue.mjs`)**:
+   - Tighten `DEFAULT_BREAKER_LIMITS` to `{ maxInternalRunsPer15m: 5, maxDispatchesPer15m: 8, maxHourlyTokenBurn: 1_500_000, maxWeeklyUsagePercent: null }` (no 60% weekly hard-stop).
+   - Provide `total-recall meta-harness harness enable|disable|list` persisted in SSSS (and in each `tr-plugin-<harness>` plugin's SSSS state), defaulting to `agy` ON/primary, `codex` OFF, `claude` OFF (stale `claudePlan`/`claudeToken` cleared).
+   - Query OpenRouter credits and `agy`/`codex` quotas live automatically (never hardcoded); never classify slow `agy` startup timeouts as `needs_auth`; never suppress `>= 80%` quota alerts.
+2. **Pre-submit instant-return dedup, bounded discrete tasks & blocked-workspace guard (`src/usage-queue.mjs`, `src/orchestrator.mjs`)**:
+   - At the top of `orchestrate`, check running, waiting, and 30m-recent completed jobs by `(workspace, normalizedTask)` and return the existing job ID immediately (`deduplicated: true`) instead of launching or enqueueing a duplicate.
+   - Enforce `assertBoundedDiscreteTask()` (reject ≥2 unrelated repos without `--peer-workspaces` and reject unbounded/multi-phase prompts).
    - Refuse blocked workspaces (`moogie_crm`) at submission and enqueue boundaries.
-3. **Process-group termination (`src/control.mjs` / `src/termination.mjs`)**:
-   - On `cancel`, send `SIGTERM` to the job PID / process group, poll for up to 10s, and escalate to `SIGKILL` if the process is still alive so hung workers cannot burn tokens for 60s+ and survive cancellation.
+3. **Process-group termination, zero leftover worktrees & orphan job reconciliation (`src/jobs.mjs`, `src/worktree.mjs`, `src/maintenance.mjs`)**:
+   - On `cancel`, send `SIGTERM` to the job PID / process group, poll for up to 10s, and escalate to `SIGKILL`.
+   - Incomplete tasks commit WIP, resume/repair on branch until verified and merged to `main`, and always remove worktrees on exit; dead-PID zombie jobs are automatically reconciled on startup/maintenance.
 4. **Repairable landing gates (`src/closeout.mjs`, `src/orchestrator.mjs`)**:
    - Distinguish non-repairable policy blocks from repairable landing gate failures (e.g., `dist-freshness` / `memory-package` / fixable test failures) so the orchestrator routes a bounded repair attempt on the retained branch instead of discarding completed work with `recoverable: false`.
 5. **Rule & Project Manager governance (Total Recall vault + `tr-plugin-project-manager`)**:
    - Supersede the blanket "Chat must never edit source directly" rule with a tiered policy: direct execution for small/in-context/single-file/landing tasks; Metaharness for genuinely isolated/heavy single-repo work (max 1 repo / 1 bounded objective per job).
    - Enforce Project Manager tracker + Action Log updates across all non-trivial tasks via `total-recall project-manager log`.
-6. **Pre-Resume System Optimizations (Context, Preflight, Hooks & Metaharness — `MH-OPT-01`..`06`)**:
-   - **Shared Fleet Quota & Pre-Spawn Guard (`src/included-usage.mjs`, `src/alerts.mjs`, `src/router.mjs`)**: Persist a timestamped fleet quota snapshot (Codex weekly/5h windows) readable across Mesh nodes; cache `quota` probes for `60s` and skip `blocked`/`not_installed` harnesses unless `--all`; fail fast before spawning when no eligible harness is authenticated and under the 60% weekly cap.
-   - **Active/Recent Dedup, Sizing & Retry Cap (`src/usage-queue.mjs`, `src/orchestrator.mjs`)**: Enforce 1-repo / 1-objective sizing unless `--cross-repo`; check active + 30m-recent completed jobs in `normalizedTaskKey()`; cap `usage-retry` at 2 attempts.
+6. **Pre-Resume System Optimizations & Per-Harness Plugin Sole Ownership (`Phase A–C`)**:
+   - **Shared Fleet Quota & Pre-Spawn Guard (`src/included-usage.mjs`, `src/alerts.mjs`, `src/router.mjs`)**: Persist a timestamped fleet quota snapshot readable across Mesh nodes; cache `quota` probes for `60s` and skip `blocked`/`not_installed` harnesses unless `--all`; fail fast before spawning when no enabled harness is ready.
    - **One-Shot CLI & Preflight Speed (`total-recall/src/core/vault-cache.mjs`, `preflight-receipt.mjs`, `rule-contradiction.mjs`)**: Start `fs.watch` only when `TR_LONG_LIVED=1`; raise `CALLER_WINDOW_MS` to `60s` and `DEFAULT_MAX_AGE_MS` to `2h` (invalidating on `rules_hash` / compaction / new task); allow deterministic local contradiction check when included-plan breaker is tripped; action-scope universal rules (`<1,800` tokens for `read,edit,test`).
-   - **Hook Accuracy & Plugin Runner Timeouts (`total-recall/src/core/preflight-gate.mjs`, `plugin-runner`, `tr-plugin-deploy`)**: Honor `-C <repo>` in `total-recall git grep` and quoted remote `mesh exec` strings; scope Rule 7 skill gates to skill-owned commands; match plugin subcommand `timeout_ms` past leading flags (e.g. `-C <repo> push` → `600000ms`); set deploy release timeout to `1200000ms`.
+   - **Hook Accuracy & Plugin Runner Timeouts (`total-recall/src/core/preflight-gate.mjs`, `plugin-runner`, `tr-plugin-deploy`)**: Honor `-C <repo>` in `total-recall git grep`, quoted remote `mesh exec` strings, and `env -C <dir>` in `callerArguments()`; scope Rule 7 skill gates to skill-owned commands; match plugin subcommand `timeout_ms` past leading flags (e.g. `-C <repo> push` → `600000ms`); set deploy release timeout to `1200000ms`.
+   - **Per-Harness Plugin Cutover & Core Purge**: Each `tr-plugin-<harness>` owns its enabled/status/plan/quota SSSS state and execution/gate/connect/docs provider; Metaharness calls them exclusively via `src/harness-providers.mjs`; legacy built-in harness code in `total-recall` core and `tr-plugin-meta-harness` is deleted after fleet publish/install.
 
 ## Per-harness plugin contract & dynamic discovery — December 14, 2026
 

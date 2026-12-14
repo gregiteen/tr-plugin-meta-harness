@@ -32,7 +32,8 @@ import { manualOrchestrationRefusal, readMetaharnessConfiguration } from './conf
 import { readCapacityStatus, readFleetCapacity } from './capacity.mjs';
 import { requestRoutingSelection } from './routing-decision.mjs';
 import { startOrchestrationJob, checkpointOrchestrationJob, finishOrchestrationJob,
-  canInspectContinuation, retryableDecisionOutcome, retainedAttempts } from './usage-queue.mjs';
+  canInspectContinuation, retryableDecisionOutcome, retainedAttempts,
+  assertWorkspaceAllowed, assertBoundedDiscreteTask, findMatchingActiveOrRecentJob } from './usage-queue.mjs';
 
 const PLAN_GOAL = 'Return a valid task plan with titled subtasks and dependency IDs. The orchestrator will execute the plan.';
 const RETRYABLE_PLANNING = new Set(['admission-unavailable', 'agent', 'circuit-breaker', 'goal', 'lost', 'not-ready', 'process', 'quota', 'schema', 'workspace-unborn']);
@@ -495,10 +496,37 @@ export async function orchestrateGoal(goal, options = {}) {
       error: `Metaharness refuses to orchestrate tasks targeting its own repository (${SELF_REPO_ROOT}).`,
     };
   }
+  const targetWorkspace = path.resolve(options.cwd || process.cwd());
+  try {
+    assertWorkspaceAllowed(targetWorkspace);
+    assertBoundedDiscreteTask(goal, options);
+  } catch (error) {
+    return {
+      ok: false,
+      mode: 'orchestrate',
+      failureKind: 'scope-rejected',
+      launchPrevented: true,
+      recoverable: false,
+      error: error.message,
+    };
+  }
   const id = options.orchestrationId;
   // Planning also dispatches internally, so every orchestration entry runs inside the orchestrator context.
   if (!id || options.execute !== true) return runInOrchestratorContext(() => runOrchestration(goal, options));
   if (!options.retry) {
+    const existing = await findMatchingActiveOrRecentJob(targetWorkspace, goal, { excludeId: id });
+    if (existing) {
+      return {
+        ok: true,
+        mode: 'orchestrate',
+        deduplicated: true,
+        launchPrevented: true,
+        job: existing.id,
+        existingJob: existing,
+        status: existing.status,
+        message: `Existing ${existing.status} job ${existing.id} already covers this workspace and task.`,
+      };
+    }
     const { cwd, node, timeoutMs, gate, gateOptions, allowUnknownAuth, allowSameFamily, autoReview, model, orchestrator, placement } = options;
     await startOrchestrationJob(id, goal, path.resolve(cwd || process.cwd()), {
       ...sessionOptions(options), node, timeoutMs, gate, gateOptions, allowUnknownAuth, allowSameFamily, autoReview, model, orchestrator,

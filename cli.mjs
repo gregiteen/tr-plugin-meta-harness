@@ -648,7 +648,7 @@ async function runOperation(argv, { background = false, preparedDispatch, origin
   else if (operation === 'quota') {
     const node = value('--node') || 'local';
     const { operatorUsageResets } = await import('./src/included-usage.mjs');
-    result = await inspectQuotas({ node, ...(node === 'local' ? { operatorResets: await operatorUsageResets() } : {}) });
+    result = await inspectQuotas({ node, all: has('--all'), fresh: has('--fresh'), ...(node === 'local' ? { operatorResets: await operatorUsageResets() } : {}) });
   }
   else if (operation === 'configuration') {
     const { readMetaharnessConfiguration, saveMetaharnessConfiguration } = await import('./src/configuration.mjs');
@@ -690,10 +690,23 @@ async function runOperation(argv, { background = false, preparedDispatch, origin
     const { bindOpenRouter } = await import('./src/included-usage.mjs');
     result = await bindOpenRouter(positional[0], positional[1], value('--model'));
   }
-  else if (['included-status', 'included-enforce', 'included-bind-claude', 'included-bind-claude-plan', 'included-bind-claude-token', 'included-bind-agy'].includes(operation)) {
+  else if (operation === 'harness') {
+    const usage = await import('./src/included-usage.mjs');
+    const action = (positional[0] || 'list').toLowerCase();
+    if (action === 'list' || action === 'status') {
+      result = await usage.listHarnessStates();
+    } else if (action === 'enable' || action === 'disable') {
+      if (!positional[1]) throw new Error(`Usage: total-recall meta-harness harness ${action} <harness-id> [--json]`);
+      result = await usage.setHarnessEnabled(positional[1], action === 'enable');
+    } else {
+      throw new Error(`Unsupported harness action "${action}". Use list, enable <id>, or disable <id>.`);
+    }
+  }
+  else if (['included-status', 'included-enforce', 'included-bind-claude', 'included-bind-claude-plan', 'included-bind-claude-token', 'included-unbind-claude', 'included-bind-agy'].includes(operation)) {
     const usage = await import('./src/included-usage.mjs');
     if (operation === 'included-status') result = await usage.includedUsageStatus({ probe: has('--probe') });
     else if (operation === 'included-bind-agy') result = await usage.bindAgyPlan();
+    else if (operation === 'included-unbind-claude') result = await usage.unbindClaude({ disable: !has('--keep-enabled') });
     else if (operation === 'included-enforce') result = await usage.enforceIncludedUsage();
     else if (operation === 'included-bind-claude-token') result = await usage.bindClaudeToken({ keyName: value('--key') || 'CLAUDE_CODE_OAUTH_TOKEN' });
     else {
@@ -1011,7 +1024,15 @@ async function runOperation(argv, { background = false, preparedDispatch, origin
     if (selected>=0 && (!args[selected+1] || args[selected+1].startsWith('-'))) throw new Error('--agent requires an adapter identifier');
     const options = selected>=0 ? {agent:args[selected+1]} : {};
     if(operation==='maintenance') {
-      if (args.includes('--branches')) {
+      if (args.includes('--worktrees')) {
+        const { pruneAbandonedWorktrees } = await import('./src/worktree.mjs');
+        const { reconcileQueueJobs } = await import('./src/usage-queue.mjs');
+        const worktrees = pruneAbandonedWorktrees({ dryRun: has('--dry-run') });
+        const orphans = has('--dry-run') ? { ok: true, dryRun: true } : { ok: true, reconciled: (await reconcileQueueJobs()).length };
+        result = { ok: worktrees.ok && orphans.ok, worktrees, orphans };
+        if (!result.ok) process.exitCode = 1;
+      }
+      else if (args.includes('--branches')) {
         const allowed = new Set(['--branches', '--apply', '--dry-run', '--root', '--repo', '--detail', '--table', '--missing', '--land', '--json']);
         if (!has('--branches') || positional.length || args.slice(1).some(arg => arg.startsWith('--') && !allowed.has(arg))) {
           throw new Error('Use only the declared branch maintenance flags.');

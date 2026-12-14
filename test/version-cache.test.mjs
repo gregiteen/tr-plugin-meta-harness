@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { probeInstalledVersion } from '../src/worker.mjs';
+import { probeInstalledVersion, HARNESS_VERSION_FAILURE_TTL_MS } from '../src/worker.mjs';
 
 test('probeInstalledVersion caches verified versions by binary fingerprint and invalidates when binary changes', async t => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mh-ver-cache-'));
@@ -41,4 +41,35 @@ test('probeInstalledVersion caches verified versions by binary fingerprint and i
   assert.equal(fourth.version, '2.0.0');
   assert.equal(fourth.cached, undefined);
   assert.equal(fs.readFileSync(counter, 'utf8').trim().split('\n').length, 3);
+});
+
+test('probeInstalledVersion negative-caches version probe failures with bounded TTL', async t => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mh-ver-neg-cache-'));
+  t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+  const bin = path.join(tmp, 'slow-cli');
+  const counter = path.join(tmp, 'calls.txt');
+  fs.writeFileSync(bin, `#!/bin/sh\necho x >> "${counter}"\nsleep 2\n`, { mode: 0o755 });
+  const env = { ...process.env, TR_SECRETS_BRAIN: path.join(tmp, 'brain') };
+  let clock = 1_700_000_000_000;
+  const now = () => clock;
+
+  const first = await probeInstalledVersion('slow-cache-test', bin, { env, timeoutMs: 150, now });
+  assert.equal(first.version, null);
+  assert.equal(first.failure, 'timeout');
+  assert.equal(fs.readFileSync(counter, 'utf8').trim().split('\n').length, 1);
+
+  // Within TTL, returns cached failure immediately without spawning binary
+  clock += 1000;
+  const second = await probeInstalledVersion('slow-cache-test', bin, { env, timeoutMs: 150, now });
+  assert.equal(second.version, null);
+  assert.equal(second.failure, 'timeout');
+  assert.equal(second.cached, true);
+  assert.equal(fs.readFileSync(counter, 'utf8').trim().split('\n').length, 1);
+
+  // After TTL expires, re-probes
+  clock += HARNESS_VERSION_FAILURE_TTL_MS + 1000;
+  const third = await probeInstalledVersion('slow-cache-test', bin, { env, timeoutMs: 150, now });
+  assert.equal(third.failure, 'timeout');
+  assert.equal(third.cached, undefined);
+  assert.equal(fs.readFileSync(counter, 'utf8').trim().split('\n').length, 2);
 });

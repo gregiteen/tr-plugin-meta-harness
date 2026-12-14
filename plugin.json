@@ -39,7 +39,13 @@
         "name": "retryMaxAttempts",
         "label": "Maximum consecutive non-quota failures before a queued job stops retrying",
         "type": "number",
-        "default": 5
+        "default": 2
+      },
+      {
+        "name": "retryMaxQuotaHolds",
+        "label": "Maximum consecutive quota/capacity holds before a queued job stops retrying",
+        "type": "number",
+        "default": 3
       },
       {
         "name": "retryBackoffBaseMinutes",
@@ -157,6 +163,33 @@
         "effect": "read",
         "output": "json",
         "terminal_only": true,
+        "args": []
+      },
+      {
+        "name": "harness",
+        "description": "List, enable, or disable harnesses for Metaharness routing and admission",
+        "effect": "write",
+        "output": "json",
+        "args": [
+          {
+            "name": "action",
+            "type": "string",
+            "positional": true,
+            "label": "Action (list | enable | disable)"
+          },
+          {
+            "name": "harness",
+            "type": "string",
+            "positional": true,
+            "label": "Harness ID (e.g. agy, codex, claude, dsh)"
+          }
+        ]
+      },
+      {
+        "name": "included-unbind-claude",
+        "description": "Clear stale Claude subscription/plan/token bindings and disable Claude routing",
+        "effect": "write",
+        "output": "json",
         "args": []
       },
       {
