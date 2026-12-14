@@ -1,3 +1,14 @@
+## Token burn emergency & execution governance plan — December 14, 2026
+
+| Order | Work | Exit evidence |
+| --- | --- | --- |
+| 1 | **MH-BURN-01 (Emergency containment & queue purge).** Stop daemons across all mesh nodes (`macmini`, `cloud`, `gregs-macbook-pro`), stop Project Manager background reconciliation, kill all active jobs, and cancel all 32 waiting queue jobs. | 0 active sessions, 0 waiting jobs on Mac mini & Cloud, daemons stopped, PM stopped. |
+| 2 | **MH-BURN-02 (Total Recall rule overhaul & `moogie_crm` retirement).** Supersede blanket "everything through Metaharness" rules with tiered direct-vs-Metaharness policy (max 1 repo / 1 bounded objective per job) and mandatory Project Manager + Action Log compliance; reinforce `no-work-on-moogie-crm`. | New/updated rules recorded in global Total Recall vault via CLI and verified via `total-recall rules verify`. |
+| 3 | **MH-BURN-03 (Tighter circuit breaker, weekly quota gate & un-suppressed alerts).** Lower `DEFAULT_BREAKER_LIMITS` (`1.5M/hr`, `8/15m`, `5 internal/15m`), add weekly quota hard-stop (`60%` default for background/retry dispatches), and ensure `>=80%` alerts are not suppressed. | Unit tests in `test/alert-sink.test.mjs` / `test/breaker-launch-count.test.mjs` / `test/included-usage.test.mjs` pass. |
+| 4 | **MH-BURN-04 (Enqueue deduplication, blocked-workspace guard & `cancel` SIGKILL escalation).** Deduplicate active/waiting jobs by `(workspace, normalized task)` and block `moogie_crm` in `src/usage-queue.mjs`; escalate `cancel` `SIGTERM` → `SIGKILL` after 10s grace in `src/control.mjs` / `src/termination.mjs`. | Unit tests in `test/queue-reorder.test.mjs` / `test/cancellation.test.mjs` pass; full `tr-plugin-meta-harness` suite passes. |
+| 5 | **MH-BURN-05 (Repairable landing gate handling).** Prevent landing gate failures on fixable checks (like missing `dist`) from discarding completed worker branches as unrecoverable. | Unit test in `test/closeout.test.mjs` / `test/gate-repair-owner.test.mjs` passes. |
+| 6 | **MH-BURN-06 (Worktree/branch audit & direct execution of real open fixes).** Audit all lingering worktrees and `meta-harness/*` branches (`maintenance --branches`); directly finish `tr-plugin-auth` (`--remove-dead` removal), `portfolio-site` (`5cc2078b` Publisher fix + blog article verification), manual `HANDOFF.md` cleanups (`dd`, `festech.live`, `portfolio-site`), and remaining verified-open Group D/E items — updating each repo's Project Manager tracker & Action Log. | Every valuable commit landed, orphaned worktrees removed, each repo's `PROJECT_TRACKER.md` + Action Log updated, and full gates passing before daemons are re-enabled. |
+
 ## Per-harness plugin migration plan — December 14, 2026
 
 | Order | Work | Exit evidence |

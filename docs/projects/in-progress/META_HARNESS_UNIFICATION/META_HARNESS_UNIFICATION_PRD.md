@@ -1,3 +1,16 @@
+## Token burn safeguards & execution governance requirements — December 14, 2026
+
+These requirements follow [the December 14 token burn audit](META_HARNESS_UNIFICATION_AUDIT.md#token-burn-emergency--execution-governance-audit--december-14-2026-2105-utc) and Greg's explicit operator directives.
+
+| Requirement | Acceptance |
+| --- | --- |
+| R-DEC14-04 — Tiered Direct vs. Metaharness execution policy | Total Recall rules explicitly allow agents with loaded context to execute small, focused, single-repo fixes, doc cleanups, config edits, and retained-branch landings directly (with full Project Manager + verification compliance). Metaharness is reserved for genuinely heavy, isolated, or background work, capped at **1 repo / 1 bounded objective per job** (no multi-repo 4–5 plugin batches). |
+| R-DEC14-05 — Enforced Project Manager intake & doc updates | All non-trivial changes (direct or Metaharness) resolve their owning Project Manager project first and update its `PROJECT_TRACKER.md` + Action Log (and `AUDIT`/`PRD`/`ARCHITECTURE`/`DEVELOPMENT_PLAN` when scope/design changes). |
+| R-DEC14-06 — Enqueue deduplication & blocked-workspace enforcement | `usage-queue.mjs` rejects or coalesces duplicate active/waiting jobs for the same `(workspace, normalized task)` instead of stacking copies, and refuses blocked workspaces (such as `moogie_crm`) before enqueueing or launching. |
+| R-DEC14-07 — Tight circuit breaker, weekly quota hard-stop & un-suppressed alerts | `DEFAULT_BREAKER_LIMITS` enforce `maxHourlyTokenBurn <= 1_500_000`, `maxDispatchesPer15m <= 8`, `maxInternalRunsPer15m <= 5`. Background/retry dispatches halt automatically when measured weekly allowance `>= 60%`. Quota alerts `>= 80%` are never silently suppressed. |
+| R-DEC14-08 — Reliable `cancel` SIGKILL escalation | `meta-harness cancel <job>` sends `SIGTERM`, waits a bounded grace period (<= 10s), and escalates to `SIGKILL` on the process group so stuck workers terminate reliably and cannot keep burning tokens. |
+| R-DEC14-09 — Repairable landing gate handling & zero lost work | Repairable landing gate failures (e.g. missing gitignored build outputs or fixable lint/test issues) trigger bounded repair instead of discarding 30+ minute runs as unrecoverable. All retained worktrees and `meta-harness/*` branches are audited so valuable commits (`5cc2078b`, etc.) are landed before any branch/worktree cleanup. |
+
 ## Per-harness plugin requirements — December 14, 2026
 
 These requirements follow [the December 14 audit](META_HARNESS_UNIFICATION_AUDIT.md#per-harness-plugin--integration-audit--december-14-2026) and Greg's architectural decision (`per-harness-plugins-architecture`).

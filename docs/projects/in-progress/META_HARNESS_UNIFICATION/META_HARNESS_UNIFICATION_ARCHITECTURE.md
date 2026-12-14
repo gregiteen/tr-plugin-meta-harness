@@ -1,3 +1,21 @@
+## Token burn safeguards & execution governance architecture — December 14, 2026
+
+1. **Circuit breaker & weekly quota guard (`src/alerts.mjs`, `src/included-usage.mjs`, `src/usage-queue.mjs`)**:
+   - Tighten `DEFAULT_BREAKER_LIMITS` to `{ maxInternalRunsPer15m: 5, maxDispatchesPer15m: 8, maxHourlyTokenBurn: 1_500_000 }`.
+   - Enforce a weekly quota hard-stop (`maxWeeklyUsagePercent`, default `60%` for automatic/background/retry dispatches) in the admission/drain path so weekly allowance cannot be drained by runaway retries.
+   - Stop suppressing `>= 80%` quota alerts in `checkAlerts()` / alert dispatch.
+2. **Queue deduplication & blocked-workspace guard (`src/usage-queue.mjs`, `src/orchestrator.mjs`)**:
+   - Compute a normalized fingerprint `dedupeKey(workspace, task)` (canonical repo path + normalized task text) on enqueue.
+   - If an active (`running` or `waiting`) job with the same `dedupeKey` already exists, coalesce/return the existing job ID instead of appending a duplicate queue row.
+   - Refuse blocked workspaces (`moogie_crm`) at submission and enqueue boundaries.
+3. **Process-group termination (`src/control.mjs` / `src/termination.mjs`)**:
+   - On `cancel`, send `SIGTERM` to the job PID / process group, poll for up to 10s, and escalate to `SIGKILL` if the process is still alive so hung workers cannot burn tokens for 60s+ and survive cancellation.
+4. **Repairable landing gates (`src/closeout.mjs`, `src/orchestrator.mjs`)**:
+   - Distinguish non-repairable policy blocks from repairable landing gate failures (e.g., `dist-freshness` / `memory-package` / fixable test failures) so the orchestrator routes a bounded repair attempt on the retained branch instead of discarding completed work with `recoverable: false`.
+5. **Rule & Project Manager governance (Total Recall vault + `tr-plugin-project-manager`)**:
+   - Supersede the blanket "Chat must never edit source directly" rule with a tiered policy: direct execution for small/in-context/single-file/landing tasks; Metaharness for genuinely isolated/heavy single-repo work (max 1 repo / 1 bounded objective per job).
+   - Enforce Project Manager tracker + Action Log updates across all non-trivial tasks.
+
 ## Per-harness plugin contract & dynamic discovery — December 14, 2026
 
 To eliminate the 3–4 way duplication across `total-recall/src/cli/connect.mjs`, `tr-plugin-meta-harness/src/worker.mjs`, `tr-plugin-meta-harness/src/gate-adapters/`, and existing `tr-plugin-*` repos — and to give every harness its own SSSS storage for user preferences and workflows — each harness plugin implements one contract:

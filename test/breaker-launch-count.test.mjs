@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { readMetaharnessJobs, evaluateRunawayBreakers } from '../src/alerts.mjs';
+import { assertWorkspaceAllowed, holdHostJob, hostAdmissionJob } from '../src/usage-queue.mjs';
 import { createProgress } from '../src/worker.mjs';
 
 function jobsDir(t) {
@@ -35,11 +36,35 @@ test('a job counts its agent launches once; the job record and mirrored starts a
   assert.equal(byId['job-b-stage0'], 1);
 });
 
-test('eight internal launches do not trip the limit of fifteen', t => {
+test('five internal launches do not trip the limit of five, while six do', t => {
   const dir = jobsDir(t);
-  for (let i = 0; i < 8; i += 1) internalJob(dir, `job-${i}`);
-  const check = evaluateRunawayBreakers({ analytics: { observedAt: new Date().toISOString(), jobs: readMetaharnessJobs({ dir }), rolling: { sessions: [] } } });
-  assert.equal(check.reasons.length, 0, check.reasons.join('; '));
+  for (let i = 0; i < 5; i += 1) internalJob(dir, `job-${i}`);
+  const okCheck = evaluateRunawayBreakers({ analytics: { observedAt: new Date().toISOString(), jobs: readMetaharnessJobs({ dir }), rolling: { sessions: [] } } });
+  assert.equal(okCheck.reasons.length, 0, okCheck.reasons.join('; '));
+  internalJob(dir, 'job-5');
+  const trippedCheck = evaluateRunawayBreakers({ analytics: { observedAt: new Date().toISOString(), jobs: readMetaharnessJobs({ dir }), rolling: { sessions: [] } } });
+  assert.equal(trippedCheck.tripped, true);
+  assert.match(trippedCheck.reasons[0], /internal runs in 15m \(6\) exceeded limit \(5\)/);
+});
+
+test('weekly subscription usage at or above 60% trips the circuit breaker', () => {
+  const check = evaluateRunawayBreakers({
+    analytics: { observedAt: new Date().toISOString(), jobs: [], rolling: { sessions: [] }, weeklyUsedPercent: 60 },
+  });
+  assert.equal(check.tripped, true);
+  assert.match(check.reasons[0], /weekly subscription usage \(60%\) reached hard-stop limit \(60%\)/);
+});
+
+test('moogie_crm workspace is blocked and duplicate held jobs coalesce instead of stacking', async () => {
+  assert.throws(() => assertWorkspaceAllowed('/tmp/moogie_crm'), /permanently excluded/);
+  const capacity = { verdict: 'hold', reasons: ['managed-job-limit'], runningManagedJobs: 3 };
+  const first = await holdHostJob({ id: 'dedupe-job-1', task: 'Fix widget alignment', workspace: '/tmp/example-repo', replay: { kind: 'orchestrate' } }, capacity);
+  const second = await holdHostJob({ id: 'dedupe-job-2', task: 'Fix   widget   alignment', workspace: '/tmp/example-repo', replay: { kind: 'orchestrate' } }, capacity);
+  assert.equal(first.held, true);
+  assert.equal(second.deduplicated, true);
+  assert.equal(second.existingJob, 'dedupe-job-1');
+  assert.ok(await hostAdmissionJob('dedupe-job-1'));
+  assert.equal(await hostAdmissionJob('dedupe-job-2'), null);
 });
 
 test('a CLI run that fails before launching an agent is not counted', t => {

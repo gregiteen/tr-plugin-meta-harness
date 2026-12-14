@@ -196,7 +196,23 @@ function expiredLessonResult(job) {
   return { ok: false, cancelled: true, failureKind: job.reason, error: job.lastError, job: publicJob(job) };
 }
 
+const BLOCKED_WORKSPACES = new Set(['moogie_crm']);
+
+export function assertWorkspaceAllowed(workspace) {
+  const base = path.basename(path.resolve(String(workspace || ''))).toLowerCase();
+  if (BLOCKED_WORKSPACES.has(base)) {
+    throw new Error(`Workspace ${base} is permanently excluded by operator policy (no-work-on-moogie-crm).`);
+  }
+}
+
+export function normalizedTaskKey(workspace, task) {
+  const resolved = path.resolve(String(workspace || ''));
+  const normalized = String(task || '').replace(/\s+/g, ' ').trim().toLowerCase().slice(0, 240);
+  return `${resolved}::${normalized}`;
+}
+
 export async function startOrchestrationJob(id, task, workspace, controls) {
+  assertWorkspaceAllowed(workspace);
   const receipt = exactJob(id)?.record;
   const title = receipt?.explicitTitle ? receipt.title : undefined;
   return mutateQueue(jobs => {
@@ -220,9 +236,15 @@ export async function startOrchestrationJob(id, task, workspace, controls) {
 }
 
 export async function holdHostJob({ id, task, title, workspace, replay, lesson, priority }, capacity) {
+  assertWorkspaceAllowed(workspace);
   const outcome = heldForCapacity(id, capacity);
+  const key = normalizedTaskKey(workspace, task);
   return mutateQueue(jobs => {
     if (jobs.some(job => job.id === id)) throw new Error('The held job already exists.');
+    const duplicate = jobs.find(job => (job.status === 'waiting' || job.status === 'running') && normalizedTaskKey(job.workspace, job.task) === key);
+    if (duplicate) {
+      return { ...heldForCapacity(duplicate.id, capacity), deduplicated: true, existingJob: duplicate.id };
+    }
     jobs.push({ id, task, workspace, role: replay.kind === 'orchestrate' ? 'Orchestrator' : 'Capacity',
       ...(title ? { title: summarizeTaskTitle(title, { explicit: true }) } : {}),
       status: 'waiting', attempts: 0, needsReview: false, queuedAt: new Date().toISOString(),

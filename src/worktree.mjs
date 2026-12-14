@@ -110,6 +110,12 @@ export function linkDependencies(cwd, directory) {
   const quality = path.join(root, '.agent/skills/code-quality');
   const target = path.join(directory, '.agent/skills/code-quality');
   if (fs.existsSync(quality) && !fs.existsSync(target)) fs.cpSync(quality, target, { recursive: true, filter: source => !source.includes(`${path.sep}reports`) });
+  // Copy gitignored frontend/dist into landing worktrees so dist-freshness gates do not reject clean commits.
+  const frontendDist = path.join(root, 'frontend', 'dist');
+  const targetDist = path.join(directory, 'frontend', 'dist');
+  if (fs.existsSync(frontendDist) && !fs.existsSync(targetDist) && !git(cwd, ['ls-files', '--', 'frontend/dist']).stdout.trim()) {
+    fs.cpSync(frontendDist, targetDist, { recursive: true });
+  }
 }
 /**
  * Give an agent's checkout its own dependencies before it starts (A-109). A link would let an
