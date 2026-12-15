@@ -61,8 +61,15 @@ test('weekly subscription usage has no default 60% hard stop, and trips only whe
   assert.match(configuredCheck.reasons[0], /weekly subscription usage \(60%\) reached hard-stop limit \(60%\)/);
 });
 
-test('moogie_crm workspace is blocked and duplicate held jobs coalesce instead of stacking', async () => {
-  assert.throws(() => assertWorkspaceAllowed('/tmp/moogie_crm'), /permanently excluded/);
+test('blocked workspace is rejected and duplicate held jobs coalesce instead of stacking', async () => {
+  const prev = process.env.TR_BLOCKED_WORKSPACES;
+  process.env.TR_BLOCKED_WORKSPACES = 'blocked_demo';
+  try {
+    assert.throws(() => assertWorkspaceAllowed('/tmp/blocked_demo'), /excluded by operator policy/);
+  } finally {
+    if (prev === undefined) delete process.env.TR_BLOCKED_WORKSPACES;
+    else process.env.TR_BLOCKED_WORKSPACES = prev;
+  }
   const capacity = { verdict: 'hold', reasons: ['managed-job-limit'], runningManagedJobs: 3 };
   const first = await holdHostJob({ id: 'dedupe-job-1', task: 'Fix widget alignment', workspace: '/tmp/example-repo', replay: { kind: 'orchestrate' } }, capacity);
   const second = await holdHostJob({ id: 'dedupe-job-2', task: 'Fix   widget   alignment', workspace: '/tmp/example-repo', replay: { kind: 'orchestrate' } }, capacity);

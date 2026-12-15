@@ -25,7 +25,14 @@ test('assertBoundedDiscreteTask rejects multi-repo batches and multi-phase promp
   assert.doesNotThrow(() => assertBoundedDiscreteTask('Update tr-plugin-agy and tr-plugin-codex together', { peerWorkspaces: ['/tmp/a'] }));
   assert.doesNotThrow(() => assertBoundedDiscreteTask('Update tr-plugin-agy only'));
   assert.throws(() => assertBoundedDiscreteTask('Run Phase 1, Phase 2, and Phase 3 across all repos'), /Unbounded multi-phase/);
-  assert.throws(() => assertWorkspaceAllowed('/Users/test/moogie_crm'), /permanently excluded/);
+  const prev = process.env.TR_BLOCKED_WORKSPACES;
+  process.env.TR_BLOCKED_WORKSPACES = 'blocked_demo';
+  try {
+    assert.throws(() => assertWorkspaceAllowed('/Users/test/blocked_demo'), /excluded by operator policy/);
+  } finally {
+    if (prev === undefined) delete process.env.TR_BLOCKED_WORKSPACES;
+    else process.env.TR_BLOCKED_WORKSPACES = prev;
+  }
 });
 
 test('setHarnessEnabled, listHarnessStates, unbindClaude, and includedAdmission honor disabledHarnesses', async () => {
