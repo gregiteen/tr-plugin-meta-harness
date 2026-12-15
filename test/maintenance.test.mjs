@@ -38,6 +38,8 @@ test('setup places documentation, models and quota alerts by exact task command 
     assert.equal(task.placement, 'selected-node', task.command);
     assert.equal(nodes[task.command], 'fixture-node', task.command);
   }
+  assert.equal(manifest.tasks.find(task => task.command === 'maintenance')?.schedule, '0 4 * * 0');
+  assert.equal(manifest.tasks.find(task => task.command === 'maintenance --models')?.schedule, '0 3 * * 0');
   assert.equal(manifest.tasks.find(task => task.command === 'usage-drain')?.schedule, '*/30 * * * *');
   assert.equal(nodes['usage-drain'], undefined, 'a local queue is serviced on its owning node');
   assert.ok(!manifest.cli.subcommands.find(command => command.name === 'learn').args.some(arg => arg.flag === '--emit'));
