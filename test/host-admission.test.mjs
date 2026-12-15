@@ -334,8 +334,13 @@ test('the real runner holds at high load and drains the same request after load 
       }));
     assert.equal(lost.recoverable, true);
     assert.equal(lost.execution.remoteJob, activeId);
-    const active = await run('watch', [activeId, '--result']);
-    assert.equal(active.body.job.id, activeId);
+    let active;
+    for (let tries = 0; tries < 25; tries++) {
+      active = await run('watch', [activeId, '--result']);
+      if (active.body?.job) break;
+      await delay(100);
+    }
+    assert.equal(active.body.job.id, activeId, JSON.stringify(active));
     assert.equal(active.body.outcome, null);
     assert.equal(active.body.status.state, 'running');
     await watchViaMesh(activeId, { expire: true });
