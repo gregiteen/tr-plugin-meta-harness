@@ -80,24 +80,17 @@ test('a held auth failure backs off, leaves the drain until it is due, then fail
   const auth = { ok: false, failureKind: 'auth', error: 'token expired' };
   const replayHostDispatch = async () => auth;
   let now = NOW;
-  for (let failure = 1; failure <= 4; failure += 1) {
-    assert.deepEqual(await eligibleRetries(now, { notify }), ['auth-job'], `drain sees failure ${failure}`);
-    const result = await retryIncludedJob('auth-job', { replayHostDispatch, notify, now });
-    const [row] = queue().read([]);
-    assert.equal(row.failureCount, failure);
-    if (failure < 4) {
-      assert.equal(result.job.status, 'waiting');
-      assert.equal(sent.length, 0);
-      const delay = Date.parse(row.nextRetryAt) - now;
-      assert.equal(delay, 5 * 60_000 * 2 ** (failure - 1), 'default backoff doubles from five minutes');
-      assert.deepEqual(await eligibleRetries(now + delay - 1, { notify }), [], 'not eligible while backing off');
-      now += delay + 6 * 60_000;
-    }
-  }
-  const [last] = queue().read([]);
-  assert.equal(last.status, 'waiting');
-  assert.equal(last.failureCount, 4);
+  assert.deepEqual(await eligibleRetries(now, { notify }), ['auth-job'], 'drain sees failure 1');
+  const first = await retryIncludedJob('auth-job', { replayHostDispatch, notify, now });
+  const [row] = queue().read([]);
+  assert.equal(row.failureCount, 1);
+  assert.equal(first.job.status, 'waiting');
   assert.equal(sent.length, 0);
+  const delay = Date.parse(row.nextRetryAt) - now;
+  assert.equal(delay, 5 * 60_000, 'default backoff starts at five minutes');
+  assert.deepEqual(await eligibleRetries(now + delay - 1, { notify }), [], 'not eligible while backing off');
+  now += delay + 6 * 60_000;
+  assert.deepEqual(await eligibleRetries(now, { notify }), ['auth-job'], 'drain sees failure 2');
 });
 
 test('the default cap ends an auth loop in failed, alerts once with the exact cause, and leaves the drain empty', async () => {
@@ -113,15 +106,15 @@ test('the default cap ends an auth loop in failed, alerts once with the exact ca
   }
   const [row] = queue().read([]);
   assert.equal(row.status, 'failed');
-  assert.equal(row.failureCount, 5, 'default cap is five attempts, not 20-55');
-  assert.equal(row.attempts, 5);
+  assert.equal(row.failureCount, 2, 'default cap is two attempts');
+  assert.equal(row.attempts, 2);
   assert.equal(row.replay, null);
-  assert.match(row.lastError, /token expired \(stopped after 5 consecutive non-quota failures\)/);
+  assert.match(row.lastError, /token expired \(stopped after 2 consecutive non-quota failures\)/);
   assert.deepEqual(await eligibleRetries(now, { notify }), []);
   assert.equal(sent.length, 1);
   assert.equal(sent[0].failure, true);
   assert.equal(sent[0].eventId, 'meta-harness-retry-terminal-loop');
-  assert.match(sent[0].message, /stopped with auth: token expired \(stopped after 5/);
+  assert.match(sent[0].message, /stopped with auth: token expired \(stopped after 2/);
 });
 
 test('a non-held failure goes straight to failed with an alert naming the exact cause', async () => {
@@ -141,9 +134,9 @@ test('a recoverable orchestration failure is bounded and a version conflict is c
   const conflict = { ok: false, recoverable: true, failureKind: 'execution', error: 'Plugin state version conflict' };
   queue().write([running()]);
   let last;
-  for (let failure = 1; failure <= 5; failure += 1) {
+  for (let failure = 1; failure <= 2; failure += 1) {
     last = await finishOrchestrationJob('orch', conflict, { notify, now: NOW + failure });
-    if (failure < 5) {
+    if (failure < 2) {
       assert.equal(last.status, 'waiting');
       assert.equal(last.failureCount, failure);
       queue().write([{ ...queue().read([])[0], status: 'running', ownerPid: process.pid }]);
@@ -152,26 +145,28 @@ test('a recoverable orchestration failure is bounded and a version conflict is c
   assert.equal(last.status, 'failed');
   assert.equal(last.canRetry, false);
   assert.equal(sent.length, 1);
-  assert.match(sent[0].message, /Plugin state version conflict \(stopped after 5/);
+  assert.match(sent[0].message, /Plugin state version conflict \(stopped after 2/);
 });
 
-test('quota-queued work still waits in the durable queue and retries automatically', async () => {
+test('quota-queued work waits up to the quota hold cap and then fails cleanly with an alert', async () => {
   queue().write([dispatchJob('quota-job', { resetsAt: '2026-12-08T00:00:00Z' })]);
   const { sent, notify } = alerts();
   const quota = { ok: false, failureKind: 'quota', launchPrevented: true, resetsAt: '2026-12-08T00:00:00Z' };
   let now = NOW;
-  for (let round = 0; round < 12; round += 1) {
+  for (let round = 1; round <= 2; round += 1) {
     assert.deepEqual(await eligibleRetries(now, { notify }), ['quota-job']);
     const result = await retryIncludedJob('quota-job', { notify, now, replayHostDispatch: async () => quota,
       recoverDispatch: async (_request, held) => held });
     assert.equal(result.job.status, 'waiting');
     now += 3_600_000;
   }
+  const terminal = await retryIncludedJob('quota-job', { notify, now, replayHostDispatch: async () => quota,
+    recoverDispatch: async (_request, held) => held });
+  assert.equal(terminal.job.status, 'failed');
   const [row] = queue().read([]);
-  assert.equal(row.status, 'waiting');
-  assert.equal(row.failureCount, 0);
-  assert.equal(row.nextRetryAt, null);
-  assert.equal(row.attempts, 12);
-  assert.ok(row.replay);
-  assert.equal(sent.length, 0);
+  assert.equal(row.status, 'failed');
+  assert.equal(row.quotaHoldCount, 3);
+  assert.equal(row.attempts, 3);
+  assert.equal(sent.length, 1);
+  assert.match(row.lastError, /stopped after 3 consecutive quota\/capacity holds/);
 });

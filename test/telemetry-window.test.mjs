@@ -142,22 +142,22 @@ test('isolated Codex rollouts still count toward the background token breaker', 
 
 test('ephemeral internal jobs count by their job records: recent starts and reported usage', t => {
   const f = breakerFixture(t);
-  for (let index = 0; index < 15; index += 1) {
+  for (let index = 0; index < 5; index += 1) {
     f.job(`session-internal-${index}`, { internal: true, sessionId: `ephemeral-${index}`, usage: [
       { inputTokens: 20000, outputTokens: 500 }, { inputTokens: 35000, outputTokens: 1000 }, { kind: 'finish', inputTokens: 35000, outputTokens: 1000 },
     ] });
   }
   f.job('session-internal-old', { internal: true, startedMinutesAgo: 20, sessionId: 'ephemeral-old', usage: [{ kind: 'finish', inputTokens: 1000, outputTokens: 0, minutesAgo: 19 }] });
   let result = f.check();
-  assert.equal(result.metrics.internal15m, 15, 'a job started 20 minutes ago is outside the 15-minute window');
-  assert.equal(result.metrics.unloggedJobTokens1h, 15 * 36000 + 1000, 'cumulative snapshots are not summed');
+  assert.equal(result.metrics.internal15m, 5, 'a job started 20 minutes ago is outside the 15-minute window');
+  assert.equal(result.metrics.unloggedJobTokens1h, 5 * 36000 + 1000, 'cumulative snapshots are not summed');
   assert.equal(result.tripped, false);
 
-  f.job('session-internal-15', { internal: true, sessionId: 'ephemeral-15' });
+  f.job('session-internal-5', { internal: true, sessionId: 'ephemeral-5' });
   result = f.check();
-  assert.equal(result.metrics.internal15m, 16);
+  assert.equal(result.metrics.internal15m, 6);
   assert.equal(result.tripped, true);
-  assert.match(result.reasons[0], /internal runs in 15m \(16\) exceeded limit \(15\)/);
+  assert.match(result.reasons[0], /internal runs in 15m \(6\) exceeded limit \(5\)/);
 });
 
 test('provider usage uses the attempt total, ignores mirror copies, and keeps enforcing the hourly cap', t => {

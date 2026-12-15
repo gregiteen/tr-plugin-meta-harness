@@ -1,7 +1,7 @@
 ---
 name: meta-harness
 description: Discover, route, coordinate, review and run coding agent harnesses through Total Recall across mesh nodes.
-version: 0.5.76
+version: 0.5.77
 repo_scoped: false
 ---
 
@@ -123,7 +123,7 @@ capsule. The reasoning allowance, one-turn limit and usage controls still apply.
 - `run-command` (JSON on stdin): run an explicit plugin command through the selected agent and node.
 - `chat-target --brains <list>`, `chat-default <adapter> [--url <url>]`: the default Chat harness for the selected brains.
 - `priority-cache [--add <checkout>|--remove <checkout>]`: operator only; show or change prioritized checkouts.
-- `included-status [--probe]`, `included-enforce`, `included-bind-claude`, `included-bind-claude-plan`, `included-bind-claude-token --key <name>`, `included-bind-agy`, `openrouter-bind <agent> <key> --model <id>`: the billing policy and its evidence. Operator only. `--probe` reads live zero-token Codex and bound Antigravity (`agy usage --json`) allowances, probes any active included quota walls (`agy`, `claude`, `codex`), and clears recovered walls automatically. `included-bind-agy` lets Antigravity run on the signed-in personal Google plan (Free, Pro or Ultra); a bound run is launched with the plan forced and with no Google API key or Cloud project in its environment, and it is refused while Antigravity's saved settings select an API key, paid AI credits or a Cloud project.
+- `included-status [--probe]`, `included-enforce`, `included-bind-claude`, `included-bind-claude-plan`, `included-bind-claude-token --key <name>`, `included-unbind-claude`, `included-bind-agy`, `openrouter-bind <agent> <key> --model <id>`, `harness <list|enable|disable> [id]`: the billing policy, per-harness enable/disable controls, and its evidence. Operator only. `--probe` reads live zero-token Codex and bound Antigravity (`agy usage --json`) allowances, probes any active included quota walls (`agy`, `claude`, `codex`), and clears recovered walls automatically. `included-unbind-claude` clears stale Claude subscription bindings and disables Claude routing. `included-bind-agy` lets Antigravity run on the signed-in personal Google plan (Free, Pro or Ultra); a bound run is launched with the plan forced and with no Google API key or Cloud project in its environment, and it is refused while Antigravity's saved settings select an API key, paid AI credits or a Cloud project.
 - A read-only background dispatch that this node holds for host capacity first offers itself to the least-loaded mesh node whose fresh capacity reading admits it. The job keeps its ID, result schema and model role. A workspace with no registered project runs from the destination's global brain workspace. A destination that refuses the create passes the job to the next node. When no node takes it, the job is held here as before. Writing dispatches always stay on their owning checkout.
 - `storage-inventory --json`: read-only managed Codex storage ownership inventory; optional `--details` adds exact session/owner IDs. No deletion or archive eligibility is granted.
 - `capacity-status --json`: live load per core, CPU saturation, active managed jobs, and the admission verdict for this node. Add `--all` to include every recorded mesh node and explicit offline or missing-data statuses, `--cloudroom` for subscription admission, or `--count-only` for just the local managed-job count. The plugin settings `maxLoadPerCore` and `maxManagedJobs` default to 0.85 and 4 on every node.

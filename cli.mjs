@@ -505,6 +505,12 @@ async function runOperation(argv, { background = false, preparedDispatch, origin
     return;
   }
   if (operation !== 'dispatch' && taskMode(args).detached) return detachRun(argv);
+  if (['status', 'inspect', 'setup', 'maintenance', 'docs-status', 'docs-refresh', 'docs-ensure', 'docs-sources', 'docs-search', 'docs-read', 'catalog', 'adapter', 'route', 'coordinate', 'orchestrate', 'dispatch', 'harness'].includes(operation)) {
+    try {
+      const { hydrateHarnessProviders } = await import('./src/harness-providers.mjs');
+      await hydrateHarnessProviders();
+    } catch { /* broken or missing optional harness plugins never block Metaharness CLI */ }
+  }
   const controls = () => commandControls(value);
   const modelOption = () => (value('--model') === undefined ? {} : { model: value('--model') });
   let result;

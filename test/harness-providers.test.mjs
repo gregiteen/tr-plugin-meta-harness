@@ -6,6 +6,7 @@ import path from 'node:path';
 import {
   discoverHarnessProviderManifests,
   loadHarnessProviders,
+  hydrateHarnessProviders,
   clearHarnessProviderCache,
 } from '../src/harness-providers.mjs';
 import {
@@ -164,4 +165,52 @@ test('harness-plugin-kit workflows store supports save, list, get, update, and d
   const del = store.remove('pr-review');
   assert.equal(del.deleted, true);
   assert.equal(store.get('pr-review'), null);
+});
+
+test('hydrateHarnessProviders registers gate, execution, and doc providers in one call', async t => {
+  const pluginsRoot = makeTempDir(t);
+  const pluginDir = path.join(pluginsRoot, 'custom-h');
+  fs.mkdirSync(path.join(pluginDir, 'src'), { recursive: true });
+  fs.writeFileSync(path.join(pluginDir, 'plugin.json'), JSON.stringify({
+    id: 'custom-h',
+    name: 'Custom Harness',
+    version: '1.0.0',
+    harness: { id: 'custom-h', provider: './src/harness-provider.mjs' },
+  }));
+  fs.writeFileSync(path.join(pluginDir, 'src', 'harness-provider.mjs'), `
+    export const harnessProvider = {
+      id: 'custom-h',
+      name: 'Custom Harness',
+      gateAdapter: {
+        id: 'custom-h',
+        level: 'enforced',
+        parse: () => ({ tool: 'other' }),
+        emit: () => ({ stdout: '', exitCode: 0 }),
+        install: () => ({ settings: null, added: [], removed: [] }),
+        verify: () => ({ installed: true, exercised: true, level: 'enforced', fromHydrate: true }),
+      },
+      executionAdapter: {
+        binary: 'custom-h',
+        args: ['-p'],
+        input: 'argument',
+        docs: 'https://example.com/docs',
+      },
+      docSource: {
+        index: 'https://example.com/docs',
+        prefix: 'https://example.com/',
+      },
+    };
+  `);
+
+  t.after(() => {
+    clearHarnessProviderCache();
+    resetGateAdapters();
+    clearPluginExecutionAdapters();
+  });
+
+  const hydrated = await hydrateHarnessProviders({ pluginDirs: [pluginsRoot], bustCache: true });
+  assert.equal(hydrated.hydrated, 1);
+  assert.deepEqual(hydrated.providers, ['custom-h']);
+  assert.equal(getGateAdapter('custom-h').verify().fromHydrate, true);
+  assert.equal(getActiveAdapters().some(a => a.id === 'custom-h' && a.fromPlugin), true);
 });

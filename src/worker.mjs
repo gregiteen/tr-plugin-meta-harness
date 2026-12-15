@@ -814,20 +814,13 @@ export async function totalRecallBootstrap(request, { probe = runProcess, env = 
       return null;
     }
   };
-  // Run independent Total Recall bootstrap subprocesses in parallel to avoid 12-18s of serial startup latency.
   const loadCapsule = async () => {
     const raw = await invoke(['context', task, '--action', actions, '--format', 'json', ...ruleArgs, ...layerArgs]);
     const parsed = JSON.parse(raw);
     if (parsed.ready !== true || typeof parsed.context !== 'string') throw notReady('Required Total Recall context is not ready');
     return parsed;
   };
-  const [capsule, , , docsRaw, found] = await Promise.all([
-    loadCapsule(),
-    acknowledge(cwd),
-    request.cwd !== cwd ? acknowledge(request.cwd) : Promise.resolve(),
-    invoke(['meta-harness', 'docs-ensure', '--agent', request.agent, '--json']),
-    findCommands(),
-  ]);
+  const capsule = await loadCapsule();
   const evidenceStart = capsule.evidence_start;
   const hasEvidence = evidenceStart !== undefined;
   if (hasEvidence && (!Number.isInteger(evidenceStart) || evidenceStart < 0 ||
@@ -835,6 +828,13 @@ export async function totalRecallBootstrap(request, { probe = runProcess, env = 
       (evidenceStart > 0 && capsule.context[evidenceStart - 1] !== '\n'))) {
     throw notReady('Total Recall context has an invalid evidence boundary');
   }
+  await acknowledge(cwd);
+  if (request.cwd !== cwd) await acknowledge(request.cwd);
+  // Once context and preflight readiness succeed, fetch docs and command hints in parallel.
+  const [docsRaw, found] = await Promise.all([
+    invoke(['meta-harness', 'docs-ensure', '--agent', request.agent, '--json']),
+    findCommands(),
+  ]);
   const docs = JSON.parse(docsRaw);
   if (docs.ok !== true) throw notReady('Official agent documentation is unavailable or stale');
   const matches = Array.isArray(found?.matches) ? found.matches.slice(0, 12) : [];
@@ -877,8 +877,11 @@ export async function inspectAgents({ probe = runProcess, env = process.env, ids
     const binary = findBinary(adapter.binary, env);
     const item = { id: adapter.id, name: adapter.name, installed: Boolean(binary), authenticated: binary ? 'unknown' : false, executionVerified: verified.has(adapter.id), ...(verified.has(adapter.id) ? { executionEvidence: completionIdentity(verified.get(adapter.id)) } : {}), docs: adapter.docs };
     if (binary) {
+      const versionTimeoutMs = ['agy', 'openhands'].includes(adapter.id)
+        ? (probe === runProcess && env.TR_META_HARNESS_TEST_MODE === '1' ? 5_000 : HARNESS_VERSION_TIMEOUT_MS)
+        : 8_000;
       const observed = await probeInstalledVersion(adapter.id, binary, {
-        run: probe, env, timeoutMs: ['agy', 'openhands'].includes(adapter.id) ? HARNESS_VERSION_TIMEOUT_MS : 8_000,
+        run: probe, env, timeoutMs: versionTimeoutMs,
       });
       item.version = observed.version;
       item.versionVerified = Boolean(item.version);

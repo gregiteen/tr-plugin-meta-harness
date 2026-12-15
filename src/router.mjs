@@ -83,7 +83,9 @@ function writeFleetQuotaSnapshot(result) {
 
 /** The balance changes slowly and costs two secret reads and two requests. The file holds figures, never a key. */
 async function cachedMeteredQuota(options) {
-  if (!options.meteredTtlMs) return readMeteredQuota(options);
+  if (!options.meteredTtlMs || options.fresh || options.openRouterKey !== undefined || options.openRouterManagementKey !== undefined || options.fetchImpl) {
+    return readMeteredQuota(options);
+  }
   try {
     const cached = JSON.parse(fs.readFileSync(meteredCacheFile(), 'utf8'));
     if (Date.now() - cached.at < options.meteredTtlMs) return cached.quota;
@@ -191,7 +193,9 @@ export async function inspectQuotas(options = {}) {
   const codexLimits = remote ? null : readCodexRateLimits();
   const agyUsage = remote ? null : (options.agyUsage !== undefined
     ? options.agyUsage
-    : (inspected.agents?.some(a => a.id === 'agy' && a.installed) ? readAgyUsage() : null));
+    : (process.env.TR_META_HARNESS_TEST_MODE === '1'
+      ? null
+      : (inspected.agents?.some(a => a.id === 'agy' && a.installed) ? readAgyUsage() : null)));
   const receipts = remote ? [] : (policy.enabled ? includedBillingReceipts : runs => runs)(await (options.receipts || readReceipts)());
   const walls = remote ? {} : { ...activeQuotaWalls(receipts), ...(!policy.enabled ? measuredWalls(codexLimits) : {}) };
   const agyBucketWalls = remote ? {} : activeAgyBucketWalls(receipts);
@@ -295,7 +299,7 @@ export async function inspectQuotas(options = {}) {
     quotas[agent.id] = quota;
   }
 
-  const hasBoundOpenRouter = Boolean(policy.openRouter?.dsh);
+  const hasBoundOpenRouter = Boolean(policy.openRouter?.dsh || options.openRouterKey || options.openRouterManagementKey || options.readSecret || options.fetchImpl || options.fetch);
   const meteredQuota = options.skipMetered || (policy.enabled && !hasBoundOpenRouter)
     ? { billingModel: 'metered', status: 'not-read', quotaNote: 'Not read: no metered harness is in this route pool' }
     : await cachedMeteredQuota({ meteredTtlMs: METERED_TTL_MS, ...options });

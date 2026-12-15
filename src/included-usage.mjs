@@ -484,6 +484,13 @@ export async function readCodexAllowance(cwd, { query = queryCodexAccount } = {}
 export async function queryAgyUsage(cwd, { env = process.env, probe = runProcess, timeoutMs = 90000 } = {}) {
   const binary = findBinary('agy', env);
   if (!binary) throw new Error('Antigravity CLI is unavailable.');
+  if (probe === runProcess && env.TR_META_HARNESS_TEST_MODE === '1') {
+    throw new Error('Antigravity live usage probe is skipped in test mode.');
+  }
+  const home = env.HOME || os.homedir();
+  if (probe === runProcess && home && !fs.existsSync(path.join(home, '.gemini'))) {
+    throw new Error('Antigravity is not configured in this home directory.');
+  }
   const cleanEnv = agentEnvironment(env);
   for (const key of AGY_PAID_ENV) delete cleanEnv[key];
   const result = await probe(binary, [...AGY_PLAN_ARGS, 'usage', '--json'], { cwd, env: cleanEnv, timeoutMs });

@@ -47,12 +47,18 @@ test('five internal launches do not trip the limit of five, while six do', t => 
   assert.match(trippedCheck.reasons[0], /internal runs in 15m \(6\) exceeded limit \(5\)/);
 });
 
-test('weekly subscription usage at or above 60% trips the circuit breaker', () => {
-  const check = evaluateRunawayBreakers({
+test('weekly subscription usage has no default 60% hard stop, and trips only when explicitly configured', () => {
+  const defaultCheck = evaluateRunawayBreakers({
+    analytics: { observedAt: new Date().toISOString(), jobs: [], rolling: { sessions: [] }, weeklyUsedPercent: 85 },
+  });
+  assert.equal(defaultCheck.tripped, false);
+
+  const configuredCheck = evaluateRunawayBreakers({
+    limits: { maxWeeklyUsagePercent: 60 },
     analytics: { observedAt: new Date().toISOString(), jobs: [], rolling: { sessions: [] }, weeklyUsedPercent: 60 },
   });
-  assert.equal(check.tripped, true);
-  assert.match(check.reasons[0], /weekly subscription usage \(60%\) reached hard-stop limit \(60%\)/);
+  assert.equal(configuredCheck.tripped, true);
+  assert.match(configuredCheck.reasons[0], /weekly subscription usage \(60%\) reached hard-stop limit \(60%\)/);
 });
 
 test('moogie_crm workspace is blocked and duplicate held jobs coalesce instead of stacking', async () => {

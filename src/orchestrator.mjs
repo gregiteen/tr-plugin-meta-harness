@@ -514,7 +514,10 @@ export async function orchestrateGoal(goal, options = {}) {
   // Planning also dispatches internally, so every orchestration entry runs inside the orchestrator context.
   if (!id || options.execute !== true) return runInOrchestratorContext(() => runOrchestration(goal, options));
   if (!options.retry) {
-    const existing = await findMatchingActiveOrRecentJob(targetWorkspace, goal, { excludeId: id });
+    const existing = await findMatchingActiveOrRecentJob(targetWorkspace, goal, {
+      excludeId: id,
+      includeCompleted: !options.lesson,
+    });
     if (existing) {
       return {
         ok: true,

@@ -51,7 +51,7 @@ test('operator approval re-arms a pre-dispatch hold with its original plan and I
     phase: 'between-steps', plan: { subtasks: [{ id: 'audit' }] }, inFlight: [],
     outcomes: [{ id: 'audit', ok: false, failureKind: 'not-ready', branch: null }],
   };
-  await startOrchestrationJob(id, 'Release the fixture plugin', os.tmpdir(), {});
+  await startOrchestrationJob(id, 'Release the fixture plugin after approval', os.tmpdir(), {});
   await checkpointOrchestrationJob(id, checkpoint);
   const held = await finishOrchestrationJob(id, { ok: false, failureKind: 'not-ready' });
   assert.equal(held.canRetry, false);
