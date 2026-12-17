@@ -1,0 +1,38 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { configDir } from '../src/paths.mjs';
+import { PluginStateStore } from '../src/ssss-store.mjs';
+import { inspectHeldQueue, cancelManuallyCompletedJob, eligibleRetries } from '../src/usage-queue.mjs';
+
+test('held maintenance cancels exactly one unchanged waiting job and preserves its replay and files', async t => {
+  const file = path.join(process.env.AGENT_DIR, 'skills/total-recall/memory-vault/system/plugins/meta-harness.md');
+  const previous = fs.readFileSync(file, 'utf8');
+  t.after(() => fs.writeFileSync(file, previous));
+  const workspace = path.join(configDir(), 'mesh-checkouts', 'manual-fixture');
+  fs.mkdirSync(workspace, {recursive:true});
+  fs.writeFileSync(path.join(workspace,'retained.txt'), 'retained work');
+  const row = {id:'manual-fixture',task:'fixture',workspace,status:'waiting',ownerPid:null,reason:'quota',queuedAt:new Date().toISOString(),replay:{kind:'orchestrate',task:'fixture',controls:{}}};
+  const store = () => new PluginStateStore(path.join(configDir(),'usage-queue.json'),'meta-harness');
+  store().write([row,{...row,id:'another-job'},{...row,id:'running-job',status:'running',ownerPid:123}]);
+  await assert.rejects(inspectHeldQueue(), /confirmed shared disable/);
+  fs.writeFileSync(file, previous.replace('runtime_enabled: true','runtime_enabled: false'));
+  const [preview] = await inspectHeldQueue(['manual-fixture']);
+  assert.equal(preview.status,'waiting');
+  assert.equal(preview.replay,undefined);
+  await assert.rejects(cancelManuallyCompletedJob(row.id,{fingerprint:'0'.repeat(64),evidence:'fixture'}),/changed/);
+  const [running] = await inspectHeldQueue(['running-job']);
+  await assert.rejects(cancelManuallyCompletedJob('running-job',{fingerprint:running.fingerprint,evidence:'fixture'}),/unowned waiting/);
+  const result = await cancelManuallyCompletedJob(row.id,{fingerprint:preview.fingerprint,evidence:'verified fixture'});
+  assert.equal(result.status,'cancelled');
+  assert.equal(result.canRetry,false);
+  const saved=store().read([]);
+  assert.deepEqual(saved[0].replay,row.replay);
+  assert.equal(saved[0].manualCompletion.evidence,'verified fixture');
+  assert.deepEqual(saved[1],{...row,id:'another-job'});
+  assert.equal(fs.readFileSync(path.join(workspace,'retained.txt'),'utf8'),'retained work');
+  await assert.rejects(cancelManuallyCompletedJob(row.id,{fingerprint:preview.fingerprint,evidence:'fixture'}),/unowned waiting/);
+  assert.ok(!(await eligibleRetries()).includes(row.id));
+  assert.match(fs.readFileSync(file,'utf8'),/runtime_enabled: false/);
+});

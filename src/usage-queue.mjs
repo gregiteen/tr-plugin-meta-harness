@@ -12,7 +12,7 @@ import { decisionAuthRecoveryPreview, inspectDecisionAuthParent, safeDecisionPla
 import { classifyFailure } from './failure-classification.mjs';
 import { exactJob, isProjectManagerTrackingTitle, jobDisplay, jobSuccessors, repoLabel, summarizeTaskTitle, validJobId } from './jobs.mjs';
 import { readProgress } from './worker.mjs';
-import { assertSubmissionOpen, lessonQueueMaxAgeMs, manualOrchestrationRefusal, readMetaharnessConfiguration, retryPolicy } from './configuration.mjs';
+import { assertSubmissionOpen, lessonQueueMaxAgeMs, manualOrchestrationRefusal, readMetaharnessConfiguration, retryPolicy, sharedSubmissionRefusal } from './configuration.mjs';
 import { runInOrchestratorContext } from './submission-guard.mjs';
 
 // Quota and capacity holds wait in the durable queue and retry automatically. Every other failure is bounded.
@@ -924,6 +924,28 @@ export async function cancelIncludedJob(id) {
   })));
   (await import('./mesh-checkout.mjs')).discardUnusedMeshCheckout(id, cancelled.workspace);
   return cancelled;
+}
+
+/** Non-executing operator maintenance. Preserve the original replay and checkout. */
+async function requireHeldMaintenance() {
+  if (process.env.TR_META_HARNESS_RUN || process.env.TR_MANAGED_AGENT_UNTRUSTED) throw new Error('Managed workers cannot perform queue maintenance.');
+  const refusal = await sharedSubmissionRefusal();
+  if (refusal?.error !== 'Metaharness is held by shared activation policy.') throw new Error('Queue maintenance requires confirmed shared disable policy.');
+}
+const maintenanceFingerprint = row => createHash('sha256').update(JSON.stringify(row)).digest('hex');
+export async function inspectHeldQueue(ids = []) {
+  await requireHeldMaintenance();
+  if (!Array.isArray(ids) || ids.some(id => !validJobId(id))) throw new Error('Supply exact job IDs.');
+  return readRows(await queueStore()).filter(row => ids.length ? ids.includes(row.id) : row.status === 'waiting').map(row => ({ ...publicJob(row), fingerprint: maintenanceFingerprint(row) }));
+}
+export async function cancelManuallyCompletedJob(id, { fingerprint, evidence } = {}) {
+  await requireHeldMaintenance();
+  if (!validJobId(id) || !/^[a-f0-9]{64}$/.test(fingerprint || '') || typeof evidence !== 'string' || !evidence.trim() || evidence.length > 4096) throw new Error('Exact job ID, observed fingerprint and completion evidence required.');
+  return mutateQueue(jobs => publicJob(updateJob(jobs, id, job => {
+    if (job.status !== 'waiting' || job.ownerPid || job.replay?.checkpoint?.inFlight?.length) throw new Error('Only an unowned waiting job can be reconciled.');
+    if (maintenanceFingerprint(job) !== fingerprint) throw new Error('Queue record changed; inspect again.');
+    return { ...cancelWaitingJob(job, Date.now()), replay: job.replay, reason: 'manually-completed', manualCompletion: { evidence: evidence.trim(), priorFingerprint: fingerprint, priorReason: job.reason ?? null }, nextRetryAt: null };
+  })));
 }
 
 /** Reorder a waiting job. The drain reads priority on every pass, so the change takes effect at the next drain. */
