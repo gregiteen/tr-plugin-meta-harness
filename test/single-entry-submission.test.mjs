@@ -238,6 +238,59 @@ test('the sanctioned arms are never refused: orchestrate, planning reads and rev
   assert.ok(directSubmissionRefusal('fork', ['fork', 'mxabc12345']));
 });
 
+test('shared disabled policy refuses even an explicit manual submission', async t => {
+  const file = path.join(process.env.AGENT_DIR, 'skills', 'total-recall', 'memory-vault', 'system', 'plugins', 'meta-harness.md');
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const previous = fs.existsSync(file) ? fs.readFileSync(file) : null;
+  t.after(() => previous ? fs.writeFileSync(file, previous) : fs.rmSync(file, { force: true }));
+  const disabled = '---\ntype: plugin_record\nplugin_id: meta-harness\ntitle: Metaharness\ndescription: Test policy\ntimestamp: "2026-01-01T00:00:00Z"\nruntime_enabled: false\n---\n';
+  const { queueIncludedJob, cancelIncludedJob } = await import('../src/usage-queue.mjs');
+  const existing = await queueIncludedJob({ cwd: tmp(t), agent: 'codex', prompt: 'Saved fixture to cancel' }, { failureKind: 'quota' });
+  fs.writeFileSync(file, disabled);
+  // No task is supplied: even a broken gate cannot start a worker in this negative control.
+  const refused = await cli(['orchestrate', '--manual', '--json']);
+  assert.equal(refused.failureKind, 'submission-held');
+  assert.equal(refused.launchPrevented, true);
+  const { sharedSubmissionRefusal, manualOrchestrationRefusal } = await import('../src/configuration.mjs');
+  const { startOrchestrationJob, holdHostJob, listIncludedJobs, retryIncludedJob, recoverDecisionAuthParents, recoverLegacyQuota } = await import('../src/usage-queue.mjs');
+  const workspace = tmp(t);
+  const request = { cwd: workspace, agent: 'codex', prompt: 'Fixture must not execute' };
+  const before = await listIncludedJobs();
+  assert.equal((await manualOrchestrationRefusal(true, { manualOrchestrationOnly: false })).failureKind, 'submission-held');
+  await runInOrchestratorContext(async () => {
+    const result = await dispatchWithReceipt(request, {
+      orchestratorMarker: orchestratorMarker(),
+      dispatchFn: () => assert.fail('held dispatch must not launch'),
+      record: () => assert.fail('held dispatch must not record a run'),
+    });
+    assert.equal(result.failureKind, 'submission-held');
+  });
+  const denied = { status: 403, failureKind: 'submission-held' };
+  await assert.rejects(startOrchestrationJob('fixture-held', request.prompt, workspace, {}), denied);
+  await assert.rejects(holdHostJob({ id: 'fixture-held', task: request.prompt, workspace, replay: { kind: 'host-dispatch', request } }, {}), denied);
+  await assert.rejects(queueIncludedJob(request, { failureKind: 'quota' }), denied);
+  assert.equal((await retryIncludedJob('fixture-held')).failureKind, 'submission-held');
+  await assert.rejects(recoverDecisionAuthParents({ apply: true }), denied);
+  await assert.rejects(recoverLegacyQuota('fixture-held', { apply: true }), denied);
+  assert.deepEqual(await listIncludedJobs(), before);
+  assert.equal((await cancelIncludedJob(existing.id)).status, 'cancelled');
+  // Revoke after the initial admission while billing lookup is in flight.
+  fs.writeFileSync(file, previous);
+  await runInOrchestratorContext(async () => {
+    const result = await dispatchWithReceipt({ ...request, permissions: { read: true } }, {
+      orchestratorMarker: orchestratorMarker(),
+      usagePolicy: async () => { fs.writeFileSync(file, disabled); return { enabled: false }; },
+      dispatchFn: () => assert.fail('revoked dispatch must not launch'),
+      record: () => assert.fail('revoked dispatch must not record a run'),
+    });
+    assert.equal(result.failureKind, 'submission-held');
+  });
+  fs.rmSync(file);
+  assert.equal((await sharedSubmissionRefusal()).failureKind, 'submission-held');
+  fs.writeFileSync(file, 'malformed policy');
+  assert.equal((await sharedSubmissionRefusal()).failureKind, 'submission-held');
+});
+
 test('manual-only mode refuses automatic submissions and stops the usage drain', async t => {
   const prior = process.env.TR_PLUGIN_CONFIG;
   const priorPlugin = process.env.TR_PLUGIN_ID;

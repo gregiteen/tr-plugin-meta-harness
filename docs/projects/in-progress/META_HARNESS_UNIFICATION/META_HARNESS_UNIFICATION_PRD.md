@@ -1,3 +1,7 @@
+## MH-HOLD-01 — Explicit operator hold
+
+The shared disable record must deny all new manual and automatic submissions, including retry, re-arm, detached launches and old peer permits. Invalid or unavailable owner policy must fail closed. A project override or staged runtime must not reopen the shared hold. Preserve existing queued records, permit supported status/cancellation without launch, and require explicit authorized operator action before reopening. Verify every reachable execution node and current installed version; offline/unverified nodes must not be treated as admitted. Auth-only reopening and independently verified fleet policy convergence remain separate acceptance requirements.
+
 ## Token burn safeguards & execution governance requirements — December 14, 2026
 
 These requirements follow [the December 14 token burn audit](META_HARNESS_UNIFICATION_AUDIT.md#token-burn-emergency--execution-governance-audit--december-14-2026-2105-utc) and Greg's explicit operator directives.

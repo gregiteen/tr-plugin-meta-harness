@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import { issuePeerAdmission, verifyPeerAdmission, issuePeerJobAdmission, verifyPeerJobAdmission } from '../src/peer-admission.mjs';
 import { runInOrchestratorContext, SUBMISSION } from '../src/submission-guard.mjs';
 import { launchDetachedJob } from '../src/background-dispatch.mjs';
@@ -51,6 +53,22 @@ test('verified exact request is accepted once; forged, altered, expired and repl
   await assert.rejects(verify(packet, {}, { now: () => Date.now() + 120001 }), { status: 403 });
   assert.equal(await verify(packet), input);
   await assert.rejects(verify(packet), { status: 403 });
+});
+
+test('a previously issued peer proof and a detached launch are denied after the shared hold', async t => {
+  const file = path.join(process.env.AGENT_DIR, 'skills', 'total-recall', 'memory-vault', 'system', 'plugins', 'meta-harness.md');
+  const original = fs.readFileSync(file, 'utf8');
+  t.after(() => fs.writeFileSync(file, original));
+  const packet = await issue();
+  fs.writeFileSync(file, original.replace('runtime_enabled: true', 'runtime_enabled: false'));
+  const refusal = { status: 403, failureKind: 'submission-held' };
+  await assert.rejects(issue(), refusal);
+  await assert.rejects(verify(packet, {}, { consume: () => assert.fail('held proof must not consume a nonce') }), refusal);
+  await runInOrchestratorContext(async () => {
+    await assert.rejects(launchDetachedJob(() => assert.fail('held job must not spawn'), {
+      admission: { purpose: 'dispatch', request: {}, provenance: SUBMISSION.ORCHESTRATOR },
+    }), refusal);
+  });
 });
 
 test('direct detached worker refuses before creating a receipt or reserving capacity', async () => {

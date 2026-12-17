@@ -34,4 +34,8 @@ fs.writeFileSync(path.join(monitor, 'plugin.json'), JSON.stringify({
 fs.copyFileSync(new URL('./capacity-fixture.mjs', import.meta.url), path.join(monitor, 'capacity.mjs'));
 fs.writeFileSync(path.join(monitor, 'DESIGN.md'), '# Fixture\n');
 process.env.TR_RUNTIME_PLUGINS_DIR = path.dirname(monitor);
+// Explicit enabled policy in the disposable test brain; never read the operator's activation record.
+const policy = path.join(process.env.AGENT_DIR, 'skills', 'total-recall', 'memory-vault', 'system', 'plugins', 'meta-harness.md');
+fs.mkdirSync(path.dirname(policy), { recursive: true });
+fs.writeFileSync(policy, '---\ntype: plugin_record\nplugin_id: meta-harness\ntitle: Metaharness\ndescription: Test policy\ntimestamp: "2026-01-01T00:00:00Z"\nruntime_enabled: true\n---\n');
 process.on('exit', () => fs.rmSync(root, { recursive: true, force: true }));

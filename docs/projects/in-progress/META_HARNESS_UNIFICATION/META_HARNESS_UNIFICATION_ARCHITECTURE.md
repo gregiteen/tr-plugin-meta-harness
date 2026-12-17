@@ -1,3 +1,7 @@
+## MH-HOLD-01 — Admission authority
+
+Reuse the Core global brain resolver and validated SSSS plugin activation record; do not introduce a second queue, runtime or environment switch. configuration.mjs reads the canonical shared record, not project activation overrides or runtime package directories. The CLI/orchestration guard, dispatch admission and final launch, detached parent/child, peer issue/verify, and queue creation/recovery mutation share this denial. Read-only queue projections and cancellation do not require admission. Missing/invalid activation is a nonrecoverable submission-held result. Per-node source checks do not themselves establish fleet convergence or prevent authorized modification of the shared record; close those boundaries with Auth and Mesh owner contracts before reactivation.
+
 ## Token burn safeguards & execution governance architecture — December 14, 2026
 
 1. **Circuit breaker, harness enable/disable & live quota guard (`src/alerts.mjs`, `src/included-usage.mjs`, `src/usage-queue.mjs`)**:
