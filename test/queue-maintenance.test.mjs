@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { configDir } from '../src/paths.mjs';
+import { startJob } from '../src/jobs.mjs';
 import { PluginStateStore } from '../src/ssss-store.mjs';
 import { inspectHeldQueue, cancelManuallyCompletedJob, eligibleRetries } from '../src/usage-queue.mjs';
 
@@ -35,4 +36,25 @@ test('held maintenance cancels exactly one unchanged waiting job and preserves i
   await assert.rejects(cancelManuallyCompletedJob(row.id,{fingerprint:preview.fingerprint,evidence:'fixture'}),/unowned waiting/);
   assert.ok(!(await eligibleRetries()).includes(row.id));
   assert.match(fs.readFileSync(file,'utf8'),/runtime_enabled: false/);
+});
+
+test('stale offload checkpoint requires exact closed terminal receipt and no active PID', async t => {
+  const file = path.join(process.env.AGENT_DIR, 'skills/total-recall/memory-vault/system/plugins/meta-harness.md');
+  const previous = fs.readFileSync(file, 'utf8');
+  t.after(() => fs.writeFileSync(file, previous));
+  fs.writeFileSync(file, previous.replace('runtime_enabled: true','runtime_enabled: false'));
+  const row = { id:'offload-fixture',task:'fixture',workspace:configDir(),status:'waiting',ownerPid:null,queuedAt:new Date().toISOString(),replay:{kind:'orchestrate',checkpoint:{phase:'executing',inFlight:['offload'],outcomes:[]}} };
+  const store = () => new PluginStateStore(path.join(configDir(),'usage-queue.json'),'meta-harness');
+  store().write([row]);
+  const [preview] = await inspectHeldQueue([row.id]);
+  const options = {fingerprint:preview.fingerprint,evidence:'verified exact native response'};
+  await assert.rejects(cancelManuallyCompletedJob(row.id,options),/unowned waiting/);
+  const job = startJob('orchestrate',{id:row.id});
+  await assert.rejects(cancelManuallyCompletedJob(row.id,options),/unowned waiting/);
+  const nonce = 'a'.repeat(32);
+  job.finish({ok:false,cleanup:'closed',execution:{node:'cloudroom',remote:true,sessionId:'cr_mh-start-'+nonce,workspace:'mh-'+nonce}});
+  const result = await cancelManuallyCompletedJob(row.id,options);
+  assert.equal(result.status,'cancelled');
+  assert.equal(result.canRetry,false);
+  assert.deepEqual(store().read([])[0].replay,row.replay);
 });
