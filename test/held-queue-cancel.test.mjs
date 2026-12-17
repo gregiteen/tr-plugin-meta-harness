@@ -1,0 +1,37 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { configDir } from '../src/paths.mjs';
+import { PluginStateStore } from '../src/ssss-store.mjs';
+import { inspectLegacyHeldQueue } from '../src/held-queue-inspect.mjs';
+import { cancelLegacyHeldJob } from '../src/held-queue-cancel.mjs';
+
+test('legacy cancellation uses native CAS, refuses active and stale records, and preserves history', async t => {
+  const policy = path.join(process.env.AGENT_DIR,'skills/total-recall/memory-vault/system/plugins/meta-harness.md');
+  const prior=fs.readFileSync(policy,'utf8');
+  t.after(()=>fs.writeFileSync(policy,prior));
+  const store=new PluginStateStore(path.join(configDir(),'usage-queue.json'),'meta-harness');
+  const workspace=path.join(configDir(),'retained-test-work');
+  fs.mkdirSync(workspace,{recursive:true});
+  fs.writeFileSync(path.join(workspace,'retained.txt'),'untouched');
+  const row={id:'legacy-held',task:'fixture',workspace,status:'waiting',ownerPid:null,reason:'auth',replay:{kind:'orchestrate',checkpoint:{phase:'planning',inFlight:[]}}};
+  const other={...row,id:'other'};
+  store.write([row,other]);
+  await assert.rejects(cancelLegacyHeldJob(row.id,'0'.repeat(64),'fixture'),/Confirmed shared disabled/);
+  fs.writeFileSync(policy,prior.replace('runtime_enabled: true','runtime_enabled: false'));
+  const fingerprint=(await inspectLegacyHeldQueue([row.id])).jobs[0].fingerprint;
+  await assert.rejects(cancelLegacyHeldJob(row.id,'0'.repeat(64),'fixture'),/changed/);
+  store.write([row,{...other,status:'running',ownerPid:123}]);
+  await assert.rejects(cancelLegacyHeldJob(row.id,fingerprint,'fixture'),/Active queue owner/);
+  store.write([{...row,replay:{checkpoint:{inFlight:['offload']}}},other]);
+  await assert.rejects(cancelLegacyHeldJob(row.id,fingerprint,'fixture'),/in-flight/);
+  store.write([row,other]);
+  const result=await cancelLegacyHeldJob(row.id,fingerprint,'verified fixture');
+  assert.deepEqual(result,{ok:true,id:row.id,status:'cancelled',canRetry:false,replayPreserved:true,waiting:1,running:0});
+  const after=store.read([]);
+  assert.deepEqual(after[0].replay,row.replay);
+  assert.deepEqual(after[1],other);
+  assert.equal(fs.readFileSync(path.join(workspace,'retained.txt'),'utf8'),'untouched');
+  await assert.rejects(cancelLegacyHeldJob(row.id,fingerprint,'fixture'),/unowned waiting/);
+});

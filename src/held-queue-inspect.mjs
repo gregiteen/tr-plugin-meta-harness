@@ -1,5 +1,5 @@
-/** Read-only maintenance probe compatible with older native Total Recall hosts.
- * No plugin runtime, worker, dispatch, or writable queue API is loaded.
+/** Read-only CLI probe and shared native-store binding for held maintenance.
+ * No plugin runtime, worker or dispatch is loaded.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -24,7 +24,7 @@ function resolveHost() {
   throw new Error('Verified native Total Recall host required.');
 }
 
-export async function inspectLegacyHeldQueue(ids = []) {
+export async function openLegacyHeldQueue(ids = []) {
   if (process.env.TR_META_HARNESS_RUN || process.env.TR_MANAGED_AGENT_UNTRUSTED) throw new Error('Managed workers cannot inspect held maintenance records.');
   if (!Array.isArray(ids) || ids.some(id => typeof id !== 'string' || !/^[a-z0-9-]{1,120}$/.test(id))) throw new Error('Supply exact job IDs.');
   const {root, version} = resolveHost();
@@ -39,6 +39,13 @@ export async function inspectLegacyHeldQueue(ids = []) {
   const rows = store.read(null);
   if (!Array.isArray(rows) || rows.some(row => !row || typeof row.id !== 'string' || typeof row.task !== 'string' || !path.isAbsolute(row.workspace || '') || !['waiting','running','completed','cancelled','failed'].includes(row.status))) throw new Error('Native queue missing or invalid.');
   if (readActivationRecord(policy, 'meta-harness')?.runtime_enabled !== false) throw new Error('Shared disable policy changed during inspection.');
+  return {store, rows, version, assertHeld() {
+    if (readActivationRecord(policy, 'meta-harness')?.runtime_enabled !== false) throw new Error('Shared disable policy changed during maintenance.');
+  }};
+}
+
+export async function inspectLegacyHeldQueue(ids = []) {
+  const {rows, version} = await openLegacyHeldQueue(ids);
   const counts = Object.fromEntries(['waiting','running','completed','cancelled','failed'].map(status => [status,rows.filter(row => row.status === status).length]));
   const jobs = rows.filter(row => ids.length ? ids.includes(row.id) : ['waiting','running'].includes(row.status)).map(row => ({
     id: row.id, status: row.status, workspace: row.workspace, ownerPid: row.ownerPid ?? null,
