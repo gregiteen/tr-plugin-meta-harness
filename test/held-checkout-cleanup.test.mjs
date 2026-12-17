@@ -1,0 +1,42 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import {configDir} from '../src/paths.mjs';
+import {PluginStateStore} from '../src/ssss-store.mjs';
+import {removePreservedCheckout} from '../src/held-checkout-cleanup.mjs';
+
+test('held cleanup removes only an exact cancelled clean checkout with preserved ref inventory',async t=>{
+ const policy=path.join(process.env.AGENT_DIR,'skills/total-recall/memory-vault/system/plugins/meta-harness.md');
+ const prior=fs.readFileSync(policy,'utf8');t.after(()=>fs.writeFileSync(policy,prior));
+ fs.writeFileSync(policy,prior.replace('runtime_enabled: true','runtime_enabled: false'));
+ const id='request-'+'a'.repeat(32),head='b'.repeat(40),other='c'.repeat(40),origin='https://example.test/project.git';
+ const workspace=path.join(configDir(),'mesh-checkouts',id);
+ fs.mkdirSync(path.join(workspace,'.git'),{recursive:true});
+ const store=new PluginStateStore(path.join(configDir(),'usage-queue.json'),'meta-harness');
+ const row={id,workspace,task:'fixture',status:'cancelled',ownerPid:null,manualCompletion:{evidence:'verified'},replay:{kind:'orchestrate'}};
+ store.write([row]);
+ let dirty='',unreachable='';
+ const git=(_,args)=>{
+  if(args[0]==='rev-parse')return head;
+  if(args[0]==='config')return origin;
+  if(args[0]==='status')return dirty;
+  if(args[0]==='stash')return '';
+  if(args[0]==='worktree')return 'worktree '+workspace+'\nHEAD '+head+'\ndetached';
+  if(args[0]==='for-each-ref')return args.includes('refs/heads')?'':head+'\n'+other;
+  if(args[0]==='fsck')return unreachable;
+  throw Error('unexpected command');
+ };
+ await assert.rejects(removePreservedCheckout(id,head,origin,[head],{git}),/inventory/);
+ dirty='!! private.md';
+ await assert.rejects(removePreservedCheckout(id,head,origin,[head,other],{git}),/protected ignored/);
+ dirty='';unreachable='unreachable commit '+other;
+ await assert.rejects(removePreservedCheckout(id,head,origin,[head,other],{git}),/Unreachable/);
+ unreachable='';
+ store.write([{...row,status:'waiting'}]);
+ await assert.rejects(removePreservedCheckout(id,head,origin,[head,other],{git}),/cancelled queue/);
+ store.write([row]);
+ const result=await removePreservedCheckout(id,head,origin,[head,other],{git});
+ assert.equal(result.removed,true);assert.equal(fs.existsSync(workspace),false);
+ assert.deepEqual(store.read([]),[row]);
+});
