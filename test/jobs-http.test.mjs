@@ -121,8 +121,11 @@ test('HTTP creation refuses paid usage and dispatches through the native backgro
   assert.equal(listed.title, detail.title);
 });
 
-test('Lesson submission accepts current and legacy callers without giving the worker an approval setting', async () => {
-  const request = { key: 'a'.repeat(32), cwd: checkout, goal: 'Verify command evidence',
+test('Lesson submission accepts current and legacy callers without giving the worker an approval setting', async t => {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'mh-lesson-repo-'));
+  t.after(() => fs.rmSync(cwd, { recursive: true, force: true }));
+  execFileSync('git', ['init', '-q', cwd]);
+  const request = { key: 'a'.repeat(32), cwd, goal: 'Verify command evidence',
     includedPlanOnly: true, autoLand: false, permissions: { read: true, write: true } };
   for (const legacy of [{}, { approvalPolicy: 'operator' }]) {
     const receipt = await submitLessonOrchestration({ ...request, ...legacy }, { lookup: async () => null,
@@ -302,12 +305,19 @@ test('an offloaded dispatch keeps its result contract and role, and an unregiste
   const created = await createDispatchJob({ prompt: 'Review notes.', brain: 'global', agent: 'codex', resultSchema, role: 'Reviewer', offloaded: true }, {
     usagePolicy: async () => ({ enabled: true }),
     resolve: async brain => { assert.equal(brain, 'global'); return { cwd: checkout }; },
+    capacityStatus: async () => ({ ok: true, verdict: 'admit', limits: { minDiskFreeBytes: 1 },
+      disk: { version: 1, observedAt: new Date().toISOString(), workspaceFreeBytes: 10, scratchFreeBytes: 10 } }),
     launch: async request => { launched = request; return { job: 'offloaded.job' }; },
   });
   assert.equal(created.job_id, 'offloaded.job');
   assert.deepEqual(launched.resultSchema, resultSchema);
   assert.equal(launched.role, 'Reviewer');
   assert.equal(launched.offloaded, true);
+  await assert.rejects(createDispatchJob({ prompt: 'Review notes.', brain: 'global', agent: 'codex', offloaded: true }, {
+    usagePolicy: async () => ({ enabled: true }), resolve: async () => ({ cwd: checkout }),
+    capacityStatus: async () => ({ ok: true, verdict: 'hold', reasons: ['managed-job-limit'] }),
+    launch: async () => assert.fail('No process may be submitted to a held destination.'),
+  }), { status: 409 });
   await assert.rejects(createDispatchJob({ prompt: 'Review notes.', brain: 'global', role: 'not a valid role!' }, {
     usagePolicy: async () => ({ enabled: true }), resolve: async () => ({ cwd: checkout }), launch: async () => assert.fail('must not launch'),
   }), error => error.status === 400);

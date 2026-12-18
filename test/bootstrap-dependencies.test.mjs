@@ -79,6 +79,8 @@ test('existing real core preflight restores a missing disposable npm tree, runs 
     fs.writeFileSync(path.join(repo, file), typeof value === 'string' ? value : JSON.stringify(value));
   };
   for (const skill of ['total-recall', 'ssss']) write(`.agent/skills/${skill}/SKILL.md`, '# Disposable fixture skill\n');
+  // Real Core preflight verifies the enabled global brain; this is an empty, isolated fixture.
+  fs.mkdirSync(path.join(repo, '.agent', 'skills', 'total-recall', 'memory-vault'), { recursive: true });
   write('dep/package.json', { name: 'bootstrap-dep', version: '1.0.0', main: 'index.cjs' });
   write('dep/index.cjs', 'module.exports = 42;\n');
   write('authored.txt', 'keep authored file\n');
@@ -88,8 +90,8 @@ test('existing real core preflight restores a missing disposable npm tree, runs 
     const result = spawnSync('npm', args, { cwd, env: childEnv, encoding: 'utf8', timeout: 30000 });
     assert.equal(result.status, 0, result.stderr || result.error?.message);
   };
-  npm(['pack', '--pack-destination', repo], path.join(repo, 'dep'));
-  write('package.json', { name: 'bootstrap-fixture', version: '1.0.0', dependencies: { 'bootstrap-dep': 'file:./bootstrap-dep-1.0.0.tgz' } });
+  // Core now supports verified workspace links, not arbitrary file: tarballs in automatic staging.
+  write('package.json', { name: 'bootstrap-fixture', version: '1.0.0', workspaces: ['dep'], dependencies: { 'bootstrap-dep': '1.0.0' } });
   npm(['install', '--package-lock-only']);
   assert.equal(fs.existsSync(path.join(repo, 'node_modules')), false);
   const lock = fs.readFileSync(path.join(repo, 'package-lock.json'));

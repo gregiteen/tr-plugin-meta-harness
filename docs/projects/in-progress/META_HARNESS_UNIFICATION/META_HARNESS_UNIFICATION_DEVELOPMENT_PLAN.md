@@ -866,3 +866,12 @@ Implement and test claim consumption, worker handoff shape, one-time use, change
 ## December 13 UTC — native local alert submission migration
 
 Migrate the local responder and its reconciliation rules, verify the native owner service and caller fixtures, and document the explicit remote and installed acceptance gaps. Do not activate or deploy the candidate.
+
+
+## December 17 UTC — MH-DSH-01: implementation sequence
+
+1. P0: Add owner-supported held-state configuration/status and direct rule-review path; apply DSH-first policy, quarantine unavailable subscriptions, assert held-state mutation cannot start jobs. Reconcile global draft and verify compiled instruction.
+2. P0: Validate DSH provider adapter and dynamic AI Models/OpenRouter catalogue; query actual balance, apply budget reservations, cost ceilings and quota state before selecting model. Cover missing catalogue, exhausted balance and Auth failure without inference.
+3. P1: Test DSH-first route, unavailable harness exclusion, sole admitted pair, no eligible pair, independent-review hold, exact checkpoint replay, concurrent budget and shared hold. Use synthetic fixtures with no provider calls.
+4. P1: Fix remaining 0.5.80 full quality failures from tracker; run isolated cloud gates and compare signed policy/package evidence on all nodes. No duplicate checkout or queue drain.
+5. P2: After operator activation authorization only, run one bounded DSH canary and independent verification; stop on quota, missing receipts or unauthorized writes. Expand concurrency only from measured completion/cost evidence.

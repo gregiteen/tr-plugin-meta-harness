@@ -262,26 +262,18 @@ test('a busy dispatch offloads only read-only work and preserves ambiguous failu
   assert.deepEqual([broken.ok, broken.failureKind, broken.fallbackSafe], [false, 'transport', undefined]);
 });
 
-test('explicit read-only placement can use a busy peer with a verified workspace and model', async () => {
+test('explicit read-only placement never submits to a held peer', async () => {
   const result = await placeFleetJob('Review notes.', { node: 'busy', entries: [['busy', '/repo']] }, {
     request: { allowBusy: true, offloaded: true },
     loadMesh: async () => ({ findMeshNode: hostname => ({ hostname, ip: hostname, online: true, access: { ssh_user: 'reader' } }) }),
     readCapacity: () => ({ ok: true, verdict: 'hold', saturated: true, ...healthyDisk(), loadObservedAt: new Date().toISOString(),
       loadPerCore: 1.4, runningManagedJobs: 4 }),
-    chooseRoute: async (_operation, _task, options) => {
-      assert.deepEqual(options, { node: 'busy', cwd: '/repo' });
-      return { ok: true, selected: 'codex', model: 'account-model', requiresIncludedUsage: true };
-    },
-    transport: async (action, data) => {
-      if (action === 'create') {
-        assert.equal(data.offloaded, true);
-        return { job_id: 'busy.job' };
-      }
-      return { frames: [{ type: 'result', data: { seq: 1, result: { ok: true, response: 'Done.' } } }] };
-    },
+    chooseRoute: async () => assert.fail('held peer must not route'),
+    transport: async () => assert.fail('held peer must not receive a job'),
   });
-  assert.equal(result.ok, true);
-  assert.equal(result.execution.node, 'busy');
+  assert.equal(result.ok, false);
+  assert.equal(result.launchPrevented, true);
+  assert.equal(result.fallbackSafe, true);
 });
 
 test('peer failover records native admission refusals and reroutes past a refused harness', async () => {
@@ -351,4 +343,56 @@ test('busy-node placement never bypasses missing or low disk evidence', async ()
     assert.equal(result.ok, false);
     assert.equal(result.launchPrevented, true);
   }
+});
+
+
+test('Cloudroom Codex native events correlate through the exact turn ID', async () => {
+  for (const tool of [false, true]) {
+    let requestId;
+    const result = await placeSandboxJob('Synthetic check.', { sandbox: 'review' }, {
+      client: {
+        getReady: async () => ({ ready: true }),
+        getCapabilities: async () => ({ direct_workspaces: true, command_guard: true, codex_auth: true,
+          harnesses: [{ id: 'codex', models: [{ model: 'account-model' }] }] }),
+        getAccountStatus: async () => ({ state: 'connected', plan: 'plus' }),
+        createSession: async config => ({ session_id: `cr_${config.requestId}` }),
+        sendPrompt: async (_, options) => { requestId = options.requestId; },
+        getEvents: async () => ({ events: [
+          { sequence: 1, kind: 'state', data: { request_id: requestId, state: 'running', turn_id: 'turn-1' } },
+          { sequence: 2, kind: 'item_completed', data: { request_id: null, value: { turnId: 'other', item: { type: 'agentMessage', text: 'WRONG' } } } },
+          { sequence: 3, kind: 'item_completed', data: { request_id: null, value: { turnId: 'turn-1', item: tool ? { type: 'commandExecution' } : { type: 'agentMessage', text: 'RIGHT' } } } },
+          { sequence: 4, kind: 'receipt', data: { request_id: requestId, state: 'completed' } },
+        ] }),
+        closeSession: async () => {},
+        getSession: async () => ({ state: 'closed' }),
+      },
+      route: async () => ({ ok: true, selected: 'codex', model: 'account-model', requiresIncludedUsage: true }),
+    });
+    assert.equal(result.ok, !tool);
+    assert.equal(result.cleanup, 'closed');
+    if (tool) assert.equal(result.failureKind, 'security');
+    else assert.equal(result.response, 'RIGHT');
+  }
+});
+
+
+test('capacity change during model selection prevents submission and advances to next peer', async () => {
+  const reads = new Map(), creates = [];
+  const result = await placeFleetJob('Fixture', { node: 'auto', entries: [['first', '/first'], ['second', '/second']] }, {
+    loadMesh: async () => ({ findMeshNode: hostname => ({ hostname, ip: hostname, online: true, access: { ssh_user: 'fixture' } }) }),
+    readCapacity: async ({ hostname }) => {
+      const count = (reads.get(hostname) || 0) + 1;
+      reads.set(hostname, count);
+      const held = hostname === 'first' && count > 1;
+      return { ...healthyDisk(), ok: true, verdict: held ? 'hold' : 'admit', saturated: held,
+        loadObservedAt: new Date().toISOString(), loadPerCore: hostname === 'first' ? 0.1 : 0.2, runningManagedJobs: 0 };
+    },
+    chooseRoute: async () => ({ ok: true, selected: 'codex', model: 'account-model', requiresIncludedUsage: true }),
+    transport: async (action, data, node) => {
+      if (action === 'create') { creates.push(node); return { job_id: 'second.job' }; }
+      return { frames: [{ type: 'result', data: { seq: 1, result: { ok: true, response: 'Done.' } } }] };
+    },
+  });
+  assert.equal(result.ok, true);
+  assert.deepEqual(creates, ['second']);
 });

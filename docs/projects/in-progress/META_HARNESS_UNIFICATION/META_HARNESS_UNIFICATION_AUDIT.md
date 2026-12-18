@@ -1336,3 +1336,8 @@ The generic detached dispatch worker checks its inherited parent envelope but do
 ## December 13 UTC — native local alert submission migration
 
 The responder still invokes retired direct dispatch after saving its deterministic attempt. The existing generic launch-reuse result alone cannot establish that a preexisting job belongs to the alert. A missing receipt after an uncertain launch must not trigger a new attempt.
+
+
+## December 17 UTC — MH-DSH-01: DSH-first recovery audit
+
+Operator requests DSH (called DAH in the request) as primary; AGY, Claude and Codex are out of usage. Source manifest 0.5.80 has ordered routingProfiles, shared activation denial, exact pair selection and bounded retries. Installed configuration and harness list commands refuse while inactive. Prior primary-AGY global directive is stale; attempted replacement saved as draft rule-review-7e81b0e65152fcef because review requires inactive Metaharness. DSH health returned ok:true, headless; both configured profiles use OpenRouter DeepSeek V4.1 Flash, but catalogueSize=0 and preference=null. No paid inference or balance check performed. Prior tracker reports fleet held and queues empty; not freshly verified. Release gates and fleet parity remain open. No activation or job launch.

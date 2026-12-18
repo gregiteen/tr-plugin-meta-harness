@@ -904,3 +904,8 @@ The alert-specific worker branch uses the existing private detached-parent envel
 ## December 13 UTC — native local alert submission migration
 
 The responder checkpoints its deterministic ID and intake version before calling the native owner operation. MetaHarness independently rebuilds and validates the request, claims once, and transfers the bounded payload through the existing detached envelope. The accepted worker records the fingerprint in the job receipt; only matching evidence can be reused. No generic direct-dispatch or caller-declared authority path is introduced.
+
+
+## December 17 UTC — MH-DSH-01: DSH-first architecture
+
+Keep existing shared activation gate and one orchestrator. Separate owner-authorized control plane (policy/configuration, status, hold/cancel) from execution. Apply live eligibility and billing gates before ordered preference; prefer DSH only within admitted candidates, using AI Models profile resolution, Auth and live provider evidence. Store policy revision and decision/admission evidence in SSSS; reject stale destination revision. Ensure Decision failure does not block deterministic selection of a sole admitted configured pair; never fallback outside the admitted set. Preserve idempotent job checkpoints and explicit independent-verification constraints. Do not add another scheduler or generic execution bypass.

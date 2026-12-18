@@ -91,6 +91,9 @@ test('a chosen harness runs alone on a branch and never escalates', async t => {
 
 test('direct route --execute and dispatch --stdin are refused as operator submission bypasses', t => {
   const dir = tmp(t), env = { ...process.env, AGENT_DIR: path.join(dir, '.agent'), HOME: dir };
+  const activation = path.join(env.AGENT_DIR, 'skills', 'total-recall', 'memory-vault', 'system', 'plugins', 'meta-harness.md');
+  fs.mkdirSync(path.dirname(activation), { recursive: true });
+  fs.copyFileSync(path.join(process.env.AGENT_DIR, 'skills', 'total-recall', 'memory-vault', 'system', 'plugins', 'meta-harness.md'), activation);
   const cli = (args, input) => spawnSync(process.execPath, ['--input-type=module', '-e', `import(${JSON.stringify(new URL('../cli.mjs', import.meta.url).href)}).then(m=>m.run(${JSON.stringify(['node', 'total-recall', 'meta-harness', ...args])}))`], { cwd: dir, env, input, encoding: 'utf8', timeout: 60_000 });
   for (const flags of [[], ['--wait']]) {
     const run = cli(['route', 'do it', '--execute', ...flags, '--json']);
@@ -105,6 +108,10 @@ test('direct route --execute and dispatch --stdin are refused as operator submis
   assert.equal(direct.status, 1, direct.stderr);
   assert.equal(JSON.parse(direct.stdout.trim()).failureKind, 'submission-bypass');
   assert.doesNotMatch(direct.stderr, /"edits":/);
+  fs.rmSync(activation);
+  const held = cli(['dispatch', '--stdin', '--json'], JSON.stringify({ agent: 'dsh', cwd: dir, prompt: 'x' }));
+  assert.equal(held.status, 1, held.stderr);
+  assert.equal(JSON.parse(held.stdout.trim()).failureKind, 'submission-held');
 });
 
 test('summarizeTaskTitle redacts secrets, distills project-prefixed titles, and activeSessions surfaces them', t => {

@@ -185,13 +185,17 @@ test('the real runner holds at high load and drains the same request after load 
   }
   const readPrompt = 'Verify a read-only request while the host is busy.';
   const read = await run('dispatch', [], { cwd, agent: 'codex', prompt: readPrompt, allowUnknownAuth: true });
-  assert.equal(read.code, 0, JSON.stringify(read));
-  assert.equal(read.body.ok, true);
-  assert.equal(read.body.held, undefined);
-  const [readStart] = fs.readFileSync(marker, 'utf8').trim().split('\n').map(JSON.parse);
-  assert.ok(readStart.prompt.includes(readPrompt));
-  fs.unlinkSync(marker);
-  if (unlimited) return; // The hold/drain scenario below requires an explicit positive limit.
+  if (unlimited) {
+    assert.equal(read.code, 0, JSON.stringify(read));
+    assert.equal(read.body.ok, true);
+    assert.ok(fs.readFileSync(marker, 'utf8').includes(readPrompt));
+    fs.unlinkSync(marker);
+    return;
+  }
+  assert.equal(read.code, 75, JSON.stringify(read));
+  assert.equal(read.body.launchPrevented, true);
+  assert.equal(fs.existsSync(marker), false);
+  await run('usage-cancel', [read.body.job]); // The hold/drain scenario below requires an explicit positive limit.
 
   const { holdHostJob } = await import('../src/usage-queue.mjs');
   const savedId = 'fixture-read-capacity';
@@ -199,6 +203,10 @@ test('the real runner holds at high load and drains the same request after load 
     permissions: { read: false, write: false, send: false, destructive: false } };
   await holdHostJob({ id: savedId, task: savedRequest.prompt, workspace: cwd,
     replay: { kind: 'host-dispatch', request: savedRequest } }, high.body);
+  const blockedRead = await run('usage-retry', [savedId]);
+  assert.equal(blockedRead.body.launchPrevented, true, JSON.stringify(blockedRead));
+  assert.equal(fs.existsSync(marker), false);
+  fs.writeFileSync(load, '0');
   const recoveredRead = await run('usage-retry', [savedId]);
   assert.equal(recoveredRead.code, 0, JSON.stringify(recoveredRead));
   const status = (await run('usage-queue')).body.jobs.find(row => row.id === savedId);
@@ -209,6 +217,7 @@ test('the real runner holds at high load and drains the same request after load 
   assert.ok(savedStart.prompt.includes(savedRequest.prompt));
   fs.unlinkSync(marker);
 
+  fs.writeFileSync(load, '8');
   const prompt = 'Verify the original host-capacity request.';
   const held = await run('dispatch', [], { cwd, agent: 'codex', prompt, permissions: { send: true }, allowUnknownAuth: true });
   assert.equal(held.code, 75, JSON.stringify(held));

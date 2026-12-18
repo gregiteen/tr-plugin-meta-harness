@@ -278,17 +278,10 @@ test('the destination verifies the registered revision and refuses a reservation
   const reservation = await reserveCapacity('fixture-peer-occupied');
   try {
     assert.ok(reservation.release);
-    const launch = await runJobAction('orchestrate-placement', { ...identity, args, key: '1'.repeat(32) });
-    let status;
-    for (let attempt = 0; attempt < 100; attempt++) {
-      status = await runJobAction('get', { id: launch.job });
-      if (status.result) break;
-      await pause(20);
-    }
-    assert.equal(status.result?.failureKind, 'host-capacity');
-    assert.equal(status.result.launchPrevented, true);
-    assert.equal(await orchestrationJob(launch.job), null);
-    assert.equal(await hostAdmissionJob(launch.job), null);
+    const key = '1'.repeat(32);
+    await assert.rejects(runJobAction('orchestrate-placement', { ...identity, args, key }), { status: 409 });
+    assert.equal(await orchestrationJob('request-' + key), null);
+    assert.equal(await hostAdmissionJob('request-' + key), null);
   } finally {
     await reservation.release?.();
     if (savedConfig === undefined) delete process.env.TR_PLUGIN_CONFIG;

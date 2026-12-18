@@ -4,7 +4,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const root = fs.mkdtempSync(path.join(os.tmpdir(), 'meta-harness-test-'));
+// Resolve the temp root: on macOS os.tmpdir() is under /var, a symlink to /private/var,
+// which would trip the policy path guard that forbids reading a linked vault path.
+const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'mh-test-')));
 process.env.AGENT_DIR = path.join(root, '.agent');
 delete process.env.TR_SECRETS_BRAIN;
 delete process.env.TR_GLOBAL_BRAIN_DIR;

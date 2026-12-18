@@ -13,7 +13,7 @@ const floor = 5 * 1024**3;
 const healthy = () => ({ version: 1, observedAt: new Date().toISOString(), workspaceFreeBytes: floor, scratchFreeBytes: floor });
 const packet = (disk, reasons = [], verdict = 'admit') => ({ ok: true, verdict, reasons, limits: { minDiskFreeBytes: floor }, disk });
 
-test('read-only capacity exceptions cannot bypass hard disk holds', () => {
+test('all jobs require admitting capacity and verified disk', () => {
   for (const disk of [undefined, { ...healthy(), workspaceFreeBytes: floor-1 }, { ...healthy(), scratchFreeBytes: 0 },
     { ...healthy(), workspaceFreeBytes: null }, { ...healthy(), scratchFreeBytes: '5' },
     { ...healthy(), observedAt: new Date(Date.now()-300_000).toISOString() }]) {
@@ -22,7 +22,8 @@ test('read-only capacity exceptions cannot bypass hard disk holds', () => {
     assert.equal(canReserveCapacity(value, { readOnly: true }), false);
   }
   assert.equal(canReserveCapacity(packet(healthy(), ['disk-free-limit'], 'hold'), { readOnly: true }), false);
-  assert.equal(canReserveCapacity(packet(healthy(), ['managed-job-limit'], 'hold'), { readOnly: true }), true);
+  assert.equal(canReserveCapacity(packet(healthy(), ['managed-job-limit'], 'hold'), { readOnly: true }), false);
+  assert.equal(canReserveCapacity(packet(healthy(), ['load-per-core-limit'], 'hold'), { readOnly: true }), false);
   assert.equal(canReserveCapacity(packet(healthy(), ['managed-job-limit'], 'hold')), false);
   assert.equal(canReserveCapacity(packet(healthy())), true);
 });

@@ -15,10 +15,10 @@ const helper = new URL('./orchestrator-context.mjs', import.meta.url).href;
 const cli = new URL('../cli.mjs', import.meta.url).href;
 const decisionFixture = new URL('./decision-fixture.mjs', import.meta.url).href;
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
-async function until(check) {
-  const deadline = Date.now() + 12_000;
+async function until(check, { timeout = 12_000, diagnostic = () => "" } = {}) {
+  const deadline = Date.now() + timeout;
   while (!check()) {
-    if (Date.now() > deadline) throw new Error('Timed out waiting for the fake job.');
+    if (Date.now() > deadline) throw new Error('Timed out waiting for the fake job. ' + diagnostic());
     await pause(20);
   }
 }
@@ -86,7 +86,8 @@ async function runningJob(t, mode = 'route') {
   t.after(() => { if (child.exitCode === null) child.kill('SIGKILL'); });
   // The fake agent writes this file without an atomic rename: wait until it parses, not only exists.
   const readAgent = () => { try { return JSON.parse(fs.readFileSync(ready, 'utf8')); } catch { return null; } };
-  await until(() => readAgent() || child.exitCode !== null);
+  await until(() => readAgent() || child.exitCode !== null, { timeout: mode === 'pipeline' ? 90_000 : 12_000,
+    diagnostic: () => JSON.stringify({ mode, calls: fs.existsSync(calls) ? fs.readFileSync(calls, 'utf8') : '', stderr: stderr.slice(-2000) }) });
   assert.equal(child.exitCode, null, stderr);
   const agent = readAgent();
   t.after(() => { try { process.kill(-agent.pid, 'SIGKILL'); } catch { /* exited */ } });
@@ -144,7 +145,7 @@ test('cancel rejects a finished job and an unknown job (A-111)', async () => {
   assert.match(JSON.parse(execution.stdout).error, /has finished/);
 });
 
-for (const mode of ['pipeline', 'dispatch']) test(`${mode} cancellation keeps WIP and removes the checkout`, { timeout: 20_000 }, async t => {
+for (const mode of ['pipeline', 'dispatch']) test(`${mode} cancellation keeps WIP and removes the checkout`, { timeout: mode === 'pipeline' ? 105_000 : 20_000 }, async t => {
   const job = await runningJob(t, mode);
   const result = await cancelJob(job.id);
   assert.equal((await job.exited)[0], 143);

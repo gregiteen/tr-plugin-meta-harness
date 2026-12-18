@@ -71,10 +71,12 @@ test('an already queued Lesson goal resumes its attempt and a Decision audit out
   }
 });
 
-test('lesson submission preserves one owner key and rejects a different request under that key', async () => {
+test('lesson submission preserves one owner key and rejects a different request under that key', async t => {
   const key = 'cf'.repeat(16);
   const id = `request-${key}`;
-  const cwd = fs.realpathSync(process.cwd());
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'mh-lesson-owner-'));
+  t.after(() => fs.rmSync(cwd, { recursive: true, force: true }));
+  gitAt(cwd, 'init', '-q');
   const request = {
     key, cwd, goal: 'Verify the documented command gap.', commandName: 'workspace-summary',
     includedPlanOnly: true, autoLand: false, permissions: { read: true, write: true }, approvalPolicy: 'operator',

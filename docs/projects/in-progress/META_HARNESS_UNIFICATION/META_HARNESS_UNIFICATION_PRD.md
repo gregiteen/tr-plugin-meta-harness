@@ -786,3 +786,11 @@ A local alert worker must verify the exact inherited payload and current owner a
 ## December 13 UTC — native local alert submission migration
 
 Replace the retired local submission with the native jobs-service owner API. Pass only the exact incident/attempt/harness identity; resolve task and controls from the owner record. Require an exact selected model, reject remote owners until destination verification exists, match the job receipt to the claim fingerprint, and hold uncertain launches for review. Preserve manual-only mode, local included usage and retained write review.
+
+
+## December 17 UTC — MH-DSH-01: DSH-first routing acceptance
+
+- Prefer admitted DSH for default, repair and planning; select exact allowed models through AI Models and Auth, never hardcode model IDs or account balances. AGY, Claude and Codex excluded while quota/subscription policy prevents use. Other harnesses are not automatically admitted by this change.
+- Allow authorized configuration/status changes while held through an owner-controlled non-executing path; separate policy edits from activation. The hold must still deny every launch including queue retry, detached and peer paths.
+- Require fresh OpenRouter balance, model availability, explicit cost limits and atomic reservation before live admission. Missing evidence fails closed. Preserve independent review policy; same-family review requires explicit per-job authorization and deterministic gates are not equivalent to independent model review.
+- Reconcile exact policy and version across mesh nodes, verify no queued job auto-replays, and require explicit operator approval before activation.
