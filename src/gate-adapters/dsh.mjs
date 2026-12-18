@@ -99,17 +99,27 @@ function mountBridge(dshHome, hooksPath, entry, dryRun) {
  * never learns that its capsule must be requested again. The bridge runs both events.
  */
 const LIFECYCLE = {
-  UserPromptSubmit: { command: 'total-recall preflight remind --harness dsh' },
+  UserPromptSubmit: { command: 'total-recall preflight remind --harness dsh --json' },
   SessionStart: { command: 'total-recall preflight session-start --harness dsh', matcher: 'compact|clear' },
 };
 
 /** Merge one lifecycle entry into the event's groups, and remove it when asked. */
 function mergeLifecycle(groups, { command, matcher }, remove) {
   const entries = Array.isArray(groups) ? groups : [];
-  const owned = (hook) => hook?.type === 'command' && hook.command === command;
+  // Match an earlier form of the same command too, so an upgrade replaces it instead of adding
+  // a second copy. The verb is stable; the flags after it changed for the DSH bridge.
+  const verb = command.split(' ').slice(0, 3).join(' ');
+  const owned = (hook) => hook?.type === 'command' && String(hook.command || '').startsWith(verb);
   if (!remove) {
-    if (entries.some((group) => (group?.matcher ?? '*') === (matcher ?? '*') && Array.isArray(group?.hooks) && group.hooks.some(owned))) {
+    const present = entries.find((group) => (group?.matcher ?? '*') === (matcher ?? '*') && Array.isArray(group?.hooks) && group.hooks.some(owned));
+    if (present && present.hooks.some((hook) => hook?.command === command)) {
       return { entries, changed: false };
+    }
+    if (present) {
+      const replaced = entries.map((group) => group === present
+        ? { ...group, hooks: group.hooks.map((hook) => (owned(hook) ? { ...hook, command } : hook)) }
+        : group);
+      return { entries: replaced, changed: true };
     }
     const group = { ...(matcher && { matcher }), hooks: [{ type: 'command', command, timeout: 10 }] };
     return { entries: [...entries, group], changed: true };

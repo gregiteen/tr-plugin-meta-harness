@@ -565,7 +565,7 @@ test('DSH: install writes the prompt reminder and session reset hooks, and remov
     assert.ok(first.added.includes('managed UserPromptSubmit lifecycle hook'));
     assert.ok(first.added.includes('managed SessionStart lifecycle hook'));
     const hooks = JSON.parse(fs.readFileSync(path.join(home, '.dsh', 'hooks', 'hooks.json'), 'utf8')).hooks;
-    assert.strictEqual(hooks.UserPromptSubmit[0].hooks[0].command, 'total-recall preflight remind --harness dsh');
+    assert.strictEqual(hooks.UserPromptSubmit[0].hooks[0].command, 'total-recall preflight remind --harness dsh --json');
     assert.strictEqual(hooks.SessionStart[0].matcher, 'compact|clear');
     assert.strictEqual(hooks.SessionStart[0].hooks[0].command, 'total-recall preflight session-start --harness dsh');
     assert.strictEqual(dsh.verify({ home, env }).installed, true);
