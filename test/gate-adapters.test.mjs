@@ -261,7 +261,10 @@ test('cursor runs its fail-closed gate through the launcher, and denies in its o
     assert.deepStrictEqual(hooks, [other, { command: `${launcher} preflight gate --harness cursor`, matcher: '*', timeout: 30, failClosed: true }]);
     assert.strictEqual(verify('cursor', { home }).installed, true);
     // No command on PATH, as during an update: Cursor gets a denial it can show, in the shape it reads.
-    const out = spawnSync(launcher, ['preflight', 'gate', '--harness', 'cursor'], { input: '{}', encoding: 'utf8', env: { PATH: '/usr/bin:/bin', TR_GATE_WAIT_SECONDS: '0' } });
+    const fixtureBin = path.join(home, 'fixture-bin');
+    fs.mkdirSync(fixtureBin);
+    fs.symlinkSync('/bin/cat', path.join(fixtureBin, 'cat'));
+    const out = spawnSync(launcher, ['preflight', 'gate', '--harness', 'cursor'], { input: '{}', encoding: 'utf8', env: { HOME: home, PATH: fixtureBin, TR_GATE_WAIT_SECONDS: '0' } });
     assert.strictEqual(out.status, 2);
     const denied = JSON.parse(out.stdout);
     assert.strictEqual(denied.permission, 'deny');
@@ -549,6 +552,32 @@ test('DSH: a warning raised before a tool arrives after it, once', async () => {
     assert.strictEqual((await dsh.run({ stdin: { ...call, hook_event_name: 'PostToolUse' }, decideWith: never })).stdout, '');
   } finally {
     if (saved === undefined) delete process.env.TMPDIR; else process.env.TMPDIR = saved;
+    fs.rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test('DSH: install writes the prompt reminder and session reset hooks, and remove drops them', () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-lifecycle-test-'));
+  try {
+    const { env } = fakeDsh(home);
+    const dsh = get('dsh');
+    const first = dsh.install({ home, env });
+    assert.ok(first.added.includes('managed UserPromptSubmit lifecycle hook'));
+    assert.ok(first.added.includes('managed SessionStart lifecycle hook'));
+    const hooks = JSON.parse(fs.readFileSync(path.join(home, '.dsh', 'hooks', 'hooks.json'), 'utf8')).hooks;
+    assert.strictEqual(hooks.UserPromptSubmit[0].hooks[0].command, 'total-recall preflight remind --harness dsh');
+    assert.strictEqual(hooks.SessionStart[0].matcher, 'compact|clear');
+    assert.strictEqual(hooks.SessionStart[0].hooks[0].command, 'total-recall preflight session-start --harness dsh');
+    assert.strictEqual(dsh.verify({ home, env }).installed, true);
+    const again = dsh.install({ home, env });
+    assert.deepStrictEqual(again.added, [], 'install is idempotent');
+    const removed = dsh.install({ home, env, remove: true });
+    assert.ok(removed.removed.includes('managed UserPromptSubmit lifecycle hook'));
+    const after = JSON.parse(fs.readFileSync(path.join(home, '.dsh', 'hooks', 'hooks.json'), 'utf8')).hooks;
+    assert.strictEqual(after.UserPromptSubmit, undefined);
+    assert.strictEqual(after.SessionStart, undefined);
+    assert.strictEqual(dsh.verify({ home, env }).installed, false);
+  } finally {
     fs.rmSync(home, { recursive: true, force: true });
   }
 });
