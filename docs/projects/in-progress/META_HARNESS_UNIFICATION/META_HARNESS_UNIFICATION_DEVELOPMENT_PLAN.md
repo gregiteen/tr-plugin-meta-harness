@@ -1,3 +1,10 @@
+## Pre-reactivation pilot sequence — December 18, 2026
+
+1. Keep Metaharness closed to general agent submission. Reconcile the shared activation state (Mac mini active; cloud still inactive), finish task placement and the project's unplaced `fleet-observe`/`reconcile` items, and confirm the active config (DSH-only routing, `manualOrchestrationOnly:false`, maxManagedJobs 2) reads back on every reachable node.
+2. Run pilot jobs on `portfolio-site` with explicit `--max-turns`/`--max-tokens`: (a) read-only smoke job that reports skill/context/routing; (b) one small write job with one expected diff. Inspect receipts, gate output, worktree cleanup and token/turn usage after each. Do not reuse an existing branch or duplicate a completed job.
+3. Fix any pilot failure or regression at the owner source, then re-run the same evidence. Only after at least two clean pilots (including one write job) open dashboard to every agent.
+4. Fix monitoring gaps first: un-suppress the agy/metered alerts, align the `usage-drain` schedule and skill wording, and add the weekly scorecard record. Keep `skills/meta-harness/SKILL.md` current with the active defaults.
+
 ## MH-HOLD-01 — Current direct execution sequence
 
 Keep Metaharness inactive. Verify the shared admission regression, then run the relevant isolated admission, queue, recovery, cancellation and native-host suites. Review/land the coherent owner patch and synchronize the bundled projection through the existing release path. Verify shared-off state and current runtime identity on each reachable node, Auth-only reopening, and disabled-host status/cancellation access. Recover relevant original objectives manually, record their exact landed commits and gate evidence, then cancel obsolete job records without dispatch or backlog replay. Do not reopen on a timer or as a consequence of capacity recovery. Do not count a network timeout as a successful policy change.

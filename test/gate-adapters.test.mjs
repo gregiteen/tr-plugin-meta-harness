@@ -160,6 +160,54 @@ test('install writes the shape each harness reads', () => {
   }
 });
 
+test('DSH mount normalizes a disabled empty patch and repairs the malformed reinstall', () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-empty-patch-'));
+  try {
+    const { env } = fakeDsh(home);
+    install('dsh', { home, env });
+    const file = path.join(home, '.dsh', 'cordis.patch.yml');
+    const mounted = fs.readFileSync(file, 'utf8');
+    const disabled = '# Total Recall gate plugin disabled by operator\n[]\n\n';
+    for (const initial of [disabled, disabled + mounted]) {
+      fs.writeFileSync(file, initial);
+      install('dsh', { home, env });
+      assert.strictEqual(fs.readFileSync(file, 'utf8'), mounted);
+      assert.deepStrictEqual(install('dsh', { home, env }).added, []);
+      assert.strictEqual(verify('dsh', { home, env }).installed, true);
+    }
+    fs.writeFileSync(file, '# Custom comment\n[]\n');
+    install('dsh', { home, env });
+    assert.strictEqual(fs.readFileSync(file, 'utf8'), '# Custom comment\n\n' + mounted);
+  } finally {
+    fs.rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test('DSH-only operator pause is honored by legacy adapter on repeated installs', () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-pause-legacy-'));
+  try {
+    const { env, entry } = fakeDsh(home);
+    env.TR_DSH_HOOK_BRIDGE = entry;
+    const desktop = path.join(home, 'desktop-home');
+    fs.mkdirSync(desktop);
+    env.DSH_HOME = desktop;
+    install('dsh', { home, env });
+    const marker = path.join(home, '.dsh', 'preflight-paused');
+    fs.writeFileSync(marker, 'operator pause');
+    for (let i = 0; i < 2; i++) {
+      const res = install('dsh', { home, env });
+      assert.strictEqual(res.paused, true);
+      assert.deepStrictEqual(res.added, []);
+      assert.strictEqual(verify('dsh', { home, env }).installed, false);
+      assert.strictEqual(fs.existsSync(path.join(desktop, 'cordis.patch.yml')), false);
+      assert.deepStrictEqual(JSON.parse(fs.readFileSync(path.join(desktop, 'hooks', 'hooks.json'))).hooks.PreToolUse, []);
+    }
+    fs.rmSync(marker);
+    install('dsh', { home, env });
+    assert.strictEqual(verify('dsh', { home, env }).installed, true);
+  } finally { fs.rmSync(home, { recursive: true, force: true }); }
+});
+
 test('install repairs an entry in the form the harness skips and leaves other hooks alone', () => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'repair-test-'));
   try {
@@ -618,7 +666,7 @@ test('each harness classes its documented tools, so reads and subagents are neve
     codex: { Bash: 'shell', exec_command: 'shell', apply_patch: 'write', view_image: 'read', spawn_agent: 'agent', Agent: 'agent', collaborationsend_message: 'agent', webrun: 'web', clockcurr_time: 'meta', mcp__fs__read: 'mcp', update_plan: 'meta' },
     cursor: { Shell: 'shell', Read: 'read', Grep: 'read', Write: 'write', Delete: 'write', Task: 'agent', 'MCP:thing': 'mcp' },
     devin: { exec: 'shell', read: 'read', grep: 'read', glob: 'read', get_output: 'read', edit: 'write', apply_patch: 'write', webfetch: 'web', run_subagent: 'agent', read_subagent: 'agent', todo_write: 'meta', skill: 'meta', mcp__github__create_issue: 'mcp', kill_shell: 'other' },
-    hermes: { terminal: 'shell', read_file: 'read', search_files: 'read', write_file: 'write', patch: 'write', web_search: 'web', delegate_task: 'agent', clarify: 'meta', execute_code: 'other' },
+    hermes: { terminal: 'shell', read_file: 'read', search_files: 'read', write_file: 'write', patch: 'write', web_search: 'web', delegate_task: 'agent', clarify: 'meta', execute_code: 'other', skills_list: 'read', skill_view: 'read', skill_manage: 'write' },
     pi: { bash: 'shell', read: 'read', grep: 'read', find: 'read', ls: 'read', edit: 'write', write: 'write' },
     agy: { run_command: 'shell', view_file: 'read', read_file: 'read', list_resources: 'read', read_resource: 'read', write_file: 'write', edit_file: 'write', search_web: 'web', update_focus: 'ui', update_steps: 'ui', invoke_subagent: 'agent', swarm: 'agent', run_workflow: 'agent', ask_question: 'meta', list_plugin_accounts: 'meta', search_marketplace: 'meta', call_mcp_tool: 'mcp' },
   };

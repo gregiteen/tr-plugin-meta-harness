@@ -7,6 +7,13 @@ import { placeSandboxJob } from '../src/sandbox-placement.mjs';
 const healthyDisk = () => ({ limits: { minDiskFreeBytes: 5 * 1024**3 }, disk: { version: 1,
   observedAt: new Date().toISOString(), workspaceFreeBytes: 40 * 1024**3, scratchFreeBytes: 40 * 1024**3 } });
 
+test('explicit local node stays on this host even for read-only jobs with custom controls', () => {
+  const source = { '--node': 'local' };
+  const options = { value: name => source[name], has: name => ['--execute', '--read-only'].includes(name),
+    controls: { maxTurns: 3, maxTokens: 12000 } };
+  assert.equal(placementOptions(options), null);
+});
+
 test('offload requires an explicit read-only job, with separate peer and sandbox workspaces', () => {
   const source = { '--node': 'auto', '--peer-workspaces': '{"macbook":"/build/repo","cloud":"/srv/repo"}' };
   const options = { value: name => source[name], has: name => ['--execute', '--read-only'].includes(name), controls: {} };

@@ -240,15 +240,39 @@ test('a harness whose update rewrites loaded files waits while a copy is running
   }
 });
 
-test('DSH custom build is never probed, replaced or reconfigured by stock maintenance', async () => {
-  const calls = [];
-  const result = await updateHarnesses({ only: 'dsh', find: () => '/nonexistent/custom/dsh',
-    run: async (...args) => { calls.push(args); throw new Error('unexpected updater call'); },
+test('DSH updates only through a global npm install of @deepseek-ai/dsh, leaving any other build alone', async () => {
+  // A non-npm build (a local checkout or pinned runtime) is never moved or reconfigured.
+  const updates = [];
+  const untouched = await updateHarnesses({ only: 'dsh', find: () => '/nonexistent/custom/dsh',
+    run: async (command, args) => {
+      updates.push([command, args[0]]);
+      if (args[0] === '--version') return { exitCode: 0, stdout: '0.2.2-rc.5\n', stderr: '' };
+      throw new Error('unexpected updater call');
+    },
     gates: async () => { throw new Error('unexpected gate update'); } });
-  assert.strictEqual(result.ok, false);
-  assert.strictEqual(result.rows[0].status, 'failed');
-  assert.match(result.rows[0].detail, /custom DSH installer/);
-  assert.deepStrictEqual(calls, []);
+  assert.strictEqual(untouched.rows[0].status, 'unsupported');
+  assert.ok(untouched.rows[0].detail.includes('@deepseek-ai/dsh'));
+  assert.ok(!updates.some(([, verb]) => verb === 'install' || verb === 'update'));
+
+  // A global npm install is compared to the registry and moved only forward.
+  const prefix = fs.mkdtempSync(path.join(os.tmpdir(), 'harness-updates-dsh-'));
+  const packageDir = path.join(prefix, 'lib', 'node_modules', '@deepseek-ai', 'dsh');
+  fs.mkdirSync(path.join(packageDir, 'lib'), { recursive: true });
+  const bin = path.join(packageDir, 'lib', 'bin.js');
+  fs.writeFileSync(bin, '#!/usr/bin/env node\n');
+  const seen = [];
+  let installed = false;
+  const upgraded = await updateHarnesses({ only: 'dsh', env: { PATH: `${prefix}:/usr/bin:/bin`, HOME: prefix },
+    find: (name) => (name === 'npm' ? '/usr/bin/npm' : fs.existsSync(bin) ? bin : null),
+    run: async (command, args) => {
+      seen.push([command, ...args]);
+      if (args[0] === 'view') return { exitCode: 0, stdout: '0.3.0-rc.4\n', stderr: '' };
+      if (args[0] === 'install') { installed = true; return { exitCode: 0, stdout: '', stderr: '' }; }
+      return { exitCode: 0, stdout: `${installed ? '0.3.0-rc.4' : '0.2.2-rc.5'}\n`, stderr: '' };
+    },
+    gates: async () => {} });
+  assert.strictEqual(upgraded.rows[0].status, 'updated');
+  assert.ok(seen.some(([command, ...args]) => command === '/usr/bin/npm' && args[0] === 'install' && args.includes('@deepseek-ai/dsh@0.3.0-rc.4')));
 });
 
 test('versions order with pre-releases before their release', async () => {

@@ -1,3 +1,14 @@
+## Pre-reactivation pilot gate — December 18, 2026
+
+Greg requires a tested, fine-tuned Metaharness before it is open to every agent. Follow the per-job caps and pilot requirements below when the hold is lifted.
+
+| Requirement | Acceptance |
+| --- | --- |
+| R-PILOT-01 — Pilot before open | Keep Metaharness closed to general agent submissions until several supervised jobs pass: at least one read-only smoke job and one small write job on `portfolio-site` using DSH `deepseek/deepseek-v4.1-flash-1214`, each within the default turn/token budget, with completed receipts, exact gate evidence and no leftover worktrees or branches. A failed pilot job blocks opening until root cause and retry are verified. |
+| R-PILOT-02 — Job size sweet spot | Each orchestrate brief is one repo, one coherent objective, one expected diff or outcome; the effective task-size guard rejects or asks the orchestrator to split unbounded/multi-phase briefs, and pilot jobs carry explicit `--max-turns` and/or `--max-tokens` limits. Record actual turn/token usage per job. |
+| R-PILOT-03 — Monitoring before open | The weekly `learn` scorecard, `usage-queue`, capacity verdicts and OpenRouter credit/wall state are recorded so pilot regressions are visible. Two suppressed alerts (`agy` wall, metered credit) and the 30-minute drain cadence are fixed before general release. |
+| R-PILOT-04 — Context and skill accuracy | The loaded `skills/meta-harness/SKILL.md` is updated whenever behavior or defaults change (breaker thresholds, drain cadence, job limits), and a dispatcher supplies concise, relevant context without the full command inventory. Verify by reading the actual `context --skill meta-harness` output on the target node. |
+
 ## MH-HOLD-01 — Explicit operator hold
 
 The shared disable record must deny all new manual and automatic submissions, including retry, re-arm, detached launches and old peer permits. Invalid or unavailable owner policy must fail closed. A project override or staged runtime must not reopen the shared hold. Preserve existing queued records, permit supported status/cancellation without launch, and require explicit authorized operator action before reopening. Verify every reachable execution node and current installed version; offline/unverified nodes must not be treated as admitted. Auth-only reopening and independently verified fleet policy convergence remain separate acceptance requirements.
