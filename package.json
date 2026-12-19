@@ -26,7 +26,7 @@
     "@gregiteen/ssss-cli": "0.18.0"
   },
   "devDependencies": {
-    "total-recall-brain": "3.52.33"
+    "total-recall-brain": "3.52.39"
   },
   "overrides": {
     "@ssss/cli": "npm:@gregiteen/ssss-cli@0.18.0",

@@ -60,7 +60,7 @@ function findBridge(dshHome, env) {
   // gets no ambient search into ~/github, so an explicit env override or PATH stays authoritative.
   const realHome = fs.realpathSync(os.homedir());
   let dshHomeReal = dshHome;
-  try { dshHomeReal = fs.realpathSync(path.join(dshHome, '..')); } catch { /* keep as given */ }
+  try { dshHomeReal = fs.realpathSync(dshHome); } catch { /* keep as given */ }
   if (dshHomeReal === path.join(realHome, '.dsh')) {
     for (const base of [path.join(os.homedir(), 'github'), path.join(os.homedir(), 'projects')]) {
       roots.push(path.join(base, 'deepseek-harness', 'node_modules'));
