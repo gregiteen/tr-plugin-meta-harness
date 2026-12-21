@@ -20,7 +20,7 @@ import { inspectNode } from './executor.mjs';
 import { agyModelEvidence, ensureAgyCatalog, getModelCatalog, joinHarnessModels } from './model-catalog.mjs';
 import { readReceipts, activeQuotaWalls, activeAgyBucketWalls, includedBillingReceipts, quotaWallCanRecheck, recordRunReceipt } from './learner.mjs';
 import { resolvePool, exclusionReason, isLocalExecutionNode } from './pool.mjs';
-import { readCodexRateLimits, measuredWalls, codexWindowsByLength, readAgyUsage, agyModelBucket } from './telemetry.mjs';
+import { readCodexRateLimits, measuredWalls, codexWindowsByLength, readAgyUsage, agyModelBucket, harnessAuthChangedAt } from './telemetry.mjs';
 import { activeIncludedAuthWalls, allowedOpenRouterBinding, authValue, claudeProofCurrent, claudeTokenCurrent, INCLUDED_AGENTS, openRouterAdmission, readIncludedPolicy, includedAdmission } from './included-usage.mjs';
 import { derivedDir } from './paths.mjs';
 import { createModelValidator } from './model-selection.mjs';
@@ -69,7 +69,8 @@ const quotaCacheFile = () => path.join(derivedDir(), 'quota-snapshot.json');
 export function readFleetQuotaSnapshot({ maxAgeMs = 15 * 60 * 1000 } = {}) {
   try {
     const cached = JSON.parse(fs.readFileSync(quotaCacheFile(), 'utf8'));
-    if (cached?.at && Date.now() - cached.at <= maxAgeMs && cached.result?.ok) return cached.result;
+    const newestAuth = Math.max(harnessAuthChangedAt('agy'), harnessAuthChangedAt('codex'), harnessAuthChangedAt('claude'));
+    if (cached?.at && Date.now() - cached.at <= maxAgeMs && newestAuth <= cached.at && cached.result?.ok) return cached.result;
   } catch { /* no usable snapshot */ }
   return null;
 }

@@ -1,0 +1,9 @@
+nodeLinker: isolated
+virtualStoreType: global
+packageImportMethod: auto
+allowBuilds:
+  "bcrypt": true
+  "better-sqlite3": true
+overrides:
+  "@ssss/cli": "npm:@gregiteen/ssss-cli@0.18.0"
+  "@gregiteen/ssss-cli": "0.18.0"

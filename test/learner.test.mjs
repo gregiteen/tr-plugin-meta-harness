@@ -68,3 +68,23 @@ test('a voided receipt leaves scorecards and walls but stays on record, and void
   assert.equal(activeQuotaWalls(await readReceipts())['void-probe'], undefined);
   await assert.rejects(voidReceipts({ ids: [wrong.id], reason: 'again' }), /No live receipt/);
 });
+
+test('switching signed-in accounts immediately clears prior account quota, bucket and auth walls', async () => {
+  const { activeQuotaWalls, activeAgyBucketWalls, activeAuthWalls, activeCredentialBlocks } = await import('../src/learner.mjs');
+  const wallTime = '2026-12-21T10:30:00.000Z';
+  const switchTime = Date.parse('2026-12-21T11:00:00.000Z');
+  const now = Date.parse('2026-12-21T11:05:00.000Z');
+  const entries = [
+    { harness: 'agy', model: 'gemini-4-carbon-high', timestamp: wallTime, success: false, failureKind: 'quota', resetsAt: '2026-12-27T00:00:00.000Z', error: 'quota wall' },
+    { harness: 'codex', timestamp: wallTime, success: false, failureKind: 'auth', error: 'not logged in' },
+  ];
+  assert.ok(activeQuotaWalls(entries, now, 3600_000, { authChangedAt: () => 0 }).agy);
+  assert.ok(activeAgyBucketWalls(entries, now, 3600_000, { authChangedAt: () => 0 }).gemini);
+  assert.ok(activeAuthWalls(entries, { now, authChangedAt: () => 0 }).codex);
+  assert.ok(activeCredentialBlocks(entries, now, 3600_000, { authChangedAt: () => 0 }).codex);
+
+  assert.deepEqual(activeQuotaWalls(entries, now, 3600_000, { authChangedAt: () => switchTime }), {});
+  assert.deepEqual(activeAgyBucketWalls(entries, now, 3600_000, { authChangedAt: () => switchTime }), {});
+  assert.deepEqual(activeAuthWalls(entries, { now, authChangedAt: () => switchTime }), {});
+  assert.deepEqual(activeCredentialBlocks(entries, now, 3600_000, { authChangedAt: () => switchTime }), {});
+});
