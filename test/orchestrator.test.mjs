@@ -428,6 +428,24 @@ test('a saved Claude quota checkpoint continues through Codex under the original
   assert.deepEqual(calls, [['Completed step', 'initial'], ['Carry forward this work', 'initial'], ['Carry forward this work', 'fallback']]);
 });
 
+test('direct objective skips planning and preserves the worker allowance and gate', async t => {
+  const cwd = tmp(t);
+  let calls = 0;
+  const result = await orchestrateGoal('One change', {
+    cwd, execute: true, direct: true, gate: true, gateOptions: { tier: 'full' }, maxTokens: 12000,
+    dispatchFn: () => assert.fail('direct jobs must skip the planner'),
+    routeFn: async (_task, options) => {
+      calls++;
+      assert.equal(options.maxTokens, 12000);
+      assert.equal(options.gate, true);
+      assert.equal(options.gateOptions.tier, 'full');
+      return { ok: true };
+    },
+  });
+  assert.equal(result.ok, true, result.error);
+  assert.equal(calls, 1);
+});
+
 test('planner quota failover preserves explicit caps using measured usage', async t => {
   const cwd = tmp(t);
   let plannerCalls = 0;
@@ -452,7 +470,10 @@ test('planner quota failover preserves explicit caps using measured usage', asyn
       return { ok: true, response: JSON.stringify({ subtasks: [{ id: 't1', task: 'Bounded implementation' }] }),
         usage: { costUsd: 1, inputTokens: 40, outputTokens: 10 } };
     },
-    routeFn: async () => ({ ok: true }),
+    routeFn: async (_task, options) => {
+      assert.equal(options.maxTokens, 800, 'both planning attempts count against the objective');
+      return { ok: true };
+    },
   });
   assert.equal(out.ok, true, JSON.stringify(out));
   assert.equal(plannerCalls, 2);

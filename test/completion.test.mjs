@@ -242,8 +242,8 @@ test('dispatch bootstrap keeps mandatory context inline and gives semantic comma
   assert.match(prompt, /load the project-management skill/);
   assert.ok(prompt.length < 3000, 'catalog size cannot expand the inline task prompt');
   assert.match(prompt, /- total-recall match-0 — Match 0\./);
-  assert.match(prompt, /- total-recall match-11 — Match 11\./);
-  assert.ok(!prompt.includes('match-12'), 'at most 12 matches');
+  assert.match(prompt, /- total-recall match-2 — Match 2\./);
+  assert.ok(!prompt.includes('match-3'), 'at most 3 matches');
   assert.match(prompt, /total-recall help "<what you need>"/);
   assert.equal(calls.some(args => ['plugin', 'composable-cli', '--help'].includes(args[0])), false, 'no whole inventories');
   assert.equal(fs.existsSync(path.join(root, 'cli-reference.json')), false);

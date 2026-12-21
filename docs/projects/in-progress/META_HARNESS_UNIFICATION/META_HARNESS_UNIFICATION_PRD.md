@@ -805,3 +805,6 @@ Replace the retired local submission with the native jobs-service owner API. Pas
 - Allow authorized configuration/status changes while held through an owner-controlled non-executing path; separate policy edits from activation. The hold must still deny every launch including queue retry, detached and peer paths.
 - Require fresh OpenRouter balance, model availability, explicit cost limits and atomic reservation before live admission. Missing evidence fails closed. Preserve independent review policy; same-family review requires explicit per-job authorization and deterministic gates are not equivalent to independent model review.
 - Reconcile exact policy and version across mesh nodes, verify no queued job auto-replays, and require explicit operator approval before activation.
+
+## P5 · Bounded execution · 19 December 2026
+One token allowance spans planning, workers, retries and reviews. Refuse further launches when reported usage is missing or exhausted. Never weaken the submission hold or re-enable dispatch.

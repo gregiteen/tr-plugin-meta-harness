@@ -18,6 +18,22 @@ function fixture(t) {
 
 const reply = value => ({ exitCode: 0, stdout: JSON.stringify(value) });
 
+test('bootstrap reuses capsule commands without a second help inventory', async t => {
+  const { root, env } = fixture(t);
+  const context = 'rules\n### Recommended task commands (lexical)\n- total-recall lessons status';
+  const commands = [];
+  const prompt = await totalRecallBootstrap({ agent: 'codex', cwd: root, prompt: 'check queue' }, {
+    env, probe: async (_binary, args) => {
+      commands.push(args[0]);
+      if (args[0] === 'context') return reply({ ready: true, context });
+      if (args[0] === 'preflight') return reply({ ok: true, receipt: 'ack' });
+      return reply({ ok: true, directory: root });
+    },
+  });
+  assert.equal(commands.includes('help'), false);
+  assert.equal(prompt.split('total-recall lessons status').length, 2);
+});
+
 test('bootstrap awaits readiness in both context and execution checkouts before docs and task handoff', async t => {
   const { root, env } = fixture(t);
   const cwd = path.join(root, 'execution'), contextCwd = path.join(root, 'context');

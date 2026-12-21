@@ -28,6 +28,31 @@ const executeRoutedTask = (task, options) => execute(task, { reviewFn: approveRe
 const route = { selected: 'dsh', complexity: { score: 40 } };
 const write = async req => { fs.writeFileSync(path.join(req.cwd, `${req.agent}.txt`), 'x'); return { ok: true, response: 'done' }; };
 
+test('capped retries share usage and leave only the remainder for review', async t => {
+  const { cwd } = repo(t);
+  const limits = [];
+  const result = await executeRoutedTask('task', { cwd, route, pool: ['dsh', 'codex'], orchestration: true,
+    maxTokens: 1000, dispatchFn: async req => {
+      limits.push(req.maxTokens);
+      const usage = { inputTokens: 150, outputTokens: 50 };
+      if (limits.length === 1) return { ok: false, failureKind: 'agent', usage };
+      return { ...await write(req), usage };
+    }, reviewFn: async opts => {
+      limits.push(opts.allowance.remaining);
+      return approveReview(opts);
+    } });
+  assert.deepEqual(limits, [1000, 800, 600], result.error);
+});
+
+test('unknown worker usage prevents another launch', async t => {
+  const { cwd } = repo(t);
+  let calls = 0;
+  const result = await executeRoutedTask('task', { cwd, route, pool: ['dsh', 'codex'], maxTokens: 1000,
+    dispatchFn: async () => { calls++; return { ok: false, failureKind: 'agent' }; } });
+  assert.equal(result.failureKind, 'limit');
+  assert.equal(calls, 1);
+});
+
 test('a route awaiting capacity on replay retains its existing quota hold without launching', async t => {
   const { cwd } = repo(t);
   const before = await listIncludedJobs();

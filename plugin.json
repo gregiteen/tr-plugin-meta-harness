@@ -2064,6 +2064,18 @@
             "positional": true
           },
           {
+            "name": "direct",
+            "flag": "--direct",
+            "type": "boolean",
+            "label": "One bounded objective without a planner turn"
+          },
+          {
+            "name": "maxTokens",
+            "flag": "--max-tokens",
+            "type": "number",
+            "label": "Aggregate planner, worker and review token allowance"
+          },
+          {
             "name": "orchestrator",
             "flag": "--orchestrator",
             "type": "string",

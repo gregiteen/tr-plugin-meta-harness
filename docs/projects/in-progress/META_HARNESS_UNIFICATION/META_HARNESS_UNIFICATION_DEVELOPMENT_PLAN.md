@@ -882,3 +882,6 @@ Migrate the local responder and its reconciliation rules, verify the native owne
 3. P1: Test DSH-first route, unavailable harness exclusion, sole admitted pair, no eligible pair, independent-review hold, exact checkpoint replay, concurrent budget and shared hold. Use synthetic fixtures with no provider calls.
 4. P1: Fix remaining 0.5.80 full quality failures from tracker; run isolated cloud gates and compare signed policy/package evidence on all nodes. No duplicate checkout or queue drain.
 5. P2: After operator activation authorization only, run one bounded DSH canary and independent verification; stop on quota, missing receipts or unauthorized writes. Expand concurrency only from measured completion/cost evidence.
+
+## P5 · Bounded execution · 19 December 2026
+Test missing usage, exhaustion, parallel allocation, bootstrap fallback and review limits offline. Keep the existing pilot and launch gates.

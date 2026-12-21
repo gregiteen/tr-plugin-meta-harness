@@ -913,3 +913,6 @@ The responder checkpoints its deterministic ID and intake version before calling
 ## December 17 UTC — MH-DSH-01: DSH-first architecture
 
 Keep existing shared activation gate and one orchestrator. Separate owner-authorized control plane (policy/configuration, status, hold/cancel) from execution. Apply live eligibility and billing gates before ordered preference; prefer DSH only within admitted candidates, using AI Models profile resolution, Auth and live provider evidence. Store policy revision and decision/admission evidence in SSSS; reject stale destination revision. Ensure Decision failure does not block deterministic selection of a sole admitted configured pair; never fallback outside the admitted set. Preserve idempotent job checkpoints and explicit independent-verification constraints. Do not add another scheduler or generic execution bypass.
+
+## P5 · Bounded execution · 19 December 2026
+Reserve disjoint shares of the verified post-planner remainder for parallel subtasks. Within each share debit observed input and output before escalation or review. Keep one command shortlist per worker. Preserve uncapped behavior.
