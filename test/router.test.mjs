@@ -60,6 +60,17 @@ test('an empty OpenRouter account blocks every harness that bills it, whatever t
   assert.notEqual(quotas.codex.status, 'exhausted');
 });
 
+test('OpenRouter metered usagePercent uses current limit window instead of cumulative all-time usage', async () => {
+  const fleet = () => ({ ok: true, nodes: [] });
+  const inspect = async () => ({ agents: [] });
+  const fetchImpl = async () => new Response(JSON.stringify({
+    data: { usage: 47.5648, usage_weekly: 0.0663, limit: 25, limit_remaining: 24.9337, limit_reset: 'weekly' },
+  }));
+  const { quotas } = await inspectQuotas({ fleet, inspect, fetchImpl, openRouterKey: 'k', openRouterManagementKey: '' });
+  assert.equal(quotas.metered.usagePercent, 0);
+  assert.equal(quotas.metered.creditRemainingUSD, 24.9337);
+});
+
 test('placeLocalWork chooses the online machine with the most free memory', () => {
   const placement = placeLocalWork({ nodes: [{ hostname: 'a', freeMemGB: 2, online: true }, { hostname: 'b', freeMemGB: 9, online: false }, { hostname: 'c', freeMemGB: 6, online: true }, { hostname: 'd', freeMemGB: null, online: true }] });
   assert.deepEqual(placement, { node: 'c', freeMemGB: 6 });

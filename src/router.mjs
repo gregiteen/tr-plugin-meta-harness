@@ -114,12 +114,20 @@ export async function readMeteredQuota(options = {}) {
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const data = (await response.json()).data || {};
       const usage = typeof data.usage === 'number' ? +data.usage.toFixed(4) : null;
+      const limit = typeof data.limit === 'number' && data.limit > 0 ? data.limit : null;
+      const remaining = typeof data.limit_remaining === 'number' ? data.limit_remaining : null;
+      const periodUsed = remaining !== null && limit !== null
+        ? Math.max(0, limit - remaining)
+        : data.limit_reset === 'daily' && typeof data.usage_daily === 'number' ? data.usage_daily
+          : data.limit_reset === 'weekly' && typeof data.usage_weekly === 'number' ? data.usage_weekly
+            : data.limit_reset === 'monthly' && typeof data.usage_monthly === 'number' ? data.usage_monthly
+              : usage;
       meteredQuota = {
-        billingModel: 'metered', creditRemainingUSD: typeof data.limit_remaining === 'number' ? +data.limit_remaining.toFixed(4) : null,
-        keyRemainingUSD: typeof data.limit_remaining === 'number' ? data.limit_remaining : null,
+        billingModel: 'metered', creditRemainingUSD: remaining !== null ? +remaining.toFixed(4) : null,
+        keyRemainingUSD: remaining,
         usageUSD: usage, usageDailyUSD: data.usage_daily ?? null, usageWeeklyUSD: data.usage_weekly ?? null,
         limitUSD: data.limit ?? null, limitReset: data.limit_reset ?? null,
-        usagePercent: data.limit && usage !== null ? Math.min(100, Math.round((usage / data.limit) * 100)) : null,
+        usagePercent: limit !== null && periodUsed !== null ? Math.min(100, Math.round((periodUsed / limit) * 100)) : null,
         quotaNote: data.limit ? `Limit $${data.limit}` : 'No spending limit on this key', quotaSource: 'openrouter', status: 'ready',
       };
     }
