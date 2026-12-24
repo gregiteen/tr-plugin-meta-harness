@@ -663,7 +663,7 @@ test('DSH: a note that cannot be held does not affect the call', async () => {
 test('each harness classes its documented tools, so reads and subagents are never treated as work', () => {
   const expected = {
     claude: { Bash: 'shell', Read: 'read', Grep: 'read', Edit: 'write', WebSearch: 'web', Agent: 'agent', Task: 'agent', TodoWrite: 'meta', mcp__x__y: 'mcp', mcp__ccd_session__start_session: 'agent' },
-    codex: { Bash: 'shell', exec_command: 'shell', apply_patch: 'write', view_image: 'read', spawn_agent: 'agent', Agent: 'agent', collaborationsend_message: 'agent', webrun: 'web', clockcurr_time: 'meta', mcp__fs__read: 'mcp', update_plan: 'meta' },
+    codex: { Bash: 'shell', exec_command: 'shell', apply_patch: 'write', view_image: 'read', spawn_agent: 'agent', Agent: 'agent', collaborationsend_message: 'agent', webrun: 'web', clockcurr_time: 'meta', mcp__fs__read: 'mcp', update_plan: 'meta', send_message_to_user_async: 'meta' },
     cursor: { Shell: 'shell', Read: 'read', Grep: 'read', Write: 'write', Delete: 'write', Task: 'agent', 'MCP:thing': 'mcp' },
     devin: { exec: 'shell', read: 'read', grep: 'read', glob: 'read', get_output: 'read', edit: 'write', apply_patch: 'write', webfetch: 'web', run_subagent: 'agent', read_subagent: 'agent', todo_write: 'meta', skill: 'meta', mcp__github__create_issue: 'mcp', kill_shell: 'other' },
     hermes: { terminal: 'shell', read_file: 'read', search_files: 'read', write_file: 'write', patch: 'write', web_search: 'web', delegate_task: 'agent', clarify: 'meta', execute_code: 'other', skills_list: 'read', skill_view: 'read', skill_manage: 'write' },

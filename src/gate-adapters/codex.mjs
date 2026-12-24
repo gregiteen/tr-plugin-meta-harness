@@ -83,7 +83,7 @@ export const codexAdapter = {
       tool = 'mcp';
     } else if (/^web/.test(toolName)) {
       tool = 'web';
-    } else if (toolName === 'update_plan' || /^clock/.test(toolName)) {
+    } else if (toolName === 'update_plan' || toolName === 'send_message_to_user_async' || /^clock/.test(toolName)) {
       tool = 'meta';
     }
 
