@@ -885,3 +885,7 @@ Migrate the local responder and its reconciliation rules, verify the native owne
 
 ## P5 · Bounded execution · 19 December 2026
 Test missing usage, exhaustion, parallel allocation, bootstrap fallback and review limits offline. Keep the existing pilot and launch gates.
+
+## Shared live work across harnesses — 2026-12-21
+
+Verify from a non-Git folder and a dirty checkout with a saturated Mini. Prove a remote agent sees a live uncommitted change, coordinates conflicting edits, and completes once with no sandbox or additional worktree. Verify across installed harnesses.

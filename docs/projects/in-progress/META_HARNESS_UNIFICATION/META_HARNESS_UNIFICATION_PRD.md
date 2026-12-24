@@ -808,3 +808,7 @@ Replace the retired local submission with the native jobs-service owner API. Pas
 
 ## P5 · Bounded execution · 19 December 2026
 One token allowance spans planning, workers, retries and reviews. Refuse further launches when reported usage is missing or exhausted. Never weaken the submission hold or re-enable dispatch.
+
+## Shared live work across harnesses — 2026-12-21
+
+Submit a task from any directory without a target repository. An available agent discovers the relevant projects after launch. All harnesses work on the same live files, coordinate by messages and file claims, and preserve other edits. This supersedes Mini-only write placement and isolated worktrees or sandboxes. Mini saturation alone must never hold a job.

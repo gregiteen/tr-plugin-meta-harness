@@ -916,3 +916,7 @@ Keep existing shared activation gate and one orchestrator. Separate owner-author
 
 ## P5 · Bounded execution · 19 December 2026
 Reserve disjoint shares of the verified post-planner remainder for parallel subtasks. Within each share debit observed input and output before escalation or review. Keep one command shortlist per worker. Preserve uncapped behavior.
+
+## Shared live work across harnesses — 2026-12-21
+
+Required design pending implementation. Separate compute placement from source access. Use authenticated Mesh access to the canonical live checkout and shared Project Manager presence, messages and path claims. Preserve permissions, job identity, deduplication and quality gates. Never commit unrelated changes.

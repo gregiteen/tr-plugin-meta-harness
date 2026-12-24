@@ -1348,3 +1348,7 @@ Operator requests DSH (called DAH in the request) as primary; AGY, Claude and Co
 
 ## P5 · Bounded execution · 19 December 2026
 Audit Status: Complete for this local path. Worker bootstrap runs another help search after obtaining capsule hints. Planner recovery tracks usage but forwards the original limit to each worker. Review and escalation can reuse the original allowance.
+
+## Shared live work across harnesses — 2026-12-21
+
+The mesh orchestration path requires an exact clean registered revision before peer discovery. Dispatch creates scratch worktrees. These checks exclude remote agents from live shared work. The workspace gate also rejected CLI reads of the five documents as evidence.
